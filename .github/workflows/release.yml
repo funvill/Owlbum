@@ -90,7 +90,9 @@ jobs:
 
       - uses: tauri-apps/tauri-action@v0
         with:
-          tauriScript: npm --prefix ui run tauri --
+          # The CLI script itself: tauri-action rewrites a script that starts
+          # with npm (it adds its own "run" and "--"), which broke the 0.2.0 run.
+          tauriScript: node ui/node_modules/@tauri-apps/cli/tauri.js
           args: --bundles nsis --config src-tauri/tauri.bundle.conf.json --config src-tauri/tauri.release.conf.json
           tagName: ${{ github.ref_name }}
           releaseName: Owlbum ${{ github.ref_name }}

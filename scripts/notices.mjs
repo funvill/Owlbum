@@ -19,6 +19,7 @@
 
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -58,18 +59,26 @@ function handWritten() {
 // 2. Rust crates, through cargo-about.
 function crates() {
   let json;
+  // Written to a file with -o, not read from stdout: under PowerShell (the
+  // default shell on GitHub's Windows runner) cargo-about refuses to write
+  // to a redirected stdout, to avoid PowerShell's re-encoding.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "owlbum-about-"));
+  const file = path.join(tmp, "about.json");
   try {
-    json = execFileSync(
+    execFileSync(
       "cargo",
-      ["about", "generate", "--format", "json", "--fail", "--locked", "--manifest-path", "src-tauri/Cargo.toml"],
-      { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "inherit"] },
+      ["about", "generate", "--format", "json", "--fail", "--locked", "--manifest-path", "src-tauri/Cargo.toml", "-o", file],
+      { cwd: root, stdio: ["ignore", "inherit", "inherit"] },
     );
+    json = fs.readFileSync(file, "utf8");
   } catch (e) {
     problem(
       `cargo about failed (${e.message.split("\n")[0]}). Install it with ` +
         "`cargo install cargo-about --locked --features cli`; a crate under a licence that about.toml does not accept also fails here.",
     );
     return [];
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
   }
   const report = JSON.parse(json);
   const out = [];

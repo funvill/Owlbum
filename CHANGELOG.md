@@ -9,6 +9,10 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-28
+
+The first public release, a beta for Windows 10 and 11. The installer is not code-signed yet, so Windows SmartScreen asks once: choose More info, then Run anyway. Updates after this one install from inside Owlbum and are checked against the project's signature.
+
 ### Added
 
 - F11 now steps through three states: the window full screen, then a
@@ -414,7 +418,8 @@ The first test build: milestones 0 (foundation), 1 (browse) and 2
   text search, undo, and Tidy.
 - Timeline and map views, and reopening where you were.
 
-[Unreleased]: https://github.com/funvill/Owlbum/compare/f0e5ed1...HEAD
+[Unreleased]: https://github.com/funvill/Owlbum/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/funvill/Owlbum/releases/tag/v0.2.0
 [0.1.7]: https://github.com/funvill/Owlbum/tree/f0e5ed1
 [0.1.6]: https://github.com/funvill/Owlbum/tree/9c97718
 [0.1.5]: https://github.com/funvill/Owlbum/tree/b5d6009

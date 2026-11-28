@@ -117,20 +117,16 @@ h2 { font-size: 28px; font-weight: 600; margin: 0 0 24px; }
 /* Screenshot placeholders: drawn frames, not pictures of the program. */
 .shots {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
   gap: 24px;
 }
 .shot { margin: 0; }
-.shot__frame {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  aspect-ratio: 16 / 10;
-  background: var(--panel);
-  border: 1px dashed var(--line-strong);
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  color: var(--muted);
-  font-weight: 500;
 }
 .shot figcaption { margin-top: 8px; color: var(--muted); font-size: 14px; }
 

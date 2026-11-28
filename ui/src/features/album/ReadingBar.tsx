@@ -8,6 +8,7 @@ import { useAlbumStore } from "./session";
 export function ReadingBar() {
   const p = useAlbumStore((s) => s.reading);
   const start = useAlbumStore((s) => s.readStart);
+  const firstScan = useAlbumStore((s) => s.firstScan);
   const [now, setNow] = useState(() => Date.now());
   const shown = p !== null;
   useEffect(() => {
@@ -21,7 +22,7 @@ export function ReadingBar() {
   return (
     <div className="ow-reading" role="region" aria-label={albumText.readingRegion}>
       <ProgressBar
-        label={readingLabel(p, start, now)}
+        label={readingLabel(p, start, now, firstScan)}
         value={known ? p.done : undefined}
         max={known ? p.found : undefined}
       />

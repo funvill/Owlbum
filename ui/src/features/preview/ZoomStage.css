@@ -77,11 +77,13 @@
   pointer-events: none;
 }
 
-/* Before/after: the caption over the unedited picture. */
+/* Before/after: the caption over the unedited picture, at the top centre:
+   the thumbnails' button has the top left (issue 228). */
 .ow-zoom__original {
   position: absolute;
   top: var(--space-4);
-  left: var(--space-4);
+  left: 50%;
+  transform: translateX(-50%);
   z-index: var(--z-raised);
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-full);

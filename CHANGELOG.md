@@ -9,6 +9,31 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Added
+
+- You can zoom out below fit, down to a quarter of the fitted size, with
+  the mouse wheel or the viewer's minus key; the photo stays centred and
+  the mini map is hidden. Double-click or Esc goes back to fit.
+- The tagging bar shows how long is left after the count, for example
+  "Tagging 12 of 220 (estimate: 15 min)".
+
+### Changed
+
+- The update notice has "Turn off" and a close button instead of OK.
+  Closing it keeps the daily check on, and the notice does not come back.
+- The top bar's buttons line up with the top of the search box.
+- The scan message says "Scanning the folder…" for a new album and
+  "Rescanning the folder…" when an album is checked again, instead of
+  "Looking for photos…".
+- The thumbnails button is now at the preview's top left and has three
+  modes: each click moves the thumbnails from the left, to the bottom,
+  to hidden, and back to the left. Its icon shows the mode now. T still
+  hides and shows them.
+- The Filters button has moved from the top bar into the filter row, in
+  this order: "Showing X of Y", Filters, Clear filters, then the chips.
+  "Clear filter" is now "Clear filters".
+- While editing, the "Original" caption of Before is at the top centre.
+
 ## [0.1.7] - 2026-11-28
 
 ### Added

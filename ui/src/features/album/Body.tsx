@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { albumText } from "../../text/album";
 import { useGridStore } from "../grid";
 import { imageCache } from "../preview";
+import { walkingLabel } from "./reading";
 import { Review } from "./Review";
 import { useAlbumStore } from "./session";
 import { StartScreen } from "./StartScreen";
@@ -37,6 +38,7 @@ export function Body() {
   const opening = useAlbumStore((s) => s.opening);
   const dropOver = useAlbumStore((s) => s.dropOver);
   const albumOpen = useAlbumStore((s) => s.status !== null);
+  const firstScan = useAlbumStore((s) => s.firstScan);
 
   // The grid's result and the decoded pictures belong to the open album: they
   // go when the album closes (opening another album closes this one first).
@@ -50,7 +52,7 @@ export function Body() {
     <div className="ow-body">
       {state === "start" && <StartScreen />}
       {state === "opening" && <p className="ow-body__message">{albumText.opening(opening?.name ?? "")}</p>}
-      {state === "looking" && <p className="ow-body__message">{albumText.lookingForPhotos}</p>}
+      {state === "looking" && <p className="ow-body__message">{walkingLabel(firstScan)}</p>}
       {state === "empty" && <p className="ow-body__message">{albumText.noPhotos}</p>}
       {state === "review" && <Review busy={scanRunning} />}
       {dropOver && (

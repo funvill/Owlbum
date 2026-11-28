@@ -81,7 +81,19 @@ describe("zoomAt", () => {
 
   it("stops at the largest zoom", () => {
     expect(zoomAt({ zoom: 7, x: -100, y: -100 }, 2, { x: 0, y: 0 }, stage, fitted, 8).zoom).toBe(8);
-    expect(MIN_ZOOM).toBe(1);
+  });
+
+  it("zooms out below fit to a quarter of it, centred, and stops at fit on the way back (issue 228)", () => {
+    expect(MIN_ZOOM).toBe(0.25);
+    const out = zoomAt(fit, 1 / WHEEL_STEP, { x: 10, y: 10 }, stage, fitted, 8);
+    expect(out.zoom).toBeCloseTo(1 / WHEEL_STEP);
+    // Centred whatever the point: the picture is smaller than the stage.
+    expect(out.x).toBeCloseTo((800 - 800 * out.zoom) / 2);
+    expect(out.y).toBeCloseTo((600 - 400 * out.zoom) / 2);
+    expect(zoomAt(out, 0.01, { x: 0, y: 0 }, stage, fitted, 8).zoom).toBe(0.25);
+    // Back up past fit: it stops at the fit view first.
+    expect(zoomAt(out, 2, { x: 10, y: 10 }, stage, fitted, 8)).toEqual(fit);
+    expect(zoomAt(out, WHEEL_STEP, { x: 10, y: 10 }, stage, fitted, 8)).toEqual(fit);
   });
 });
 

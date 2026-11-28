@@ -826,7 +826,7 @@ Vectors are never sent to the page.
 One line under the top bar, shown only with an album open. It is driven by `tagging_progress` alone. Numbers use the locale's grouping (2,140).
 
 ```text
-| [==========------------------]  Tagging 1,204 of 2,140 · 3 failed                  [Pause] |
+| [==========------------------]  Tagging 1,204 of 2,140 (estimate: 15 min) · 3 failed  [Pause] |
 ```
 
 The first row that matches wins:
@@ -836,7 +836,7 @@ The first row that matches wins:
 | `total` is 0 | Nothing. |
 | `problem` is set and not `running` | "Tagging stopped: {problem}" in `--error`, and **Try again** (`tagging_restart`). |
 | `not_working` is not empty and not `running` | "Tagging is not working: a chosen model is damaged or would not load." in `--error`, with **Settings** and **Try again** (`tagging_restart`). |
-| `running` | A bar filled to `(done + failed) / total`, "Tagging {done + failed} of {total}", then " · {failed} failed" when `failed` is above 0, and **Pause**. |
+| `running` | A bar filled to `(done + failed) / total`, "Tagging {done + failed} of {total}", then " (estimate: {time})" once the tooltip's time left is known ("15 min", "1 h 40 min", "under 1 min"; owner's feedback on 0.1.7, #228), then " · {failed} failed" when `failed` is above 0, and **Pause**. |
 | `paused` and `done + failed < total` | The same bar and text with " · paused" at the end, and **Resume**. |
 | `done + failed == total` and `failed` is above 0 | "{failed} photos could not be tagged." ("1 photo could not be tagged."), with **Try failed photos again** (`tagging_retry_failed`) and a close button that hides the line until the counts next change. |
 | Otherwise (finished, nothing failed) | Nothing. |

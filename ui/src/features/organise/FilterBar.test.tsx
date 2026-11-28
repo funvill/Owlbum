@@ -21,7 +21,6 @@ function Bars() {
   return (
     <>
       <QueryBox />
-      <FiltersButton />
       <FilterBar />
     </>
   );
@@ -48,15 +47,34 @@ beforeEach(() => {
 afterEach(() => resetGrid());
 
 describe("FilterBar", () => {
-  it("is a search landmark with the count; Sort, the search box and Filters are elsewhere (issue 196)", async () => {
+  it("is a search landmark with the count and Filters; Sort and the search box are elsewhere (issues 196, 228)", async () => {
     await grid().start();
     render(<FilterBar />);
     const bar = screen.getByRole("search", { name: "Filter photos" });
     expect(await within(bar).findByText("3 photos")).toBeInTheDocument();
     expect(within(bar).queryByRole("combobox", { name: "Sort" })).not.toBeInTheDocument();
     expect(within(bar).queryByRole("searchbox")).not.toBeInTheDocument();
-    expect(within(bar).queryByRole("button", { name: "Filters" })).not.toBeInTheDocument();
+    expect(within(bar).getByRole("button", { name: "Filters" })).toBeInTheDocument();
     expect(within(bar).queryByRole("checkbox", { name: "Stack similar" })).not.toBeInTheDocument();
+  });
+
+  it("orders the filtered row: Showing, Filters, Clear filters, then the chips, with the panel kept open (issue 228)", async () => {
+    await grid().start();
+    render(<Bars />);
+    await userEvent.click(screen.getByRole("button", { name: "Filters" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /Has people/ }));
+    const row = await screen.findByRole("region", { name: "Active filters" });
+    await within(row).findByText("Showing 1 of 3");
+    // Turning the first filter on did not close the panel.
+    expect(screen.getByRole("group", { name: "Filters" })).toBeInTheDocument();
+    const showing = within(row).getByText("Showing 1 of 3");
+    const filters = within(row).getByRole("button", { name: "Filters · 1" });
+    const clear = within(row).getByRole("button", { name: "Clear filters" });
+    const chip = within(row).getAllByText(/./, { selector: ".ow-chip__label" })[0]!;
+    const follows = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    expect(follows(showing, filters)).toBe(true);
+    expect(follows(filters, clear)).toBe(true);
+    expect(follows(clear, chip)).toBe(true);
   });
 
   it("shows the search text as a chip that clears the search alone (issue 196)", async () => {
@@ -217,7 +235,7 @@ describe("FilterBar", () => {
     await userEvent.click(screen.getByRole("button", { name: "Filters" }));
     await userEvent.click(screen.getByRole("checkbox", { name: /Has people/ }));
     await screen.findByText("Showing 1 of 3");
-    await userEvent.click(screen.getByRole("button", { name: "Clear filter" }));
+    await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     await vi.waitFor(() => expect(grid().query).toMatchObject({ filter: {}, search: null }));
   });
 
@@ -271,7 +289,7 @@ describe("FilterBar", () => {
     await vi.waitFor(() => expect(grid().query.filter).toEqual({ star: "no", has_people: true }));
     expect(box).toHaveValue("ann");
 
-    await userEvent.click(within(row).getByRole("button", { name: "Clear filter" }));
+    await userEvent.click(within(row).getByRole("button", { name: "Clear filters" }));
     await vi.waitFor(() => expect(grid().query).toMatchObject({ filter: {}, search: null }));
     expect(box).toHaveValue("");
   });

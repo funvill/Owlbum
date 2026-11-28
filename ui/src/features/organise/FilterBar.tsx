@@ -2,7 +2,7 @@ import { Button, useNarrowWindow } from "../../controls";
 import { organiseText as t } from "../../text/organise";
 import { useGridStore } from "../grid";
 import { FilterChip } from "./FilterChip";
-import { setFilter } from "./FiltersButton";
+import { FiltersButton, setFilter } from "./FiltersButton";
 import { clearQueryBox } from "./QueryBox";
 import "./FilterBar.css";
 
@@ -24,10 +24,10 @@ function clearSearch(): void {
  * The filter bar (docs/05-organising.md, "The filter bar"): the row under
  * the top bar while an album with photos is open, starting just below the
  * search box (owner's feedback, issue 196). It shows the count, "2,140
- * photos"; while a filter or search is on, "Showing X of Y", Clear filter
- * and a chip for each, the search text first as "Photos with 'lake'". The
- * Filters button and Stack similar are in the top bar beside the search
- * box, Sort beside the view switch.
+ * photos", and the Filters button; while a filter or search is on,
+ * "Showing X of Y", Filters, Clear filters and a chip for each, the search
+ * text first as "Photos with 'lake'" (issue 228). Stack similar is in the
+ * Filters panel, Sort beside the view switch.
  *
  * Every number and chip comes from the result: the page never counts or
  * builds chip text itself. A change of filter re-runs the query with the
@@ -39,10 +39,18 @@ export function FilterBar() {
   // In a narrow window the count is the number alone (docs/09-visual-design.md, "The bars").
   const narrow = useNarrowWindow();
 
+  // One row, always the same element, so the Filters panel stays open while
+  // a change in it turns the filtered look on or off (owner's feedback on
+  // 0.1.7, issue 228): the count or "Showing X of Y", Filters, Clear filters,
+  // then the chips.
   return (
     <div className="ow-filter-bar" role="search" aria-label={t.bar.label} data-region="filters">
-      {!filtered && result !== null && (
-        <div className="ow-filter-bar__main">
+      <div
+        className={filtered ? "ow-filter-bar__main ow-filter-bar__filtered" : "ow-filter-bar__main"}
+        role={filtered ? "region" : undefined}
+        aria-label={filtered ? t.filtered.label : undefined}
+      >
+        {result !== null && !filtered && (
           <span className="ow-filter-bar__count" title={narrow ? t.bar.count(result.total) : undefined}>
             {narrow ? (
               <>
@@ -53,25 +61,28 @@ export function FilterBar() {
               t.bar.count(result.total)
             )}
           </span>
-        </div>
-      )}
-      {filtered && result !== null && (
-        <div className="ow-filter-bar__main ow-filter-bar__filtered" role="region" aria-label={t.filtered.label}>
+        )}
+        {result !== null && filtered && (
           <span className="ow-filter-bar__showing" aria-live="polite">
             {t.filtered.showing(result.photos, result.total)}
           </span>
-          <Button size="sm" onClick={clearAll}>
-            {t.filtered.clear}
-          </Button>
-          {result.chips.map((chip) => (
-            <FilterChip
-              key={chip.id}
-              text={chip.text}
-              onRemove={chip.id === SEARCH_CHIP ? clearSearch : () => setFilter(chip.remove)}
-            />
-          ))}
-        </div>
-      )}
+        )}
+        <FiltersButton />
+        {result !== null && filtered && (
+          <div className="ow-filter-bar__chips">
+            <Button size="sm" onClick={clearAll}>
+              {t.filtered.clear}
+            </Button>
+            {result.chips.map((chip) => (
+              <FilterChip
+                key={chip.id}
+                text={chip.text}
+                onRemove={chip.id === SEARCH_CHIP ? clearSearch : () => setFilter(chip.remove)}
+              />
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

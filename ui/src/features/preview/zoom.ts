@@ -19,7 +19,12 @@ export interface View {
 }
 
 /** Fitted. */
-export const MIN_ZOOM = 1;
+export const FIT_ZOOM = 1;
+/**
+ * The smallest zoom: a quarter of fit, the picture centred (owner's feedback
+ * on 0.1.7, issue 228). Below fit there is nothing to pan and no mini map.
+ */
+export const MIN_ZOOM = 0.25;
 /** The smallest the largest zoom can be. */
 export const MAX_ZOOM_FLOOR = 8;
 /** Zoom per wheel notch (and per `+` or `-` in the viewer). */
@@ -40,7 +45,7 @@ export function fittedSize(stage: Box, picture: Box): Box {
 
 /** Zoom 1, centred. */
 export function fitView(stage: Box, fitted: Box): View {
-  return { zoom: MIN_ZOOM, x: (stage.width - fitted.width) / 2, y: (stage.height - fitted.height) / 2 };
+  return { zoom: FIT_ZOOM, x: (stage.width - fitted.width) / 2, y: (stage.height - fitted.height) / 2 };
 }
 
 function clampAxis(at: number, stageSide: number, size: number): number {
@@ -59,7 +64,8 @@ export function clampPan(view: View, stage: Box, fitted: Box): View {
 
 /**
  * Zooms by `factor` about a stage point, keeping the picture point under it
- * fixed. Back at 1 it is the fit view.
+ * fixed, between a quarter of fit and `max`. A step that would cross fit
+ * stops at fit, which is the fit view; below fit the picture is centred.
  */
 export function zoomAt(
   view: View,
@@ -69,8 +75,10 @@ export function zoomAt(
   fitted: Box,
   max: number,
 ): View {
-  const zoom = Math.min(max, Math.max(MIN_ZOOM, view.zoom * factor));
-  if (zoom === MIN_ZOOM) return fitView(stage, fitted);
+  let zoom = Math.min(max, Math.max(MIN_ZOOM, view.zoom * factor));
+  const crosses = (view.zoom - FIT_ZOOM) * (zoom - FIT_ZOOM) < 0;
+  if (crosses || Math.abs(zoom - FIT_ZOOM) < 1e-9) zoom = FIT_ZOOM;
+  if (zoom === FIT_ZOOM) return fitView(stage, fitted);
   const px = (at.x - view.x) / view.zoom;
   const py = (at.y - view.y) / view.zoom;
   return clampPan({ zoom, x: at.x - px * zoom, y: at.y - py * zoom }, stage, fitted);

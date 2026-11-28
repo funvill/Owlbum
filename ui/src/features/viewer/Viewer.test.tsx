@@ -175,6 +175,18 @@ describe("Viewer", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("zooms out below fit with - down to a quarter, with no mini map, and Esc goes to fit first (issue 228)", async () => {
+    await open(2);
+    press("-");
+    expect(zoomOf()).toBeCloseTo(1 / 1.2);
+    expect(document.querySelector(".ow-minimap")).toBeNull();
+    for (let i = 0; i < 12; i++) press("-");
+    expect(zoomOf()).toBe(0.25);
+    press("Escape");
+    expect(zoomOf()).toBe(1);
+    expect(useViewerStore.getState().open).toBe(true);
+  });
+
   it("double-click at fit zooms to actual size at the pointer", async () => {
     await open(2);
     await waitFor(() => expect(fake.calls.some((c) => c.command === "photo_detail")).toBe(true));

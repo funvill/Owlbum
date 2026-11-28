@@ -57,7 +57,8 @@ describe("scan store", () => {
 
 describe("scanLabel", () => {
   it("names what the scan is doing", () => {
-    expect(scanLabel({ ...idleScan, phase: "walking", found: 12 })).toBe(albumText.scanWalking);
+    expect(scanLabel({ ...idleScan, phase: "walking", found: 12 })).toBe(albumText.scanRescan);
+    expect(scanLabel({ ...idleScan, phase: "walking", found: 12 }, true)).toBe(albumText.scanFirst);
     expect(scanLabel({ ...idleScan, phase: "reading", found: 12, done: 5 })).toBe("Reading photos 5 / 12");
     expect(scanLabel(idleScan)).toBeNull();
   });

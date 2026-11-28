@@ -28,7 +28,7 @@ import {
   stripHeight,
   type InRow,
 } from "./columns";
-import { toggleDetails, toggleGrid, usePanelKeys, usePanels, type Panels } from "./panels";
+import { cycleGrid, gridMode, toggleDetails, toggleGrid, usePanelKeys, usePanels, type Panels } from "./panels";
 import { Splitter } from "./Splitter";
 
 type Width = "panel.grid_width" | "panel.details_width" | "panel.strip_height";
@@ -126,29 +126,36 @@ function useStripChrome(on: boolean, view: string) {
   return [ref, value] as const;
 }
 
+const MODE_ICONS = { left: "panel-left", bottom: "panel-bottom", hidden: "eye-off" } as const;
+
 /**
- * The panel buttons at the preview's top right (docs/04-browsing.md,
- * "Hiding and moving the panels"): each shows or hides its panel, and is
- * pressed while the panel shows.
+ * The panel buttons (docs/04-browsing.md, "Hiding and moving the panels").
+ * At the preview's top left, the thumbnails' three-mode button: Left, then
+ * Bottom, then Hidden, its icon and name the mode now (owner's feedback on
+ * 0.1.7, issue 228). At the top right, the details panel's button, pressed
+ * while the panel shows.
  */
 function PanelButtons({ panels }: { panels: Panels }) {
+  const mode = gridMode(panels);
   return (
-    <div className="ow-review__panels" role="toolbar" aria-label={albumText.panels}>
-      <IconButton
-        icon={panels.place === "bottom" ? "panel-bottom" : "panel-left"}
-        label={albumText.thumbnails}
-        shortcut={primaryKey("browse.toggle_grid")}
-        pressed={panels.grid}
-        onClick={() => void toggleGrid()}
-      />
-      <IconButton
-        icon="details"
-        label={albumText.details}
-        shortcut={primaryKey("browse.toggle_details")}
-        pressed={panels.details}
-        onClick={() => void toggleDetails()}
-      />
-    </div>
+    <>
+      <div className="ow-review__panels ow-review__panels--left" role="toolbar" aria-label={albumText.thumbnailsPanels}>
+        <IconButton
+          icon={MODE_ICONS[mode]}
+          label={albumText.thumbnailsMode[mode]}
+          onClick={() => void cycleGrid()}
+        />
+      </div>
+      <div className="ow-review__panels" role="toolbar" aria-label={albumText.panels}>
+        <IconButton
+          icon="details"
+          label={albumText.details}
+          shortcut={primaryKey("browse.toggle_details")}
+          pressed={panels.details}
+          onClick={() => void toggleDetails()}
+        />
+      </div>
+    </>
   );
 }
 

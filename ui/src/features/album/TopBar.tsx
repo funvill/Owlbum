@@ -4,7 +4,6 @@ import { albumText } from "../../text/album";
 import { settingsText } from "../../text/app";
 import { openSettings } from "../app/settingsOpen";
 import { ThumbSize } from "../grid";
-import { FiltersButton } from "../organise/FiltersButton";
 import { QueryBox } from "../organise/QueryBox";
 import { viewOnlyBanner, viewOnlyReason } from "./banners";
 import { bodyState } from "./Body";
@@ -13,10 +12,11 @@ import { useAlbumStore } from "./session";
 
 /**
  * The bar at the top of the window (docs/04-browsing.md, "Top bar"). While
- * an album with photos is open the search box sits at its left with the
- * Filters button beside it, in line with Open folder and Close folder at
- * the right; the album's folder is in the window title, not here (owner's
- * feedback, issues 182 and 196). The More menu and the gear that opens
+ * an album with photos is open the search box sits at its left, in line
+ * with Open folder and Close folder at the right, every button aligned to
+ * the box's top; the Filters button is in the filter row (owner's
+ * feedback, issue 228). The album's folder is in the window title, not
+ * here (issues 182 and 196). The More menu and the gear that opens
  * Settings are always there; Tidy is in the More menu (issue 197).
  */
 export function TopBar() {
@@ -36,7 +36,6 @@ export function TopBar() {
     <header className="ow-topbar" data-region="top">
       <div className="ow-topbar__left">
         {review && <QueryBox />}
-        {review && <FiltersButton />}
         {scoped && (
           <button type="button" className="ow-topbar__whole" onClick={() => void openFolder(status.root)}>
             {albumText.showWholeAlbum}

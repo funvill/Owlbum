@@ -15,6 +15,8 @@ import { aboutText, moreText, settingsText } from "../../text/app";
 import { useSettingsStore } from "../app/settings";
 import { shortcutsText } from "../../text/keys";
 import { seriousFindings } from "../../test/axe";
+import { read, srcDir } from "../../test/sources";
+import { join } from "node:path";
 import { createQueryFake } from "../../api/fake/query";
 import { gridText } from "../../text/grid";
 import { resetGrid, useGridStore } from "../grid";
@@ -141,7 +143,7 @@ describe("opening a folder", () => {
     picked = "D:\\Photos";
     await userEvent.click(screen.getByRole("button", { name: albumText.openFolder }));
     expect(opens(fake)).toHaveLength(1);
-    await bodySays(albumText.lookingForPhotos);
+    await bodySays(albumText.scanFirst);
   });
 
   it("shows Opening… until album_open answers, then never the filter's empty text", async () => {
@@ -151,14 +153,14 @@ describe("opening a folder", () => {
     expect(await screen.findByText(albumText.opening("Trip"))).toBeInTheDocument();
     expect(screen.queryByText(/No photos match/)).toBeNull();
     await act(async () => answer.resolve({ status: fakeStatus("D:\\Photos\\Trip"), session: null }));
-    await bodySays(albumText.lookingForPhotos);
+    await bodySays(albumText.scanFirst);
   });
 
-  it("goes from Looking for photos to No photos in this folder when the scan ends empty", async () => {
+  it("goes from Scanning the folder to No photos in this folder when the scan ends empty", async () => {
     let status = fakeStatus("D:\\Empty");
     const fake = await shell({ album_open: () => ({ status, session: null }), album_status: () => status });
     act(() => fake.emit("open_folder", { path: "D:\\Empty", photo: null }));
-    await bodySays(albumText.lookingForPhotos);
+    await bodySays(albumText.scanFirst);
     status = { ...status, scanning: false };
     act(() => fake.emit("scan_progress", progress({ phase: "idle", finished: true })));
     expect(await screen.findByText(albumText.noPhotos)).toBeInTheDocument();
@@ -172,7 +174,7 @@ describe("opening a folder", () => {
       album_status: () => status,
     });
     act(() => fake.emit("open_folder", { path: "D:\\Trip", photo: null }));
-    await bodySays(albumText.lookingForPhotos);
+    await bodySays(albumText.scanFirst);
     expect(screen.queryByRole("search", { name: "Filter photos" })).toBeNull();
     status = { ...status, photos: 3 };
     act(() => fake.emit("album_changed", { revision: 1, reason: "scan" }));
@@ -185,7 +187,7 @@ describe("opening a folder", () => {
   it("does nothing when the folder already open is opened again", async () => {
     const fake = await shell();
     act(() => fake.emit("open_folder", { path: "D:\\Trip", photo: null }));
-    await bodySays(albumText.lookingForPhotos);
+    await bodySays(albumText.scanFirst);
     act(() => fake.emit("open_folder", { path: "D:\\Trip", photo: null }));
     await act(async () => {});
     expect(opens(fake)).toHaveLength(1);
@@ -293,16 +295,30 @@ describe("the review screen's keys and bars in the window", () => {
     expect(sets).toHaveLength(1);
   });
 
-  it("has the search box and Filters at the top bar's left with no wordmark, and the count under them (issue 196)", async () => {
+  it("has the search box at the top bar's left with no wordmark, and the count and Filters under it (issues 196, 228)", async () => {
     await review();
     const top = document.querySelector<HTMLElement>(".ow-topbar")!;
     expect(within(top).queryByText("Owlbum")).toBeNull();
     const left = top.querySelector<HTMLElement>(".ow-topbar__left")!;
     expect(within(left).getByRole("searchbox", { name: "Search photos" })).toBeInTheDocument();
-    expect(within(left).getByRole("button", { name: "Filters" })).toBeInTheDocument();
+    expect(within(top).queryByRole("button", { name: "Filters" })).toBeNull();
     const bar = screen.getByRole("search", { name: "Filter photos" });
     expect(within(bar).getByText("2 photos")).toBeInTheDocument();
+    expect(within(bar).getByRole("button", { name: "Filters" })).toBeInTheDocument();
     expect(within(bar).queryByRole("checkbox", { name: "Stack similar" })).toBeNull();
+  });
+
+  it("aligns every top bar group to the top, one control high, in line with the search box (issue 228)", () => {
+    const css = read(join(srcDir, "features", "album", "Shell.css"));
+    const rule = (selector: string) => {
+      const start = css.indexOf(`${selector} {`);
+      return css.slice(start, css.indexOf("}", start));
+    };
+    expect(rule(".ow-topbar")).toContain("align-items: flex-start");
+    expect(rule(".ow-topbar__left")).toContain("align-items: flex-start");
+    expect(rule(".ow-topbar__right")).toContain("height: var(--size-control)");
+    expect(rule(".ow-topbar__settings")).toContain("height: var(--size-control)");
+    expect(rule(".ow-topbar .ow-query-box")).toContain("padding-top: 0");
   });
 });
 
@@ -647,6 +663,27 @@ describe("reading bar", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("says Rescanning the folder for a later scan (issue 228)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const fake = await shell(withStatus(fakeStatus("D:\\Trip", { scanning: false, photos: 4 })));
+      act(() => fake.emit("open_folder", { path: "D:\\Trip", photo: null }));
+      await screen.findByRole("region", { name: albumText.photosRegion });
+      act(() => fake.emit("scan_progress", progress({ phase: "walking" })));
+      act(() => vi.advanceTimersByTime(LATE_SCAN_SHOW_MS));
+      expect(screen.getByRole("progressbar", { name: "Rescanning the folder…" })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says Scanning the folder for a new album's first scan (issue 228)", async () => {
+    const fake = await shell();
+    act(() => fake.emit("open_folder", { path: "D:\\New", photo: null }));
+    expect(await screen.findByRole("progressbar", { name: "Scanning the folder…" })).toBeInTheDocument();
+    expect(screen.queryByText("Rescanning the folder…")).toBeNull();
   });
 });
 

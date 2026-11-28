@@ -39,7 +39,7 @@ export const organiseText = {
   filtered: {
     label: "Active filters",
     showing: (x: number, y: number) => `Showing ${group(x)} of ${group(y)}`,
-    clear: "Clear filter",
+    clear: "Clear filters",
     remove: (chip: string) => `Remove filter ${chip}`,
     removeTip: "Remove this filter",
   },

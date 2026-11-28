@@ -128,6 +128,8 @@ export const updateText = {
   notice:
     "Owlbum checks GitHub for a new version once a day. Nothing about you or your photos is sent. You can turn this off in Settings.",
   turnOff: "Turn off",
+  /** The notice's x: keeps the check on and never shows the notice again. */
+  closeNotice: "Close, and keep checking",
   ok: "OK",
   found: (latest: string, current: string) => `Owlbum ${latest} is available (you have ${current}).`,
   download: "Download",

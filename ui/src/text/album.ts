@@ -17,7 +17,10 @@ function count(n: number): string {
 export const albumText = {
   // Reading bar
   readingLabel: "Reading photos",
-  scanWalking: "Looking for photos…",
+  /** Before reading starts (owner's feedback on 0.1.7, issue 228): a new album's first scan… */
+  scanFirst: "Scanning the folder…",
+  /** …and a rescan or a pass the watch started. */
+  scanRescan: "Rescanning the folder…",
   scanReading: (done: number, found: number) => `Reading photos ${done} / ${found}`,
   lessThanAMinute: "less than a minute left",
   minutesLeft: (m: number) => `about ${m} ${plural(m, "minute", "minutes")} left`,
@@ -34,7 +37,6 @@ export const albumText = {
 
   // Body
   opening: (name: string) => `Opening ${name}…`,
-  lookingForPhotos: "Looking for photos…",
   noPhotos: "No photos in this folder.",
   dropHere: "Drop to open this folder",
   photosRegion: "Photos",
@@ -45,9 +47,12 @@ export const albumText = {
   resizeGrid: "Resize thumbnail column",
   resizeDetails: "Resize details panel",
   resizeStrip: "Resize thumbnail strip",
-  /** The panel buttons at the preview's top right (issue 185). */
+  /** The panel buttons at the preview's top corners (issues 185, 228). */
   panels: "Panels",
   thumbnails: "Thumbnails",
+  /** The thumbnails' three-mode button names the mode it shows now (issue 228). */
+  thumbnailsMode: { left: "Thumbnails: left", bottom: "Thumbnails: bottom", hidden: "Thumbnails: hidden" },
+  thumbnailsPanels: "Thumbnails panel",
   details: "Details panel",
   showThumbnails: "Show thumbnails",
   showDetails: "Show details panel",
@@ -127,6 +132,8 @@ export const albumText = {
 export const taggingBarText = {
   label: "Tagging photos",
   progress: (seen: number, total: number) => `Tagging ${count(seen)} of ${count(total)}`,
+  /** After the count while it runs (owner's feedback on 0.1.7, issue 228): " (estimate: 15 min)". */
+  estimatePart: (seconds: number) => ` (estimate: ${shortTime(seconds)})`,
   failedPart: (failed: number) => ` · ${count(failed)} failed`,
   pausedPart: " · paused",
   pause: "Pause",
@@ -158,6 +165,16 @@ export const taggingBarText = {
       `Photo tagging has finished. ${count(failed)} ${plural(failed, "photo", "photos")} could not be tagged.`,
   },
 };
+
+/** "15 min", "1 h 40 min", "under 1 min": the tagging bar's estimate. */
+function shortTime(seconds: number): string {
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 1) return "under 1 min";
+  if (minutes < 60) return `${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m === 0 ? `${h} h` : `${h} h ${m} min`;
+}
 
 /** "about 15 minutes", "about 2 hours", "less than a minute". */
 function timeLeft(seconds: number): string {

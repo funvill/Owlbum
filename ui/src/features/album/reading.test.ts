@@ -16,9 +16,14 @@ const at = (p: Partial<ScanProgress>): ScanProgress => ({
 });
 
 describe("reading bar label", () => {
-  it("says Looking for photos while walking or before anything is found", () => {
-    expect(readingLabel(at({ phase: "walking", found: 50 }), null, 0)).toBe(albumText.scanWalking);
-    expect(readingLabel(at({ found: 0 }), null, 0)).toBe(albumText.scanWalking);
+  it("says Rescanning the folder while walking or before anything is found (issue 228)", () => {
+    expect(readingLabel(at({ phase: "walking", found: 50 }), null, 0)).toBe("Rescanning the folder…");
+    expect(readingLabel(at({ found: 0 }), null, 0)).toBe(albumText.scanRescan);
+  });
+
+  it("says Scanning the folder on a new album's first scan (issue 228)", () => {
+    expect(readingLabel(at({ phase: "walking", found: 50 }), null, 0, true)).toBe("Scanning the folder…");
+    expect(readingLabel(at({ found: 0 }), null, 0, true)).toBe(albumText.scanFirst);
   });
 
   it("counts done of found, with no estimate before 5 files and 2 seconds of reading", () => {

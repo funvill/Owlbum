@@ -29,9 +29,19 @@ export function estimate(p: ScanProgress, start: ReadStart | null, now: number):
   return albumText.minutesLeft(minutes);
 }
 
+/** The words before reading starts: a new album's first scan, or a rescan. */
+export function walkingLabel(firstScan: boolean): string {
+  return firstScan ? albumText.scanFirst : albumText.scanRescan;
+}
+
 /** The reading bar's label (docs/04-browsing.md, "Reading bar"). */
-export function readingLabel(p: ScanProgress, start: ReadStart | null, now: number): string {
-  if (p.phase !== "reading" || p.found === 0) return albumText.scanWalking;
+export function readingLabel(
+  p: ScanProgress,
+  start: ReadStart | null,
+  now: number,
+  firstScan = false,
+): string {
+  if (p.phase !== "reading" || p.found === 0) return walkingLabel(firstScan);
   const left = estimate(p, start, now);
   const base = albumText.scanReading(p.done, p.found);
   return left === null ? base : `${base} · ${left}`;

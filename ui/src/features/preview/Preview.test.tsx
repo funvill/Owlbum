@@ -165,6 +165,31 @@ describe("Preview", () => {
     expect(miniMap()).toBeNull();
   });
 
+  it("zooms out below fit to a quarter, centred, with no mini map, and back to fit (issue 228)", async () => {
+    const onOpen = vi.fn();
+    await show(2, onOpen);
+    wheel(100, 10, 10);
+    expect(zoomOf()).toBeCloseTo(1 / 1.2);
+    // 800 × 400 at 0.833: 666.7 × 333.3, centred in 800 × 600 wherever the pointer was.
+    const z = 1 / 1.2;
+    expect(picture().style.transform).toBe(
+      `translate(${Number(((800 - 800 * z) / 2).toFixed(3))}px, ${Number(((600 - 400 * z) / 2).toFixed(3))}px) scale(${Number(z.toFixed(4))})`,
+    );
+    expect(miniMap()).toBeNull();
+    expect(stage()).not.toHaveClass("ow-zoom--grab");
+    for (let i = 0; i < 20; i++) wheel(100);
+    expect(zoomOf()).toBe(0.25);
+    expect(miniMap()).toBeNull();
+    // A double-click below fit goes back to fit rather than opening the viewer.
+    fireEvent.doubleClick(stage());
+    expect(zoomOf()).toBe(1);
+    expect(onOpen).not.toHaveBeenCalled();
+    // A notch out and a notch in is fit again, exactly.
+    wheel(100);
+    wheel(-100);
+    expect(zoomOf()).toBe(1);
+  });
+
   it("pans with a drag when zoomed in, and clamps", async () => {
     await show(2);
     wheel(-100);

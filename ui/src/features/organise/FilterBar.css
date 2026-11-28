@@ -1,5 +1,6 @@
 /* docs/05-organising.md, "The filter bar"; docs/09-visual-design.md: 38 px.
-   It starts under the search box: the count, then Clear filter and the chips. */
+   It starts under the search box: the count, Filters, then Clear filters and
+   the chips (issue 228). */
 .ow-filter-bar {
   position: relative;
   z-index: var(--z-bar);
@@ -16,11 +17,20 @@
   gap: var(--space-2);
   min-height: calc(var(--size-control) + var(--space-3));
   padding: 0 var(--space-4);
-  overflow: hidden;
   white-space: nowrap;
 }
 
-/* The Filters button, in the top bar beside the search box. */
+/* Clear filters and the chips: a long row is cut here, not the panel. */
+.ow-filter-bar__chips {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* The Filters button, in the filter row after the count. */
 .ow-filters {
   position: relative;
   flex: none;

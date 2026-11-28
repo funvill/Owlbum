@@ -347,7 +347,7 @@ describe("the grid", () => {
     // The box that was taken out reports its new size, as a browser's observer does.
     act(() => observers.forEach((fire) => fire()));
     const row = screen.getByRole("region", { name: "Active filters" });
-    await userEvent.click(within(row).getByRole("button", { name: "Clear filter" }));
+    await userEvent.click(within(row).getByRole("button", { name: "Clear filters" }));
     await waitFor(() => expect(tiles()).toHaveLength(3));
     expect(screen.getByRole("grid")).toHaveAttribute("aria-colcount", "2");
   });

@@ -17,7 +17,6 @@ import { createQueryFake, type FakePhoto } from "../../api/fake/query";
 import { useSettingsStore } from "../app";
 import { BrowseGrid, resetGrid, selectById, useGridStore } from "../grid";
 import { FilterBar } from "./FilterBar";
-import { FiltersButton } from "./FiltersButton";
 import { dragTargets, selectedTargets } from "../files";
 import { toggleFlag } from "./flags";
 import { nudge } from "./nudge";
@@ -87,7 +86,6 @@ afterEach(() => resetGrid());
 function page() {
   render(
     <>
-      <FiltersButton />
       <FilterBar />
       <BrowseGrid onStack={toggleStack} />
     </>,

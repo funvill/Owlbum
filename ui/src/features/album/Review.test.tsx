@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setApi } from "../../api";
 import { appError, createFakeApi, type FakeApi } from "../../api/fake";
 import { fakeDetail } from "../../api/fake/photo";
@@ -236,8 +236,31 @@ describe("Review panels", () => {
     expect(screen.queryByRole("separator", { name: "Resize thumbnail column" })).toBeNull();
     fireEvent.keyDown(window, { key: "ArrowRight", code: "ArrowRight" });
     await waitFor(() => expect(grid().current?.index).toBe(1));
-    fireEvent.click(screen.getByRole("button", { name: "Thumbnails" }));
+    fireEvent.click(screen.getByRole("button", { name: "Thumbnails: hidden" }));
     await waitFor(() => expect(photosColumn()).toBeVisible());
+  });
+
+  it("cycles the thumbnails Left, Bottom, Hidden, Left with one button at the preview's top left (issue 228)", async () => {
+    useSettingsStore.setState({ settings: { ...defaultSettings } });
+    keepSettings();
+    render(<Review busy={() => false} />);
+    await waitFor(() => expect(grid().current?.index).toBe(0));
+    // Moving the thumbnails redraws the preview's corner, so each step looks again.
+    const left = () => screen.getByRole("toolbar", { name: "Thumbnails panel" });
+    expect(left()).toHaveClass("ow-review__panels--left");
+    expect(within(screen.getByRole("toolbar", { name: "Panels" })).queryByRole("button", { name: /^Thumbnails/ })).toBeNull();
+    fireEvent.click(within(left()).getByRole("button", { name: "Thumbnails: left" }));
+    await waitFor(() => expect(settings()?.["panel.grid_place"]).toBe("bottom"));
+    expect(settings()?.["panel.grid_shown"]).toBe(true);
+    fireEvent.click(await waitFor(() => within(left()).getByRole("button", { name: "Thumbnails: bottom" })));
+    await waitFor(() => expect(settings()?.["panel.grid_shown"]).toBe(false));
+    fireEvent.click(await waitFor(() => within(left()).getByRole("button", { name: "Thumbnails: hidden" })));
+    await waitFor(() => expect(settings()?.["panel.grid_shown"]).toBe(true));
+    expect(settings()?.["panel.grid_place"]).toBe("left");
+    expect(within(left()).getByRole("button", { name: "Thumbnails: left" })).toBeInTheDocument();
+    // T still hides and shows them, and the button follows.
+    fireEvent.keyDown(window, { key: "t", code: "KeyT" });
+    expect(await waitFor(() => within(left()).getByRole("button", { name: "Thumbnails: hidden" }))).toBeInTheDocument();
   });
 
   it("toggles each panel exactly once for one press of T or I", async () => {

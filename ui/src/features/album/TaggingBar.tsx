@@ -116,8 +116,12 @@ export function TaggingBar() {
   }
   const paused = !p.running && p.paused && seen < p.total;
   if (p.running || paused) {
+    const left = secondsLeft(p, since);
     const label =
-      t.progress(seen, p.total) + (p.failed > 0 ? t.failedPart(p.failed) : "") + (paused ? t.pausedPart : "");
+      t.progress(seen, p.total) +
+      (left === null ? "" : t.estimatePart(left)) +
+      (p.failed > 0 ? t.failedPart(p.failed) : "") +
+      (paused ? t.pausedPart : "");
     return (
       <Line about={about} status={false}>
         <>

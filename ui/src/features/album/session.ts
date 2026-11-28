@@ -43,6 +43,12 @@ export interface AlbumState {
   reading: ScanProgress | null;
   /** Where reading started in this scan, for the estimate. */
   readStart: ReadStart | null;
+  /**
+   * The scan running is a new album's first ("Scanning the folder…"), not a
+   * rescan or a watch pass ("Rescanning the folder…"; issue 228): the album
+   * opened scanning with no photos yet.
+   */
+  firstScan: boolean;
 
   /** Starts listening, then asks Rust what to open first (`app_startup`). Once per page load. */
   start(): Promise<void>;
@@ -261,7 +267,7 @@ export const useAlbumStore = create<AlbumState>()((set, get) => {
       scansFinished += 1;
       if (lateScanTimer !== null) clearTimeout(lateScanTimer);
       lateScanTimer = null;
-      set({ reading: null, readStart: null });
+      set({ reading: null, readStart: null, firstScan: false });
       if (get().status !== null) void get().refresh();
       return;
     }
@@ -309,6 +315,7 @@ export const useAlbumStore = create<AlbumState>()((set, get) => {
     noticesHidden: null,
     reading: null,
     readStart: null,
+    firstScan: false,
 
     async start() {
       if (started) return;
@@ -396,6 +403,7 @@ export const useAlbumStore = create<AlbumState>()((set, get) => {
         status: null,
         reading: null,
         readStart: null,
+        firstScan: false,
         conflictHidden: false,
         noticesHidden: null,
       });
@@ -430,6 +438,7 @@ export const useAlbumStore = create<AlbumState>()((set, get) => {
           reading: status.scanning
             ? { ...idle, phase, found, done, failed: unread }
             : null,
+          firstScan: status.scanning && status.photos === 0,
         });
         took(status);
         // A save into a file that could not be finished (docs/06, "The save record and recovery").

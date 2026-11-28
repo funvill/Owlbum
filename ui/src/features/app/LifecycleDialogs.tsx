@@ -19,19 +19,18 @@ import "./LifecycleDialogs.css";
 export function UpdateNotice() {
   const notice = useLifecycle((s) => s.notice);
   if (!notice) return null;
+  // The owner's feedback on 0.1.7 (issue 228): Turn off, and an x that keeps
+  // the check on; either answer means the notice is never shown again.
   return (
     <Banner
       tone="info"
       actions={
-        <>
-          <Button size="sm" onClick={() => void answerNotice(false)}>
-            {u.turnOff}
-          </Button>
-          <Button size="sm" kind="primary" onClick={() => void answerNotice(true)}>
-            {u.ok}
-          </Button>
-        </>
+        <Button size="sm" onClick={() => void answerNotice(false)}>
+          {u.turnOff}
+        </Button>
       }
+      onDismiss={() => void answerNotice(true)}
+      dismissLabel={u.closeNotice}
     >
       {u.notice}
     </Banner>

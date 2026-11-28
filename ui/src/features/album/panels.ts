@@ -41,6 +41,31 @@ export async function setGridPlace(place: GridPlace): Promise<void> {
   await useSettingsStore.getState().update({ "panel.grid_place": place, "panel.grid_shown": true });
 }
 
+/** The thumbnails' mode, as the preview's three-mode button shows it. */
+export type GridMode = "left" | "bottom" | "hidden";
+
+/** The mode the settings ask for. */
+export function gridMode(panels: Panels): GridMode {
+  return panels.grid ? panels.place : "hidden";
+}
+
+/**
+ * The three-mode button (owner's feedback on 0.1.7, issue 228): Left, then
+ * Bottom, then Hidden, then Left again. Hidden keeps the place, so T shows
+ * the thumbnails where they were; the button always brings them back at the left.
+ */
+export async function cycleGrid(): Promise<void> {
+  const s = useSettingsStore.getState().settings;
+  const mode = gridMode({
+    grid: s?.["panel.grid_shown"] ?? true,
+    details: true,
+    place: s?.["panel.grid_place"] ?? "left",
+  });
+  if (mode === "left") await setGridPlace("bottom");
+  else if (mode === "bottom") await useSettingsStore.getState().update({ "panel.grid_shown": false });
+  else await setGridPlace("left");
+}
+
 /** Moves the thumbnails between the left and the bottom (View > Thumbnails at the bottom). */
 export async function toggleGridPlace(): Promise<void> {
   const place = useSettingsStore.getState().settings?.["panel.grid_place"] ?? "left";

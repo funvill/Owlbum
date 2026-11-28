@@ -126,6 +126,19 @@ describe("the tagging bar", () => {
     await waitFor(() => expect(useToasts.getState().toasts.map((x) => x.message)).toEqual(["View only: this folder can't be written to."]));
   });
 
+  it("shows the estimate after the count while it runs (issue 228)", async () => {
+    let clock = 1_000_000;
+    setTaggingClock(() => clock);
+    const fake = await show(p({ total: 220, done: 2, running: true }));
+    expect(screen.getByText("Tagging 2 of 220")).toBeInTheDocument();
+    // 10 photos in 40 seconds, 208 left: 832 seconds, about 14 minutes.
+    clock += 40_000;
+    act(() => fake.emit("tagging_progress", p({ total: 220, done: 12, running: true })));
+    expect(screen.getByText("Tagging 12 of 220 (estimate: 14 min)")).toBeInTheDocument();
+    act(() => fake.emit("tagging_progress", p({ total: 220, done: 12, paused: true })));
+    expect(screen.getByText("Tagging 12 of 220 · paused")).toBeInTheDocument();
+  });
+
   it("says what it is and what it is doing, as its tooltip and description (issue 198)", async () => {
     let clock = 1_000_000;
     setTaggingClock(() => clock);

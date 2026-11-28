@@ -23,6 +23,7 @@ import { editedStyles } from "../edit/EditedImage";
 import { useColourFilter } from "../edit/filters";
 import { MiniMap } from "./MiniMap";
 import {
+  FIT_ZOOM,
   WHEEL_STEP,
   centreOn,
   clampPan,
@@ -42,7 +43,7 @@ export interface ZoomHandle {
   zoomBy(factor: number): void;
   /** Back to fit. */
   fit(): void;
-  /** Whether the picture is zoomed in (Esc goes back to fit first in the viewer). */
+  /** Whether the picture is zoomed in or out (Esc goes back to fit first in the viewer). */
   zoomed(): boolean;
 }
 
@@ -203,7 +204,7 @@ export function ZoomStage({
     if (!v.zoomable || v.fitted.width <= 0) return;
     const point = at ?? { x: v.stage.width / 2, y: v.stage.height / 2 };
     const next = zoomAt(v.shown, factor, point, v.stage, v.fitted, v.max);
-    setView(next.zoom === 1 ? null : next);
+    setView(next.zoom === FIT_ZOOM ? null : next);
   }, []);
 
   useImperativeHandle(
@@ -211,7 +212,7 @@ export function ZoomStage({
     () => ({
       zoomBy: (factor: number) => zoomBy(factor),
       fit: () => setView(null),
-      zoomed: () => live.current.shown.zoom > 1,
+      zoomed: () => live.current.shown.zoom !== FIT_ZOOM,
     }),
     [zoomBy],
   );
@@ -238,7 +239,8 @@ export function ZoomStage({
   const drag = useRef<{ id: number; x: number; y: number; from: View } | null>(null);
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
-    if (shown.zoom <= 1) {
+    // At fit or below it there is nothing to pan.
+    if (shown.zoom <= FIT_ZOOM) {
       onPressAtFit?.(e);
       return;
     }
@@ -258,7 +260,7 @@ export function ZoomStage({
   };
 
   const onDoubleClick = (e: ReactMouseEvent<HTMLDivElement>) => {
-    if (shown.zoom > 1) {
+    if (shown.zoom !== FIT_ZOOM) {
       setView(null);
       return;
     }
@@ -272,7 +274,7 @@ export function ZoomStage({
   };
 
   const classes = ["ow-zoom"];
-  if (zoomable && shown.zoom > 1) classes.push("ow-zoom--grab");
+  if (zoomable && shown.zoom > FIT_ZOOM) classes.push("ow-zoom--grab");
   if (grabbing) classes.push("ow-zoom--grabbing");
   const known = ready && fitted.width > 0;
   const imgStyle = plan === null || !known ? undefined : editedStyles(plan, fitted.width, fitted.height, "contain").img;
@@ -340,7 +342,8 @@ export function ZoomStage({
           />
         )}
       </div>
-      {zoomable && known && shown.zoom > 1 && (
+      {/* Hidden at fit and below it (issue 228). */}
+      {zoomable && known && shown.zoom > FIT_ZOOM && (
         <MiniMap
           src={pictures.small}
           plan={plan}

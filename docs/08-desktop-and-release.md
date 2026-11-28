@@ -146,7 +146,7 @@ There is no menu bar (owner's feedback on 0.1.4, #197). A **More** button (`⋯`
 | separator | | |
 | Thumbnails (checkbox) | `T` | Shows or hides the thumbnails (`panel.grid_shown`; #185, see [Browsing](04-browsing.md#hiding-and-moving-the-panels)). |
 | Details panel (checkbox) | `I` | Shows or hides the details panel (`panel.details_shown`). |
-| Thumbnails at the bottom (checkbox) | none | Moves the thumbnails between the left column and the bottom strip (`panel.grid_place`). Settings > View has the same choice. |
+| Thumbnails at the bottom (checkbox) | none | Moves the thumbnails between the left column and the bottom strip (`panel.grid_place`). Settings > View has the same choice, and the preview's three-mode Thumbnails button sets the same two settings (#228). |
 | Full screen | `F11` | Makes the window full screen, or returns it (`app_full_screen`). This is the window, not the full-screen viewer. |
 | Reload (development builds only) | `Ctrl+R` | Reloads the page. |
 | Developer tools (development builds only) | `Ctrl+Shift+I` | Opens or closes the developer tools (`app_developer_tools`). |
@@ -417,9 +417,9 @@ On the first start, the page shows a notice on the start screen. No update check
 
 > Owlbum checks GitHub for a new version once a day. Nothing about you or your photos is sent. You can turn this off in Settings.
 >
-> **Turn off** · **OK**
+> **Turn off** · **×**
 
-OK leaves `updates.auto` true. Turn off sets it false. Either answer sets the setting `updates.notice_seen` to true (through `app_update_notice_answer`) so the notice is never shown again, and after OK the quiet check may run in the same session. If the user opens an album without answering, the notice stays as a bar above the grid until answered.
+The × (named "Close, and keep checking") leaves `updates.auto` true. Turn off sets it false. There is no OK (owner's feedback on 0.1.7, #228). Either answer sets the setting `updates.notice_seen` to true (through `app_update_notice_answer`) so the notice is never shown again, and after the × the quiet check may run in the same session. If the user opens an album without answering, the notice stays as a bar above the grid until answered.
 
 ### Turning it off
 
@@ -525,7 +525,7 @@ Updater artefacts are only built by the release workflow. `bundle.createUpdaterA
 - **Outcomes are events.** Each change is `update_state`; each message of the table above is an `update_message` event `{ kind, … }` (`found`, `up_to_date`, `check_failed`, `dev_build`, `not_set_up`, `download_failed`, `downloaded`, `cannot_install`, `install_failed`), and the page draws it. `app_update_state` answers the state for the page's first look.
 - **404 and other answers that are not a success.** The plugin reports them all the same way (`ReleaseNotFound`). So when it does, Owlbum asks the feed once more itself (a GET with redirects followed, `reqwest`, the plugin's own HTTP client crate) and reads the status alone (#178): 404 or 410 means nothing is published yet (up to date); any other failure, such as 500, is a failed check, "The update server answered HTTP 500." A network failure is a failed check. A normal check makes no extra request.
 - **The More menu's update item acts in Rust** (`app_update_choose`): it checks, starts the download, or offers the install again, by state. The page draws its text from `update_state`.
-- **The first-start notice** is a banner under the top bar, on the start screen and above an open album alike, until answered (`app_update_notice_answer`). After OK the quiet check's clock starts in the same session.
+- **The first-start notice** is a banner under the top bar, on the start screen and above an open album alike, until answered (`app_update_notice_answer`). After the × the quiet check's clock starts in the same session.
 - **The quiet clock** starts at `app_startup` (or at the notice's answer) only when the updater is set up: 10 seconds, then every 6 hours, testing the rule each time.
 - **Install.** Restart now runs the closing steps with reason `update` (`closing::requested_for`); "Go back" puts the state back to `ready`. After step 4 the plugin installs; on Windows the NSIS installer takes over and the process ends. If the install fails, the log says why, the reason is written to `update-install-failed.txt` in the app data folder, and the current version starts again; at `app_startup` that copy takes the file and sends "Install failed" (`install_failed`) once (#178). A failure inside the NSIS installer after Owlbum has ended is the installer's to show.
 - **Taskbar progress (#178).** While the update downloads, the window's taskbar button shows the percentage (Tauri's `set_progress_bar`, `ITaskbarList3` on Windows); every other state clears it.

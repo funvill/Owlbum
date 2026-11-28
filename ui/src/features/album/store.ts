@@ -61,11 +61,11 @@ export const useScanStore = create<ScanState>()((set) => ({
 }));
 
 /** The status-bar text for a scan; null when no scan runs. */
-export function scanLabel(p: ScanProgress): string | null {
+export function scanLabel(p: ScanProgress, firstScan = false): string | null {
   if (p.finished) return null;
   switch (p.phase) {
     case "walking":
-      return albumText.scanWalking;
+      return firstScan ? albumText.scanFirst : albumText.scanRescan;
     case "reading":
       return albumText.scanReading(p.done, p.found);
     case "idle":

@@ -49,8 +49,8 @@ The window is one column. Parts appear top to bottom in this order:
 ```text
 +--------------------------------------------------------------------------------------------+
 | TOP BAR (48px)        window title: Owlbum 0.1.3 - D:\Photos\2024\Trip                     |
-| [Search photos…      ] [Filters v] Show whole album [View only]  [grid ===o===]            |
-|  Try star:yes …                          [Close folder] [folder Open folder] [More] [gear] |
+| [Search photos…      ] Show whole album [View only]  [grid ===o===] [Close folder] [Open folder] [More] [gear] |
+|  Try star:yes …     (every button aligned to the search box's top, #228)                   |
 +--------------------------------------------------------------------------------------------+
 | BANNER (only when needed)  View only: this album is open on STUDIO-PC. Stars, notes, …     |
 +--------------------------------------------------------------------------------------------+
@@ -60,8 +60,8 @@ The window is one column. Parts appear top to bottom in this order:
 +--------------------------------------------------------------------------------------------+
 | NOTICES (only when needed)  3 files not supported yet (HEIC, AVIF) · 2 files could not … [x]|
 +--------------------------------------------------------------------------------------------+
-| FILTER BAR (see 05)  2,140 photos                                                          |
-|   or, while filtered: Showing 312 of 2,140 [Clear filter] (Photos with 'lake' x) (Starred x)|
+| FILTER BAR (see 05)  2,140 photos [Filters v]                                              |
+|   or, while filtered: Showing 312 of 2,140 [Filters v] [Clear filters] (Photos with 'lake' x)|
 +--------------------------------------------------------------------------------------------+
 | BODY (fills the rest): start screen | message | review screen                              |
 |                                                                                            |
@@ -79,7 +79,7 @@ The body is chosen from two numbers: whether a scan is running, and `album_photo
 |---|---|
 | No album open | The start screen. |
 | An album is opening (the `album_open` call has not answered) | "Opening <folder name>…", muted, centred. |
-| Album open, `album_photos = 0`, scan running | "Looking for photos…", muted, centred. The filter bar is not shown. |
+| Album open, `album_photos = 0`, scan running | "Scanning the folder…" for a new album's first scan, "Rescanning the folder…" otherwise (owner's feedback on 0.1.7, #228), muted, centred. The filter bar is not shown. |
 | Album open, `album_photos = 0`, scan finished | "No photos in this folder." The notices still show, so a folder of only HEIC files explains itself. |
 | Album open, `album_photos > 0` | The review screen, whether or not the scan is still running. |
 
@@ -233,7 +233,7 @@ Shown from `album_open` until a `scan_progress` event arrives with `finished: tr
 
 | Condition | Label |
 |---|---|
-| `phase` is `walking`, or `found = 0` | "Looking for photos…" |
+| `phase` is `walking`, or `found = 0` | "Scanning the folder…" on a new album's first scan (the album opened scanning with no photos), else "Rescanning the folder…" for a rescan or a pass the watch started (#228) |
 | `phase` is `reading` | "Reading photos {done} / {found}", then " · {estimate}" when there is one |
 
 `found` can grow while the walk is still running, so the bar may step back. That is expected.
@@ -329,7 +329,7 @@ Owner's feedback on 0.1.3 (#185). The thumbnails and the details panel can each 
 
 | Way | Thumbnails | Details panel |
 |---|---|---|
-| Buttons | **Thumbnails**, a toggle button at the preview's top right (`panel-left` or `panel-bottom` icon), pressed while they show | **Details panel**, the toggle beside it (`details` icon) |
+| Buttons | **Thumbnails**, one three-mode button at the preview's top left (owner's feedback on 0.1.7, #228): each press goes Left → Bottom → Hidden → Left. Its icon (`panel-left`, `panel-bottom`, `eye-off`) and its name ("Thumbnails: left", "Thumbnails: bottom", "Thumbnails: hidden") say the mode now. Hidden keeps `panel.grid_place`, so T shows them where they were | **Details panel**, a toggle at the preview's top right (`details` icon), pressed while it shows |
 | Keys (browse) | `T` (`browse.toggle_grid`) | `I` (`browse.toggle_details`), as in the viewer |
 | More menu (#197) | Thumbnails (checkbox) | Details panel (checkbox) |
 
@@ -553,7 +553,8 @@ The same zoom component is used by the preview and the viewer.
 
 | Constant | Value |
 |---|---|
-| `MIN_ZOOM` | 1 (fitted) |
+| `FIT_ZOOM` | 1 (fitted) |
+| `MIN_ZOOM` | 0.25: a quarter of fit (owner's feedback on 0.1.7, #228) |
 | `MAX_ZOOM` | The larger of 8 and the zoom at which one picture pixel is 2 screen pixels. |
 | `WHEEL_STEP` | 1.2 per wheel notch |
 
@@ -562,10 +563,10 @@ The picture is always laid out at its fitted size and placed with `transform: tr
 - **Fitted size.** The largest size with the picture's shape that fits wholly in the stage: `scale = min(stageW / imgW, stageH / imgH)`. It is 0 × 0 if any input is 0 or less.
 - **Fit view.** Zoom 1, centred.
 - **Clamping the pan.** On each axis: if the scaled picture is no bigger than the stage, centre it; otherwise keep its position within `[stage − size, 0]`, so no gap shows at an edge.
-- **Zooming at a point.** `zoom = clamp(zoom × factor, MIN_ZOOM, MAX_ZOOM)`. If that is 1, use the fit view. Otherwise keep the picture point under the pointer fixed, then clamp the pan.
+- **Zooming at a point.** `zoom = clamp(zoom × factor, MIN_ZOOM, MAX_ZOOM)`. A step that would cross 1 stops at 1. If that is 1, use the fit view. Otherwise keep the picture point under the pointer fixed, then clamp the pan; below fit the picture is smaller than the stage, so clamping centres it. The wheel, the viewer's `-` and `0`, and Esc work below fit as above it; the mini map and the drag to pan are only for zoom above 1.
 - **Wheel.** Up zooms in by 1.2, down zooms out by 1/1.2. The wheel never scrolls the page.
 - **Drag.** With zoom above 1, a drag with the primary button pans. The cursor is `grab`, and `grabbing` while pressed. At fit in the preview, a press and drag drags the photo out of the window, as from a tile (see 06).
-- **Double-click.** When zoomed in, back to fit. At fit: in the preview it opens the viewer; in the viewer it zooms to actual size (one picture pixel to one screen pixel) at the pointer.
+- **Double-click.** When zoomed in or out, back to fit. At fit: in the preview it opens the viewer; in the viewer it zooms to actual size (one picture pixel to one screen pixel) at the pointer.
 - **Right-click.** Opens the photo menu.
 - **Resizing the stage** (a splitter, the window) goes back to fit.
 
@@ -575,7 +576,7 @@ The picture is always laid out at its fitted size and placed with `transform: tr
 
 ### Mini map
 
-Shown while zoomed in, in the preview and in the viewer.
+Shown while zoomed in, in the preview and in the viewer; never at fit or below it (#228).
 
 - **Placement.** Top-right of the stage, 10px in (in the viewer, below its top bar). Its long side is 160px; the other side follows the picture's shape. It shows the small thumbnail, edited if the photo is.
 - **Look.** Opacity 0.75, and 1 under the pointer. A 1px border of white at 50%. Crosshair cursor.
@@ -1251,7 +1252,7 @@ type Session = Partial<Query> & {   // the Query's own fields (05), less open_st
 - **Windowing.** With a fake result of 100,000 rows: only tiles in view plus overscan are in the document; scrolling asks for the right blocks, viewport first; a jump to the end asks for the last blocks and not the ones passed over; no more than 3 requests are in flight; no more than 30 blocks are held; the current photo's block is never dropped.
 - **Placeholders.** Tiles without rows are placeholders that ignore clicks; they become pictures when the block arrives.
 - **Re-running.** An `album_changed` event re-runs the query with `keep`; old rows stay until new ones arrive; a late answer to an older call is ignored; `query_expired` causes exactly one re-run and retry; events during a scan cause at most one re-run per second.
-- **Body states.** "Looking for photos…" while the scan runs with no photos; "No photos in this folder." after it; "No photos match the filter" only when the album has photos. The text "No photos match the filter" never appears between `album_open` and the first row. During a first scan, the review screen and its first tiles appear as soon as a `query_run` answer has `album_photos > 0`, before any `scan_progress` event with `finished: true`.
+- **Body states.** "Scanning the folder…" (or "Rescanning the folder…") while the scan runs with no photos; "No photos in this folder." after it; "No photos match the filter" only when the album has photos. The text "No photos match the filter" never appears between `album_open` and the first row. During a first scan, the review screen and its first tiles appear as soon as a `query_run` answer has `album_photos > 0`, before any `scan_progress` event with `finished: true`.
 - **Counts.** The filter bar shows `total` from the answer; a hidden photo does not change it under the default filter.
 - **Selection.** Every row of the click table; a Shift range across rows not fetched calls `query_ids` once; Ctrl+A; Esc reduces the selection; a heading click selects its group.
 - **Keys.** Every 04 row of the key table, including: S and F both star on the review screen and in the viewer; keys are ignored while typing and in dialogs; Left with no current photo selects the first; a held Right does not pile up block requests; the viewer blocks keys from the page behind.

@@ -157,7 +157,7 @@ These are filed as issues with the label `after-v1` and are not built now.
 These are not done by the unattended build and wait for the owner:
 
 - ~~Creating the updater signing key~~: done 2026-11-28 (secrets set, public key in `tauri.conf.json`).
-- Pushing the first version tag and publishing the draft release the workflow makes.
+- ~~Pushing the first version tag and publishing the draft~~: Owlbum 0.2.0 (beta) published 2026-11-28.
 - The test pass in a real window: the checklist comment on #69.
 - Resuming Linux work.
 

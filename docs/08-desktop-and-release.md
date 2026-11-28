@@ -546,7 +546,7 @@ Updater artefacts are only built by the release workflow. `bundle.createUpdaterA
 - **Install.** Restart now runs the closing steps with reason `update` (`closing::requested_for`); "Go back" puts the state back to `ready`. After step 4 the plugin installs; on Windows the NSIS installer takes over and the process ends. If the install fails, the log says why, the reason is written to `update-install-failed.txt` in the app data folder, and the current version starts again; at `app_startup` that copy takes the file and sends "Install failed" (`install_failed`) once (#178). A failure inside the NSIS installer after Owlbum has ended is the installer's to show.
 - **Taskbar progress (#178).** While the update downloads, the window's taskbar button shows the percentage (Tauri's `set_progress_bar`, `ITaskbarList3` on Windows); every other state clears it.
 - **Not built yet (issue 178):** the Linux install checks (AppImage folder writable, `.deb` through `pkexec` with its question). Linux is paused and was not run.
-- **Waits for the owner:** testing one real update end to end (`OWLBUM_UPDATE_FEED`), then the first release.
+- **Waits for the next release:** testing one real update end to end. 0.2.0 is published (2026-11-28); the first real update is 0.2.0 to the next version.
 
 ## About box
 
@@ -933,7 +933,7 @@ Steps on each runner:
 
 A final job, after both runners, lists the draft's files and fails if any of the three installers, a `.sig` file or `latest.json` is missing, or if `latest.json` lacks an entry for Windows or Linux. While Linux is paused it checks only the Windows files and the `windows-x86_64` entry.
 
-The workflow has been checked with `actionlint` but has never run: no version tag has been pushed. The signing key and its secrets exist (2026-11-28); its first real run comes with the first version tag.
+The workflow first ran for v0.2.0 (2026-11-28). Three fixes were needed on the way, now in the file: cargo-about writes its report with `-o` because steps run under PowerShell; `tauriScript` calls the CLI's `tauri.js` with node because tauri-action rewrites an `npm` script; and the job sets `GITHUB_TOKEN` as well as `GH_TOKEN`, because tauri-action uploads with it. The fourth run built the installer, its signature and `latest.json`, and the draft check passed.
 
 The workflow never publishes. If a release for the tag is already published, it fails rather than change files that installed copies may be downloading.
 
@@ -959,13 +959,13 @@ One static page, `site/index.html`, with `site/style.css`, a `site/img/` folder 
 | What it is | The name, the logo, one sentence, and three or four short points: star and hide, find by what is in a photo, simple edits, drag into other programs. |
 | Screenshots | The grid, the viewer, the map and Settings. |
 | Privacy | The About box's network statement, word for word, plus: "No account. No telemetry. The Windows installer may download Microsoft's WebView2 if your computer does not have it." |
-| Download | Two buttons, Windows and Linux, both linking to `https://github.com/funvill/Owlbum/releases/latest`. Beneath: the Windows SmartScreen note ("Windows may warn that the publisher is unknown, because the installer is not signed yet. Choose More info, then Run anyway.") and the Linux floor (Ubuntu 22.04, Debian 12, or newer). As built (#68), while Linux work is paused the Linux line adds that the first release is Windows only. |
+| Download | As built at 0.2.0: the current version named ("Owlbum 0.2.0 (beta)"), one button, Download for Windows, linking to `https://github.com/funvill/Owlbum/releases/latest`, a note on the installer, and the SmartScreen note (More info, then Run anyway). Linux says "not yet" with a link to the repository, until the Linux build exists. |
 | Open source | "Owlbum is free and open source under the MIT licence." with links to the source, the issues and the third-party notices. |
 | Footer | A link to GitHub and the copyright line. |
 
 The buttons link to the release page rather than to a file, because file names carry the version and a static page cannot know it.
 
-**Placeholder.** Until real screenshots exist the page ships with drawn placeholder frames labelled "Screenshot to come", and the download section reads "The first release is on its way." with a link to the repository. Replacing both is on the final review checklist. The site's colours follow [Visual design](09-visual-design.md).
+**Screenshots.** Since 0.2.0 the page shows four real screenshots (`site/img/shots/`: grid, viewer, edit mode, Settings), taken from the installed program on an album the owner approved for publishing, without the map so no locations show. Each has a small "Owlbum 0.2.0" watermark at the bottom right, the title bar (it shows the folder path) cropped off, and is a 1600 px WebP linking to itself. The site's colours follow [Visual design](09-visual-design.md).
 
 ## Tests
 
@@ -1055,7 +1055,7 @@ Versions follow `major.minor.patch` and start at `0.1.0`. The version is not bum
 7. **A person** installs each installer from the draft on a clean Windows and Linux machine, checks that Owlbum starts and opens a folder, and records the installer sizes.
 8. **A person** edits the release notes and presses Publish. From then on installed copies are offered the update.
 
-Done once, at final review, by a person (these wait for the owner): create the signing key, add the two secrets, put the public key in `tauri.conf.json`, and test one real update from version `0.1.0` to a test version using `OWLBUM_UPDATE_FEED`. Then push the first version tag and publish the draft. GitHub Pages is already on (2026-11-28).
+Done (2026-11-28): the signing key, the two secrets and the public key; Owlbum 0.2.0 (beta) published as the first release. Still to do: one real update, from 0.2.0 to the next version.
 
 ## Environment variables
 
@@ -1123,7 +1123,7 @@ Error codes this part adds to `AppError`: `setting_out_of_range`. As built (#62)
 1. **The browser's own keys.** Settled in part by #197: there is no native menu, and the page handles F1, F2, F11, `Ctrl+O`, `Ctrl+W` and `Ctrl+Q` from the key table. Whether WebView2 lets the page take F11, `Ctrl+R` and `Ctrl+W` before its own browser keys is not checked in the running app.
 2. **The native fatal message box.** Tauri's dialog plugin offers at most three custom buttons. Whether that form behaves the same on Windows and Linux, and what closing it by the title bar returns, needs checking. So does whether Tauri reports the webview process ending; if not, phase `page` rests on the 30-second `app_startup` rule alone. Answered in part (#61): the native box is `rfd`'s three-button message box, not the dialog plugin's, and closing it by its title bar ends the program; whether Tauri reports the webview process ending is not checked, so phase `page` rests on the 30-second rule. Linux is paused.
 3. **OpenStreetMap's tile rules.** The old program sent a bare `User-Agent` and almost no other headers. Owlbum cannot rewrite the webview's request headers, so it adds its name to the user agent and sends no referrer. Whether that satisfies the tile usage policy for a desktop program, and whether the webview's own tile cache is enough to meet its caching rule, should be confirmed before release.
-4. **Installer sizes.** Unknown until the first build. Proposed targets: Windows installer under 40 MB, `.deb` under 40 MB, AppImage under 120 MB with the media framework bundled. ONNX Runtime is the largest single part. Answered in part (#52, #171): it is shipped as a library, `onnxruntime.dll` of 17,253,728 bytes, beside the program; the installer's size is recorded at the first release.
+4. **Installer sizes.** Answered at 0.2.0: the Windows NSIS installer is 15,473,647 bytes (about 15 MB), most of it `onnxruntime.dll` (17,253,728 bytes, compressed). Linux sizes wait for the Linux build.
 5. **AppImage video.** Bundling the media framework makes the AppImage much larger. If video through the system's own codecs proves reliable without it, the setting can be turned off. This depends on the video work in [Media and scanning](03-media-and-scanning.md).
 6. **Entries in `latest.json`.** The updater must pick the `.deb` on a `.deb` install and the AppImage on an AppImage. The exact entry names that the pinned `tauri-action` and updater versions agree on need confirming with a real draft release, and the final job's check should name them.
 7. **Symbol keys on other keyboards.** `[`, `]` and `\` need AltGr on several European layouts, and AltGr reaches the page as Ctrl+Alt on Windows. The matching rule allows for it, but whether these keys are comfortable enough, or need alternatives, should be decided with [Editing and file actions](06-editing-and-file-actions.md).

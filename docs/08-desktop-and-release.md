@@ -520,7 +520,7 @@ Updater artefacts are only built by the release workflow. `bundle.createUpdaterA
 ### As built (#62)
 
 - **Where it lives.** The rules (when the quiet check runs, the feed address, the menu text, `<reason>`) are plain functions in `owlbum_core::app::update`. The state machine is `src-tauri/src/update.rs`; the network work is behind its `UpdateSource` trait. `run` installs `PluginSource`, which drives `tauri-plugin-updater`; shell tests install a fake, and one test runs the real plugin against a feed served on `127.0.0.1` (`src-tauri/tests/lifecycle.rs`). No test reaches the network.
-- **The key.** `plugins.updater.pubkey` in `src-tauri/tauri.conf.json` is `""`, with the GitHub feed as its endpoint and `windows.installMode` `quiet`. While it is empty the state is `unavailable` and the manual check answers "cannot update itself". Putting the public key there is the only change needed. The plugin is registered in every build, but its commands are not granted to the page; the page calls only Owlbum's own `app_` commands.
+- **The key.** Created on 2026-11-28 at the owner's request. `plugins.updater.pubkey` in `src-tauri/tauri.conf.json` holds the public key, with the GitHub feed as its endpoint and `windows.installMode` `quiet`. The private key and its password are the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, and the owner keeps the only other copy in a password manager. Losing them means installed copies can never update again. The plugin is registered in every build, but its commands are not granted to the page; the page calls only Owlbum's own `app_` commands.
 - **Development builds** never check, unless `OWLBUM_UPDATE_FEED` is set, so the test feed can be tried from a development build.
 - **Outcomes are events.** Each change is `update_state`; each message of the table above is an `update_message` event `{ kind, … }` (`found`, `up_to_date`, `check_failed`, `dev_build`, `not_set_up`, `download_failed`, `downloaded`, `cannot_install`, `install_failed`), and the page draws it. `app_update_state` answers the state for the page's first look.
 - **404 and other answers that are not a success.** The plugin reports them all the same way (`ReleaseNotFound`). So when it does, Owlbum asks the feed once more itself (a GET with redirects followed, `reqwest`, the plugin's own HTTP client crate) and reads the status alone (#178): 404 or 410 means nothing is published yet (up to date); any other failure, such as 500, is a failed check, "The update server answered HTTP 500." A network failure is a failed check. A normal check makes no extra request.
@@ -530,7 +530,7 @@ Updater artefacts are only built by the release workflow. `bundle.createUpdaterA
 - **Install.** Restart now runs the closing steps with reason `update` (`closing::requested_for`); "Go back" puts the state back to `ready`. After step 4 the plugin installs; on Windows the NSIS installer takes over and the process ends. If the install fails, the log says why, the reason is written to `update-install-failed.txt` in the app data folder, and the current version starts again; at `app_startup` that copy takes the file and sends "Install failed" (`install_failed`) once (#178). A failure inside the NSIS installer after Owlbum has ended is the installer's to show.
 - **Taskbar progress (#178).** While the update downloads, the window's taskbar button shows the percentage (Tauri's `set_progress_bar`, `ITaskbarList3` on Windows); every other state clears it.
 - **Not built yet (issue 178):** the Linux install checks (AppImage folder writable, `.deb` through `pkexec` with its question). Linux is paused and was not run.
-- **Waits for the owner:** the signing key, the two secrets and the public key in `tauri.conf.json` (see The signing key). Until then no build can update itself, and the real update path has not been tried end to end.
+- **Waits for the owner:** testing one real update end to end (`OWLBUM_UPDATE_FEED`), then the first release.
 
 ## About box
 
@@ -790,7 +790,7 @@ A shell test reads the capability file and fails if it grants anything outside t
 | `bundle.icon` | The files in `src-tauri/icons/` |
 | `bundle.createUpdaterArtifacts` | `false` (set true by `tauri.release.conf.json`) |
 | `plugins.updater.endpoints` | The feed address above |
-| `plugins.updater.pubkey` | Empty until final review |
+| `plugins.updater.pubkey` | The public key (set 2026-11-28) |
 
 **Resources (as built, #66 and #171).** Three files ship at the root of the program's resource folder, which on Windows (NSIS) is the install folder, beside `owlbum.exe`:
 
@@ -917,7 +917,7 @@ Steps on each runner:
 
 A final job, after both runners, lists the draft's files and fails if any of the three installers, a `.sig` file or `latest.json` is missing, or if `latest.json` lacks an entry for Windows or Linux. While Linux is paused it checks only the Windows files and the `windows-x86_64` entry.
 
-The workflow has been checked with `actionlint` but has never run: no version tag has been pushed. Its first real run is the owner's, after the signing key exists.
+The workflow has been checked with `actionlint` but has never run: no version tag has been pushed. The signing key and its secrets exist (2026-11-28); its first real run comes with the first version tag.
 
 The workflow never publishes. If a release for the tag is already published, it fails rather than change files that installed copies may be downloading.
 

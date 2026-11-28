@@ -261,7 +261,7 @@ These are the starting choices. A prototype may replace one; the replacement is 
 | Drag-out | `drag`, the library under `tauri-plugin-drag`, called from the shell | The plugin's own command takes paths, so it is not used. Windows only for now; the Linux prototype waits for Linux work to resume (#42). |
 | Clipboard | `arboard` for text and one image; `clipboard-win` for a list of files on Windows | `arboard` is what `tauri-plugin-clipboard-manager` uses; called directly, since no clipboard command is granted to the page. The shell keeps one `arboard::Clipboard` for the program's life, as its Linux backend needs (#40, #41). |
 | Reveal in file manager | `tauri-plugin-opener` | Its `reveal_item_in_dir` function only; the plugin is not registered. |
-| Updates | `tauri-plugin-updater` | Needs a signing key, created at final review. (Waits for the owner: `plugins.updater.pubkey` is empty until the owner creates the key, so the release workflow stops; see [Roadmap](roadmap.md#what-needs-a-person).) |
+| Updates | `tauri-plugin-updater` | Signed with the project's Ed25519 key pair (created 2026-11-28): the public key is in `plugins.updater.pubkey`, the private key and password are repository secrets. |
 | Single instance | `tauri-plugin-single-instance` | |
 | Native dialogs | `tauri-plugin-dialog`; `rfd` for the fatal-error box shown when the page cannot show it | |
 | Page | React, TypeScript, Vite, zustand, Leaflet, `leaflet.markercluster`, Vitest, Testing Library, ESLint | |

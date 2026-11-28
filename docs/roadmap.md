@@ -156,7 +156,7 @@ These are filed as issues with the label `after-v1` and are not built now.
 
 These are not done by the unattended build and wait for the owner:
 
-- Creating the updater signing key, adding it and its password to the repository's secrets, and putting the public key in `plugins.updater.pubkey` in `src-tauri/tauri.conf.json` (see [Desktop, release and tests](08-desktop-and-release.md)). Until then no build can update itself and the release workflow stops.
+- ~~Creating the updater signing key~~: done 2026-11-28 (secrets set, public key in `tauri.conf.json`).
 - Pushing the first version tag and publishing the draft release the workflow makes.
 - The test pass in a real window: the checklist comment on #69.
 - Resuming Linux work.

@@ -104,3 +104,17 @@ pub fn trash_button() -> String {
 
 /// The trash confirm's refusing button.
 pub const CANCEL: &str = "Cancel";
+
+/// Save frame as photo on something that is not a video.
+pub const NOT_A_VIDEO: &str = "Only a video has frames to save.";
+
+/// Save frame as photo found no free name.
+pub const NO_FREE_NAME: &str = "every name for it is taken";
+
+/// Save frame as photo failed.
+pub fn frame_failed(reason: &str) -> String {
+    format!("Couldn't save the frame: {reason}")
+}
+
+/// What `file_save_frame` was doing, for an unexpected failure.
+pub const SAVING_FRAME: &str = "saving a frame";

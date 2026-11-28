@@ -21,4 +21,18 @@ export const previewText = {
   play: "Play video",
   cannotPlay: "This video can't be played on this computer.",
   showInFolder: "Show in folder",
+  // docs/04-browsing.md, "Video frames" (issue 226).
+  frames: "Frames of the video",
+  goTo: (time: string) => `Go to ${time}`,
+  saveFrame: "Save frame as photo",
+  frameSaved: (name: string) => `Saved the frame as ${name}. It appears in the album in a moment.`,
 };
+
+/** "0:07", "1:02:03": a time in a video. */
+export function videoTime(ms: number): string {
+  const s = Math.floor(Math.max(0, ms) / 1000);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor(s / 60) % 60;
+  const ss = String(s % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+}

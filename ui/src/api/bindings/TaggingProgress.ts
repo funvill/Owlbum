@@ -28,4 +28,9 @@ not_working: Array<Part>,
 /**
  * Why tagging stopped by itself.
  */
-problem: string | null, };
+problem: string | null, 
+/**
+ * The problem is that ONNX Runtime's library was not found: the bar
+ * offers to download it.
+ */
+runtime_missing: boolean, };

@@ -117,6 +117,7 @@ tokenizers = { version = "0.22.2", default-features = false, features = ["fancy-
 # same HTTP client `ort` uses to fetch its library at build time.
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 sha2 = "0.10"
+miniz_oxide = "0.8"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

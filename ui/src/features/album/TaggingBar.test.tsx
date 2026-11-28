@@ -99,6 +99,44 @@ describe("the tagging bar", () => {
     expect(screen.getByRole("button", { name: t.tryAgain })).toBeInTheDocument();
   });
 
+  it("offers to download a missing runtime, and fetches it only when asked", async () => {
+    const user = userEvent.setup();
+    const missing = p({
+      total: 10,
+      not_working: ["describe", "keywords"],
+      problem: "The model runtime would not start: onnxruntime.dll was not found",
+      runtime_missing: true,
+    });
+    const fake = await show(missing);
+    expect(screen.getByText(t.runtimeMissing)).toBeInTheDocument();
+    expect(commands(fake)).toEqual([]);
+    await user.click(screen.getByRole("button", { name: t.download }));
+    expect(commands(fake)).toEqual(["tagging_runtime_download"]);
+    // Progress, with Cancel.
+    act(() => fake.emit("runtime_download_progress", { received: 3_200_000, total: 6_400_000, error: null, finished: false }));
+    const bar = screen.getByRole("progressbar", { name: t.downloadingRuntime });
+    expect(bar).toHaveAttribute("aria-valuenow", "3200000");
+    expect(screen.getByText("Downloading ONNX Runtime: 3.2 MB of 6.4 MB")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: t.cancel }));
+    expect(commands(fake)).toEqual(["tagging_runtime_download", "tagging_runtime_download_cancel"]);
+    expect(screen.getByRole("button", { name: t.download })).toBeInTheDocument();
+    // A failure says why and offers it again.
+    await user.click(screen.getByRole("button", { name: t.download }));
+    act(() =>
+      fake.emit("runtime_download_progress", {
+        received: 0,
+        total: 6_400_000,
+        error: "Couldn't download the model runtime: Couldn't reach NuGet.",
+        finished: true,
+      }),
+    );
+    expect(screen.getByText("Couldn't download the model runtime: Couldn't reach NuGet.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: t.download })).toBeInTheDocument();
+    // Once it is in place the runtime starts again and the bar moves on.
+    act(() => fake.emit("tagging_progress", p({ total: 10, running: true })));
+    expect(screen.getByRole("progressbar", { name: t.label })).toBeInTheDocument();
+  });
+
   it("says how many photos could not be tagged, retries them, and closes until the counts change", async () => {
     const user = userEvent.setup();
     const fake = await show(p({ total: 10, done: 9, failed: 1 }));

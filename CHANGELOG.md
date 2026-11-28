@@ -16,6 +16,18 @@ the window's title shows the version that is running.
   the mini map is hidden. Double-click or Esc goes back to fit.
 - The tagging bar shows how long is left after the count, for example
   "Tagging 12 of 220 (estimate: 15 min)".
+- A playing video shows a strip of frames along its bottom, in the
+  preview and the full-screen viewer. Click a frame to jump there.
+  "Save frame as photo" saves the frame on screen as a new JPEG next to
+  the video, named after it and the time (such as
+  `clip_00-01-23.jpg`); it never replaces a file, and the new photo
+  appears in the album.
+- When ONNX Runtime, the library that runs the tagging models, is
+  missing, the tagging bar offers to download it (about 6.4 MB from
+  Microsoft's NuGet package, the same version the installer bundles)
+  instead of only saying the runtime would not start. Nothing is
+  downloaded until you choose Download; the library is checked before
+  it is used.
 
 ### Changed
 

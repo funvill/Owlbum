@@ -40,3 +40,8 @@ export function originalUrl(photoId: number, thumbKey: string, platform: MediaPl
 export function videoUrl(photoId: number, platform: MediaPlatform = mediaPlatform()): string {
   return `${base(platform)}video/${photoId}`;
 }
+
+/** A small picture of a video at `ms`, for the frame strip (docs/04-browsing.md, "Video frames"). */
+export function frameUrl(photoId: number, ms: number, platform: MediaPlatform = mediaPlatform()): string {
+  return `${base(platform)}frame/${photoId}/${Math.max(0, Math.round(ms))}`;
+}

@@ -17,6 +17,7 @@ use ts_rs::TS;
 use crate::album::{Album, sqlite_error};
 use crate::edit::{PhotoEdit, render, store};
 use crate::error::{AppError, AppResult, ErrorCode};
+use crate::media::MediaKind;
 use crate::scan::memory::Overlay;
 use crate::text;
 use crate::thumbs::lookup::{self, Photo};
@@ -528,6 +529,100 @@ impl<T: Clone> DragCache<T> {
             _ => None,
         }
     }
+}
+
+/// The JPEG quality of a frame saved from a video.
+pub const FRAME_QUALITY: u8 = 92;
+/// The most numbered names tried for a saved frame.
+const MAX_FRAME_NAMES: u32 = 999;
+
+/// `file_save_frame`'s answer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SavedFrame {
+    /// The new file's name, in the video's folder.
+    pub name: String,
+}
+
+/// The name of a frame saved from the video named `stem` at `at_ms`
+/// (docs/06-editing-and-file-actions.md, "Save frame as photo"):
+/// `clip_00-01-23.jpg`, then `clip_00-01-23 (2).jpg` and so on when that
+/// is taken.
+pub fn frame_name(stem: &str, at_ms: u64, n: u32) -> String {
+    let s = at_ms / 1000;
+    let time = format!("{:02}-{:02}-{:02}", s / 3600, s / 60 % 60, s % 60);
+    if n <= 1 {
+        format!("{stem}_{time}.jpg")
+    } else {
+        format!("{stem}_{time} ({n}).jpg")
+    }
+}
+
+/// Saves the frame of the video `target` showing at `at_ms` as a new JPEG
+/// next to it, never over a file that is there (a number is added). The
+/// new file takes the video's modified time, so it sorts beside the
+/// video; the scan or the watch adds it to the album.
+pub fn save_frame(target: &Target, at_ms: u64) -> AppResult<SavedFrame> {
+    let video = &target.photo.path;
+    if target.photo.kind != MediaKind::Video {
+        return Err(AppError::new(
+            ErrorCode::NotSupported,
+            text::files::NOT_A_VIDEO,
+        ));
+    }
+    let px = crate::media::video::frame_at(video, at_ms, u32::MAX, true).map_err(|e| {
+        AppError::new(
+            ErrorCode::NotSupported,
+            text::files::frame_failed(&e.message),
+        )
+    })?;
+    let rgb = image::RgbaImage::from_raw(px.width, px.height, px.rgba)
+        .map(|img| image::DynamicImage::ImageRgba8(img).into_rgb8())
+        .ok_or_else(|| AppError::internal(text::files::frame_failed("bad frame")))?;
+    let jpeg = make::encode(&rgb, FRAME_QUALITY);
+    let stem = video
+        .file_stem()
+        .map_or_else(|| "video".to_owned(), |s| s.to_string_lossy().into_owned());
+    let dir = video.parent().unwrap_or_else(|| Path::new("."));
+    let modified = std::fs::metadata(video).and_then(|m| m.modified()).ok();
+    let name = write_new(dir, &stem, at_ms, &jpeg, modified)
+        .map_err(|e| AppError::internal(text::files::frame_failed(&e)))?;
+    Ok(SavedFrame { name })
+}
+
+/// Writes `bytes` to the first free [`frame_name`] in `dir`, never over a
+/// file that is there, and gives it `modified`. Answers the name, or the
+/// reason it could not.
+fn write_new(
+    dir: &Path,
+    stem: &str,
+    at_ms: u64,
+    bytes: &[u8],
+    modified: Option<std::time::SystemTime>,
+) -> Result<String, String> {
+    for n in 1..=MAX_FRAME_NAMES {
+        let name = frame_name(stem, at_ms, n);
+        let path = dir.join(&name);
+        let mut file = match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(f) => f,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e.to_string()),
+        };
+        let written = std::io::Write::write_all(&mut file, bytes).and_then(|()| file.sync_all());
+        if let Err(e) = written {
+            drop(file);
+            let _ = std::fs::remove_file(&path);
+            return Err(e.to_string());
+        }
+        if let Some(t) = modified {
+            let _ = file.set_modified(t);
+        }
+        return Ok(name);
+    }
+    Err(text::files::NO_FREE_NAME.to_owned())
 }
 
 #[cfg(test)]

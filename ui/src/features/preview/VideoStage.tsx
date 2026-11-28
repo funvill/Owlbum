@@ -1,13 +1,15 @@
 // A video on the preview's or the viewer's stage (docs/04-browsing.md,
 // "Video"): the poster frame with a round play button; a click replaces it
-// with the system's player, which starts with sound. If the player cannot
-// play the file, the poster comes back with a sentence and Show in folder.
+// with the system's player, which starts with sound, and the frame strip
+// over it ("Video frames"). If the player cannot play the file, the poster
+// comes back with a sentence and Show in folder.
 
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { videoUrl } from "../../api/media";
 import { Icon } from "../../icons/Icon";
 import { previewText as t } from "../../text/preview";
 import { revealPhoto } from "../files/actions";
+import { FrameStrip } from "./FrameStrip";
 import { setVideoElement, stopVideo, useVideoStore, type VideoPlace, playVideo, videoKey } from "./video";
 import "./VideoStage.css";
 
@@ -22,6 +24,12 @@ export function VideoStage({ photoId, place, children }: VideoStageProps) {
   const key = videoKey(place, photoId);
   const playing = useVideoStore((s) => s.playing === key);
   const [failed, setFailed] = useState(false);
+  const [element, setElement] = useState<HTMLVideoElement | null>(null);
+  // The player's element: for the viewer's play key, and for the frame strip.
+  const keep = useCallback((el: HTMLVideoElement | null) => {
+    setVideoElement(el);
+    setElement(el);
+  }, []);
 
   // Moving to another photo or leaving the page lets the player go.
   useEffect(
@@ -35,7 +43,7 @@ export function VideoStage({ photoId, place, children }: VideoStageProps) {
     return (
       <div className="ow-video">
         <video
-          ref={setVideoElement}
+          ref={keep}
           className="ow-video__player"
           src={videoUrl(photoId)}
           controls
@@ -45,6 +53,7 @@ export function VideoStage({ photoId, place, children }: VideoStageProps) {
             stopVideo();
           }}
         />
+        {element !== null && <FrameStrip photoId={photoId} video={element} />}
       </div>
     );
   }

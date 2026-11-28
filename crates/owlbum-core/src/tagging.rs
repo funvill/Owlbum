@@ -5,6 +5,7 @@
 //! - [`catalogue`], [`vocabulary`]: what can be installed, compiled in.
 //! - [`hosts`], [`download`], [`install`]: getting a model onto the disk
 //!   and knowing it is sound.
+//! - [`ort_fetch`]: downloading ONNX Runtime itself when it is missing.
 //! - [`backend`]: the trait every model runner sits behind; [`onnx`] runs
 //!   the real models, [`fake`] stands in for them in tests.
 //! - [`results`]: turning raw model output into what is stored.
@@ -23,6 +24,7 @@ pub mod hosts;
 pub mod install;
 pub mod meaning;
 pub mod onnx;
+pub mod ort_fetch;
 pub mod results;
 pub mod runtime;
 pub mod service;

@@ -17,6 +17,7 @@ image-webp.workspace = true
 jpeg-decoder.workspace = true
 jpeg-encoder.workspace = true
 jxl-oxide.workspace = true
+miniz_oxide.workspace = true
 moxcms.workspace = true
 nom-exif.workspace = true
 rawler.workspace = true

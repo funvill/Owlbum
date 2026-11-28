@@ -303,3 +303,43 @@ fn drag_icon_is_at_most_128_and_never_enlarged() {
     assert_eq!(size(drag_icon(None)), (48, 48));
     assert_eq!(size(drag_icon(Some(b"not a picture"))), (48, 48));
 }
+
+#[test]
+fn a_saved_frame_is_named_after_the_video_and_its_time() {
+    assert_eq!(frame_name("clip", 83_400, 1), "clip_00-01-23.jpg");
+    assert_eq!(frame_name("clip", 0, 1), "clip_00-00-00.jpg");
+    assert_eq!(
+        frame_name("Trip day 2", 3_723_999, 1),
+        "Trip day 2_01-02-03.jpg"
+    );
+    assert_eq!(frame_name("clip", 83_400, 2), "clip_00-01-23 (2).jpg");
+}
+
+#[test]
+fn a_saved_frame_never_replaces_a_file() {
+    let dir = tempfile::TempDir::new().unwrap();
+    std::fs::write(dir.path().join("clip_00-00-05.jpg"), b"mine").unwrap();
+    let when = std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1_600_000_000);
+    let name = write_new(dir.path(), "clip", 5_000, b"frame", Some(when)).unwrap();
+    assert_eq!(name, "clip_00-00-05 (2).jpg");
+    let name = write_new(dir.path(), "clip", 5_000, b"frame", None).unwrap();
+    assert_eq!(name, "clip_00-00-05 (3).jpg");
+    assert_eq!(
+        std::fs::read(dir.path().join("clip_00-00-05.jpg")).unwrap(),
+        b"mine"
+    );
+    let saved = dir.path().join("clip_00-00-05 (2).jpg");
+    assert_eq!(std::fs::read(&saved).unwrap(), b"frame");
+    assert_eq!(std::fs::metadata(&saved).unwrap().modified().unwrap(), when);
+}
+
+#[test]
+fn only_a_video_has_a_frame_to_save() {
+    let dir = tempfile::TempDir::new().unwrap();
+    let a = album(dir.path());
+    let id = row(&a, "photo.jpg", "");
+    let target = resolve_one(&a, &Mutex::new(Overlay::default()), id, &|_| true).unwrap();
+    let e = save_frame(&target, 0).unwrap_err();
+    assert_eq!(e.code, ErrorCode::NotSupported);
+    assert!(!dir.path().join("photo_00-00-00.jpg").exists());
+}

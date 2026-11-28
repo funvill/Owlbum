@@ -24,7 +24,11 @@ use super::catalogue::{Family, ModelChoice, Part};
 use super::results::{self, Described, Keyworded};
 
 static LIBRARY: OnceLock<PathBuf> = OnceLock::new();
+/// `<app data>/runtime`, where a downloaded library goes.
+static DOWNLOADED: OnceLock<PathBuf> = OnceLock::new();
+/// Set once the library was found and started (or failed to start).
 static ENV: OnceLock<Result<Environment, String>> = OnceLock::new();
+static STARTING: Mutex<()> = Mutex::new(());
 static VERSION: OnceLock<String> = OnceLock::new();
 
 /// The loaded ONNX Runtime's version, such as `1.31.1`; None until the
@@ -63,8 +67,16 @@ pub fn library_in(dir: &Path) -> Option<PathBuf> {
     path.is_file().then_some(path)
 }
 
+/// Names the folder a downloaded library goes in (`<app data>/runtime`;
+/// docs/07-tagging.md, "Downloading the runtime"). Only the first call
+/// counts.
+pub fn set_downloaded_dir(dir: PathBuf) {
+    let _ = DOWNLOADED.set(dir);
+}
+
 /// The library: the one set, else `OWLBUM_ORT_DYLIB`, else the platform's
-/// file name next to the program.
+/// file name next to the program, else the downloaded one. When none is
+/// there, the one next to the program (for the message).
 fn library() -> Result<PathBuf, String> {
     if let Some(p) = LIBRARY.get() {
         return Ok(p.clone());
@@ -73,16 +85,37 @@ fn library() -> Result<PathBuf, String> {
         return Ok(PathBuf::from(p));
     }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    Ok(exe.with_file_name(LIBRARY_FILE))
+    let beside = exe.with_file_name(LIBRARY_FILE);
+    if beside.is_file() {
+        return Ok(beside);
+    }
+    Ok(DOWNLOADED
+        .get()
+        .and_then(|dir| library_in(dir))
+        .unwrap_or(beside))
 }
 
-/// Starts ONNX Runtime once; the reason when it cannot start.
+/// True when the library file is where tagging looks for it.
+pub fn library_found() -> bool {
+    library().is_ok_and(|p| p.is_file())
+}
+
+/// Starts ONNX Runtime once; the reason when it cannot start. A library
+/// that is not there is looked for again next time, so a download can
+/// put it there.
 pub fn environment() -> Result<&'static Environment, String> {
+    if let Some(env) = ENV.get() {
+        return env.as_ref().map_err(Clone::clone);
+    }
+    let _one = STARTING.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some(env) = ENV.get() {
+        return env.as_ref().map_err(Clone::clone);
+    }
+    let path = library()?;
+    if !path.is_file() {
+        return Err(format!("{} was not found", path.display()));
+    }
     ENV.get_or_init(|| {
-        let path = library()?;
-        if !path.is_file() {
-            return Err(format!("{} was not found", path.display()));
-        }
         let env = ort::init_from(&path)
             .map_err(|e| e.to_string())?
             .with_name("owlbum")

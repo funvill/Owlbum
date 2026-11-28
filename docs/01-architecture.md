@@ -187,6 +187,7 @@ Images reach the page through a custom URI scheme registered with the asynchrono
 | `owlbum://full/<photo_id>?v=<thumb_key>` | Full-size upright JPEG for zooming, cached on disk | One hour. |
 | `owlbum://original/<photo_id>?v=<thumb_key>` | The file's own bytes, for animated GIF and WebP | One hour. |
 | `owlbum://video/<photo_id>` | The video file, with range requests | None. |
+| `owlbum://frame/<photo_id>/<ms>` | A 240 px JPEG of a video at a time, for the frame strip (#226) | One hour. |
 
 On Windows the webview reaches a custom scheme as `http://owlbum.localhost/…`; the page builds addresses through one helper in `ui/src/api/` so no component cares.
 
@@ -207,12 +208,13 @@ One writer per album means writes never collide inside the program, and "databas
 
 ## Network rules
 
-Owlbum makes four kinds of network request. Map tiles and model downloads are off until the user asks for them; the update check is on by default and can be turned off; feedback opens the user's own browser.
+Owlbum makes five kinds of network request. Map tiles, model downloads and the runtime download are off until the user asks for them; the update check is on by default and can be turned off; feedback opens the user's own browser.
 
 | Use | Made by | Host | Turned on by |
 |---|---|---|---|
 | Map tiles | The webview | `tile.openstreetmap.org` | Choosing "Load maps" on the Map tab. |
 | Model downloads | Rust | `huggingface.co`, `*.huggingface.co`, `*.hf.co`; HTTPS only, default port, no credentials | Choosing Download in Settings. |
+| Runtime download | Rust | `www.nuget.org` and `*.nuget.org` (Microsoft's NuGet package of ONNX Runtime, the same pinned version the installer bundles); HTTPS only, default port, no credentials | Choosing Download on the tagging bar when ONNX Runtime is missing (#227; [Tagging](07-tagging.md), "Downloading the runtime"). |
 | Update check | Rust (the updater) | `github.com` and its release-asset hosts | On by default, once a day; can be turned off in Settings (Updates). The first start says so. |
 | Feedback | The user's own browser | `github.com` | Choosing More > Give feedback (F2). |
 

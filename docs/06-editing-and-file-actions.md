@@ -656,6 +656,16 @@ XMP is written as it was read: a JPEG APP1 XMP segment (a packet over one segmen
 
 **Size limit.** A render needs the whole decoded picture in memory. The limit is the one the media handlers already apply, 300,000,000 pixels (see [Media and scanning](03-media-and-scanning.md#media-handlers)): a larger file is never in a result, so it can never be chosen for editing. If a decode still reports a larger picture, the render answers `edit_render_failed` with "This photo is too large to edit."
 
+## Save frame as photo
+
+The frame strip's button over a playing video (04, "Video frames"; #226). `file_save_frame(photo_id, at_ms)` writes the frame of the video showing at `at_ms`, at the video's displayed size and upright, as a new JPEG (quality 92) in the video's folder. Writing a new file is an explicit user action, like Save as… (principle 2).
+
+- **Name.** `<video name>_HH-MM-SS.jpg`, from the time rounded down to whole seconds; when that name is taken, ` (2)`, ` (3)` and so on before `.jpg`. The file is created only if no file has the name, so nothing is ever replaced.
+- **Date.** The new file takes the video's modified time, so it sorts beside the video. No EXIF is written.
+- **The album.** The command does not add a row: the watch (or the next scan) finds the new file like any other.
+- **Errors.** `view_only` in a view-only album; `not_supported` for a photo that is not a video, or a frame the system cannot decode ("Couldn't save the frame: …"); `internal` when the file cannot be written.
+- **Linux.** Frames need GStreamer, which waits for Linux work (#156); until then the command answers `not_supported`.
+
 ## The photo menu
 
 A right-click on a tile, on the preview, in the viewer or on a photo's marker on the map opens the menu at the pointer. If the photo is not in the selection, it becomes the selection first; otherwise the selection is kept, so the multi-photo items act on all of it. The webview's own context menu is suppressed. The menu has the role `menu` and the label "Photo".
@@ -852,6 +862,7 @@ Every command takes photo ids. An unknown id answers `photo_not_found`. A comman
 | `file_trash_ask` | `photo_ids` | `{ ticket, count, message, detail, button }` or null when no file is left | Rust writes the question; the page shows it. |
 | `file_trash` | `ticket` | `{ trashed: [id], failed: [{ id, name, message }], cancelled, revision }` | Only the latest unused ticket moves anything. |
 | `file_reveal` | `photo_id` | nothing | |
+| `file_save_frame` | `photo_id`, `at_ms` | `{ name }` | See "Save frame as photo". |
 | `file_copy_image` | `photo_id` | `{ scaled, file }` | `file` when a video's file was copied instead. The picture has the stored edit drawn. |
 | `file_copy_files` | `photo_ids` | `{ copied, dropped, as, with_edits }` | `as` is `files` or `paths`. |
 | `file_copy_paths` | `photo_ids` | `{ copied, dropped }` | |

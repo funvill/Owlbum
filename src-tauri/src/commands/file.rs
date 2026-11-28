@@ -15,8 +15,8 @@ use crate::session::Session;
 use crate::{area, command};
 use owlbum_core::album::{AlbumChanged, ChangeReason};
 use owlbum_core::files::{
-    self, Capabilities, CopiedFiles, CopiedImage, CopiedPaths, CopyAs, DragCache, Dragged, Target,
-    TrashQuestion, Trashed,
+    self, Capabilities, CopiedFiles, CopiedImage, CopiedPaths, CopyAs, DragCache, Dragged,
+    SavedFrame, Target, TrashQuestion, Trashed,
 };
 use owlbum_core::media::MediaKind;
 use owlbum_core::scan::Scanner;
@@ -33,6 +33,7 @@ area! {
         file_copy_text,
         file_prepare_drag,
         file_reveal,
+        file_save_frame,
         file_start_drag,
         file_trash,
         file_trash_ask,
@@ -289,6 +290,25 @@ command! {
                 .copy_image(picture.width, picture.height, picture.rgba)
                 .map_err(failed)?;
             Ok(CopiedImage { scaled: picture.scaled, file: false })
+        })
+        .await
+    }
+}
+
+command! {
+    /// Saves the frame of a video showing at `at_ms` as a new JPEG next to
+    /// it, named after the video and the time, never over a file that is
+    /// there (docs/06, "Save frame as photo"). The watch or the next scan
+    /// adds it to the album. Errors: `photo_not_found`, `file_missing`,
+    /// `view_only`, `not_supported` (not a video, or the system cannot
+    /// read it), `internal` (cannot be written).
+    pub async fn file_save_frame<R: Runtime>(photo_id: i64, at_ms: u64; app: AppHandle<R>) -> SavedFrame {
+        let scanner = scanner(&app)?;
+        off_main(text::files::SAVING_FRAME, move || {
+            let open = scanner.open();
+            files::check_writable(open.album)?;
+            let target = files::resolve_one(open.album, open.overlay, photo_id, &exists)?;
+            files::save_frame(&target, at_ms)
         })
         .await
     }

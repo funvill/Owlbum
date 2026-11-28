@@ -74,6 +74,7 @@
     "allow-file-copy-text",
     "allow-file-prepare-drag",
     "allow-file-reveal",
+    "allow-file-save-frame",
     "allow-file-start-drag",
     "allow-file-trash",
     "allow-file-trash-ask",
@@ -101,6 +102,8 @@
     "allow-tagging-remove",
     "allow-tagging-restart",
     "allow-tagging-retry-failed",
+    "allow-tagging-runtime-download",
+    "allow-tagging-runtime-download-cancel",
     "allow-tagging-set",
     "allow-tagging-status"
   ],

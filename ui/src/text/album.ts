@@ -14,6 +14,11 @@ function count(n: number): string {
   return formatNumber(n);
 }
 
+/** "4.2 MB". */
+function megabytes(bytes: number): string {
+  return `${(bytes / 1_000_000).toFixed(1)} MB`;
+}
+
 export const albumText = {
   // Reading bar
   readingLabel: "Reading photos",
@@ -145,6 +150,14 @@ export const taggingBarText = {
   couldNotTag: (failed: number) => `${count(failed)} ${plural(failed, "photo", "photos")} could not be tagged.`,
   retryFailed: "Try failed photos again",
   hide: "Hide",
+  // docs/07-tagging.md, "Downloading the runtime": offered when the library is missing, and only fetched when asked.
+  runtimeMissing:
+    "Tagging needs ONNX Runtime, Microsoft's library for running the models, and it is not on this computer. Download it (about 6.4 MB, from Microsoft's NuGet package)?",
+  download: "Download",
+  downloadingRuntime: "Downloading ONNX Runtime",
+  runtimeProgress: (received: number, total: number) =>
+    total > 0 ? `Downloading ONNX Runtime: ${megabytes(received)} of ${megabytes(total)}` : "Downloading ONNX Runtime…",
+  cancel: "Cancel",
   /**
    * The bar's tooltip and accessible description (owner's feedback,
    * issue 198): what it is and what it is doing now.
@@ -160,6 +173,7 @@ export const taggingBarText = {
     paused: (seen: number, total: number) =>
       `Photo tagging is paused: ${count(seen)} of ${count(total)} done. Resume to go on.`,
     stopped: (problem: string) => `Photo tagging stopped by itself: ${problem}`,
+    runtimeMissing: "Photo tagging cannot start: ONNX Runtime is not on this computer. Download offers to fetch it.",
     notWorking: "Photo tagging is not working: a chosen model is damaged or would not load. Settings has the models.",
     finished: (failed: number) =>
       `Photo tagging has finished. ${count(failed)} ${plural(failed, "photo", "photos")} could not be tagged.`,

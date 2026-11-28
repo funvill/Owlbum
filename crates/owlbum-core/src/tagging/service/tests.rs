@@ -11,7 +11,7 @@ use serde_json::Value;
 use super::*;
 use crate::album::{Album, OpenOptions};
 use crate::scan::{Request, ScanEnv, Scanner};
-use crate::tagging::backend::BackendFactory;
+use crate::tagging::backend::{BackendFactory, StartError};
 use crate::tagging::download::fake::{FakeFetch, Fault};
 use crate::tagging::fake::{self, FAKE_MODELS, FakeBackend, FakeControl};
 use crate::tagging::runtime::{AlbumWork, Limits, Picture, Pictures, TaggingProgress};
@@ -658,7 +658,12 @@ fn the_runtime_that_will_not_start_stops_both_parts() {
     let data = AppData::open(tmp.path()).unwrap();
     let events = Arc::new(Recorder::default());
     let runtime = Runtime::new(
-        Arc::new(|| Err("no library".to_owned())),
+        Arc::new(|| {
+            Err(StartError {
+                reason: "no library".to_owned(),
+                missing: true,
+            })
+        }),
         data.dir().join("models"),
         1,
         events.clone(),
@@ -689,6 +694,9 @@ fn the_runtime_that_will_not_start_stops_both_parts() {
         Some("The model runtime would not start: no library")
     );
     assert_eq!(s.not_working, [Part::Describe, Part::Keywords]);
+    assert!(s.runtime_missing, "the bar offers the download");
+    runtime.restart();
+    assert!(!runtime.status().runtime_missing);
     runtime.shutdown();
     runtime.attach(None);
     drop(runtime);
@@ -1002,4 +1010,103 @@ fn the_model_is_loaded_again_after_it_was_unloaded_and_new_vectors_are_found() {
     let (reply, ids) = meaning(&fx, &engine, "seaside");
     assert_eq!(reply.count, Some(2));
     assert_eq!(ids, [fx.id("harbour.jpg"), fx.id("harbour night.jpg")]);
+}
+
+// ------------------------------------------------- the runtime download --
+
+#[test]
+fn the_runtime_downloads_into_the_app_data_folder_and_tagging_starts_again() {
+    use crate::tagging::ort_fetch::tests::{LIBRARY, Mode, fake as nuget, leaked, pin, sha};
+    let tmp = tempfile::tempdir().unwrap();
+    let data = AppData::open(tmp.path()).unwrap();
+    let events = Arc::new(Recorder::default());
+    let runtime = Runtime::new(
+        Arc::new(|| {
+            Err(StartError {
+                reason: "onnxruntime.dll was not found".to_owned(),
+                missing: true,
+            })
+        }),
+        data.dir().join("models"),
+        1,
+        events.clone(),
+        Limits::default(),
+    );
+    let pin: &'static _ = Box::leak(Box::new(pin(leaked(sha(LIBRARY)))));
+    let t = Tagging::new(
+        data.clone(),
+        fake::catalogue(),
+        Arc::new(nuget(Mode::Good)),
+        events.clone(),
+        runtime,
+    )
+    .with_runtime_pin(pin);
+    t.download_runtime().unwrap();
+    let start = Instant::now();
+    let last = loop {
+        let done = events
+            .named("runtime_download_progress")
+            .into_iter()
+            .find(|e| e["finished"] == true);
+        if let Some(e) = done {
+            break e;
+        }
+        assert!(start.elapsed() < Duration::from_secs(10));
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    assert_eq!(last["error"], Value::Null);
+    assert_eq!(last["received"], last["total"]);
+    assert_eq!(
+        std::fs::read(t.runtime_dir().join(crate::tagging::onnx::LIBRARY_FILE)).unwrap(),
+        LIBRARY
+    );
+    assert_eq!(t.runtime_dir(), data.dir().join("runtime"));
+    t.shutdown();
+}
+
+#[test]
+fn a_failed_runtime_download_says_why() {
+    use crate::tagging::ort_fetch::tests::{LIBRARY, Mode, fake as nuget, leaked, pin, sha};
+    let tmp = tempfile::tempdir().unwrap();
+    let data = AppData::open(tmp.path()).unwrap();
+    let events = Arc::new(Recorder::default());
+    let runtime = Runtime::new(
+        Arc::new(|| Err("x".to_owned().into())),
+        data.dir().join("models"),
+        1,
+        events.clone(),
+        Limits::default(),
+    );
+    let pin: &'static _ = Box::leak(Box::new(pin(leaked(sha(LIBRARY)))));
+    let t = Tagging::new(
+        data,
+        fake::catalogue(),
+        Arc::new(nuget(Mode::Offline)),
+        events.clone(),
+        runtime,
+    )
+    .with_runtime_pin(pin);
+    t.download_runtime().unwrap();
+    let start = Instant::now();
+    let last = loop {
+        let done = events
+            .named("runtime_download_progress")
+            .into_iter()
+            .find(|e| e["finished"] == true);
+        if let Some(e) = done {
+            break e;
+        }
+        assert!(start.elapsed() < Duration::from_secs(10));
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    assert_eq!(
+        last["error"],
+        "Couldn't download the model runtime: Couldn't reach NuGet. Check the internet connection and try again."
+    );
+    assert!(
+        !t.runtime_dir()
+            .join(crate::tagging::onnx::LIBRARY_FILE)
+            .exists()
+    );
+    t.shutdown();
 }

@@ -86,6 +86,9 @@ pub struct TaggingProgress {
     pub not_working: Vec<Part>,
     /// Why tagging stopped by itself.
     pub problem: Option<String>,
+    /// The problem is that ONNX Runtime's library was not found: the bar
+    /// offers to download it.
+    pub runtime_missing: bool,
 }
 
 impl Event for TaggingProgress {
@@ -180,6 +183,7 @@ struct State {
     active: [Option<&'static ModelChoice>; 2],
     paused: bool,
     problem: Option<String>,
+    runtime_missing: bool,
     not_working: BTreeSet<Part>,
     losses: [u32; 2],
     focus: VecDeque<i64>,
@@ -240,6 +244,7 @@ impl Runtime {
                     active: [None, None],
                     paused: false,
                     problem: None,
+                    runtime_missing: false,
                     not_working: BTreeSet::new(),
                     losses: [0, 0],
                     focus: VecDeque::new(),
@@ -324,6 +329,7 @@ impl Runtime {
             s.album = album;
             s.paused = false;
             s.problem = None;
+            s.runtime_missing = false;
             s.focus.clear();
             s.list = None;
             s.counts = None;
@@ -372,6 +378,7 @@ impl Runtime {
     pub fn restart(&self) {
         self.change(|s| {
             s.problem = None;
+            s.runtime_missing = false;
             s.not_working.clear();
             s.losses = [0, 0];
             s.list = None;
@@ -575,6 +582,7 @@ impl Shared {
             running: s.running,
             not_working: s.not_working.iter().copied().collect(),
             problem: s.problem.clone(),
+            runtime_missing: s.runtime_missing,
         }
     }
 
@@ -591,6 +599,7 @@ impl Shared {
                 || l.running != now.running
                 || l.not_working != now.not_working
                 || l.problem != now.problem
+                || l.runtime_missing != now.runtime_missing
         });
         let due = s
             .last_progress_at
@@ -807,9 +816,10 @@ fn run(shared: &Arc<Shared>, epoch: u64) {
         {
             match (shared.factory)() {
                 Ok(b) => backend = Some(b),
-                Err(reason) => {
+                Err(e) => {
                     let mut s = shared.lock();
-                    s.problem = Some(words::runtime_failed(&reason));
+                    s.problem = Some(words::runtime_failed(&e.reason));
+                    s.runtime_missing = e.missing;
                     s.not_working.extend(Part::ALL);
                     drop(s);
                     if let Next::Regenerate { job, .. } = &next {

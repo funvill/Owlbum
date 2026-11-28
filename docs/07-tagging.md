@@ -600,6 +600,7 @@ tagging_progress {
   running:     boolean,      // the queue is tagging, or loading a model in order to tag
   not_working: string[],     // parts, in the order describe, keywords
   problem:     string | null // why tagging stopped by itself
+  runtime_missing: boolean // the problem is that ONNX Runtime was not found ("Downloading the runtime")
 }
 ```
 
@@ -834,6 +835,7 @@ The first row that matches wins:
 | Condition | Shown |
 |---|---|
 | `total` is 0 | Nothing. |
+| `problem` is set, `runtime_missing`, and not `running` | The offer to download ONNX Runtime, with **Download** and **Try again**; while it downloads, its progress and **Cancel** (see "Downloading the runtime"). |
 | `problem` is set and not `running` | "Tagging stopped: {problem}" in `--error`, and **Try again** (`tagging_restart`). |
 | `not_working` is not empty and not `running` | "Tagging is not working: a chosen model is damaged or would not load." in `--error`, with **Settings** and **Try again** (`tagging_restart`). |
 | `running` | A bar filled to `(done + failed) / total`, "Tagging {done + failed} of {total}", then " (estimate: {time})" once the tooltip's time left is known ("15 min", "1 h 40 min", "under 1 min"; owner's feedback on 0.1.7, #228), then " · {failed} failed" when `failed` is above 0, and **Pause**. |
@@ -936,12 +938,25 @@ File lists and hashes are not sent to the page.
 ## Network rules
 
 - **Models never use the network.** A model is a folder of local files given to the runtime. Neither `ort` nor any wrapper around it is allowed to fetch anything at run time. Owlbum drives `ort` directly and does not use `usls` (#52).
-- **Downloads happen only on request.** Files are fetched only after the user confirms Download in Settings. Nothing is fetched in the background. There is no check for newer models: the catalogue is fixed in each version of Owlbum.
+- **Downloads happen only on request.** Files are fetched only after the user confirms Download in Settings (models) or on the tagging bar (ONNX Runtime itself, see "Downloading the runtime"). Nothing is fetched in the background. There is no check for newer models: the catalogue is fixed in each version of Owlbum.
 - **Who makes the request.** Rust, never the webview. The page has no way to name a URL: `tagging_download` takes a model id, and the URL is built from the catalogue.
 - **Where it may go.** Only to URLs that pass the allowed-hosts rule, on every redirect hop, over HTTPS.
 - **What is trusted.** Not the host. Every file is pinned to a commit and checked against the SHA-256 compiled into Owlbum before it is used.
 - **What is sent.** The request path (repository, commit, file name), a `Range` header when resuming, and a `User-Agent` of `Owlbum/{version}`. No account, no token, no cookie, and nothing about the user's photos.
 - **Offline.** A download fails with "Couldn't reach Hugging Face…" and keeps its `.part` files. Installed models, tagging, Regenerate and search by meaning all work with no network.
+
+## Downloading the runtime
+
+The owner's feedback on 0.1.7 (#227). An installed Owlbum has ONNX Runtime among its resources (see "Packaging"); a bare exe (a test build) or a damaged install may not. When the library is not found, the tagging bar offers to download it instead of only saying "The model runtime would not start".
+
+- **Where tagging looks.** The library the installer put among the resources; else the file named by `OWLBUM_ORT_DYLIB`; else `onnxruntime.dll` next to the program; else `<app data>/runtime/onnxruntime.dll`, where the download puts it. A library that was not found is looked for again at the next start, so Try again (or the end of the download) finds a new one without restarting Owlbum.
+- **Asking first.** `tagging_progress` has `runtime_missing` set when the problem is a missing library. The bar then reads "Tagging needs ONNX Runtime, Microsoft's library for running the models, and it is not on this computer. Download it (about 6.4 MB, from Microsoft's NuGet package)?" with **Download** and **Try again**. Nothing is fetched until Download is chosen (principle 1).
+- **What is fetched.** The same package, version and checks as `scripts/fetch-ort.mjs`, which the installer build uses: `Microsoft.ML.OnnxRuntime` 1.31.1 from `https://www.nuget.org/api/v2/package/…` (which redirects to `globalcdn.nuget.org`). Every hop must be HTTPS to `nuget.org` or a `*.nuget.org` host. The package is about 160 MB, so only its parts are fetched with byte ranges: the zip's end and directory, then `runtimes/win-x64/native/onnxruntime.dll` and the two licence texts (about 6.4 MB in all). A server that will not send ranges fails the download rather than sending the whole package.
+- **The check.** The library must be exactly 17,253,728 bytes with the SHA-256 compiled in (the script's `LIBRARY_SHA256`; a test checks the two agree). The package's own hash cannot be checked from its parts, so the library's is the check. A library that fails is not kept.
+- **Where it goes.** `<app data>/runtime/onnxruntime.dll`, with `onnxruntime-LICENSE.txt` and `onnxruntime-ThirdPartyNotices.txt` beside it; written to `onnxruntime.dll.part` and renamed.
+- **Progress.** `tagging_runtime_download` starts it; `runtime_download_progress` (`received`, `total`, `error`, `finished`) moves the bar's progress line ("Downloading ONNX Runtime: 3.2 MB of 6.4 MB", with Cancel, `tagging_runtime_download_cancel`). No byte for 60 seconds fails it.
+- **The end.** When the library is in place, tagging starts again (as Try again). A failure says why on the bar ("Couldn't download the model runtime: Couldn't reach NuGet. Check the internet connection and try again.") and offers Download again.
+- **Linux.** The Linux library comes from the same package (`runtimes/linux-x64/native/libonnxruntime.so`) when Linux work resumes; the offer is Windows only for now.
 
 ## Licences
 
@@ -995,11 +1010,14 @@ Photos are named by id. Every error is an `AppError` with a stable code.
 | `tagging_retry_failed` | | `{ cleared }` | `view_only` |
 | `tagging_focus` | `ids` | nothing; unknown ids are ignored | |
 | `tagging_regenerate` | `id` | `PhotoTags` | see Regenerate |
+| `tagging_runtime_download` | | nothing; the runtime download runs in the background | `download_busy` |
+| `tagging_runtime_download_cancel` | | nothing; returns when it has stopped | |
 | `search_meaning` | `token` | `{ state, count?, photos?, meaning_start }`; `state` is `ok`, `too_short`, `off` or `unavailable`; `count` and `photos` only with `ok`; `meaning_start` is null when nothing was added | `query_expired` |
 
 | Event | Payload | Defined in |
 |---|---|---|
-| `tagging_progress` | `{ total, done, failed, paused, running, not_working, problem }` | Status |
+| `tagging_progress` | `{ total, done, failed, paused, running, not_working, problem, runtime_missing }` | Status |
+| `runtime_download_progress` | `{ received, total, error, finished }` | Downloading the runtime |
 | `download_progress` | `{ model, received, total, error, finished }` | Model download |
 | `album_changed` | `{ revision, reason: "tags" }` | Telling the page that tags changed |
 

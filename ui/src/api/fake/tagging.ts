@@ -58,6 +58,7 @@ export const idleProgress: TaggingProgress = {
   running: false,
   not_working: [],
   problem: null,
+  runtime_missing: false,
 };
 
 /** The models state with nothing downloaded and both parts Off. */
@@ -83,6 +84,8 @@ export const taggingHandlers: AreaHandlers<TaggingCommands> = {
   tagging_restart: () => null,
   tagging_retry_failed: () => ({ cleared: 0 }),
   tagging_focus: () => null,
+  tagging_runtime_download: () => null,
+  tagging_runtime_download_cancel: () => null,
   tagging_regenerate: () => {
     const e: AppError = {
       code: "no_describe_model",

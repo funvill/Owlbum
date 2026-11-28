@@ -18,6 +18,7 @@ use super::catalogue::{Catalogue, ModelChoice, Part, Size};
 use super::download::{self, Fetch, Job, Outcome};
 use super::install::{self, InstallState};
 use super::meaning::{self, MeaningResult, MeaningState};
+use super::ort_fetch::{self, Pin};
 use super::runtime::Runtime;
 use super::store;
 use super::tags::{self, PhotoTags, TagsContext};
@@ -83,6 +84,26 @@ impl Event for DownloadProgress {
     const NAME: &'static str = "download_progress";
 }
 
+/// The `runtime_download_progress` event: downloading ONNX Runtime itself
+/// (docs/07-tagging.md, "Downloading the runtime").
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RuntimeDownloadProgress {
+    pub received: u64,
+    pub total: u64,
+    /// Why it failed, as a whole sentence.
+    pub error: Option<String>,
+    pub finished: bool,
+}
+
+impl Event for RuntimeDownloadProgress {
+    const NAME: &'static str = "runtime_download_progress";
+}
+
+struct RuntimeFetch {
+    cancel: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+}
+
 struct Running {
     model: &'static ModelChoice,
     cancel: Arc<AtomicBool>,
@@ -107,6 +128,8 @@ struct Inner {
     emitter: Arc<dyn Emitter>,
     downloads: Mutex<Downloads>,
     stall: Duration,
+    runtime_pin: &'static Pin,
+    runtime_fetch: Mutex<Option<RuntimeFetch>>,
 }
 
 /// Tagging for the program.
@@ -135,6 +158,8 @@ impl Tagging {
                 emitter,
                 downloads: Mutex::new(Downloads::default()),
                 stall: download::STALL,
+                runtime_pin: &ort_fetch::PIN,
+                runtime_fetch: Mutex::new(None),
             }),
             runtime: Arc::new(runtime),
         };
@@ -153,10 +178,143 @@ impl Tagging {
             emitter: Arc::clone(&self.inner.emitter),
             downloads: Mutex::new(Downloads::default()),
             stall,
+            runtime_pin: self.inner.runtime_pin,
+            runtime_fetch: Mutex::new(None),
         };
         Self {
             inner: Arc::new(inner),
             runtime: self.runtime,
+        }
+    }
+
+    /// The same with another runtime pin, for tests.
+    #[must_use]
+    pub fn with_runtime_pin(self, pin: &'static Pin) -> Self {
+        let inner = Inner {
+            data: self.inner.data.clone(),
+            models: self.inner.models.clone(),
+            catalogue: self.inner.catalogue,
+            fetch: Arc::clone(&self.inner.fetch),
+            emitter: Arc::clone(&self.inner.emitter),
+            downloads: Mutex::new(Downloads::default()),
+            stall: self.inner.stall,
+            runtime_pin: pin,
+            runtime_fetch: Mutex::new(None),
+        };
+        Self {
+            inner: Arc::new(inner),
+            runtime: self.runtime,
+        }
+    }
+
+    /// `<app data>/runtime`, where a downloaded ONNX Runtime goes.
+    pub fn runtime_dir(&self) -> PathBuf {
+        self.inner.data.dir().join(ort_fetch::RUNTIME_DIR)
+    }
+
+    /// `tagging_runtime_download`: downloads ONNX Runtime into
+    /// [`Self::runtime_dir`] on its own thread, with
+    /// `runtime_download_progress`; when it is in place, tagging starts
+    /// again.
+    pub fn download_runtime(&self) -> AppResult<()> {
+        let mut slot = self
+            .inner
+            .runtime_fetch
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
+        if slot
+            .as_ref()
+            .is_some_and(|r| r.thread.as_ref().is_some_and(|t| !t.is_finished()))
+        {
+            return Err(AppError::new(
+                ErrorCode::DownloadBusy,
+                words::RUNTIME_DOWNLOAD_BUSY,
+            ));
+        }
+        let cancel = Arc::new(AtomicBool::new(false));
+        let this = self.clone();
+        let flag = Arc::clone(&cancel);
+        let thread = std::thread::Builder::new()
+            .name("owlbum-runtime-download".into())
+            .spawn(move || this.runtime_thread(&flag))
+            .map_err(AppError::internal)?;
+        *slot = Some(RuntimeFetch {
+            cancel,
+            thread: Some(thread),
+        });
+        Ok(())
+    }
+
+    fn runtime_thread(&self, cancel: &AtomicBool) {
+        let emitter = Arc::clone(&self.inner.emitter);
+        let mut last = Instant::now() - Duration::from_secs(1);
+        let mut at = (0, 0);
+        let mut progress = |received: u64, total: u64| {
+            at = (received, total);
+            if last.elapsed() >= Duration::from_millis(100) {
+                last = Instant::now();
+                emit(
+                    &*emitter,
+                    &RuntimeDownloadProgress {
+                        received,
+                        total,
+                        error: None,
+                        finished: false,
+                    },
+                );
+            }
+        };
+        let dir = self.runtime_dir();
+        let outcome = ort_fetch::fetch_runtime(&mut ort_fetch::RuntimeJob {
+            pin: self.inner.runtime_pin,
+            dir: &dir,
+            fetch: &*self.inner.fetch,
+            cancel,
+            progress: &mut progress,
+            stall: self.inner.stall,
+        });
+        let error = match &outcome {
+            Outcome::Failed(reason) => Some(words::runtime_download_failed(reason)),
+            _ => None,
+        };
+        if outcome == Outcome::Done {
+            tracing::info!(target: "tagging", "onnx runtime downloaded to {}", dir.display());
+            self.runtime.restart();
+        } else if let Some(e) = &error {
+            tracing::warn!(target: "tagging", "{e}");
+        }
+        if outcome != Outcome::Cancelled {
+            let (received, total) = at;
+            emit(
+                &*self.inner.emitter,
+                &RuntimeDownloadProgress {
+                    received: if outcome == Outcome::Done {
+                        total
+                    } else {
+                        received
+                    },
+                    total,
+                    error,
+                    finished: true,
+                },
+            );
+        }
+    }
+
+    /// `tagging_runtime_download_cancel`: stops the runtime download and
+    /// returns when it has stopped.
+    pub fn cancel_runtime_download(&self) {
+        let running = self
+            .inner
+            .runtime_fetch
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .take();
+        if let Some(mut r) = running {
+            r.cancel.store(true, Ordering::Relaxed);
+            if let Some(t) = r.thread.take() {
+                let _ = t.join();
+            }
         }
     }
 
@@ -608,6 +766,7 @@ impl Tagging {
     /// Owlbum closes: the download is cancelled and the models unloaded.
     pub fn shutdown(&self) {
         self.cancel_download();
+        self.cancel_runtime_download();
         self.runtime.shutdown();
     }
 }

@@ -957,6 +957,48 @@ fn a_poster_is_the_system_frame_or_unsupported() {
     }
 }
 
+/// An MP4 of four 32 × 16 frames, 250 ms each: red, green, blue, white.
+fn coloured_mp4() -> Vec<u8> {
+    let frames: Vec<Vec<u8>> = [RED, GREEN, BLUE, WHITE]
+        .iter()
+        .map(|c| jpeg_bytes(&RgbImage::from_pixel(32, 16, Rgb(*c))))
+        .collect();
+    owlbum_fixtures::mp4::mjpeg(&frames, 32, 16, 250, false)
+}
+
+#[test]
+fn a_frame_is_read_at_a_time_or_unsupported() {
+    let dir = TempDir::new().unwrap();
+    let path = write(&dir, "clip.mp4", &coloured_mp4());
+    let centre = |px: &Pixels| {
+        let at = ((px.height / 2 * px.width + px.width / 2) * 4) as usize;
+        [px.rgba[at], px.rgba[at + 1], px.rgba[at + 2]]
+    };
+    let near = |a: [u8; 3], b: [u8; 3]| a.iter().zip(b).all(|(x, y)| x.abs_diff(y) < 40);
+    for (at_ms, colour) in [
+        (0, RED),
+        (300, GREEN),
+        (600, BLUE),
+        (900, WHITE),
+        (60_000, WHITE),
+    ] {
+        for exact in [false, true] {
+            match video::frame_at(&path, at_ms, 64, exact) {
+                Ok(px) => {
+                    assert_eq!((px.width, px.height), (32, 16));
+                    assert!(near(centre(&px), colour), "{at_ms} ms: {:?}", centre(&px));
+                }
+                // No system codec for it here (Linux, or a Windows
+                // without Media Foundation).
+                Err(e) => assert!(
+                    matches!(e.code, MediaErrorCode::Unsupported | MediaErrorCode::Decode),
+                    "{e:?}"
+                ),
+            }
+        }
+    }
+}
+
 #[test]
 fn iso6709_locations() {
     assert_eq!(

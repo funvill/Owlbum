@@ -281,6 +281,38 @@ describe("Preview", () => {
     expect(within(preview()).getByRole("button", { name: "Play video" })).toBeInTheDocument();
   });
 
+  it("shows a strip of frames over a playing video: a click goes there, and Save frame saves the frame on screen", async () => {
+    setup(photos(5, (p) => ({ ...p, kind: "video", duration_ms: 20000 })));
+    await show(2);
+    fireEvent.click(within(preview()).getByRole("button", { name: "Play video" }));
+    const video = preview().querySelector("video")!;
+    // jsdom plays nothing: the player's length and position are set by hand.
+    let now = 0;
+    Object.defineProperty(video, "duration", { configurable: true, get: () => 20 });
+    Object.defineProperty(video, "currentTime", {
+      configurable: true,
+      get: () => now,
+      set: (v: number) => {
+        now = v;
+      },
+    });
+    fireEvent(video, new Event("loadedmetadata"));
+    const strip = await within(preview()).findByRole("group", { name: "Frames of the video" });
+    const frames = within(strip).getAllByRole("button", { name: /^Go to / });
+    expect(frames).toHaveLength(10);
+    expect(frames[0]).toHaveAccessibleName("Go to 0:01");
+    expect(frames[0]!.querySelector("img")!.getAttribute("src")).toMatch(/frame\/2\/1000$/);
+    expect(frames[9]!.querySelector("img")!.getAttribute("src")).toMatch(/frame\/2\/19000$/);
+    expect(frames[0]).toHaveAttribute("aria-current", "true");
+    fireEvent.click(frames[6]!);
+    expect(now).toBe(13);
+    expect(frames[6]).toHaveAttribute("aria-current", "true");
+    now = 83.4;
+    fireEvent.click(within(strip).getByRole("button", { name: "Save frame as photo" }));
+    await waitFor(() => expect(fake.calls.some((c) => c.command === "file_save_frame")).toBe(true));
+    expect(fake.calls.find((c) => c.command === "file_save_frame")?.args).toEqual({ photo_id: 2, at_ms: 83400 });
+  });
+
   it("says when a video can't be played, with Show in folder", async () => {
     setup(photos(5, (p) => ({ ...p, kind: "video", duration_ms: 5000 })));
     await show(2);

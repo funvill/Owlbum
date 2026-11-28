@@ -45,6 +45,31 @@ pub fn incomplete(label: &str, paths: &str) -> String {
     format!("{label} is incomplete ({paths}). Download it again.")
 }
 
+/// "Couldn't download the model runtime: {reason}" (docs/07-tagging.md,
+/// "Downloading the runtime").
+pub fn runtime_download_failed(reason: &str) -> String {
+    format!("Couldn't download the model runtime: {reason}")
+}
+
+pub const RUNTIME_UNREACHABLE: &str =
+    "Couldn't reach NuGet. Check the internet connection and try again.";
+pub const RUNTIME_BAD_ANSWER: &str = "NuGet sent an answer Owlbum did not expect.";
+pub const RUNTIME_CUT_SHORT: &str = "The download was cut short. Try again.";
+pub const RUNTIME_BAD_PACKAGE: &str = "The ONNX Runtime package could not be read.";
+pub const RUNTIME_CHECK_FAILED: &str =
+    "The downloaded library did not pass its check (wrong size or SHA-256), so it was not kept.";
+pub const RUNTIME_DOWNLOAD_BUSY: &str = "The model runtime is already downloading.";
+
+/// A status other than 206 for a part of the package.
+pub fn runtime_bad_status(status: u16) -> String {
+    format!("NuGet answered {status}.")
+}
+
+/// The package lacks a file.
+pub fn runtime_missing_entry(name: &str) -> String {
+    format!("The ONNX Runtime package has no {name}.")
+}
+
 /// The runtime library would not start.
 pub fn runtime_failed(reason: &str) -> String {
     format!("The model runtime would not start: {reason}")

@@ -689,6 +689,15 @@ Decoding, poster frames and delivery are defined in [Media and scanning](03-medi
 - **Keys.** Left and Right still move between photos while a video is playing; they never seek. Seeking is done with the player's own bar.
 - **Cannot play.** If the player reports an error, the stage shows the poster with "This video can't be played on this computer." and a **Show in folder** button (see 06).
 
+### Video frames
+
+The owner's feedback on 0.1.7 (#226). While a video plays in the preview or the viewer, a strip of frames lies over the bottom of the video, above the player's own controls. It shows fully while the pointer is over the video or the strip has keyboard focus, and fades out otherwise.
+
+- **Frames.** Ten small pictures at even times: the middle of each tenth of the video (`owlbum://frame/<id>/<ms>`, the key frame at or before that time; see 03). The frame whose tenth is playing is marked with the accent border, and a thin accent line marks the exact position.
+- **Click a frame** to go to its time. Each frame is a button named "Go to 0:07".
+- **Save frame as photo** (the picture button at the strip's right) saves the frame on screen as a new JPEG next to the video, named after the video and the time: `clip_00-01-23.jpg`, or `clip_00-01-23 (2).jpg` when that name is taken. It never replaces a file. A toast says "Saved the frame as clip_00-01-23.jpg. It appears in the album in a moment."; the watch (or the next scan) adds the new photo. See 06, "Save frame as photo".
+- Frames come through the system's codecs, as posters do: a video the system cannot decode shows empty frames, and Save frame says why it could not.
+
 ## The details panel
 
 The panel shows the current photo. With no current photo the column is an empty panel with the text "No photo selected" (muted). All its local state starts again for each photo.

@@ -5,6 +5,7 @@ import type { DownloadProgress } from "./DownloadProgress";
 import type { ModelsState } from "./ModelsState";
 import type { PhotoTags } from "./PhotoTags";
 import type { RetryCleared } from "./RetryCleared";
+import type { RuntimeDownloadProgress } from "./RuntimeDownloadProgress";
 import type { TaggingChoice } from "./TaggingChoice";
 import type { TaggingProgress } from "./TaggingProgress";
 
@@ -18,11 +19,14 @@ export type TaggingCommands = {
   tagging_remove: { args: { model: string }; result: null };
   tagging_restart: { args: Record<string, never>; result: null };
   tagging_retry_failed: { args: Record<string, never>; result: RetryCleared };
+  tagging_runtime_download: { args: Record<string, never>; result: null };
+  tagging_runtime_download_cancel: { args: Record<string, never>; result: null };
   tagging_set: { args: { describe: string | null; keywords: string | null }; result: TaggingChoice };
   tagging_status: { args: Record<string, never>; result: TaggingProgress };
 };
 
 export type TaggingEvents = {
   download_progress: DownloadProgress;
+  runtime_download_progress: RuntimeDownloadProgress;
   tagging_progress: TaggingProgress;
 };

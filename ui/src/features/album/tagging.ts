@@ -5,6 +5,7 @@
 import { create } from "zustand";
 import { api, toAppError } from "../../api";
 import type { Api, Unlisten } from "../../api";
+import type { RuntimeDownloadProgress } from "../../api/bindings/RuntimeDownloadProgress";
 import type { TaggingProgress } from "../../api/bindings/TaggingProgress";
 import { showToast } from "../../controls";
 
@@ -17,9 +18,17 @@ export interface TaggingState {
   models: { describe: string | null; keywords: string | null } | null;
   /** When this run was first seen running, and how many photos were seen then: the time left is worked out from it. */
   since: { at: number; seen: number } | null;
+  /**
+   * Downloading ONNX Runtime after the user asked (docs/07-tagging.md,
+   * "Downloading the runtime"): the bytes so far, or why it failed.
+   */
+  runtime: { received: number; total: number } | null;
+  runtimeError: string | null;
 }
 
-export const useTaggingStore = create<TaggingState>(() => ({ progress: null, hiddenAt: null, models: null, since: null }));
+const empty = { progress: null, hiddenAt: null, models: null, since: null, runtime: null, runtimeError: null };
+
+export const useTaggingStore = create<TaggingState>(() => ({ ...empty }));
 
 /** The clock the time left is measured with; tests replace it. */
 let now = () => Date.now();
@@ -70,7 +79,30 @@ export function countsKey(p: TaggingProgress): string {
   return `${p.total}|${p.done}|${p.failed}`;
 }
 
+/** The runtime download moved on, finished or failed. */
+function runtimeArrived(e: RuntimeDownloadProgress): void {
+  if (e.finished) useTaggingStore.setState({ runtime: null, runtimeError: e.error });
+  else useTaggingStore.setState({ runtime: { received: e.received, total: e.total }, runtimeError: null });
+}
+
+/** Downloads the missing runtime: the user asked, from the tagging bar. */
+export async function downloadRuntime(): Promise<void> {
+  useTaggingStore.setState({ runtime: { received: 0, total: 0 }, runtimeError: null });
+  try {
+    await api().invoke("tagging_runtime_download");
+  } catch (e) {
+    useTaggingStore.setState({ runtime: null, runtimeError: toAppError(e).message });
+  }
+}
+
+/** Stops the runtime download. */
+export async function cancelRuntimeDownload(): Promise<void> {
+  await taggingAction(() => api().invoke("tagging_runtime_download_cancel"));
+  useTaggingStore.setState({ runtime: null, runtimeError: null });
+}
+
 let listening: Unlisten | null = null;
+let listeningRuntime: Unlisten | null = null;
 /** The backend listened to: once per page load, or again when a test installs another. */
 let listenedTo: Api | null = null;
 
@@ -79,9 +111,12 @@ export async function startTagging(): Promise<void> {
   if (listenedTo === api()) return;
   listening?.();
   listening = null;
+  listeningRuntime?.();
+  listeningRuntime = null;
   listenedTo = api();
   try {
     listening = await api().listen("tagging_progress", arrived);
+    listeningRuntime = await api().listen("runtime_download_progress", runtimeArrived);
     const status = await api().invoke("tagging_status");
     // An event that arrived meanwhile is newer.
     if (useTaggingStore.getState().progress === null) arrived(status);
@@ -94,8 +129,10 @@ export async function startTagging(): Promise<void> {
 export function resetTagging(): void {
   listening?.();
   listening = null;
+  listeningRuntime?.();
+  listeningRuntime = null;
   listenedTo = null;
-  useTaggingStore.setState({ progress: null, hiddenAt: null, models: null, since: null });
+  useTaggingStore.setState({ ...empty });
   now = () => Date.now();
 }
 

@@ -131,7 +131,25 @@ pub trait TagBackend: Send {
     fn text_embedder(&self) -> Option<Arc<dyn TextEmbedder>>;
 }
 
+/// Why the runtime itself would not start.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StartError {
+    /// Shown as "The model runtime would not start: {reason}".
+    pub reason: String,
+    /// Its library was not found: the tagging bar offers to download it
+    /// (docs/07-tagging.md, "Downloading the runtime").
+    pub missing: bool,
+}
+
+impl From<String> for StartError {
+    fn from(reason: String) -> Self {
+        Self {
+            reason,
+            missing: false,
+        }
+    }
+}
+
 /// Makes a backend for a new tagging thread. Fails when the runtime itself
-/// cannot start; the reason is shown as "The model runtime would not
-/// start: {reason}".
-pub type BackendFactory = Arc<dyn Fn() -> Result<Box<dyn TagBackend>, String> + Send + Sync>;
+/// cannot start.
+pub type BackendFactory = Arc<dyn Fn() -> Result<Box<dyn TagBackend>, StartError> + Send + Sync>;

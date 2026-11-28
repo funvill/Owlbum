@@ -32,6 +32,11 @@ export const fileHandlers: AreaHandlers<FileCommands> = {
   },
   file_prepare_drag: () => null,
   file_reveal: () => null,
+  file_save_frame: ({ photo_id, at_ms }) => {
+    const s = Math.floor(at_ms / 1000);
+    const two = (n: number) => String(n).padStart(2, "0");
+    return { name: `video-${photo_id}_${two(Math.floor(s / 3600))}-${two(Math.floor(s / 60) % 60)}-${two(s % 60)}.jpg` };
+  },
   file_start_drag: ({ photo_ids }) => ({ dragged: Math.min(unique(photo_ids).length, FILE_LIMIT), with_edits: false }),
   file_trash_ask: ({ photo_ids }) => {
     asked = unique(photo_ids);

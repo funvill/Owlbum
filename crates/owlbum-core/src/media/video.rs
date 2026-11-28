@@ -226,7 +226,7 @@ impl MediaHandler for Video {
 #[cfg(windows)]
 fn poster(file: &Path, side: u32, info: &VideoInfo) -> Option<Pixels> {
     shell::thumbnail(file, side).or_else(|| {
-        let px = mf::frame(file, seek_ms(info.duration_ms))?;
+        let px = mf::frame(file, seek_ms(info.duration_ms), false)?;
         upright_frame(px, info, side)
     })
 }
@@ -235,6 +235,46 @@ fn poster(file: &Path, side: u32, info: &VideoInfo) -> Option<Pixels> {
 #[cfg(not(windows))]
 fn poster(_file: &Path, _side: u32, _info: &VideoInfo) -> Option<Pixels> {
     None
+}
+
+/// One frame of a video, upright, at most `side` on its longest side
+/// (docs/04-browsing.md, "Video frames"): the frame strip asks for the
+/// key frame at or before `at_ms` (`exact` false, quick), Save frame for
+/// the frame on screen at `at_ms` (`exact` true). A time past the end
+/// reads the last part of the video. Through the system's codecs only
+/// (Media Foundation on Windows); `unsupported` elsewhere.
+pub fn frame_at(file: &Path, at_ms: u64, side: u32, exact: bool) -> Result<Pixels, MediaError> {
+    let info = probe(file)?;
+    let at_ms = if info.duration_ms > 0 {
+        at_ms.min(info.duration_ms.saturating_sub(1))
+    } else {
+        at_ms
+    };
+    system_frame(file, at_ms, side, exact, &info)
+}
+
+#[cfg(windows)]
+fn system_frame(
+    file: &Path,
+    at_ms: u64,
+    side: u32,
+    exact: bool,
+    info: &VideoInfo,
+) -> Result<Pixels, MediaError> {
+    mf::frame(file, at_ms, exact)
+        .and_then(|px| upright_frame(px, info, side))
+        .ok_or_else(|| decode_error(file))
+}
+
+#[cfg(not(windows))]
+fn system_frame(
+    _file: &Path,
+    _at_ms: u64,
+    _side: u32,
+    _exact: bool,
+    _info: &VideoInfo,
+) -> Result<Pixels, MediaError> {
+    Err(MediaError::unsupported(text::media::NO_POSTER))
 }
 
 /// Where the poster frame is read: a second in, or a tenth of the way
@@ -819,10 +859,15 @@ mod mf {
     /// Samples read past the seek point before giving up (a stream that
     /// only sends gaps or format changes).
     const MAX_READS: u32 = 64;
+    /// Samples decoded from the key frame on to reach an exact time: a
+    /// minute of 30 frames a second.
+    const MAX_EXACT_READS: u32 = 1800;
 
-    /// The frame at `at_ms` (or the first one after it) of the first video
-    /// stream, upright as stored (the caller turns it), BGRX made RGBA.
-    pub fn frame(file: &Path, at_ms: u64) -> Option<Pixels> {
+    /// The first frame the reader gives after seeking to `at_ms` (the key
+    /// frame at or before it), or with `exact` the frame showing at
+    /// `at_ms`, of the first video stream, upright as stored (the caller
+    /// turns it), BGRX made RGBA.
+    pub fn frame(file: &Path, at_ms: u64, exact: bool) -> Option<Pixels> {
         // SAFETY: COM and Media Foundation are started for this thread and
         // shut down below only when this call started them; every
         // interface is released (dropped) before then, and the buffer is
@@ -830,7 +875,11 @@ mod mf {
         unsafe {
             let init = CoInitializeEx(None, COINIT_MULTITHREADED);
             let started = MFStartup(MF_VERSION, MFSTARTUP_NOSOCKET).is_ok();
-            let out = if started { read(file, at_ms) } else { None };
+            let out = if started {
+                read(file, at_ms, exact)
+            } else {
+                None
+            };
             if started {
                 let _ = MFShutdown();
             }
@@ -841,7 +890,7 @@ mod mf {
         }
     }
 
-    unsafe fn read(file: &Path, at_ms: u64) -> Option<Pixels> {
+    unsafe fn read(file: &Path, at_ms: u64, exact: bool) -> Option<Pixels> {
         // SAFETY: see `frame`.
         unsafe {
             let mut attrs: Option<IMFAttributes> = None;
@@ -871,9 +920,13 @@ mod mf {
                 let _ = reader.SetCurrentPosition(&GUID::zeroed(), &raw const position);
             }
 
-            let mut sample = None;
-            for _ in 0..MAX_READS {
+            // In 100 ns units, as the samples' times are.
+            let target = i64::try_from(at_ms).ok()?.saturating_mul(10_000);
+            let limit = if exact { MAX_EXACT_READS } else { MAX_READS };
+            let mut kept = None;
+            for _ in 0..limit {
                 let mut flags = 0u32;
+                let mut sample = None;
                 reader
                     .ReadSample(
                         video,
@@ -884,11 +937,21 @@ mod mf {
                         Some(&raw mut sample),
                     )
                     .ok()?;
-                if sample.is_some() || flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
+                if let Some(s) = sample {
+                    let start = s.GetSampleTime().unwrap_or(0);
+                    let length = s.GetSampleDuration().unwrap_or(0).max(1);
+                    kept = Some(s);
+                    // The frame on screen at the target: it starts at or
+                    // before it and ends after it.
+                    if !exact || start.saturating_add(length) > target {
+                        break;
+                    }
+                }
+                if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
                     break;
                 }
             }
-            let sample = sample?;
+            let sample = kept?;
 
             let got = reader.GetCurrentMediaType(video).ok()?;
             let size = got.GetUINT64(&MF_MT_FRAME_SIZE).ok()?;
@@ -1105,7 +1168,7 @@ mod tests {
             let shell = shell::thumbnail(&path, POSTER_SIDE).map(|p| (p.width, p.height));
             let shell_took = t.elapsed();
             let t = Instant::now();
-            let frame = mf::frame(&path, seek_ms(info.duration_ms))
+            let frame = mf::frame(&path, seek_ms(info.duration_ms), false)
                 .and_then(|p| upright_frame(p, &info, POSTER_SIDE));
             let took = t.elapsed();
             // Saved beside the system's temporary files, to look at.
@@ -1120,6 +1183,29 @@ mod tests {
                     .unwrap();
             }
             let frame = frame.map(|p| (p.width, p.height));
+            // Save frame's exact read, halfway in (#226), and the strip's
+            // quick one.
+            let t = Instant::now();
+            let half = frame_at(&path, info.duration_ms / 2, 4096, true);
+            if let Ok(p) = &half {
+                let out = std::env::temp_dir().join(format!(
+                    "owlbum-halfway-{}.png",
+                    path.file_name().unwrap().to_string_lossy()
+                ));
+                image::RgbaImage::from_raw(p.width, p.height, p.rgba.clone())
+                    .unwrap()
+                    .save(&out)
+                    .unwrap();
+            }
+            let half = half.map(|p| (p.width, p.height));
+            let exact_took = t.elapsed();
+            let t = Instant::now();
+            let quick =
+                frame_at(&path, info.duration_ms / 2, 240, false).map(|p| (p.width, p.height));
+            println!(
+                "  halfway: exact {half:?} in {exact_took:?}; strip {quick:?} in {:?}",
+                t.elapsed()
+            );
             println!(
                 "{}: {}x{} turned {} {:?}/{:?}; shell {shell:?} in {shell_took:?}; media foundation {frame:?} in {:?}",
                 path.display(),

@@ -1,20 +1,33 @@
-//! The allowed-hosts rule for model downloads (docs/07-tagging.md, "Allowed
-//! hosts"). Every redirect hop is checked with it too.
+//! The allowed-hosts rules for model downloads (docs/07-tagging.md, "Allowed
+//! hosts") and the runtime download. Every redirect hop is checked too.
 
 /// The host of `url` when it may be fetched: `https`, no explicit port, no
 /// user name or password, and a Hugging Face host. `Err` carries the host
 /// (or the whole text when it has none), for "Download host not allowed".
 pub fn allowed(url: &str) -> Result<String, String> {
+    checked(url, |host| {
+        host == "huggingface.co" || host.ends_with(".huggingface.co") || host.ends_with(".hf.co")
+    })
+}
+
+/// The same rule for the ONNX Runtime download (docs/07-tagging.md,
+/// "Downloading the runtime"): NuGet's hosts (`www.nuget.org`, which
+/// redirects to `globalcdn.nuget.org`).
+pub fn nuget(url: &str) -> Result<String, String> {
+    checked(url, |host| {
+        host == "nuget.org" || host.ends_with(".nuget.org")
+    })
+}
+
+fn checked(url: &str, ok: impl Fn(&str) -> bool) -> Result<String, String> {
     let rest = url.strip_prefix("https://").ok_or_else(|| host_of(url))?;
     let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
     if authority.is_empty() || authority.contains('@') || authority.contains(':') {
         return Err(host_of(url));
     }
     let host = authority.to_ascii_lowercase();
-    let ok =
-        host == "huggingface.co" || host.ends_with(".huggingface.co") || host.ends_with(".hf.co");
     // A host made only of dots and a suffix (".hf.co") is not a name.
-    if ok && !host.starts_with('.') && !host.contains("..") {
+    if ok(&host) && !host.starts_with('.') && !host.contains("..") {
         Ok(host)
     } else {
         Err(host)
@@ -66,6 +79,28 @@ mod tests {
         ];
         for (url, ok) in cases {
             assert_eq!(allowed(url).is_ok(), ok, "{url}");
+        }
+    }
+
+    #[test]
+    fn the_runtime_comes_only_from_nuget() {
+        let cases = [
+            (
+                "https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime/1.31.1",
+                true,
+            ),
+            (
+                "https://globalcdn.nuget.org/packages/microsoft.ml.onnxruntime.1.31.1.nupkg",
+                true,
+            ),
+            ("http://www.nuget.org/x", false),
+            ("https://nuget.org.evil.com/x", false),
+            ("https://evilnuget.org/x", false),
+            ("https://huggingface.co/x", false),
+            ("https://www.nuget.org:444/x", false),
+        ];
+        for (url, ok) in cases {
+            assert_eq!(nuget(url).is_ok(), ok, "{url}");
         }
     }
 

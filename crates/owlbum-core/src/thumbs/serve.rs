@@ -27,6 +27,9 @@ pub enum Route {
     Original { id: i64 },
     /// `video/<photo_id>`: the video file, in byte ranges.
     Video { id: i64 },
+    /// `frame/<photo_id>/<ms>`: a small picture of a video at a time, for
+    /// the frame strip (docs/04-browsing.md, "Video frames").
+    Frame { id: i64, at_ms: u64 },
 }
 
 /// The hosts under which the route is in the path rather than the host:
@@ -68,6 +71,10 @@ impl Route {
             ["full", n] => id(n).map(|id| Self::Full { id }),
             ["original", n] => id(n).map(|id| Self::Original { id }),
             ["video", n] => id(n).map(|id| Self::Video { id }),
+            ["frame", n, ms] => {
+                let at_ms = id(ms).and_then(|v| u64::try_from(v).ok())?;
+                id(n).map(|id| Self::Frame { id, at_ms })
+            }
             _ => None,
         }
     }
@@ -188,9 +195,10 @@ pub fn answer(open: Option<Open<'_>>, thumbs: &Thumbs, url: &str, range: Option<
     };
     let found = match &route {
         Route::Thumb { key, .. } => lookup::by_key(open.album, open.overlay, key),
-        Route::Full { id } | Route::Original { id } | Route::Video { id } => {
-            lookup::by_id(open.album, open.overlay, *id)
-        }
+        Route::Full { id }
+        | Route::Original { id }
+        | Route::Video { id }
+        | Route::Frame { id, .. } => lookup::by_id(open.album, open.overlay, *id),
     };
     let photo = match found {
         Ok(Some(p)) => p,
@@ -224,7 +232,24 @@ pub fn answer(open: Option<Open<'_>>, thumbs: &Thumbs, url: &str, range: Option<
             }
             _ => Reply::not_found(),
         },
+        Route::Frame { at_ms, .. } if photo.kind == MediaKind::Video => {
+            frame_jpeg(&photo.path, at_ms)
+                .map_or_else(Reply::not_found, |b| Reply::ok(jpeg, ONE_HOUR, b))
+        }
+        Route::Frame { .. } => Reply::not_found(),
     }
+}
+
+/// The longest side of a frame-strip picture.
+pub const FRAME_SIDE: u32 = 240;
+
+/// A video's key frame at or before `at_ms` as a small JPEG, through the
+/// system's codecs; None when they cannot read it.
+fn frame_jpeg(path: &std::path::Path, at_ms: u64) -> Option<Vec<u8>> {
+    let px = crate::media::video::frame_at(path, at_ms, FRAME_SIDE, false).ok()?;
+    let img = image::RgbaImage::from_raw(px.width, px.height, px.rgba)?;
+    let rgb = image::DynamicImage::ImageRgba8(img).into_rgb8();
+    Some(super::make::encode(&rgb, 80))
 }
 
 #[cfg(test)]
@@ -266,6 +291,10 @@ mod tests {
             Route::parse("owlbum://localhost/video/3"),
             Some(Route::Video { id: 3 })
         );
+        assert_eq!(
+            Route::parse("http://owlbum.localhost/frame/3/1500"),
+            Some(Route::Frame { id: 3, at_ms: 1500 })
+        );
     }
 
     #[test]
@@ -297,6 +326,9 @@ mod tests {
             "owlbum://full/".to_owned(),
             "owlbum://full/99999999999999999999999".to_owned(),
             "owlbum://edited/1".to_owned(),
+            "owlbum://frame/1".to_owned(),
+            "owlbum://frame/1/-5".to_owned(),
+            "owlbum://frame/1/2/3".to_owned(),
             "owlbum://localhost/".to_owned(),
             "owlbum://thumb/..%2F..%2Fetc/s".to_owned(),
             String::new(),

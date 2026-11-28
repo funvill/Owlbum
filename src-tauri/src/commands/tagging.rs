@@ -4,12 +4,14 @@
 use std::sync::{Arc, OnceLock};
 
 use owlbum_core::appdata::AppData;
-use owlbum_core::tagging::backend::{BackendFactory, TagBackend};
+use owlbum_core::tagging::backend::{BackendFactory, StartError, TagBackend};
 use owlbum_core::tagging::catalogue::Catalogue;
 use owlbum_core::tagging::download::HttpFetch;
 use owlbum_core::tagging::onnx::{self, OnnxBackend};
 use owlbum_core::tagging::runtime::{Limits, Runtime as TagRuntime, TaggingProgress};
-use owlbum_core::tagging::service::{DownloadProgress, ModelsState, Tagging, TaggingChoice};
+use owlbum_core::tagging::service::{
+    DownloadProgress, ModelsState, RuntimeDownloadProgress, Tagging, TaggingChoice,
+};
 use owlbum_core::tagging::tags::PhotoTags;
 use owlbum_core::{AppError, ErrorCode, text};
 use serde::{Deserialize, Serialize};
@@ -35,8 +37,10 @@ area! {
         tagging_retry_failed,
         tagging_focus,
         tagging_regenerate,
+        tagging_runtime_download,
+        tagging_runtime_download_cancel,
     ],
-    events: [TaggingProgress, DownloadProgress],
+    events: [TaggingProgress, DownloadProgress, RuntimeDownloadProgress],
 }
 
 /// The program's tagging, made the first time a command or an album needs
@@ -54,8 +58,20 @@ pub fn tagging<R: Runtime>(app: &AppHandle<R>) -> Option<Tagging> {
             .0
             .get_or_init(|| {
                 let emitter = Arc::new(TauriEmitter(app.clone()));
-                let factory: BackendFactory =
-                    Arc::new(|| OnnxBackend::new().map(|b| Box::new(b) as Box<dyn TagBackend>));
+                // A library downloaded by `tagging_runtime_download` is
+                // looked for here (docs/07, "Downloading the runtime").
+                onnx::set_downloaded_dir(
+                    data.dir()
+                        .join(owlbum_core::tagging::ort_fetch::RUNTIME_DIR),
+                );
+                let factory: BackendFactory = Arc::new(|| {
+                    OnnxBackend::new()
+                        .map(|b| Box::new(b) as Box<dyn TagBackend>)
+                        .map_err(|reason| StartError {
+                            reason,
+                            missing: !onnx::library_found(),
+                        })
+                });
                 let runtime = TagRuntime::new(
                     factory,
                     data.dir().join("models"),
@@ -208,5 +224,27 @@ command! {
         let (scanner, _) = session.queries()?;
         let t = need(&app)?;
         off_main(text::album::WRITING_DATABASE, move || t.regenerate(scanner.album(), id)).await
+    }
+}
+
+command! {
+    /// Downloads ONNX Runtime into the app data folder when it is missing
+    /// (docs/07-tagging.md, "Downloading the runtime"), after the user
+    /// asked; progress comes as `runtime_download_progress`, and tagging
+    /// starts again when it is in place. Errors: `download_busy`.
+    pub fn tagging_runtime_download<R: Runtime>(; app: AppHandle<R>) -> () {
+        need(&app)?.download_runtime()
+    }
+}
+
+command! {
+    /// Stops the runtime download; returns when it has stopped.
+    pub async fn tagging_runtime_download_cancel<R: Runtime>(; app: AppHandle<R>) -> () {
+        let t = need(&app)?;
+        off_main(text::appdata::READING_SETTINGS, move || {
+            t.cancel_runtime_download();
+            Ok(())
+        })
+        .await
     }
 }

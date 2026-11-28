@@ -3784,6 +3784,7 @@ dependencies = [
  "jpeg-decoder",
  "jpeg-encoder",
  "jxl-oxide",
+ "miniz_oxide 0.8.9",
  "moxcms",
  "nom-exif",
  "notify",

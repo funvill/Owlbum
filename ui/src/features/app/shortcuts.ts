@@ -42,7 +42,7 @@ export interface Section {
  * whose action does not exist yet, are left out.
  */
 export function sections(here: Where): Section[] {
-  const order: Place[] = [here, "everywhere", ...(["browse", "viewer", "edit"] as const).filter((p) => p !== here)];
+  const order: Place[] = [here, "everywhere", ...(["browse", "viewer", "slideshow", "edit"] as const).filter((p) => p !== here)];
   return order.map((place) => ({
     place,
     here: place === here,

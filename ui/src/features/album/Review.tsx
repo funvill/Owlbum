@@ -10,7 +10,7 @@ import { MapView } from "../map";
 import { toggleStack, toggleTileStar, useFlagKeys } from "../organise";
 import { Preview } from "../preview";
 import { ViewBar } from "../timeline";
-import { Viewer, openViewer, useViewerStore } from "../viewer";
+import { Slideshow, Viewer, openViewer, useViewerStore } from "../viewer";
 import { viewOnlyReason } from "./banners";
 import { useAlbumStore } from "./session";
 import { useSettingsStore } from "../app";
@@ -359,6 +359,7 @@ export function Review({ busy, onOpen }: { busy: () => boolean; onOpen?: (at: Ph
         row
       )}
       <Viewer detail={detail.detail} onMenu={openMenu} />
+      <Slideshow />
       {menu !== null && <PhotoMenu at={menu.at} photoId={menu.photoId} onClose={closeMenu} />}
     </section>
   );

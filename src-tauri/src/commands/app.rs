@@ -371,12 +371,13 @@ command! {
 }
 
 command! {
-    /// More > Full screen (F11): the window fills the screen, or leaves
-    /// full screen.
-    pub fn app_full_screen<R: Runtime>(; app: AppHandle<R>) -> () {
+    /// F11 and More > Full screen: the window fills the screen (`on`), or
+    /// leaves full screen and goes back to its place and size from before
+    /// (docs/08-desktop-and-release.md, "Full screen and the slideshow").
+    /// The page keeps F11's three steps; this only sets the window.
+    pub fn app_full_screen<R: Runtime>(on: bool; app: AppHandle<R>) -> () {
         if let Some(w) = app.get_webview_window("main") {
-            let full = w.is_fullscreen().unwrap_or(false);
-            w.set_fullscreen(!full)
+            crate::window::set_full_screen(&w, on)
                 .map_err(|e| AppError::internal(text::appdata::FULL_SCREEN).with_details(serde_json::json!({ "cause": e.to_string() })))?;
         }
         Ok(())

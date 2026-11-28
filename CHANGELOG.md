@@ -11,6 +11,14 @@ the window's title shows the version that is running.
 
 ### Added
 
+- F11 now steps through three states: the window full screen, then a
+  slideshow, then the window back as it was. Esc leaves full screen or
+  the slideshow at once.
+- A slideshow of the photos as shown (filters, sort and stacks as in the
+  grid), one at a time with edits applied and a small caption that fades.
+  Space pauses, Left and Right step. A video shows its poster. Settings >
+  View sets how long each photo shows (5 seconds to start with).
+
 - You can zoom out below fit, down to a quarter of the fitted size, with
   the mouse wheel or the viewer's minus key; the photo stays centred and
   the mini map is hidden. Double-click or Esc goes back to fit.

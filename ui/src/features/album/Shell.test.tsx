@@ -20,6 +20,8 @@ import { join } from "node:path";
 import { createQueryFake } from "../../api/fake/query";
 import { gridText } from "../../text/grid";
 import { resetGrid, useGridStore } from "../grid";
+import { resetFullScreen, useFullScreenStore } from "../viewer/fullScreen";
+import { resetSlideshow, useSlideshowStore } from "../viewer/slideshowState";
 import { Shell } from "./Shell";
 import { LATE_SCAN_SHOW_MS, resetAlbumSession, useAlbumStore } from "./session";
 
@@ -27,6 +29,8 @@ const initial = useAlbumStore.getState();
 
 beforeEach(() => {
   resetGrid();
+  resetFullScreen();
+  resetSlideshow();
   resetAlbumSession();
   useAlbumStore.setState(initial, true);
   useToasts.setState({ toasts: [] });
@@ -283,6 +287,41 @@ describe("the review screen's keys and bars in the window", () => {
     await waitFor(() => expect(useGridStore.getState().result?.count).toBe(2));
     return fake;
   }
+
+  it("cycles F11 through full screen, the slideshow and back; Esc leaves at once (issue 225)", async () => {
+    const fake = await review();
+    const fullScreen = () =>
+      fake.calls.filter((c) => c.command === "app_full_screen").map((c) => (c.args as { on: boolean }).on);
+    const slideshow = () => document.querySelector(".ow-slideshow");
+    await userEvent.keyboard("{F11}");
+    expect(fullScreen()).toEqual([true]);
+    expect(slideshow()).toBeNull();
+    await userEvent.keyboard("{F11}");
+    await waitFor(() => expect(slideshow()).not.toBeNull());
+    expect(useFullScreenStore.getState().step).toBe("slideshow");
+    await userEvent.keyboard("{F11}");
+    await waitFor(() => expect(slideshow()).toBeNull());
+    expect(fullScreen()).toEqual([true, false]);
+    expect(useFullScreenStore.getState().step).toBe("window");
+    // Esc in full screen leaves it, and does not reach the review screen.
+    await userEvent.keyboard("{F11}");
+    await userEvent.keyboard("{Escape}");
+    expect(fullScreen()).toEqual([true, false, true, false]);
+    // Esc in the slideshow ends it and leaves full screen at once.
+    await userEvent.keyboard("{F11}{F11}");
+    await waitFor(() => expect(slideshow()).not.toBeNull());
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(slideshow()).toBeNull());
+    expect(fullScreen()).toEqual([true, false, true, false, true, false]);
+    expect(useSlideshowStore.getState().open).toBe(false);
+  });
+
+  it("goes straight back to the window on the second F11 with nothing to show (issue 225)", async () => {
+    const fake = await shell();
+    await userEvent.keyboard("{F11}{F11}");
+    expect(fake.calls.filter((c) => c.command === "app_full_screen").map((c) => c.args)).toEqual([{ on: true }, { on: false }]);
+    expect(useSlideshowStore.getState().open).toBe(false);
+  });
 
   it("toggles the thumbnails once for one press of T (issue 207)", async () => {
     const fake = await review();

@@ -173,6 +173,9 @@ pub struct Settings {
     /// The thumbnail cache's size limit in whole gigabytes, 1 to 1000.
     #[serde(rename = "cache.limit_gb")]
     pub cache_limit_gb: u32,
+    /// Seconds each photo stays in the slideshow, 1 to 60 (#225).
+    #[serde(rename = "slideshow.interval")]
+    pub slideshow_interval: u32,
     /// The window's bounds and maximised state.
     pub window: WindowSetting,
     /// The last version whose What's new notes were shown.
@@ -210,6 +213,7 @@ impl Default for Settings {
             tagging_describe: None,
             tagging_keywords: None,
             cache_limit_gb: 20,
+            slideshow_interval: 5,
             window: WindowSetting::default(),
             whats_new_last_seen: None,
             theme: Theme::System,
@@ -252,6 +256,7 @@ pub const KEYS: &[(&str, Check)] = &[
     ("tagging.describe", model_id),
     ("tagging.keywords", model_id),
     ("cache.limit_gb", |v| int_in(v, 1, 1000)),
+    ("slideshow.interval", |v| int_in(v, 1, 60)),
     ("window", window),
     ("whats_new.last_seen", |v| v.is_null() || v.is_string()),
     ("theme", |v| one_of(v, &["system", "dark", "light"])),
@@ -415,6 +420,7 @@ mod tests {
                 "tagging.describe": null,
                 "tagging.keywords": null,
                 "cache.limit_gb": 20,
+                "slideshow.interval": 5,
                 "window": { "x": null, "y": null, "width": 1440, "height": 900, "maximised": false },
                 "whats_new.last_seen": null,
                 "theme": "system",
@@ -462,6 +468,7 @@ mod tests {
                 "save_all.ask": false,
                 "tagging.describe": "florence-2-base",
                 "cache.limit_gb": 1000,
+                "slideshow.interval": 12,
                 "window": { "x": -1920, "y": 10, "width": 1200, "height": 800, "maximised": true },
                 "updates.last_check": 1_795_683_903_007_i64,
                 "whats_new.last_seen": "0.1.0",
@@ -485,6 +492,7 @@ mod tests {
         assert!(!s.save_all_ask);
         assert_eq!(s.tagging_describe.as_deref(), Some("florence-2-base"));
         assert_eq!(s.cache_limit_gb, 1000);
+        assert_eq!(s.slideshow_interval, 12);
         assert_eq!(
             s.window,
             WindowSetting {
@@ -562,6 +570,8 @@ mod tests {
             ("language", json!("fr_FR")),
             ("cache.limit_gb", json!(0)),
             ("cache.limit_gb", json!(1001)),
+            ("slideshow.interval", json!(0)),
+            ("slideshow.interval", json!(61)),
             ("window", json!(null)),
             ("window", json!({ "width": 0 })),
             ("window", json!({ "x": 1.5 })),

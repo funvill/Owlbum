@@ -229,3 +229,18 @@ fn opening_pictures_with_owlbum_registers_it_and_opens_default_apps() {
         "Default apps opens only to turn it on"
     );
 }
+
+#[test]
+fn app_full_screen_takes_on_and_off() {
+    // F11's cycle (#225): the page says which state it wants; asking for
+    // the state the window is already in is not an error.
+    let (_app, window) = app_window();
+    for on in [true, true, false, false] {
+        invoke(&window, "app_full_screen", serde_json::json!({ "on": on }))
+            .expect("full screen changes");
+    }
+    assert!(
+        invoke(&window, "app_full_screen", serde_json::json!({})).is_err(),
+        "the state is required"
+    );
+}

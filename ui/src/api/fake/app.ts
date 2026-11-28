@@ -27,6 +27,7 @@ export const defaultSettings: Settings = {
   "tagging.describe": null,
   "tagging.keywords": null,
   "cache.limit_gb": 20,
+  "slideshow.interval": 5,
   window: { x: null, y: null, width: 1440, height: 900, maximised: false },
   "whats_new.last_seen": null,
   theme: "system",
@@ -37,6 +38,7 @@ export const defaultSettings: Settings = {
 const ranges: Partial<Record<keyof Settings, [number, number]>> = {
   thumb_size: [96, 320],
   "cache.limit_gb": [1, 1000],
+  "slideshow.interval": [1, 60],
 };
 
 /**

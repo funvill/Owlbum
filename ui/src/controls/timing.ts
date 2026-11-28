@@ -19,3 +19,6 @@ export const markMs = 800;
 
 /** How long the score toast stays after a nudge (docs/05-organising.md, "The score toast"). */
 export const scoreToastMs = 1100;
+
+/** The slideshow's caption fades after this long on each photo (issue 225). */
+export const slideshowCaptionMs = 2500;

@@ -9,6 +9,8 @@ import { closeSettings, useSettingsOpen } from "../app/settingsOpen";
 import { ShortcutOverlay } from "../app/ShortcutOverlay";
 import { useEditStore } from "../edit/mode";
 import { useGridStore } from "../grid";
+import { useFullScreenEsc } from "../viewer/fullScreen";
+import { useSlideshowStore } from "../viewer/slideshowState";
 import { useViewerStore } from "../viewer/store";
 import { FilterBar } from "../organise";
 import { AlbumBanners } from "./AlbumBanners";
@@ -35,16 +37,26 @@ export function Shell() {
   const view = useGridStore((s) => s.query.view);
   const settingsOpen = useSettingsOpen((s) => s.open);
   const aboutOpen = useAboutOpen((s) => s.open);
-  const here: Where = editing ? "edit" : viewing ? "viewer" : "browse";
+  const showing = useSlideshowStore((s) => s.open);
+  const here: Where = editing ? "edit" : showing ? "slideshow" : viewing ? "viewer" : "browse";
   const where = useCallback(
     (): Where =>
-      useEditStore.getState().photoId !== null ? "edit" : useViewerStore.getState().open ? "viewer" : "browse",
+      useEditStore.getState().photoId !== null
+        ? "edit"
+        : useSlideshowStore.getState().open
+          ? "slideshow"
+          : useViewerStore.getState().open
+            ? "viewer"
+            : "browse",
     [],
   );
+  const browsing = useCallback(() => where() === "browse", [where]);
   // `?` opens the shortcut overlay from every place (docs/08, "The overlay").
   useShortcutKey(where);
   // The old menu bar's keys: the page handles them now (issue 197).
   useAppKeys(where);
+  // Esc leaves full screen at once (issue 225).
+  useFullScreenEsc(browsing);
   // F6 and Shift+F6 move between the regions (docs/09, "Accessibility baseline").
   useRegionKeys();
   useEffect(() => {

@@ -99,6 +99,10 @@ reopen_last: boolean,
  */
 "cache.limit_gb": number, 
 /**
+ * Seconds each photo stays in the slideshow, 1 to 60 (#225).
+ */
+"slideshow.interval": number, 
+/**
  * The window's bounds and maximised state.
  */
 window: WindowSetting, 

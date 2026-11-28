@@ -1,0 +1,49 @@
+/* docs/04-browsing.md, "Slideshow" (issue 225). */
+
+.ow-slideshow {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-viewer);
+  background: var(--viewer-bg);
+  color: var(--viewer-text);
+  cursor: none;
+  animation: ow-slideshow-in var(--motion-slow) var(--ease);
+}
+
+@keyframes ow-slideshow-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.ow-slideshow__stage {
+  position: absolute;
+  inset: 0;
+}
+
+.ow-slideshow__caption {
+  position: absolute;
+  left: var(--space-5);
+  bottom: var(--space-5);
+  display: flex;
+  gap: var(--space-3);
+  max-width: calc(100% - 2 * var(--space-5));
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--viewer-panel);
+  color: var(--viewer-muted);
+  font: var(--text-sm);
+  transition: opacity var(--motion-slow) var(--ease);
+}
+
+.ow-slideshow__caption--away {
+  opacity: 0;
+}
+
+.ow-slideshow__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--viewer-text);
+}

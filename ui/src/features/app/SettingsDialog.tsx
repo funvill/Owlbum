@@ -114,6 +114,12 @@ function Appearance({ theme, language }: { theme: string; language: string | nul
   );
 }
 
+/** The slideshow intervals offered, in seconds, with the saved one if it is not among them. */
+export function intervalChoices(saved: number): number[] {
+  const offered = [2, 3, 5, 8, 10, 15, 20, 30, 60];
+  return offered.includes(saved) ? offered : [...offered, saved].sort((a, b) => a - b);
+}
+
 /** Saves a change; a refused one shows "Couldn't keep the setting: <reason>". */
 async function save(patch: SettingsPatch): Promise<boolean> {
   const store = useSettingsStore.getState();
@@ -312,6 +318,12 @@ function SettingsBody() {
           onChange={(v) => {
             if (v === "left" || v === "bottom") void save({ "panel.grid_place": v, "panel.grid_shown": true });
           }}
+        />
+        <SelectField
+          label={t.slideshowInterval}
+          value={String(settings["slideshow.interval"])}
+          options={intervalChoices(settings["slideshow.interval"]).map((n) => ({ value: String(n), label: t.seconds(n) }))}
+          onChange={(v) => void save({ "slideshow.interval": Number(v) })}
         />
         <Appearance theme={settings.theme} language={settings.language} />
       </Section>

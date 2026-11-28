@@ -30,9 +30,10 @@ describe("the overlay's contents", () => {
       ["viewer", true],
       ["everywhere", false],
       ["browse", false],
+      ["slideshow", false],
       ["edit", false],
     ]);
-    expect(sections("browse").map((s) => s.place)).toEqual(["browse", "everywhere", "viewer", "edit"]);
+    expect(sections("browse").map((s) => s.place)).toEqual(["browse", "everywhere", "viewer", "slideshow", "edit"]);
   });
 
   it("lists every row but the development-only ones and those not built yet", () => {

@@ -288,6 +288,7 @@ Settings keys (each has a default in code; an unknown key is ignored and kept). 
 | `updates.notice_seen` | false | The first-start note about the update check has been shown. |
 | `tagging.describe`, `tagging.keywords` | null, null | Chosen model id for each part, or null for Off. There is deliberately no saved "paused" setting; pause lasts until Resume or the next album. |
 | `cache.limit_gb` | 20 | Whole number, 1 to 1000. |
+| `slideshow.interval` | 5 | Seconds each photo stays in the slideshow, a whole number from 1 to 60 (docs/04, "Slideshow", #225). |
 | `window` | 1440 × 900 | `{ x, y, width, height, maximised }` in physical pixels. |
 | `whats_new.last_seen` | null | The last version whose notes were shown. |
 | `theme` | `system` | `system` (follow the system's light or dark setting), `dark` or `light` (docs/09, "Colour tokens", issue 75). |

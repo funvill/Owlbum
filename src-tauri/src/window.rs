@@ -246,6 +246,64 @@ pub fn save<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
+/// The window as it was before F11's cycle made it full screen (#225):
+/// its place and size, and whether it was maximised. Leaving full screen
+/// puts it back, so the third press of F11 returns the window as it was
+/// before the first.
+#[derive(Debug, Default)]
+pub struct BeforeFullScreen(Mutex<Option<Before>>);
+
+#[derive(Debug, Clone, Copy)]
+struct Before {
+    position: PhysicalPosition<i32>,
+    size: PhysicalSize<u32>,
+    maximised: bool,
+}
+
+impl BeforeFullScreen {
+    fn lock(&self) -> std::sync::MutexGuard<'_, Option<Before>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Makes the window full screen (`on`) or leaves full screen. Entering
+/// remembers the window as it is; leaving sets that back. Asking for the
+/// state the window is already in changes nothing.
+pub fn set_full_screen<R: Runtime>(window: &WebviewWindow<R>, on: bool) -> tauri::Result<()> {
+    let app = window.app_handle();
+    let memory = app.try_state::<BeforeFullScreen>();
+    let full = window.is_fullscreen().unwrap_or(false);
+    if on {
+        if full {
+            return Ok(());
+        }
+        if let Some(memory) = &memory
+            && let (Ok(position), Ok(size)) = (window.outer_position(), window.inner_size())
+        {
+            let maximised = window.is_maximized().unwrap_or(false);
+            *memory.lock() = Some(Before {
+                position,
+                size,
+                maximised,
+            });
+        }
+        return window.set_fullscreen(true);
+    }
+    let before = memory.and_then(|m| m.lock().take());
+    if !full {
+        return Ok(());
+    }
+    window.set_fullscreen(false)?;
+    match before {
+        Some(b) if b.maximised => window.maximize(),
+        Some(b) => {
+            window.set_size(b.size)?;
+            window.set_position(b.position)
+        }
+        None => Ok(()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

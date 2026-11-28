@@ -39,6 +39,7 @@ pub fn setup<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
         .manage(closing::Closing::default())
         .manage(update::Updates::default())
         .manage(window::Geometry::default())
+        .manage(window::BeforeFullScreen::default())
         .manage(commands::tagging::TaggingState::default())
         .on_window_event(|window, event| match event {
             WindowEvent::Focused(true) => window.state::<session::Session>().focused(),

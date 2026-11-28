@@ -7,6 +7,7 @@ import { moreText as t } from "../../text/app";
 import { openAbout } from "../app/aboutOpen";
 import { openWhatsNew, useLifecycle } from "../app/lifecycle";
 import { toggleShortcuts, type Where } from "../app/shortcuts";
+import { cycleFullScreen, toggleFullScreen } from "../viewer/fullScreen";
 import { viewOnlyReason } from "./banners";
 import { toggleDetails, toggleGrid, toggleGridPlace, usePanels } from "./panels";
 import { useAlbumStore } from "./session";
@@ -18,7 +19,7 @@ const DEV_BUILD = import.meta.env.DEV;
 
 /** Runs a command of the shell; a failure raises a toast. */
 function shell(
-  command: "app_open_data_folder" | "app_full_screen" | "app_developer_tools" | "app_update_choose" | "app_open_feedback" | "app_quit",
+  command: "app_open_data_folder" | "app_developer_tools" | "app_update_choose" | "app_open_feedback" | "app_quit",
 ): void {
   void api()
     .invoke(command)
@@ -37,7 +38,8 @@ export const APP_KEY_ACTIONS: Partial<Record<KeyId, () => void>> = {
   "app.close_folder": () => {
     if (albumOpen()) void useAlbumStore.getState().close();
   },
-  "app.full_screen": () => shell("app_full_screen"),
+  // F11: full screen, then the slideshow, then back (issue 225).
+  "app.full_screen": cycleFullScreen,
   "app.about": openAbout,
   "app.feedback": () => shell("app_open_feedback"),
   "app.quit": () => shell("app_quit"),
@@ -129,7 +131,7 @@ export function MoreMenu() {
     { id: "thumbnails", label: t.thumbnails, checked: panels.grid, shortcut: key("browse.toggle_grid"), onSelect: () => void toggleGrid() },
     { id: "details", label: t.details, checked: panels.details, shortcut: key("browse.toggle_details"), onSelect: () => void toggleDetails() },
     { id: "thumbnails_bottom", label: t.thumbnailsBottom, checked: panels.place === "bottom", onSelect: () => void toggleGridPlace() },
-    { id: "full_screen", label: t.fullScreen, shortcut: key("app.full_screen"), onSelect: APP_KEY_ACTIONS["app.full_screen"]! },
+    { id: "full_screen", label: t.fullScreen, shortcut: key("app.full_screen"), onSelect: toggleFullScreen },
     ...(DEV_BUILD
       ? ([
           { id: "reload", label: t.reload, shortcut: key("app.reload"), onSelect: APP_KEY_ACTIONS["app.reload"]! },

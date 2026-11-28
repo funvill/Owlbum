@@ -56,6 +56,11 @@
   { "id": "viewer.before", "place": "viewer", "keys": ["\\"], "hold": true },
   { "id": "viewer.copy", "place": "viewer", "keys": ["Ctrl+C"] },
 
+  { "id": "slideshow.pause", "place": "slideshow", "keys": ["Space"] },
+  { "id": "slideshow.previous", "place": "slideshow", "keys": ["ArrowLeft"], "repeat": true },
+  { "id": "slideshow.next", "place": "slideshow", "keys": ["ArrowRight"], "repeat": true },
+  { "id": "slideshow.end", "place": "slideshow", "keys": ["Escape"] },
+
   { "id": "edit.done", "place": "edit", "keys": ["Enter"] },
   { "id": "edit.cancel", "place": "edit", "keys": ["Escape"] },
   { "id": "edit.rotate_left", "place": "edit", "keys": ["["] },

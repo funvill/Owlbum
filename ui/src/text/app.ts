@@ -18,6 +18,9 @@ export const settingsText = {
   openPicturesNote:
     "Offers Owlbum for every kind of picture it can show. Windows then opens Default apps, where you choose Owlbum to make it the default.",
   openPicturesConfirm: "Choose Owlbum in Default apps to finish.",
+  /** The slideshow's interval (issue 225). */
+  slideshowInterval: "Slideshow: each photo shows for",
+  seconds: (n: number) => (n === 1 ? "1 second" : `${n} seconds`),
   cache: "Thumbnail cache",
   cacheLimit: "Cache limit in GB",
   cacheUses: (used: string) => `Uses ${used} of`,

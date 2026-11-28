@@ -147,7 +147,7 @@ There is no menu bar (owner's feedback on 0.1.4, #197). A **More** button (`⋯`
 | Thumbnails (checkbox) | `T` | Shows or hides the thumbnails (`panel.grid_shown`; #185, see [Browsing](04-browsing.md#hiding-and-moving-the-panels)). |
 | Details panel (checkbox) | `I` | Shows or hides the details panel (`panel.details_shown`). |
 | Thumbnails at the bottom (checkbox) | none | Moves the thumbnails between the left column and the bottom strip (`panel.grid_place`). Settings > View has the same choice, and the preview's three-mode Thumbnails button sets the same two settings (#228). |
-| Full screen | `F11` | Makes the window full screen, or returns it (`app_full_screen`). This is the window, not the full-screen viewer. |
+| Full screen | `F11` | Makes the window full screen, or returns it as it was before (`app_full_screen`). This is the window, not the full-screen viewer. The menu item is the window alone; the key F11 also has the slideshow step (see [Full screen and the slideshow](#full-screen-and-the-slideshow)). |
 | Reload (development builds only) | `Ctrl+R` | Reloads the page. |
 | Developer tools (development builds only) | `Ctrl+Shift+I` | Opens or closes the developer tools (`app_developer_tools`). |
 | separator | | |
@@ -168,6 +168,18 @@ Rules:
 - **Menu text** is the page's (`ui/src/text/app.ts`, `moreText`).
 
 As built (#197): the menu is `ui/src/features/album/MoreMenu.tsx`, and `useAppKeys` there handles the keys. The Rust menu (`src-tauri/src/menu.rs`), its copy of the key table (`keymap.rs`), the `app_menu` event and the menu text are gone. With them went T and I acting twice (once as the View menu's accelerators, once in the page). The checkboxes are drawn from the settings when the menu opens, so there is nothing to keep in step. Whether WebView2 lets the page take F11, `Ctrl+R` and `Ctrl+W` before its own browser keys is not checked in the running app (open question).
+
+### Full screen and the slideshow
+
+F11 cycles three steps (owner's feedback on 0.1.7, #225). Each press moves to the next:
+
+1. **Full screen.** The window fills the screen.
+2. **Slideshow.** The window stays full screen and the slideshow starts over it (see [Browsing](04-browsing.md#slideshow)). With nothing to show (no album, an empty result, edit mode) this press goes straight to step 3.
+3. **Back.** The slideshow ends and the window goes back to its place and size from before step 1, maximised again if it was.
+
+**Esc** leaves at once: in step 1 it leaves full screen, in step 2 it ends the slideshow and leaves full screen; either way the window is back as before step 1. In step 1 anything else that holds Esc goes first: a dialog, a menu, the viewer, edit mode, a map filling the window, or a text field. More > Full screen enters full screen, or leaves it (and any slideshow), without the slideshow step.
+
+As built (#225): the page keeps the step (`ui/src/features/viewer/fullScreen.ts`). `app_full_screen { on }` only sets the window: entering remembers its outer position, inner size and maximised state (`window::BeforeFullScreen`), and leaving sets them back, so the window state survives the whole cycle. Full screen is never saved in the `window` setting. If the window leaves full screen by some other way (the system), the page's step is not told; the next F11 then moves on from the step it holds.
 
 ## Settings dialog
 
@@ -208,6 +220,7 @@ The gear button in the top bar opens Settings. It is a modal dialog. Esc, the cl
 | General | Reopen the last album at start (checkbox) | `reopen_last` | |
 | General | Open pictures with Owlbum (checkbox) | none: the registry | Windows only, see [Opening pictures](#opening-pictures). Read with `app_associate_status` when the dialog opens; changed with `app_associate`. Turning it on says "Choose Owlbum in Default apps to finish." |
 | View | Thumbnails (two radio buttons) | `panel.grid_place` | **At the left** or **Along the bottom, under the preview**. Choosing also shows the thumbnails. The same setting as More > Thumbnails at the bottom. |
+| View | Slideshow interval (a list) | `slideshow.interval` | "Slideshow: each photo shows for" 2, 3, 5 (the default), 8, 10, 15, 20, 30 or 60 seconds; a saved value outside the list is added to it (#225). See [Browsing](04-browsing.md#slideshow). |
 | View | Theme (three radio buttons) | `theme` | **Same as Windows** (the default: light or dark as chosen in Windows), **Dark** or **Light** (issue 75). Changes the page and the window's title bar at once. See [Visual design](09-visual-design.md#colour-tokens). |
 | View | Language (a list) | `language` | "Same as Windows (<language>)" (null, the default), English, and each translation found; a development build also lists the pseudo-language (issue 76). The new language is shown from the next start, and the dialog says so. See [Visual design](09-visual-design.md#languages). |
 | General | Cache limit (whole number of GB) | `cache.limit_gb` | 1 to 1000. Saved when the field loses focus or Enter is pressed. A value outside the range is put back and the field says why. Lowering the limit prunes at once. |
@@ -281,7 +294,7 @@ Matching rules, the same for every row:
 | Symbols | Every key that is a single character other than a letter (`?`, `[`, `]`, `\`, `+`, `=`, `-`, `0`) matches on the character produced, so it works on keyboards where it needs Shift or AltGr. Windows reports AltGr as Ctrl+Alt. |
 | Letters | On a layout of another alphabet, where a key gives a letter that is not Latin (Cyrillic, Greek), a letter row matches the physical key (`KeyboardEvent.code`). Punctuation and symbols never do, so Dvorak's `.` is not E and AltGr+E's `€` is not E. |
 | Repeat | An auto-repeated press acts only on a `repeat` row. A `hold` row starts on the first press and ends when its key is released, whatever the modifiers or focus are by then. |
-| Place | `browse` rows apply in the grid, the timeline, the map and the preview. While the viewer or edit mode is open, only its own rows and the `everywhere` rows apply. |
+| Place | `browse` rows apply in the grid, the timeline, the map and the preview. While the viewer, the slideshow or edit mode is open, only its own rows and the `everywhere` rows apply. |
 | Dialogs and menus | Esc closes the topmost dialog, menu or overlay first. Nothing else reaches the rows beneath. |
 
 ### Every key
@@ -294,7 +307,7 @@ What each action does is owned by the part named in the last column. This table 
 | `app.about` | everywhere | `F1` | About Owlbum | typing | this part |
 | `app.feedback` | everywhere | `F2` | Give feedback on GitHub | typing | this part |
 | `app.open_folder` | everywhere | `Ctrl+O` | Open folder | typing | this part |
-| `app.full_screen` | everywhere | `F11` | Toggle full screen | typing | this part |
+| `app.full_screen` | everywhere | `F11` | Full screen, then the slideshow, then the window as it was (see [Full screen and the slideshow](#full-screen-and-the-slideshow)) | typing | this part |
 | `app.quit` | everywhere | `Ctrl+Q` | Quit | typing | this part |
 | `app.close_folder` | everywhere | `Ctrl+W` | Close folder | typing | 04 |
 | `app.reload` | everywhere | `Ctrl+R` | Reload the page (development builds only) | dev, typing | this part |
@@ -333,6 +346,9 @@ What each action does is owned by the part named in the last column. This table 
 | `viewer.rotate_left`, `viewer.rotate_right` | viewer | `[`, `]` | Rotate anticlockwise or clockwise | | 06 |
 | `viewer.before` | viewer | `\` | Show the original | hold | 06 |
 | `viewer.copy` | viewer | `Ctrl+C` | Copy the shown photo | | 06 |
+| `slideshow.pause` | slideshow | `Space` | Pause or resume | | [04](04-browsing.md#slideshow) |
+| `slideshow.previous`, `slideshow.next` | slideshow | `ArrowLeft`, `ArrowRight` | Previous or next photo | repeat | 04 |
+| `slideshow.end` | slideshow | `Escape` | End the slideshow and leave full screen | | 04 |
 | `edit.done` | edit | `Enter` | Done | | 06 |
 | `edit.cancel` | edit | `Escape` | Cancel | | 06 |
 | `edit.rotate_left`, `edit.rotate_right` | edit | `[`, `]` | Rotate anticlockwise or clockwise | | 06 |
@@ -346,7 +362,7 @@ A cell that names two ids stands for two rows of the file, one per key. If this 
 
 ### The overlay
 
-`?` or More > Keyboard shortcuts opens the overlay. `?` again, Esc or a click outside closes it. It opens over the grid, the viewer and edit mode. It does not open while typing.
+`?` or More > Keyboard shortcuts opens the overlay. `?` again, Esc or a click outside closes it. It opens over the grid, the viewer, the slideshow and edit mode. It does not open while typing.
 
 ```text
 +------------------------------------------------------------------+
@@ -369,7 +385,7 @@ A cell that names two ids stands for two rows of the file, one per key. If this 
 ```
 
 - The list for the place the user is in comes first and is marked "(where you are)". "Everywhere" sits beside it. The other places follow.
-- Place headings are "Grid and preview", "Full-screen viewer", "Edit mode" and "Everywhere". In the timeline or map the first heading reads "Timeline" or "Map".
+- Place headings are "Grid and preview", "Full-screen viewer", "Slideshow", "Edit mode" and "Everywhere". In the timeline or map the first heading reads "Timeline" or "Map".
 - Keys are drawn as key caps. Arrow keys are drawn as arrows. Two keys for one action sit side by side. A hold key reads "hold \".
 - Rows whose action is unavailable on this platform (a Linux gap, see the README) are left out.
 - The overlay is read-only. Keys cannot be changed in version 1.
@@ -1087,7 +1103,7 @@ The events `open_folder` and `update_state` are listed in [Architecture](01-arch
 | `app_open_feedback`, `app_open_repository`, `app_open_release_page`, `app_open_release_notes` | the last takes no address, only the offered version held by Rust | Open one fixed address in the user's browser. `app_open_feedback` and `app_open_repository` are built (#61); the opener is the shell's `Browser` state, which shell tests replace. |
 | `app_copy_details` | | Copies the fatal error's technical block. |
 | `app_restart`, `app_quit` | | Used by the fatal dialog and More > Quit (`Ctrl+Q`). |
-| `app_full_screen` | | More > Full screen (F11): the window enters or leaves full screen. |
+| `app_full_screen` | `{ on }` | F11 and More > Full screen: the window enters (`on`) or leaves full screen. Entering remembers the window's place, size and maximised state; leaving puts them back (#225). Asking for the state the window is in changes nothing. |
 | `app_developer_tools` | | More > Developer tools (`Ctrl+Shift+I`), development builds only; a release build does nothing. |
 | `app_update_choose` | | More's update item: check, download or install, by the state. |
 | `app_log` | `level`, `message` | The page reports an error or warning for the log. Limited to 2,000 characters a line and 100 lines a minute. |

@@ -8,7 +8,7 @@ import table from "./keymap.json";
  */
 
 /** Where a row applies. `browse` is the grid, timeline, map and preview. */
-export type Place = "everywhere" | "browse" | "viewer" | "edit";
+export type Place = "everywhere" | "browse" | "viewer" | "slideshow" | "edit";
 
 /** Every id in `keymap.json`, in file order. A test keeps the two equal. */
 export const KEY_IDS = [
@@ -66,6 +66,10 @@ export const KEY_IDS = [
   "viewer.rotate_right",
   "viewer.before",
   "viewer.copy",
+  "slideshow.pause",
+  "slideshow.previous",
+  "slideshow.next",
+  "slideshow.end",
   "edit.done",
   "edit.cancel",
   "edit.rotate_left",
@@ -101,7 +105,7 @@ export class KeymapError extends Error {
   override name = "KeymapError";
 }
 
-const PLACES: readonly Place[] = ["everywhere", "browse", "viewer", "edit"];
+const PLACES: readonly Place[] = ["everywhere", "browse", "viewer", "slideshow", "edit"];
 const FLAGS = ["hold", "repeat", "dev", "typing"] as const;
 const FIELDS = new Set<string>(["id", "place", "keys", ...FLAGS]);
 const MODIFIERS = ["Ctrl", "Shift", "Alt"] as const;

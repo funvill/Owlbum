@@ -21,3 +21,11 @@ export const viewerText = {
   description: "Description",
   sizeValue: (width: number, height: number, size: string) => `${width} × ${height} px · ${size}`,
 };
+
+/** Text shown by the slideshow (docs/04-browsing.md, "Slideshow"; issue 225). */
+export const slideshowText = {
+  /** The layer's label while the shown photo's row is not held yet. */
+  region: "Slideshow",
+  position: (index: number, count: number) => `${index + 1} / ${count}`,
+  paused: "Paused",
+};

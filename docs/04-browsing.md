@@ -104,7 +104,7 @@ The stacking order is fixed. Each row covers every row above it in this table. T
 | Sticky timeline heading, month rail, score toast (see 05) | `--z-raised` |
 | Top bar, filter bar, banners, reading and tagging bars | `--z-bar` |
 | Pop-ups anchored to a control (score breakdown, country matches), Filters panel (see 05) | `--z-popover` |
-| Full-screen viewer | `--z-viewer` |
+| Full-screen viewer, slideshow | `--z-viewer` |
 | Dialog backdrop and dialogs | `--z-dialog` |
 | Photo menu | `--z-menu` |
 | Toasts | `--z-toast` |
@@ -669,6 +669,26 @@ The viewer covers the whole window: a `role=dialog` with `aria-modal`, labelled 
 **Closing.** Esc, the close button, or Enter. The last photo shown becomes the current photo and the whole selection. Esc while zoomed in goes back to fit first; a second Esc closes.
 
 **Keys.** While the viewer is open nothing else on the page receives keys. The full list is in [Keys](#keys).
+
+## Slideshow
+
+The second press of F11 starts the slideshow (owner's feedback on 0.1.7, #225); F11's three steps are in [Desktop and release](08-desktop-and-release.md#full-screen-and-the-slideshow). It covers the whole window, which is full screen by then: a `role=dialog` with `aria-modal`, labelled with the shown photo's file name, background `--viewer-bg`, no pointer.
+
+| Part | Behaviour |
+|---|---|
+| What it shows | The current result in its order, exactly as the grid or timeline shows it: the filters and sort as they are, a folded stack as its face. It starts on the current photo, or the first when there is none, and goes round: after the last comes the first. An open viewer gives way to it. It does not start while a photo is being edited or when the result is empty; F11 then goes straight back to the window. |
+| Picture | One photo at a time, fitted, **with its edit applied**, by the preview's picture rules (medium picture from the cache, else the small thumbnail until it is decoded). No zoom, pan or mini map. |
+| Interval | Each photo stays for `slideshow.interval` seconds (Settings > View, default 5). A step by key starts the interval again. A dialog or menu over the slideshow (the shortcut overlay) holds it. |
+| Preloading | The preview's preload window ([Cache rules](#cache-rules)) around the shown photo, so the next pictures are decoded before they are due. |
+| Caption | A small box at the bottom left: the file name and "{index + 1} / {count}". It shows on each photo and fades after 2.5 seconds; while paused it stays, with "Paused". |
+| Video | **Decision (#225): a video shows its poster for the interval.** It does not play: nothing starts sound by itself (see [Video](#video)), and a long video would hold the show. |
+| Space | Pauses or resumes. |
+| Left, Right | The previous or next photo, going round at both ends. They repeat when held. |
+| Esc | Ends the slideshow **and** leaves full screen at once: the window goes back as it was before the first F11. |
+| Ending | The last photo shown becomes the current photo and the whole selection, as when the viewer closes. If the result becomes empty, or the album closes, the slideshow and full screen end. |
+| Keys | While it is open nothing else on the page receives keys, apart from the `everywhere` rows (F11, `?`). |
+
+As built (#225): `ui/src/features/viewer/Slideshow.tsx` and `slideshowState.ts`; F11's steps are `fullScreen.ts` beside them.
 
 ## Video
 

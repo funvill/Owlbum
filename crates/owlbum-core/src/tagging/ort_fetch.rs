@@ -68,7 +68,11 @@ pub const LINUX_PIN: Pin = Pin {
 };
 
 /// The library for this platform, saved as [`LIBRARY_FILE`].
-pub const PIN: Pin = if cfg!(windows) { WINDOWS_PIN } else { LINUX_PIN };
+pub const PIN: Pin = if cfg!(windows) {
+    WINDOWS_PIN
+} else {
+    LINUX_PIN
+};
 
 /// The end of a zip: its last record and the longest comment it may have.
 const EOCD_SEARCH: u64 = 22 + 65_535;

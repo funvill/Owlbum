@@ -246,9 +246,7 @@ fn the_pin_is_the_one_the_installer_script_uses() {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/fetch-ort.mjs"),
     )
     .unwrap();
-    let script = script.replace("
-", "
-");
+    let script = script.replace("\r\n", "\n");
     let mut needles = vec![
         format!("const VERSION = \"{}\";", PIN.version),
         format!("const PACKAGE_SHA256 = \"{PACKAGE_SHA256}\";"),
@@ -257,11 +255,7 @@ fn the_pin_is_the_one_the_installer_script_uses() {
         assert_eq!(pin.version, PIN.version);
         let file = pin.entry.rsplit('/').next().unwrap();
         needles.push(format!(
-            "    file: \"{file}\",
-    entry: \"{}\",
-    sha256: \"{}\",
-    bytes: {},
-",
+            "    file: \"{file}\",\n    entry: \"{}\",\n    sha256: \"{}\",\n    bytes: {},\n",
             pin.entry, pin.library_sha256, pin.library_bytes
         ));
     }

@@ -294,14 +294,11 @@ fn copy_files_copies_the_files_or_their_paths() {
         .call("file_copy_files", json!({ "photo_ids": [a, b] }))
         .unwrap();
     assert_eq!(out.copied, 2);
-    if cfg!(windows) {
-        assert_eq!(
-            *f.fake.files.lock().unwrap(),
-            vec![root.join("a.png"), root.join("b.png")]
-        );
-    } else {
-        assert!(f.fake.text.lock().unwrap().is_some());
-    }
+    // Windows and Linux both put the files themselves on the clipboard (#147).
+    assert_eq!(
+        *f.fake.files.lock().unwrap(),
+        vec![root.join("a.png"), root.join("b.png")]
+    );
 }
 
 #[test]

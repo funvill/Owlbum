@@ -4,7 +4,7 @@ import { Button, Checkbox, Dialog, Tooltip } from "../../controls";
 import { editText } from "../../text/edit";
 import { bin } from "../files/actions";
 import { useSettingsStore } from "../app/settings";
-import { saveAll, useSaveStore } from "./save";
+import { savable, saveAll, useSaveStore } from "./save";
 
 const t = editText;
 
@@ -63,14 +63,15 @@ function SaveAllQuestion({ edited }: { edited: number }) {
 
 /**
  * Save all (N) in the top bar, in either `edit_target` mode while any photo
- * has an edit (docs/06-editing-and-file-actions.md, "Save all"; owner's
+ * has an edit it can write (photos that can only be saved as a copy are not
+ * counted) (docs/06-editing-and-file-actions.md, "Save all"; owner's
  * feedback, issue 209). It asks first unless told not to. While a save runs
  * it shows the count in its place: "Saving 2 of 5…", and "Finishing
  * saving…" while the window waits to close (docs/06, "Closing and
  * quitting").
  */
 export function SaveAllButton({ viewOnly }: { viewOnly?: string }) {
-  const edited = useSaveStore((s) => s.status?.edited ?? 0);
+  const edited = useSaveStore((s) => savable(s.status));
   const running = useSaveStore((s) => s.running);
   const progress = useSaveStore((s) => s.progress);
   const finishing = useSaveStore(

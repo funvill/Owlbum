@@ -9,7 +9,14 @@ export type EditStatus = {
  */
 edited: number, 
 /**
- * Photos waiting to be saved: `edited` with `edit_target = file`, else 0.
+ * Of `edited`, the photos whose format can only be saved as a copy
+ * (Save as…): Save all leaves them out, so Save all (N) does not
+ * count them.
+ */
+copy_only: number, 
+/**
+ * Photos waiting to be saved: `edited - copy_only` with
+ * `edit_target = file`, else 0.
  */
 waiting: number, 
 /**

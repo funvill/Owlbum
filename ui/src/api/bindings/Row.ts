@@ -48,6 +48,11 @@ hidden: boolean,
  */
 score: number | null, 
 /**
+ * Has a place: a typed location or GPS (the tile's pin; owner's
+ * feedback on 0.2.0, issue 236).
+ */
+located: boolean, 
+/**
  * The tile's stack, if it is in one.
  */
 stack: RowStack | null, 

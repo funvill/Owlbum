@@ -68,11 +68,19 @@ describe("the Settings dialog", () => {
     await user.click(await screen.findByRole("checkbox", { name: t.reopenLast }));
     await user.click(screen.getByRole("checkbox", { name: t.mapsOnline }));
     await user.click(screen.getByRole("checkbox", { name: t.updatesAuto }));
+    // Turns the delete question off and back on (owner's feedback on 0.2.0).
+    const trashAsk = screen.getByRole("checkbox", { name: /^Ask before moving photos to the / });
+    expect(trashAsk).toBeChecked();
+    await user.click(trashAsk);
+    await waitFor(() => expect(trashAsk).not.toBeChecked());
+    await user.click(trashAsk);
     await waitFor(() =>
       expect(setCalls(fake)).toEqual([
         { patch: { reopen_last: false } },
         { patch: { maps_online: true } },
         { patch: { "updates.auto": false } },
+        { patch: { "trash.ask": false } },
+        { patch: { "trash.ask": true } },
       ]),
     );
   });

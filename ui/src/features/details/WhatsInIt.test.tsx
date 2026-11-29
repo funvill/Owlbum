@@ -17,13 +17,14 @@ import { resetTagging, useTaggingStore } from "../album/tagging";
 import { useSettingsOpen } from "../app/settingsOpen";
 import { resetGrid, useGridStore } from "../grid";
 import { resetRegenerate, useRegenerateStore } from "./regenerate";
-import { WhatsInIt } from "./WhatsInIt";
+import { WhatsInIt, shownKeywords } from "./WhatsInIt";
 
 const tags = (over: Partial<PhotoTags> = {}): PhotoTags => ({
   state: "done",
   description: "A dog running along a sandy beach.",
   written_by: "Florence-2 base",
   keywords: ["beach", "dog"],
+  colour: null,
   objects: [
     { label: "dog", count: 1 },
     { label: "person", count: 2 },
@@ -78,6 +79,20 @@ describe("What's in it", () => {
     expect(screen.queryByText(t.tags)).toBeNull();
     await user.click(screen.getByRole("button", { name: t.settings }));
     expect(useSettingsOpen.getState()).toEqual({ open: true, section: "tagging" });
+  });
+
+  it("shows the colour keyword with tagging off, as a chip that filters (owner's feedback on 0.2.0)", async () => {
+    const user = userEvent.setup();
+    show(detail({ state: "off", description: null, keywords: [], objects: [], colour: "blue", can_regenerate: false }));
+    expect(screen.getByText(t.off)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "blue" }));
+    expect(queries.at(-1)?.filter.tags).toEqual([{ kind: "keyword", value: "blue" }]);
+  });
+
+  it("puts the colour keyword first, once", () => {
+    expect(shownKeywords(tags({ colour: "blue" }))).toEqual(["blue", "beach", "dog"]);
+    expect(shownKeywords(tags({ colour: "dog" }))).toEqual(["beach", "dog"]);
+    expect(shownKeywords(tags())).toEqual(["beach", "dog"]);
   });
 
   it("shows the description, keywords and objects with counts", () => {

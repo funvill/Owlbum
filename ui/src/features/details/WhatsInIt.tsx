@@ -46,6 +46,36 @@ function TagChip({ kind, label, text }: { kind: TagKind; label: string; text: st
   );
 }
 
+/**
+ * The keywords to show: the colour keyword first (it comes from the scan,
+ * not a model; owner's feedback on 0.2.0, issue 236), then the model's,
+ * each once.
+ */
+export function shownKeywords(tags: PhotoTags): string[] {
+  const colour = tags.colour;
+  return colour === null || tags.keywords.includes(colour) ? [...tags.keywords] : [colour, ...tags.keywords];
+}
+
+/** The row of keyword and object chips. */
+function Chips({ tags }: { tags: PhotoTags }) {
+  const keywords = shownKeywords(tags);
+  const objects = tags.state === "off" ? [] : tags.objects;
+  if (keywords.length + objects.length === 0) return null;
+  return (
+    <>
+      <p className="ow-whatsinit__label">{t.tags}</p>
+      <div className="ow-whatsinit__chips">
+        {keywords.map((k) => (
+          <TagChip key={`k:${k}`} kind="keyword" label={k} text={k} />
+        ))}
+        {objects.map((o) => (
+          <TagChip key={`o:${o.label}`} kind="object" label={o.label} text={t.count(o.label, o.count)} />
+        ))}
+      </div>
+    </>
+  );
+}
+
 interface WhatsInItProps {
   detail: PhotoDetail;
   /** Why changes are off (view-only), or null. */
@@ -66,8 +96,10 @@ export function WhatsInIt({ detail, disabledReason }: WhatsInItProps) {
   if (tags === null) return null;
 
   if (tags.state === "off") {
+    // The colour keyword needs no model, so it shows with tagging off.
     return (
       <div className="ow-whatsinit">
+        {tags.colour !== null && <Chips tags={{ ...tags, keywords: [] }} />}
         <p className="ow-details__muted">
           {t.off}{" "}
           <button type="button" className="ow-whatsinit__link" onClick={() => openSettings("tagging")}>
@@ -127,19 +159,7 @@ export function WhatsInIt({ detail, disabledReason }: WhatsInItProps) {
         </div>
       )}
       {/* Keywords and objects share one row of chips (owner's feedback, issue 208). */}
-      {tags.keywords.length + tags.objects.length > 0 && (
-        <>
-          <p className="ow-whatsinit__label">{t.tags}</p>
-          <div className="ow-whatsinit__chips">
-            {tags.keywords.map((k) => (
-              <TagChip key={`k:${k}`} kind="keyword" label={k} text={k} />
-            ))}
-            {tags.objects.map((o) => (
-              <TagChip key={`o:${o.label}`} kind="object" label={o.label} text={t.count(o.label, o.count)} />
-            ))}
-          </div>
-        </>
-      )}
+      <Chips tags={tags} />
       {tags.state === "waiting" && !nothing && tags.waiting_for !== null && (
         <p className="ow-details__muted">{t.waitingFor(tags.waiting_for)}</p>
       )}

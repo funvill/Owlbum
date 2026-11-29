@@ -41,6 +41,15 @@ export function resetSaves(): void {
   useSaveStore.setState(idle, true);
 }
 
+/**
+ * The photos Save all can write into their files: those with an edit,
+ * less those that can only be saved as a copy (owner's feedback on 0.2.0,
+ * issue 236: a RAW photo's edit kept "Save all (1)" up forever).
+ */
+export function savable(status: EditStatus | null): number {
+  return status === null ? 0 : Math.max(0, status.edited - status.copy_only);
+}
+
 /** Whether any save is running now (here or, by Rust's count, anywhere). */
 export function saving(): boolean {
   const s = useSaveStore.getState();

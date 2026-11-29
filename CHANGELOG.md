@@ -31,11 +31,23 @@ the window's title shows the version that is running.
   administrator password, with Continue and Cancel.
 - On Linux, About names the package kind after the version: deb or
   AppImage.
+- The delete question has a "Don't ask me again" box; once ticked, Delete
+  moves photos to the Recycle Bin or Trash straight away. Settings >
+  General > "Ask before moving photos to the Recycle Bin" turns the
+  question back on.
+- A photo whose picture is mostly one colour gets that colour as a
+  keyword ("blue", "green", "black"…), with no tagging model needed. It
+  shows among the photo's keywords, search finds it, and clicking it
+  filters the grid. Albums already scanned get theirs at the next scan.
+- Thumbnails of photos with a place (GPS or a set place) show a small pin.
 
 ### Changed
 
 - On Linux, the shortcut overlay says that dragging photos out to other
   programs works on Windows only for now.
+- The first-start notice about update checks has "Turn on" and "Turn off"
+  buttons instead of a close ×.
+- Starred thumbnails show a gold star instead of a brown one.
 
 ### Fixed
 
@@ -43,6 +55,10 @@ the window's title shows the version that is running.
   Owlbum starts.
 - On Linux, the offer to download ONNX Runtime for tagging now fetches the
   Linux library instead of the Windows one.
+- "Save all (1)" no longer stays after Save all when an edited photo's
+  format can only be saved as a copy (such as RAW): Save all counts only
+  the photos it can write, and its message names the ones to save with
+  Save as….
 
 ## [0.2.0] - 2026-11-28
 

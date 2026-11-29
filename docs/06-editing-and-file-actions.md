@@ -468,7 +468,7 @@ Every edit is kept in the album database the moment it is made. It survives clos
 
 Changing the setting takes effect at once and changes no photo. A failure to store it shows "Couldn't keep the setting: <reason>".
 
-**The count.** `edit_status()` gives `{ edited, waiting, saving }`: the number of photos with a stored edit, the number waiting to be saved (the same number in `file` mode, 0 in `album` mode), and the number being saved now. Rust counts from the database; the page does not report a count.
+**The count.** `edit_status()` gives `{ edited, copy_only, waiting, saving }`: the number of photos with a stored edit, how many of those can only be saved as a copy (their format cannot be written in place, such as RAW), the number waiting to be saved (`edited - copy_only` in `file` mode, 0 in `album` mode), and the number being saved now. Rust counts from the database; the page does not report a count.
 
 ### Formats
 
@@ -551,11 +551,11 @@ On every writable open, each save record is settled before the scan starts:
 
 ### Save all
 
-`edit_save_all()` saves every photo with an edit, in album order (by path, as built), one after another. Owner's feedback, #209: it works in either `edit_target` mode (it used to answer `not_supported` in `album` mode), and the top bar shows **Save all (N)** whenever any photo has an edit (N is `edited` from `edit_status`), in either mode; the photo menu keeps its Save all in `file` mode. While a save runs that button shows "Saving 2 of 5…" (or "Saving…") and is disabled.
+`edit_save_all()` saves every photo with an edit, in album order (by path, as built), one after another. Owner's feedback, #209: it works in either `edit_target` mode (it used to answer `not_supported` in `album` mode), and the top bar shows **Save all (N)** whenever any photo has an edit (N is `edited - copy_only` from `edit_status`: the photos Save all can write; owner's feedback on 0.2.0, #236, where one RAW photo's edit kept "Save all (1)" up after every Save all), in either mode; the photo menu keeps its Save all in `file` mode. While a save runs that button shows "Saving 2 of 5…" (or "Saving…") and is disabled.
 
 **The question.** Clicking Save all (top bar or photo menu) first asks, in a small dialog titled "Save N edits into their photo files?" ("Save the edit into its photo file?" for one): "The photo files will be overwritten with the edits. The originals go to the <bin>.", a checkbox **Don't ask again, always overwrite**, and **Cancel** and **Yes** (the default). Cancel does nothing. Yes saves; with the box ticked it first sets `save_all.ask` to false, and from then on Save all saves without asking. Settings > General > "Ask before Save all overwrites the photo files" turns the question back on.
 
-- Copy-only photos are skipped. Photos already being saved are left to that save.
+- Copy-only photos are skipped, and not counted in Save all (N): their edits stay in the album, and Save as… writes them. Photos already being saved are left to that save.
 - `edit_save_progress { done, total, current }` is emitted as each photo starts and once at the end: `done` photos are finished out of `total`, and `current` is the file name of the photo being saved, or null at the end. Failures are in the command's reply, not in the event. The page shows the count in the place of the Save all button.
 - It stops after the current photo if the album is closed or the program quits.
 - One toast reports the result:
@@ -564,7 +564,7 @@ On every writable open, each save record is settled before the scan starts:
 |---|---|
 | All saved | "Saved N photos" ("Saved 1 photo") |
 | Some failed | "Saved N, M failed: a, b, c…" (error; up to three names, then "…") |
-| Some skipped | The text above, then ". Skipped K that can only be saved as a copy" |
+| Some skipped | The text above, then ". 1 photo can't be saved over its file; use Save as… for it" ("K photos can't be saved over their files; use Save as… for them") |
 
 While any save runs, every Save, Save all and Save as… control is disabled.
 
@@ -746,7 +746,7 @@ The confirm:
 | Buttons | "Move to Recycle Bin", "Cancel" | "Move to Trash", "Cancel" |
 | Default button and Esc | Cancel | Cancel |
 
-The question is the page's alert dialog (title: the message; body: the detail), with focus starting on Cancel, so Enter and Esc both keep the photos. "Move to …" is a Default button in the danger style. It was a native message box until #188: `tauri-plugin-dialog` cannot choose a message box's default button, and a native task dialog with a Cancel default needs common controls version 6 loaded at run time, which the shell's test programs lack.
+The question is the page's alert dialog (title: the message; body: the detail, then a checkbox **Don't ask me again**), with focus starting on Cancel, so Enter and Esc both keep the photos. Choosing "Move to …" with the box ticked sets `trash.ask` to false (owner's feedback on 0.2.0, #236); from then on the page takes Rust's ticket without showing the question and moves the photos at once. Cancel leaves the setting alone. Settings > General > "Ask before moving photos to the <bin>" turns the question back on. "Move to …" is a Default button in the danger style. It was a native message box until #188: `tauri-plugin-dialog` cannot choose a message box's default button, and a native task dialog with a Cancel default needs common controls version 6 loaded at run time, which the shell's test programs lack.
 
 Results:
 
@@ -857,7 +857,7 @@ Every command takes photo ids. An unknown id answers `photo_not_found`. A comman
 | `edit_set` | `photo_id, edit or null` | `{ changed, plan, revision }` | Done. Identity stores NULL. Records an undo step. `plan` is the plan of the stored edit now (null for none); the grid's re-run on `album_changed` brings the new `Row`. |
 | `edit_turn` | `photo_ids, op` | `{ changed, skipped, revision }` | One transaction, one undo step. |
 | `edit_revert` | `photo_ids` | `{ changed, revision }` | One transaction, one undo step. |
-| `edit_status` | | `{ edited, waiting, saving }` | |
+| `edit_status` | | `{ edited, copy_only, waiting, saving }` | |
 | `edit_save_to_file` | `photo_ids` | `{ saved: [id], failed: [{ id, name, message }], skipped, warnings, revision }` | The sequence above, one photo after another. `warnings` holds "A later change to <name> was not saved". |
 | `edit_save_all` | | the same | `file` mode only (`not_supported` in `album` mode). |
 | `edit_save_as` | `photo_id` | `{ cancelled, saved_name, in_album, photo_id, warning, revision }` | Rust opens the dialog. One flat shape: `cancelled` true leaves the rest empty. |

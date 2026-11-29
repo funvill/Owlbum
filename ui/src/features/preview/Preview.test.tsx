@@ -423,6 +423,7 @@ describe("Caption", () => {
     star: false,
     hidden: false,
     score: null,
+    located: false,
     stack: null,
     edit_plan: null,
   };

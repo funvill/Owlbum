@@ -52,6 +52,8 @@ export const filesText = {
   },
   /** The trash question's refusing button, its default (Rust writes the rest). */
   trashCancel: "Cancel",
+  /** The trash question's box (owner's feedback on 0.2.0, issue 236): `trash.ask` false. */
+  trashNever: "Don't ask me again",
   /** The shortcut overlay's note where dragging out is not offered. */
   dragWindowsOnly: "Dragging photos out to other programs: Windows only for now.",
 };

@@ -20,6 +20,7 @@ export const defaultSettings: Settings = {
   maps_online: null,
   edit_target: "album",
   "save_all.ask": true,
+  "trash.ask": true,
   reopen_last: true,
   "updates.auto": true,
   "updates.last_check": null,

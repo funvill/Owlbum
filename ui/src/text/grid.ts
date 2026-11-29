@@ -13,6 +13,8 @@ export const gridText = {
   unstar: "Unstar",
   starred: "Starred",
   hidden: "Hidden",
+  /** The pin on a tile whose photo has a place (owner's feedback on 0.2.0, issue 236). */
+  located: "Has a place (GPS or a set place)",
   score: (n: number) => `Score ${n}`,
   noScore: "Score not worked out yet",
   editedAlbum: "Edited. The edit is kept in the album; the file is unchanged.",
@@ -20,7 +22,15 @@ export const gridText = {
   stackShow: (n: number) => `Show ${n} similar photos`,
   stackFold: (n: number) => `Fold ${n} similar photos`,
   /** "IMG_0042.jpg, starred, score 55, stack of 3" (docs/09-visual-design.md, "Accessibility baseline"). */
-  tileName: (t: { fileName: string; star: boolean; hidden: boolean; score: number | null; stack: number | null; edited: boolean }) =>
+  tileName: (t: {
+    fileName: string;
+    star: boolean;
+    hidden: boolean;
+    score: number | null;
+    stack: number | null;
+    edited: boolean;
+    located?: boolean;
+  }) =>
     [
       t.fileName,
       t.star ? "starred" : null,
@@ -28,6 +38,7 @@ export const gridText = {
       t.score === null ? "score not worked out yet" : `score ${t.score}`,
       t.stack === null ? null : `stack of ${t.stack}`,
       t.edited ? "edited" : null,
+      t.located === true ? "has a place" : null,
     ]
       .filter((part) => part !== null)
       .join(", "),

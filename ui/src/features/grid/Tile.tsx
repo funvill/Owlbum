@@ -105,6 +105,7 @@ export const Tile = memo(function Tile({
     score: row.score,
     stack: face === null ? null : face.size,
     edited,
+    located: row.located,
   });
   const stop = (e: MouseEvent) => e.stopPropagation();
   const onError = () => {
@@ -175,6 +176,11 @@ export const Tile = memo(function Tile({
               aria-label={editTarget === "file" ? gridText.editedFile : gridText.editedAlbum}
               title={editTarget === "file" ? gridText.editedFile : gridText.editedAlbum}
             />
+          )}
+          {row.located && (
+            <span className="ow-tile__badge ow-tile__place" role="img" aria-label={gridText.located} title={gridText.located}>
+              <Icon name="map-pin" size="sm" />
+            </span>
           )}
         </span>
 

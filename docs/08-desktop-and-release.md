@@ -228,6 +228,7 @@ The gear button in the top bar opens Settings. It is a modal dialog. Esc, the cl
 | General | Clear cache (button) | none | Opens a confirm strip: "Clear 12.4 GB of thumbnails? They are made again as you browse." with **Cancel** and **Clear**. Clear calls `app_cache_clear`, which deletes `thumbs/`, `full/` and their `cache_entries` rows. Models, settings and albums are not touched. |
 | General | When I edit a photo (two radio buttons) | `edit_target` | `album` ("Keep the edit in the album": Done is the save and the file is never touched) or `file` ("Save edits into the photo file": an edit is "Edited · not saved" until Save writes it into the file). The option text and what each does are owned by [Editing and file actions](06-editing-and-file-actions.md#what-save-means). |
 | General | Ask before Save all overwrites the photo files (checkbox) | `save_all.ask` | On by default; off once the Save all question's "Don't ask again, always overwrite" was ticked (#209). See [Editing and file actions](06-editing-and-file-actions.md#save-all). |
+| General | Ask before moving photos to the Recycle Bin (Trash on Linux) (checkbox) | `trash.ask` | On by default; off once the delete question's "Don't ask me again" was ticked (#236). See [Editing and file actions](06-editing-and-file-actions.md#move-to-the-recycle-bin-or-trash). |
 | Maps | Load maps from the internet (checkbox) | `maps_online` | Ticked is true, cleared is false. Unset shows as cleared. This is the same answer the Map tab's question records (see [Browsing](04-browsing.md)). |
 | Photo tagging | The model choices, downloads and removal | `tagging.describe`, `tagging.keywords` | Owned entirely by [Tagging](07-tagging.md). This part only gives it a place in the dialog. |
 | Updates | Check for a new version once a day (checkbox) | `updates.auto` | The only place to change it: the Help menu's Check automatically went with the menu bar (#197). |
@@ -433,9 +434,9 @@ On the first start, the page shows a notice on the start screen. No update check
 
 > Owlbum checks GitHub for a new version once a day. Nothing about you or your photos is sent. You can turn this off in Settings.
 >
-> **Turn off** · **×**
+> **Turn on** · **Turn off**
 
-The × (named "Close, and keep checking") leaves `updates.auto` true. Turn off sets it false. There is no OK (owner's feedback on 0.1.7, #228). Either answer sets the setting `updates.notice_seen` to true (through `app_update_notice_answer`) so the notice is never shown again, and after the × the quiet check may run in the same session. If the user opens an album without answering, the notice stays as a bar above the grid until answered.
+Turn on (the primary button) leaves `updates.auto` true. Turn off sets it false. There is no OK and no × (owner's feedback on 0.1.7, #228, and on 0.2.0, #236). Either answer sets the setting `updates.notice_seen` to true (through `app_update_notice_answer`) so the notice is never shown again, and after Turn on the quiet check may run in the same session. If the user opens an album without answering, the notice stays as a bar above the grid until answered.
 
 ### Turning it off
 

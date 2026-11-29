@@ -146,11 +146,13 @@ fn insert(tx: &Transaction<'_>, id: i64, row: &TagRow) -> AppResult<()> {
     Ok(())
 }
 
-/// Rewrites a photo's `photo_labels` from the newest done row of each part,
-/// and its search entry.
+/// Rewrites a photo's `photo_labels` from the newest done row of each part
+/// and its colour keyword (from its analysis; owner's feedback on 0.2.0,
+/// issue 236), and its search entry.
 pub fn relabel(tx: &Transaction<'_>, id: i64) -> AppResult<()> {
     tx.execute("DELETE FROM photo_labels WHERE photo_id = ?1", [id])
         .map_err(failed)?;
+    crate::organise::colour_word::label(tx, id)?;
     for (part, column, kind) in [
         (Part::Keywords, "keywords", "keyword"),
         (Part::Describe, "objects", "object"),

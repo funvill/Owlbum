@@ -3,6 +3,7 @@
 //! (#30), and Tidy (#34). Stacks join this area in their own issue.
 
 pub mod bursts;
+pub mod colour_word;
 pub mod facts;
 pub mod nudge;
 pub mod score;

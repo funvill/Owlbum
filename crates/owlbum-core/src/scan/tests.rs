@@ -600,6 +600,45 @@ fn extras_skipped_names_are_never_read_and_the_nested_album_is_reported() {
 }
 
 #[test]
+fn the_scan_gives_a_mostly_one_colour_picture_its_colour_keyword() {
+    // Owner's feedback on 0.2.0 (issue 236): "if the image is mostly blue,
+    // add blue to the keywords", with no tagging model.
+    let fx = Fx::empty();
+    RgbImage::from_pixel(60, 40, Rgb([30, 80, 210]))
+        .save(fx.path("sky.png"))
+        .unwrap();
+    RgbImage::from_fn(60, 40, |x, _| {
+        Rgb(if x < 30 { [220, 30, 30] } else { [30, 60, 220] })
+    })
+    .save(fx.path("mixed.png"))
+    .unwrap();
+    fx.scan();
+    let read = |sql: &'static str| -> Vec<String> {
+        fx.album()
+            .db()
+            .read(move |c| {
+                let mut st = c.prepare(sql).unwrap();
+                Ok(st
+                    .query_map([], |r| r.get(0))
+                    .unwrap()
+                    .map(Result::unwrap)
+                    .collect())
+            })
+            .unwrap()
+    };
+    let labels = read(
+        "SELECT p.file_name || ':' || l.label FROM photo_labels l
+           JOIN photos p ON p.id = l.photo_id WHERE l.kind = 'keyword'",
+    );
+    assert_eq!(labels, vec!["sky.png:blue".to_owned()]);
+    let found = read(
+        "SELECT p.file_name FROM search JOIN photos p ON p.id = search.rowid
+          WHERE search MATCH 'blue'",
+    );
+    assert_eq!(found, vec!["sky.png".to_owned()]);
+}
+
+#[test]
 fn rows_under_a_folder_that_becomes_an_album_go_missing() {
     let fx = Fx::empty();
     picture(&fx.path("inner/a.png"), 1);

@@ -466,9 +466,10 @@ A tile is a square with radius `--radius-lg`, hidden overflow, background `--pan
 
 | Mark | Position | Shown when | Look and behaviour |
 |---|---|---|---|
-| Star | bottom-left | The photo is starred, or the pointer is over the tile, or the tile is selected or has focus inside it | A 24px button. Filled star in `--accent` when starred, outline star in `--badge-text` when not. Label "Star" or "Unstar". A click stars or unstars this photo only (see 05). Fades in over `--motion-fast`. |
+| Star | bottom-left | The photo is starred, or the pointer is over the tile, or the tile is selected or has focus inside it | A 24px button. Filled star in `--star` (gold; owner's feedback on 0.2.0, #236) when starred, outline star in `--badge-text` when not. Label "Star" or "Unstar". A click stars or unstars this photo only (see 05). Fades in over `--motion-fast`. |
 | Hidden | top-left | The photo is hidden | The `eye-off` icon, label "Hidden". The picture is dimmed to 45% opacity. |
 | Edit | top-left, after Hidden | The row's `edit_plan` is not null | An 8px dot. With `edit_target = album`: `--marker-edited`, label and tooltip "Edited. The edit is kept in the album; the file is unchanged." With `edit_target = file`: `--marker-unsaved`, label and tooltip "Edited, not saved into the file yet". See [Editing and file actions](06-editing-and-file-actions.md#markers). |
+| Place | top-left, after Edit | The row's `located` is true: the photo has GPS or a typed place | A badge with the `map-pin` icon, label and tooltip "Has a place (GPS or a set place)" (owner's feedback on 0.2.0, #236). |
 | Stack count `×N` | top-right | The tile is a stack's face | A pill: min-width 28px, height 20px, `--text-xs`. A click opens or folds the stack. Rules, labels and the look of an open stack are in [Organising](05-organising.md#stacks). |
 | Score | bottom-right | Always | A pill: min-width 24px, height 18px, `--text-xs`, tabular figures. The photo score, or "–" until the photo has been analysed. Label "Score N" or "Score not worked out yet". |
 | Video length | bottom-left, after the star | The row's `kind` is `video` | A pill, height 18px, `--text-xs`: a play triangle and the length. See [Video](#video). |

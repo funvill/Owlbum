@@ -36,6 +36,8 @@ export const settingsText = {
   editTarget: "When I edit a photo",
   /** `save_all.ask` (owner's feedback, issue 209). */
   saveAllAsk: "Ask before Save all overwrites the photo files",
+  /** `trash.ask` (owner's feedback on 0.2.0, issue 236). */
+  trashAsk: (bin: string) => `Ask before moving photos to the ${bin}`,
   editAlbum: "Keep the edit in the album",
   editAlbumNote: "Done is the save. The photo file is never touched.",
   editFile: "Save edits into the photo file",
@@ -134,9 +136,9 @@ export const updateText = {
   title: "Owlbum",
   notice:
     "Owlbum checks GitHub for a new version once a day. Nothing about you or your photos is sent. You can turn this off in Settings.",
+  /** The notice's buttons (owner's feedback on 0.2.0, issue 236): either one closes it for good. */
+  turnOn: "Turn on",
   turnOff: "Turn off",
-  /** The notice's x: keeps the check on and never shows the notice again. */
-  closeNotice: "Close, and keep checking",
   ok: "OK",
   found: (latest: string, current: string) => `Owlbum ${latest} is available (you have ${current}).`,
   download: "Download",

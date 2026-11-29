@@ -488,6 +488,9 @@ pub struct Row {
     pub hidden: bool,
     /// The photo score; null draws as "–" (not analysed yet).
     pub score: Option<i32>,
+    /// Has a place: a typed location or GPS (the tile's pin; owner's
+    /// feedback on 0.2.0, issue 236).
+    pub located: bool,
     /// The tile's stack, if it is in one.
     pub stack: Option<RowStack>,
     /// The plan for the stored edit (docs/06-editing-and-file-actions.md,

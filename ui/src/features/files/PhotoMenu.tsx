@@ -9,7 +9,7 @@ import { BLOCK, copyOnlyLabel, gridBlocks, useGridStore } from "../grid";
 import { turn } from "../edit/turn";
 import { isEditing, notEditable, openEdit } from "../edit/mode";
 import { askSaveAll } from "../edit/SaveAllButton";
-import { beingSaved, refreshEditStatus, revertToOriginal, saveAs, saveToFile, saving, useSaveStore } from "../edit/save";
+import { beingSaved, refreshEditStatus, revertToOriginal, savable as savableCount, saveAs, saveToFile, saving, useSaveStore } from "../edit/save";
 import { useSettingsStore } from "../app/settings";
 import { useViewerStore } from "../viewer/store";
 import { editText } from "../../text/edit";
@@ -110,11 +110,11 @@ export function PhotoMenu({ at, photoId, onClose }: PhotoMenuProps) {
               },
             ]
           : []),
-        ...(fileMode && (editStatus?.edited ?? 0) > 0
+        ...(fileMode && savableCount(editStatus) > 0
           ? [
               {
                 id: "save-all",
-                label: editText.saveAll(editStatus?.edited ?? 0),
+                label: editText.saveAll(savableCount(editStatus)),
                 icon: "check" as const,
                 tooltip: editText.saveAllTooltip,
                 disabledReason: blocked ?? busyReason,

@@ -282,6 +282,7 @@ Settings keys (each has a default in code; an unknown key is ignored and kept). 
 | `maps_online` | unset | The answer to "Load maps from the internet?". |
 | `edit_target` | `album` | Where an edit ends up: `album` (kept in the database; the file is never touched until Save all, #209) or `file` (Save writes it into the photo file). |
 | `save_all.ask` | true | Save all asks "Save N edits into their photo files?" before it overwrites the files (#209). Set false by the question's "Don't ask again, always overwrite"; Settings > General > "Ask before Save all overwrites the photo files" turns it back on. |
+| `trash.ask` | true | Delete asks "Move … to the Recycle Bin?" before it moves photos (#236). Set false by the question's "Don't ask me again" (ticked, then the Move button); Settings > General > "Ask before moving photos to the <bin>" turns it back on. |
 | `reopen_last` | true | Reopen the last album at start. |
 | `updates.auto` | true | Check for updates once a day. |
 | `updates.last_check` | null | Milliseconds since the epoch. |

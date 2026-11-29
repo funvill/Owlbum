@@ -293,7 +293,8 @@ pub fn apply(tx: &Transaction<'_>, op: &Op) -> AppResult<Applied> {
                 }
                 applied.rekeyed = Some(id);
             }
-            search::reindex(tx, id)?;
+            // The labels too: the colour keyword follows the analysis.
+            crate::tagging::store::relabel(tx, id)?;
             applied.photo = Some(id);
         }
         Op::Pixels {
@@ -310,6 +311,11 @@ pub fn apply(tx: &Transaction<'_>, op: &Op) -> AppResult<Applied> {
             )
             .map_err(&failed)?;
             applied.photo = id_at(tx, rel_path)?;
+            // The colour keyword comes from the analysis (owner's feedback
+            // on 0.2.0, issue 236).
+            if let Some(id) = applied.photo {
+                crate::tagging::store::relabel(tx, id)?;
+            }
         }
         Op::Failed { rel_path, facts } => {
             write_facts(tx, "rel_path = ?1", &rel_path.clone().into(), facts)?;

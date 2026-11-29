@@ -72,6 +72,7 @@ function setup(
     app_settings_get: () => ({ ...defaultSettings, edit_target: target }),
     edit_status: () => ({
       edited: 2,
+      copy_only: 0,
       waiting: target === "file" ? 2 : 0,
       saving: 0,
     }),
@@ -167,7 +168,7 @@ describe("the save items of the photo menu", () => {
 
   it("has no save items for a photo without an edit", async () => {
     setup("file", {
-      edit_status: () => ({ edited: 0, waiting: 0, saving: 0 }),
+      edit_status: () => ({ edited: 0, copy_only: 0, waiting: 0, saving: 0 }),
     });
     await show(2);
     fireEvent.contextMenu(tile(1), { clientX: 10, clientY: 10 });
@@ -288,7 +289,10 @@ describe("the save toast", () => {
     };
     expect(said({ ...none, saved: [1, 2] })).toEqual(["Saved 2 photos"]);
     expect(said({ ...none, saved: [1], skipped: 2 })).toEqual([
-      "Saved 1 photo. Skipped 2 that can only be saved as a copy",
+      "Saved 1 photo. 2 photos can't be saved over their files; use Save as… for them",
+    ]);
+    expect(said({ ...none, saved: [1, 2, 3], skipped: 1 })).toEqual([
+      "Saved 3 photos. 1 photo can't be saved over its file; use Save as… for it",
     ]);
     expect(
       said({ ...none, saved: [1], failed: ["a", "b", "c", "d"].map(failed) }),
@@ -312,7 +316,7 @@ describe("Save all in the top bar", () => {
     for (const mode of ["album", "file"] as const) {
       setup(mode);
       useSettingsStore.setState({ settings: { ...defaultSettings, edit_target: mode } });
-      useSaveStore.setState({ status: { edited: 3, waiting: mode === "file" ? 3 : 0, saving: 0 } });
+      useSaveStore.setState({ status: { edited: 3, copy_only: 0, waiting: mode === "file" ? 3 : 0, saving: 0 } });
       const { unmount } = render(<SaveAllButton />);
       fireEvent.click(saveAllButton());
       // The question: Cancel does nothing.
@@ -343,7 +347,7 @@ describe("Save all in the top bar", () => {
   it("stops asking once Don't ask again is ticked, which Settings can turn back on", async () => {
     setup("album");
     useSettingsStore.setState({ settings: { ...defaultSettings } });
-    useSaveStore.setState({ status: { edited: 3, waiting: 0, saving: 0 } });
+    useSaveStore.setState({ status: { edited: 3, copy_only: 0, waiting: 0, saving: 0 } });
     render(<SaveAllButton />);
     fireEvent.click(saveAllButton());
     fireEvent.click(screen.getByRole("checkbox", { name: "Don't ask again, always overwrite" }));
@@ -353,7 +357,7 @@ describe("Save all in the top bar", () => {
     await waitFor(() => expect(useSettingsStore.getState().settings?.["save_all.ask"]).toBe(false));
     await waitFor(() => expect(useSaveStore.getState().running).toBe(false));
     await waitFor(() => expect(callsOf("edit_status").length).toBeGreaterThan(0));
-    await act(async () => useSaveStore.setState({ status: { edited: 3, waiting: 0, saving: 0 } }));
+    await act(async () => useSaveStore.setState({ status: { edited: 3, copy_only: 0, waiting: 0, saving: 0 } }));
     fireEvent.click(saveAllButton());
     expect(screen.queryByRole("dialog")).toBeNull();
     await waitFor(() => expect(callsOf("edit_save_all")).toHaveLength(2));
@@ -362,9 +366,22 @@ describe("Save all in the top bar", () => {
   it("is not shown while no photo has an edit", () => {
     setup("album");
     useSettingsStore.setState({ settings: { ...defaultSettings } });
-    useSaveStore.setState({ status: { edited: 0, waiting: 0, saving: 0 } });
+    useSaveStore.setState({ status: { edited: 0, copy_only: 0, waiting: 0, saving: 0 } });
     render(<SaveAllButton />);
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("does not count photos that can only be saved as a copy (owner's feedback on 0.2.0)", () => {
+    setup("file");
+    useSettingsStore.setState({ settings: { ...defaultSettings, edit_target: "file" } });
+    // After Save all, one RAW photo's edit is left: no Save all (1).
+    useSaveStore.setState({ status: { edited: 1, copy_only: 1, waiting: 0, saving: 0 } });
+    const { unmount } = render(<SaveAllButton />);
+    expect(screen.queryByRole("button")).toBeNull();
+    unmount();
+    useSaveStore.setState({ status: { edited: 4, copy_only: 1, waiting: 3, saving: 0 } });
+    render(<SaveAllButton />);
+    expect(saveAllButton()).toBeInTheDocument();
   });
 });
 
@@ -378,7 +395,7 @@ describe("the close handshake", () => {
 
   it("shows Finishing saving… in the place of Save all while the close waits for a save", async () => {
     setup("file", {
-      edit_status: () => ({ edited: 2, waiting: 2, saving: 1 }),
+      edit_status: () => ({ edited: 2, copy_only: 0, waiting: 2, saving: 1 }),
     });
     await act(() => useAlbumStore.getState().start());
     await waitFor(() => expect(useSaveStore.getState().status?.saving).toBe(1));

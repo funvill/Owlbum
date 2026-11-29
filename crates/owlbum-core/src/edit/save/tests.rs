@@ -401,7 +401,8 @@ fn save_all_skips_copy_only_photos_and_reports_progress() {
         status(&f.album, EditTarget::File).unwrap(),
         EditStatus {
             edited: 3,
-            waiting: 3,
+            copy_only: 1,
+            waiting: 2,
             saving: 0
         }
     );
@@ -429,7 +430,11 @@ fn save_all_skips_copy_only_photos_and_reports_progress() {
             current: None
         }
     );
-    assert_eq!(status(&f.album, EditTarget::File).unwrap().edited, 1);
+    // The copy-only photo keeps its edit but is not counted as waiting
+    // for Save all, so Save all (N) goes away (owner's feedback on 0.2.0,
+    // issue 236: "Save all (1)" stayed after Save all).
+    let after = status(&f.album, EditTarget::File).unwrap();
+    assert_eq!((after.edited, after.copy_only, after.waiting), (1, 1, 0));
 }
 
 #[test]

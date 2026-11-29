@@ -189,7 +189,7 @@ describe("the grid", () => {
     // Rows as Rust would send them with a stack, an edit and a hidden photo shown.
     fake.handle("query_window", ({ offset, limit }) => {
       const rows: Row[] = [
-        { id: 1, file_name: "a.jpg", rel_path: "a.jpg", star: true, score: 74 },
+        { id: 1, file_name: "a.jpg", rel_path: "a.jpg", star: true, score: 74, located: true },
         { id: 2, file_name: "b.jpg", rel_path: "b.jpg", hidden: true },
         { id: 3, file_name: "c.mp4", rel_path: "c.mp4", kind: "video" as const, duration_ms: 65_400 },
         { id: 4, file_name: `d${gif.extensions[0]}`, rel_path: "d", duration_ms: 900 },
@@ -203,6 +203,7 @@ describe("the grid", () => {
         star: false,
         hidden: false,
         score: null,
+        located: false,
         stack: r.id === 1 ? { id: 1, size: 3, open: false, face: true, place: 1 } : null,
         edit_plan: r.id === 1 ? fakePlan() : null,
         ...r,
@@ -210,12 +211,15 @@ describe("the grid", () => {
       return rows.slice(offset, offset + limit);
     });
     render(<Grid onStar={() => {}} onStack={() => {}} />);
-    await waitFor(() => expect(tiles()[0]).toHaveAccessibleName("a.jpg, starred, score 74, stack of 3, edited"));
+    await waitFor(() => expect(tiles()[0]).toHaveAccessibleName("a.jpg, starred, score 74, stack of 3, edited, has a place"));
     const [a, b, c, d, e, f] = tiles() as HTMLElement[];
     expect(within(a!).getByRole("button", { name: gridText.unstar })).toBeInTheDocument();
     expect(within(a!).getByText("74")).toBeInTheDocument();
     expect(within(a!).getByRole("button", { name: gridText.stackShow(3) })).toHaveTextContent("×3");
     expect(within(a!).getByLabelText(gridText.editedAlbum)).toBeInTheDocument();
+    // The pin (owner's feedback on 0.2.0): only on a photo with a place, with its tooltip.
+    expect(within(a!).getByRole("img", { name: gridText.located })).toHaveAttribute("title", gridText.located);
+    expect(within(b!).queryByRole("img", { name: gridText.located })).toBeNull();
 
     expect(b).toHaveAccessibleName("b.jpg, hidden, score not worked out yet");
     expect(within(b!).getByLabelText(gridText.hidden)).toBeInTheDocument();

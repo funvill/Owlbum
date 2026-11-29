@@ -63,12 +63,13 @@ describe("the first-start update notice", () => {
     expect(answer?.args).toEqual({ keep_on: false });
   });
 
-  it("the close button keeps it on and hides the notice for good; there is no OK", async () => {
+  it("Turn on keeps it on and hides the notice for good; there is no OK and no x", async () => {
     const user = userEvent.setup();
     act(() => startLifecycle(startup({ show_update_notice: true })));
     render(<UpdateNotice />);
     expect(screen.queryByRole("button", { name: u.ok })).toBeNull();
-    await user.click(screen.getByRole("button", { name: u.closeNotice }));
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([u.turnOn, u.turnOff]);
+    await user.click(screen.getByRole("button", { name: u.turnOn }));
     expect(screen.queryByText(u.notice)).toBeNull();
     expect(fake.calls.find((c) => c.command === "app_update_notice_answer")?.args).toEqual({ keep_on: true });
   });

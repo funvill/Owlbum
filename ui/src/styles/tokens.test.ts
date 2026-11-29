@@ -153,7 +153,23 @@ const pairs = doc
     lightRatio: Number(m[5]),
   }));
 
+/** `fg` over `rgba(0,0,0,alpha)` over a white photo: the worst case for a light icon on a badge. */
+function onBadgeOverWhite(fg: string, badge: string): number {
+  const alpha = Number(/^rgba\(0,0,0,([\d.]+)\)$/.exec(badge)![1]);
+  const grey = Math.round(255 * (1 - alpha)).toString(16).padStart(2, "0");
+  return contrast(fg, `#${grey}${grey}${grey}`);
+}
+
 describe("contrast", () => {
+  it("draws the gold star on a badge clearly over any photo, in both themes (owner's feedback on 0.2.0)", () => {
+    for (const theme of [dark, light]) {
+      const star = theme.get("--star")!;
+      expect(onBadgeOverWhite(star, theme.get("--badge-bg")!)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(star, "#000000")).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(dark.get("--star")).not.toBe(dark.get("--accent"));
+  });
+
   it("finds the contrast table", () => {
     expect(pairs.length).toBeGreaterThan(20);
   });

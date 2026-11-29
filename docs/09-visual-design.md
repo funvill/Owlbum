@@ -77,6 +77,7 @@ These were fixed colours in the old program. They are tokens now. Surfaces that 
 | `--viewer-bar` | `rgba(0,0,0,0.7)` | `rgba(0,0,0,0.7)` | The viewer's top bar, a gradient from this to clear. |
 | `--badge-bg` | `rgba(0,0,0,0.65)` | `rgba(0,0,0,0.65)` | Pills and buttons drawn on a thumbnail: score, stack count, star, duration. |
 | `--badge-text` | `#ffffff` | `#ffffff` | Text and icons on a badge. |
+| `--star` | `#ffc83d` | `#ffc83d` | The filled star of a starred tile: gold, on `--badge-bg` in both themes (owner's feedback on 0.2.0, #236; it was `--accent`, which read as brown). |
 | `--crop-line` | `rgba(255,255,255,0.9)` | `rgba(255,255,255,0.9)` | Crop frame, thirds lines and handles. |
 | `--crop-shade` | `rgba(0,0,0,0.55)` | `rgba(0,0,0,0.55)` | The dimmed area outside the crop. |
 | `--minimap-line` | `rgba(255,255,255,0.5)` | `rgba(255,255,255,0.5)` | The mini map's border in the preview and the viewer. |
@@ -140,6 +141,7 @@ The target is WCAG 2.2 level AA: 4.5:1 for text, 3:1 for large text, icons, cont
 | `--marker-ink` on `--marker-unsaved` | 6.7 | 5.3 |
 | `--marker-ink` on `--marker-edited` | 7.7 | 6.3 |
 | `--badge-text` on `--badge-bg` over a white photo | 7.0 | 7.0 |
+| `--star` on `--badge-bg` over a white photo (icon, needs 3) | 4.5 | 4.5 |
 | `--viewer-muted` on `--viewer-bg` | 10.3 | 10.3 |
 
 Rules that follow from the numbers:
@@ -487,9 +489,10 @@ Badges sit on photos, so they use `--badge-bg` and `--badge-text` in both themes
 |---|---|---|
 | Score | Bottom right | A pill with the number in `--text-xs`, tabular figures; "–" until the score is known. |
 | Stack count | Top right | A pill reading "×3". When the stack is open: `--accent` fill, `--accent-ink` text, and the stack's tiles get a 2 px `--accent` outline. |
-| Star | Bottom left | A 24 × 24 px button. Off: shown on hover and on the selected tile only, `star` in `--badge-text`. On: always shown, `star-filled` in `--accent`. |
+| Star | Bottom left | A 24 × 24 px button. Off: shown on hover and on the selected tile only, `star` in `--badge-text`. On: always shown, `star-filled` in `--star` (gold). |
 | Hidden | Top left | An `eye-off` icon; the photo is drawn at 45% opacity. |
 | Edit | Top left, after Hidden | An 8 px dot with a 1 px `--badge-bg` ring: `--marker-edited` when `edit_target` is `album`, `--marker-unsaved` when it is `file`. |
+| Place | Top left, after Edit | A `map-pin` icon on a photo with GPS or a typed place; tooltip "Has a place (GPS or a set place)" (#236). |
 | Video | Bottom left, after the star | A pill with a `play` icon and the duration, such as "0:42". |
 | Animated picture | Bottom left, after the star | A pill reading "GIF" or "WebP". |
 | No picture | Centre | A `warning` icon in `--muted` on a `--panel-2` tile, with the file name under it. Shown when the thumbnail could not be loaded, and with the `video` icon instead for a video that has no poster frame. A file that could not be read at all has no tile: it is in no result. |

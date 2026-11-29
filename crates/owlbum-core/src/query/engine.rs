@@ -87,6 +87,7 @@ struct Indexed {
     star: bool,
     hidden: bool,
     score: Option<i32>,
+    located: bool,
 }
 
 impl QueryEngine {
@@ -276,6 +277,7 @@ impl QueryEngine {
                         star: p.star(),
                         hidden: p.hidden(),
                         score: p.derived.score,
+                        located: p.has_location(),
                     })
                 })
                 .collect()
@@ -557,6 +559,7 @@ fn row(id: u32, display: Option<Display>, indexed: Option<Indexed>) -> Row {
         star: indexed.map_or(d.star, |i| i.star),
         hidden: indexed.map_or(d.hidden, |i| i.hidden),
         score: indexed.and_then(|i| i.score),
+        located: indexed.is_some_and(|i| i.located),
         stack: None,
         edit_plan: crate::edit::store::stored_plan(i64::from(id), width, height, d.edit.as_deref()),
     }

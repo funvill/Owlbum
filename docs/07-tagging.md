@@ -763,6 +763,7 @@ interface PhotoTags {
   description: string | null;
   written_by: string | null;                    // label of the model that wrote the description
   keywords: string[];                           // labels only, at most 12, best first, lower case
+  colour: string | null;                        // the colour keyword from the scan, not a model (05, "Colour keyword"); shown first, also when off
   objects: { label: string; count: number }[];
   error: string | null;                         // the first failed row's message, when state is 'failed'
   can_regenerate: boolean;

@@ -340,6 +340,7 @@ function row(id: number, p: FakePhoto | undefined): Row {
     star: p?.star ?? false,
     hidden: p?.hidden ?? false,
     score: p?.score ?? null,
+    located: p?.has_location ?? (p?.place !== undefined && p.place !== null),
     stack: null,
     edit_plan: p?.edit_plan ?? null,
   };

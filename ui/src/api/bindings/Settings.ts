@@ -71,6 +71,12 @@ edit_target: EditTarget,
  */
 "save_all.ask": boolean, 
 /**
+ * Delete asks before it moves photos to the Recycle Bin or Trash
+ * (false once the user ticked "Don't ask me again"; owner's feedback
+ * on 0.2.0, issue 236).
+ */
+"trash.ask": boolean, 
+/**
  * Reopen the last album at start.
  */
 reopen_last: boolean, 

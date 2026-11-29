@@ -14,6 +14,7 @@ function rowOf(id: number, token = "t"): Row {
     star: false,
     hidden: false,
     score: null,
+    located: false,
     stack: null,
     edit_plan: null,
   };

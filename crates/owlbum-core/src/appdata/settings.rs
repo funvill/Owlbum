@@ -153,6 +153,11 @@ pub struct Settings {
     /// user ticked "Don't ask again, always overwrite").
     #[serde(rename = "save_all.ask")]
     pub save_all_ask: bool,
+    /// Delete asks before it moves photos to the Recycle Bin or Trash
+    /// (false once the user ticked "Don't ask me again"; owner's feedback
+    /// on 0.2.0, issue 236).
+    #[serde(rename = "trash.ask")]
+    pub trash_ask: bool,
     /// Reopen the last album at start.
     pub reopen_last: bool,
     /// Check for updates once a day.
@@ -206,6 +211,7 @@ impl Default for Settings {
             maps_online: None,
             edit_target: EditTarget::Album,
             save_all_ask: true,
+            trash_ask: true,
             reopen_last: true,
             updates_auto: true,
             updates_last_check: None,
@@ -247,6 +253,7 @@ pub const KEYS: &[(&str, Check)] = &[
     ("maps_online", |v| v.is_null() || v.is_boolean()),
     ("edit_target", |v| one_of(v, &["album", "file"])),
     ("save_all.ask", Value::is_boolean),
+    ("trash.ask", Value::is_boolean),
     ("reopen_last", Value::is_boolean),
     ("updates.auto", Value::is_boolean),
     ("updates.last_check", |v| {
@@ -413,6 +420,7 @@ mod tests {
                 "maps_online": null,
                 "edit_target": "album",
                 "save_all.ask": true,
+                "trash.ask": true,
                 "reopen_last": true,
                 "updates.auto": true,
                 "updates.last_check": null,
@@ -466,6 +474,7 @@ mod tests {
                 "maps_online": false,
                 "edit_target": "file",
                 "save_all.ask": false,
+                "trash.ask": false,
                 "tagging.describe": "florence-2-base",
                 "cache.limit_gb": 1000,
                 "slideshow.interval": 12,
@@ -490,6 +499,7 @@ mod tests {
         assert_eq!(s.maps_online, Some(false));
         assert_eq!(s.edit_target, EditTarget::File);
         assert!(!s.save_all_ask);
+        assert!(!s.trash_ask);
         assert_eq!(s.tagging_describe.as_deref(), Some("florence-2-base"));
         assert_eq!(s.cache_limit_gb, 1000);
         assert_eq!(s.slideshow_interval, 12);

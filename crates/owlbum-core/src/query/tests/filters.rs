@@ -102,6 +102,26 @@ fn tag(kind: TagKind, value: &str) -> TagFilter {
 }
 
 #[test]
+fn rows_say_which_photos_have_a_place() {
+    // The tile's pin (owner's feedback on 0.2.0, issue 236): GPS or a
+    // typed place.
+    let tmp = tempfile::tempdir().unwrap();
+    let album = album(tmp.path());
+    let [a, _, _, _, _, f] = filterable(&album);
+    let engine = QueryEngine::new();
+    let r = run(&engine, &album, &default_query());
+    let mut located: Vec<i64> = engine
+        .window(&album, &Overlay::default(), &r.token, 0, WINDOW_MAX)
+        .unwrap()
+        .into_iter()
+        .filter(|row| row.located)
+        .map(|row| row.id)
+        .collect();
+    located.sort_unstable();
+    assert_eq!(located, vec![a, f]);
+}
+
+#[test]
 fn every_filter_alone_passes_the_expected_photos() {
     let tmp = tempfile::tempdir().unwrap();
     let album = album(tmp.path());

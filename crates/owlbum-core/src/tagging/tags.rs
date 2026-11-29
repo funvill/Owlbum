@@ -36,6 +36,10 @@ pub struct PhotoTags {
     pub written_by: Option<String>,
     /// Labels only, at most 12, best first, lower case.
     pub keywords: Vec<String>,
+    /// The photo's colour keyword ("blue"), from its analysis rather than a
+    /// model, so it is there with tagging off (owner's feedback on 0.2.0,
+    /// issue 236); null when no colour covers most of the picture.
+    pub colour: Option<String>,
     pub objects: Vec<ObjectCount>,
     /// The first failed row's message, when the state is failed.
     pub error: Option<String>,
@@ -118,6 +122,14 @@ pub fn photo_tags(conn: &Connection, id: i64, cx: &TagsContext<'_>) -> AppResult
         .map(|r| r.keywords.clone())
         .unwrap_or_default();
     keywords.sort_by(|a, b| b.score.total_cmp(&a.score));
+    let analysis: Option<String> = conn
+        .query_row("SELECT analysis FROM photos WHERE id = ?1", [id], |r| {
+            r.get(0)
+        })
+        .optional()
+        .map_err(sqlite_error(text::photo::READING_DETAIL))?
+        .flatten();
+    let colour = crate::organise::colour_word::word_of_analysis(analysis.as_deref());
     Ok(PhotoTags {
         state,
         description: describe.and_then(|r| r.description.clone()),
@@ -129,6 +141,7 @@ pub fn photo_tags(conn: &Connection, id: i64, cx: &TagsContext<'_>) -> AppResult
             .map(|k| k.label.to_lowercase())
             .take(super::results::MAX_KEYWORDS)
             .collect(),
+        colour: colour.map(str::to_owned),
         objects: describe.map(|r| r.objects.clone()).unwrap_or_default(),
         error: if state == TagsState::Failed {
             failed_row.and_then(|r| r.error.clone())

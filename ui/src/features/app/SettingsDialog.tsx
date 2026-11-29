@@ -9,6 +9,7 @@ import { availableLanguages, chooseLanguage, languageName, systemLanguages } fro
 import { formatDate } from "../../text/i18n/locale";
 import { formatSize } from "../details/facts";
 import { refreshEditStatus } from "../edit/save";
+import { bin } from "../files/actions";
 import { updateCommand } from "./lifecycle";
 import { useSettingsStore } from "./settings";
 import { useSettingsOpen } from "./settingsOpen";
@@ -305,6 +306,11 @@ function SettingsBody() {
           label={t.saveAllAsk}
           checked={settings["save_all.ask"]}
           onChange={(on) => void save({ "save_all.ask": on })}
+        />
+        <Checkbox
+          label={t.trashAsk(bin())}
+          checked={settings["trash.ask"]}
+          onChange={(on) => void save({ "trash.ask": on })}
         />
       </Section>
       <Section title={t.view}>

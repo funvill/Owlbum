@@ -233,9 +233,11 @@ command! {
 }
 
 command! {
-    /// `{ edited, waiting, saving }`, counted from the database: photos with
-    /// a stored edit, those waiting to be saved into their files (`edited`
-    /// when `edit_target` is `file`, else 0), and those being saved now.
+    /// `{ edited, copy_only, waiting, saving }`, counted from the database:
+    /// photos with a stored edit, those of them that can only be saved as a
+    /// copy (Save all leaves them out), those waiting to be saved into their
+    /// files (`edited - copy_only` when `edit_target` is `file`, else 0), and
+    /// those being saved now.
     /// Errors: `no_album`.
     pub async fn edit_status<R: Runtime>(; app: AppHandle<R>) -> EditStatus {
         let scanner = app.state::<Session>().queries()?.0;

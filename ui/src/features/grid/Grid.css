@@ -233,7 +233,7 @@
 }
 
 .ow-tile__star--on {
-  color: var(--accent);
+  color: var(--star);
   opacity: 1;
 }
 

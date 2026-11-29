@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setApi } from "../../api";
 import { appError, createFakeApi, type FakeApi } from "../../api/fake";
+import { defaultSettings } from "../../api/fake/app";
 import { fakeStatus } from "../../api/fake/album";
 import { fakeDetail } from "../../api/fake/photo";
 import { createQueryFake, type FakePhoto } from "../../api/fake/query";
@@ -143,6 +144,37 @@ describe("the Delete key", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(callsOf("file_trash_ask")).toHaveLength(2);
     expect(callsOf("file_trash")).toEqual([]);
+  });
+
+  it("stops asking once Don't ask me again is ticked (owner's feedback on 0.2.0)", async () => {
+    useSettingsStore.setState({ settings: { ...defaultSettings } });
+    await show(3);
+    press("Delete");
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Don't ask me again" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Move to/ }));
+    await waitFor(() => expect(callsOf("file_trash")).toHaveLength(1));
+    expect(callsOf("app_settings_set")).toEqual([{ patch: { "trash.ask": false } }]);
+    await waitFor(() => expect(useSettingsStore.getState().settings?.["trash.ask"]).toBe(false));
+    // The next Delete moves straight away, still through Rust's ticket.
+    press("Delete");
+    await waitFor(() => expect(callsOf("file_trash")).toHaveLength(2));
+    expect(callsOf("file_trash_ask")).toHaveLength(2);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("does not set the setting when the box is ticked but Cancel is chosen", async () => {
+    useSettingsStore.setState({ settings: { ...defaultSettings } });
+    await show(3);
+    press("Delete");
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Don't ask me again" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(callsOf("app_settings_set")).toEqual([]);
+    press("Delete");
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    expect(within(screen.getByRole("alertdialog")).getByRole("checkbox")).not.toBeChecked();
   });
 
   it("does nothing in a text field, an auto-repeat, the viewer or a view-only album", async () => {

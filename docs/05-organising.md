@@ -317,6 +317,31 @@ hue        = the usual HSL hue in degrees, 0 ≤ hue < 360
 
 A photo with no average colour is `neutral` with lightness 0.
 
+### Colour keyword
+
+Owner's feedback on 0.2.0 (#236): "if the image is mostly blue, add blue to the keywords". It needs no tagging model. As built in `crates/owlbum-core/src/organise/colour_word.rs`:
+
+- Each of the nine cells of `colour_grid` (the mean colour of a ninth of the picture) is named from a small palette, with `chroma` = max − min and `lightness` as above:
+
+| Condition, in this order | Name |
+|---|---|
+| lightness < 0.12, or chroma < 0.1 and lightness < 0.2 | black |
+| lightness > 0.92, or chroma < 0.1 and lightness > 0.8 | white |
+| chroma < 0.1 | grey |
+| hue < 15 or hue ≥ 345 | red (pink when lightness > 0.75) |
+| hue < 50 and lightness < 0.4 | brown |
+| hue < 40 | orange |
+| hue < 70 | yellow |
+| hue < 165 | green |
+| hue < 260 | blue (cyan counts as blue: sky and sea) |
+| hue < 290 | purple |
+| otherwise | pink |
+
+- When at least 6 of the 9 cells (two thirds of the picture) share a name, that name is the photo's **colour keyword**; otherwise it has none.
+- It is stored as a `keyword` row of `photo_labels`, so search (the `keywords` column of `search`) and the keyword filter find it. `relabel` adds it whenever a photo's labels are rewritten, and the scan relabels a photo when it writes its facts or its analysis.
+- The details panel shows it first among the keyword chips (`PhotoTags.colour`), also with tagging off.
+- Albums analysed before it: the first scan after the update works the keywords out from the stored `colour_grid` of every analysed photo, without decoding anything, and records `colour_keywords` in `meta` so it runs once. A photo whose analysis has no `colour_grid` gets its keyword when it is next analysed.
+
 ## Stacks
 
 A stack folds the shots of a burst into one tile with a count.
@@ -781,6 +806,7 @@ interface Row {
   star: boolean;
   hidden: boolean;
   score: number | null;         // null draws as "–": not analysed yet
+  located: boolean;             // has GPS or a typed place: the tile's pin (#236)
   stack: { id: number; size: number; open: boolean; face: boolean; place: number } | null;
                                 // size: members passing the filter. place: this photo's position in the
                                 // stack, from 1, for "{place} of {size} in stack". face: this tile is the face.

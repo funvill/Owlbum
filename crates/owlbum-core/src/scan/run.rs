@@ -514,6 +514,10 @@ impl Work<'_, '_> {
         // rows read next already hold the saved file's facts (docs/06, "The
         // save record and recovery").
         crate::edit::save::settle_found(self.scan.album);
+        // Albums analysed before colour keywords get theirs, once.
+        if let Err(e) = crate::organise::colour_word::backfill(self.scan.album) {
+            tracing::warn!(target: "scan", "colour keywords could not be worked out: {e}");
+        }
         let known = match self.known() {
             Ok(k) => k,
             Err(e) => {

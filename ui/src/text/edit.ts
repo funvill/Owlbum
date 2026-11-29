@@ -82,8 +82,11 @@ export const editText = {
   saved: (n: number) => (n === 1 ? "Saved 1 photo" : `Saved ${n} photos`),
   savedSomeFailed: (saved: number, names: readonly string[]) =>
     `Saved ${saved}, ${names.length} failed: ${names.slice(0, 3).join(", ")}${names.length > 3 ? "…" : ""}`,
+  /** Save all leaves out photos it cannot write over (owner's feedback on 0.2.0, issue 236). */
   skippedCopyOnly: (k: number) =>
-    `. Skipped ${k} that can only be saved as a copy`,
+    k === 1
+      ? ". 1 photo can't be saved over its file; use Save as… for it"
+      : `. ${k} photos can't be saved over their files; use Save as… for them`,
   savedCopy: (name: string) => `Saved a copy as ${name}`,
 };
 

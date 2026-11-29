@@ -171,7 +171,12 @@ impl Drop for Claim<'_> {
 pub struct EditStatus {
     /// Photos with a stored edit.
     pub edited: u64,
-    /// Photos waiting to be saved: `edited` with `edit_target = file`, else 0.
+    /// Of `edited`, the photos whose format can only be saved as a copy
+    /// (Save as…): Save all leaves them out, so Save all (N) does not
+    /// count them.
+    pub copy_only: u64,
+    /// Photos waiting to be saved: `edited - copy_only` with
+    /// `edit_target = file`, else 0.
     pub waiting: u64,
     /// Photos being saved now.
     pub saving: u64,
@@ -766,19 +771,33 @@ pub fn save_all(
 
 /// `edit_status()`: counted from the database.
 pub fn status(album: &Album, target: EditTarget) -> AppResult<EditStatus> {
-    let edited: i64 = album.db().read(|conn| {
-        conn.query_row(
-            "SELECT count(*) FROM photos WHERE edit IS NOT NULL AND missing = 0",
-            [],
-            |r| r.get(0),
-        )
-        .map_err(sqlite_error(text::edit::READING))
+    let by_format: Vec<(String, i64)> = album.db().read(|conn| {
+        let failed = sqlite_error(text::edit::READING);
+        let mut st = conn
+            .prepare(
+                "SELECT format, count(*) FROM photos WHERE edit IS NOT NULL AND missing = 0
+                 GROUP BY format",
+            )
+            .map_err(&failed)?;
+        st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))
+            .map_err(&failed)?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(&failed)
     })?;
-    let edited = edited.unsigned_abs();
+    let mut edited = 0;
+    let mut copy_only = 0;
+    for (format, n) in by_format {
+        let n = n.unsigned_abs();
+        edited += n;
+        if !format_by_id(&format).is_some_and(|f| f.caps.edit_in_place) {
+            copy_only += n;
+        }
+    }
     Ok(EditStatus {
         edited,
+        copy_only,
         waiting: if target == EditTarget::File {
-            edited
+            edited - copy_only
         } else {
             0
         },

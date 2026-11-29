@@ -14,7 +14,13 @@ written_by: string | null,
 /**
  * Labels only, at most 12, best first, lower case.
  */
-keywords: Array<string>, objects: Array<ObjectCount>, 
+keywords: Array<string>, 
+/**
+ * The photo's colour keyword ("blue"), from its analysis rather than a
+ * model, so it is there with tagging off (owner's feedback on 0.2.0,
+ * issue 236); null when no colour covers most of the picture.
+ */
+colour: string | null, objects: Array<ObjectCount>, 
 /**
  * The first failed row's message, when the state is failed.
  */

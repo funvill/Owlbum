@@ -118,6 +118,7 @@ export const whatsInItText = {
   regenerateLabel: "Regenerate the description",
   regenerateTooltip: (label: string) => `Ask ${label} to describe this photo again`,
   tags: "Keywords and objects",
+  species: "Species",
   filterOn: "Show only photos with this",
   filterOff: "Stop filtering by this",
   count: (label: string, count: number) => (count > 1 ? `${label} ×${count}` : label),

@@ -52,7 +52,7 @@ fn tagging_models_lists_the_catalogue_with_nothing_installed() {
     assert_eq!(value["models"][0]["state"], "absent");
     assert_eq!(
         value["settings"],
-        json!({ "describe": null, "keywords": null })
+        json!({ "describe": null, "keywords": null, "species": null })
     );
     assert_eq!(value["downloading"], json!(null));
 }
@@ -75,7 +75,7 @@ fn tagging_set_refuses_a_model_that_is_not_downloaded() {
     .unwrap();
     assert_eq!(
         ok.deserialize::<serde_json::Value>().unwrap(),
-        json!({ "describe": null, "keywords": null })
+        json!({ "describe": null, "keywords": null, "species": null })
     );
     let err = invoke(&f.window, "tagging_download", json!({ "model": "nope" })).unwrap_err();
     assert_eq!(err["code"], "no_such_model");

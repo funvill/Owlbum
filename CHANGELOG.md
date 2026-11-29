@@ -19,6 +19,13 @@ the window's title shows the version that is running.
   IPTC). Files are never overwritten, a bar shows the progress with
   Cancel, and the toast at the end offers Show in folder. Your choices
   are remembered.
+- Settings > Photo tagging has a third part, Species: search Hugging Face
+  for an image-classification model (for example a bird species
+  classifier), see which results Owlbum can run and why the others
+  cannot, then add and download one. Its species names become keywords
+  that search and the keyword filter find, and show as a Species row in
+  "What's in it". Each added model is pinned to the version you chose
+  and checked before it runs.
 - Linux packages: a .deb for Ubuntu and Debian and an AppImage for most
   other distributions, both with ONNX Runtime for photo tagging, built by
   the release workflow beside the Windows installer.

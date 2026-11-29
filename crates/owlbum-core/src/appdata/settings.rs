@@ -176,6 +176,9 @@ pub struct Settings {
     /// The chosen keywords model's id, or null for Off.
     #[serde(rename = "tagging.keywords")]
     pub tagging_keywords: Option<String>,
+    /// The chosen species model's id (a custom model), or null for Off.
+    #[serde(rename = "tagging.species")]
+    pub tagging_species: Option<String>,
     /// The thumbnail cache's size limit in whole gigabytes, 1 to 1000.
     #[serde(rename = "cache.limit_gb")]
     pub cache_limit_gb: u32,
@@ -222,6 +225,7 @@ impl Default for Settings {
             updates_notice_seen: false,
             tagging_describe: None,
             tagging_keywords: None,
+            tagging_species: None,
             cache_limit_gb: 20,
             slideshow_interval: 5,
             window: WindowSetting::default(),
@@ -267,6 +271,7 @@ pub const KEYS: &[(&str, Check)] = &[
     ("updates.notice_seen", Value::is_boolean),
     ("tagging.describe", model_id),
     ("tagging.keywords", model_id),
+    ("tagging.species", model_id),
     ("cache.limit_gb", |v| int_in(v, 1, 1000)),
     ("slideshow.interval", |v| int_in(v, 1, 60)),
     ("window", window),
@@ -436,6 +441,7 @@ mod tests {
                 "updates.notice_seen": false,
                 "tagging.describe": null,
                 "tagging.keywords": null,
+                "tagging.species": null,
                 "cache.limit_gb": 20,
                 "slideshow.interval": 5,
                 "window": { "x": null, "y": null, "width": 1440, "height": 900, "maximised": false },

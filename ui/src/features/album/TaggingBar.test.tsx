@@ -202,3 +202,11 @@ describe("the tagging bar", () => {
     expect(await screen.findByRole("tooltip")).toHaveTextContent("Photo tagging stopped by itself: The disk is full.");
   });
 });
+
+describe("the tooltip's list of parts", () => {
+  it("joins two parts with and, three with a comma first, and names the species model (issue 239)", () => {
+    expect(t.about.list([t.about.describing("A")])).toBe("describing photos with A");
+    expect(t.about.list(["a", "b"])).toBe("a and b");
+    expect(t.about.list(["a", "b", t.about.species("birds")])).toBe("a, b and naming species with birds");
+  });
+});

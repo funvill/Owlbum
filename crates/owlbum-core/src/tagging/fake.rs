@@ -108,6 +108,9 @@ pub static FAKE_MODELS: &[ModelChoice] = &[
     ),
 ];
 
+/// The species a fake species model knows: words of the file name.
+pub const FAKE_SPECIES: &[&str] = &["robin", "flicker", "owl", "bee", "moth"];
+
 /// The fake catalogue.
 pub fn catalogue() -> Catalogue {
     Catalogue(FAKE_MODELS)
@@ -187,7 +190,7 @@ impl FakeControl {
 /// The fake backend.
 pub struct FakeBackend {
     control: Arc<FakeControl>,
-    slots: [Option<Loaded>; 2],
+    slots: [Option<Loaded>; 3],
 }
 
 struct Loaded {
@@ -199,7 +202,7 @@ impl FakeBackend {
     pub fn new(control: Arc<FakeControl>) -> Self {
         Self {
             control,
-            slots: [None, None],
+            slots: [None, None, None],
         }
     }
 
@@ -280,15 +283,18 @@ pub fn vector_of(words: &[String]) -> Vec<f32> {
 impl TagBackend for FakeBackend {
     fn load(
         &mut self,
-        model: &ModelChoice,
+        model: &'static ModelChoice,
         dir: &Path,
         _threads: usize,
         vocabulary: &[&str],
         _deadline: &Deadline,
     ) -> Result<(), BackendError> {
-        let model = super::catalogue::Catalogue(FAKE_MODELS)
-            .get(model.id)
-            .ok_or_else(|| BackendError::Load(format!("{} is not a fake model", model.id)))?;
+        if model.family != Family::Fake {
+            return Err(BackendError::Load(format!(
+                "{} is not a fake model",
+                model.id
+            )));
+        }
         self.slots[model.part.index()] = None;
         {
             let mut s = self.control.state();
@@ -372,6 +378,20 @@ impl TagBackend for FakeBackend {
             keywords,
             vector: vector_of(&w),
         })
+    }
+
+    fn species(
+        &mut self,
+        image: &TagImage,
+        deadline: &Deadline,
+    ) -> Result<Vec<KeywordScore>, BackendError> {
+        self.run(Part::Species, image, deadline)?;
+        Ok(words(image.name)
+            .into_iter()
+            .filter(|w| FAKE_SPECIES.contains(&w.as_str()))
+            .take(super::classify::MAX_SPECIES)
+            .map(|label| KeywordScore { label, score: 0.9 })
+            .collect())
     }
 
     fn text_embedder(&self) -> Option<Arc<dyn TextEmbedder>> {

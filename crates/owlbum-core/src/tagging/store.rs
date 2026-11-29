@@ -156,6 +156,9 @@ pub fn relabel(tx: &Transaction<'_>, id: i64) -> AppResult<()> {
     for (part, column, kind) in [
         (Part::Keywords, "keywords", "keyword"),
         (Part::Describe, "objects", "object"),
+        // Species are keywords to search and the keyword filter
+        // (docs/07-tagging.md, "Custom models").
+        (Part::Species, "keywords", "keyword"),
     ] {
         let json: Option<String> = tx
             .query_row(

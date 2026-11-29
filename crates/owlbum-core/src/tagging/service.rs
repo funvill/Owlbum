@@ -14,8 +14,10 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::backend::Deadline;
-use super::catalogue::{Catalogue, ModelChoice, Part, Size};
+use super::catalogue::{Catalogue, Family, ModelChoice, Part, Size};
+use super::custom;
 use super::download::{self, Fetch, Job, Outcome};
+use super::hf::{self, HfSearch};
 use super::install::{self, InstallState};
 use super::meaning::{self, MeaningResult, MeaningState};
 use super::ort_fetch::{self, Pin};
@@ -42,6 +44,8 @@ pub struct ModelInfo {
     pub seconds_per_photo: f32,
     pub state: InstallState,
     pub bytes_present: u64,
+    /// The Hugging Face repository.
+    pub repo: String,
 }
 
 /// The chosen model of each part; null is Off.
@@ -49,6 +53,19 @@ pub struct ModelInfo {
 pub struct TaggingChoice {
     pub describe: Option<String>,
     pub keywords: Option<String>,
+    /// A custom model (docs/07-tagging.md, "Custom models").
+    pub species: Option<String>,
+}
+
+impl TaggingChoice {
+    /// The chosen id of a part.
+    pub fn of(&self, part: Part) -> Option<&str> {
+        match part {
+            Part::Describe => self.describe.as_deref(),
+            Part::Keywords => self.keywords.as_deref(),
+            Part::Species => self.species.as_deref(),
+        }
+    }
 }
 
 /// A download in progress.
@@ -120,10 +137,25 @@ struct Downloads {
     damaged: BTreeSet<&'static str>,
 }
 
+/// The custom models the user added, and the catalogue entries made for
+/// them (once each; see [`custom::choice`]).
+#[derive(Default)]
+struct Custom {
+    entries: Vec<hf::Entry>,
+    choices: Vec<ModelChoice>,
+}
+
 struct Inner {
     data: AppData,
     models: PathBuf,
-    catalogue: Catalogue,
+    /// The compiled-in catalogue (or the fake one).
+    base: Catalogue,
+    /// `base` with the custom models after it.
+    catalogue: Mutex<Catalogue>,
+    custom: Mutex<Custom>,
+    /// The family custom models are run by: the classifier, or the fake
+    /// in tests.
+    custom_family: Family,
     fetch: Arc<dyn Fetch>,
     emitter: Arc<dyn Emitter>,
     downloads: Mutex<Downloads>,
@@ -149,11 +181,25 @@ impl Tagging {
         runtime: Runtime,
     ) -> Self {
         let models = data.dir().join("models");
+        // Tests run custom models on the fake backend.
+        let custom_family = if catalogue.all().iter().any(|m| m.family == Family::Fake) {
+            Family::Fake
+        } else {
+            Family::Classifier
+        };
+        let entries = custom::load(&models);
+        let choices: Vec<ModelChoice> = entries
+            .iter()
+            .map(|e| custom::choice(e, custom_family))
+            .collect();
         let t = Self {
             inner: Arc::new(Inner {
                 data,
                 models,
-                catalogue,
+                base: catalogue,
+                catalogue: Mutex::new(catalogue.with(choices.clone())),
+                custom: Mutex::new(Custom { entries, choices }),
+                custom_family,
                 fetch,
                 emitter,
                 downloads: Mutex::new(Downloads::default()),
@@ -170,15 +216,34 @@ impl Tagging {
     /// The same with a shorter stall limit, for tests.
     #[must_use]
     pub fn with_stall(self, stall: Duration) -> Self {
+        let pin = self.inner.runtime_pin;
+        self.rebuilt(stall, pin)
+    }
+
+    /// The same with another runtime pin, for tests.
+    #[must_use]
+    pub fn with_runtime_pin(self, pin: &'static Pin) -> Self {
+        let stall = self.inner.stall;
+        self.rebuilt(stall, pin)
+    }
+
+    fn rebuilt(self, stall: Duration, pin: &'static Pin) -> Self {
+        let (entries, choices) = {
+            let c = self.custom();
+            (c.entries.clone(), c.choices.clone())
+        };
         let inner = Inner {
             data: self.inner.data.clone(),
             models: self.inner.models.clone(),
-            catalogue: self.inner.catalogue,
+            base: self.inner.base,
+            catalogue: Mutex::new(self.catalogue()),
+            custom: Mutex::new(Custom { entries, choices }),
+            custom_family: self.inner.custom_family,
             fetch: Arc::clone(&self.inner.fetch),
             emitter: Arc::clone(&self.inner.emitter),
             downloads: Mutex::new(Downloads::default()),
             stall,
-            runtime_pin: self.inner.runtime_pin,
+            runtime_pin: pin,
             runtime_fetch: Mutex::new(None),
         };
         Self {
@@ -187,24 +252,8 @@ impl Tagging {
         }
     }
 
-    /// The same with another runtime pin, for tests.
-    #[must_use]
-    pub fn with_runtime_pin(self, pin: &'static Pin) -> Self {
-        let inner = Inner {
-            data: self.inner.data.clone(),
-            models: self.inner.models.clone(),
-            catalogue: self.inner.catalogue,
-            fetch: Arc::clone(&self.inner.fetch),
-            emitter: Arc::clone(&self.inner.emitter),
-            downloads: Mutex::new(Downloads::default()),
-            stall: self.inner.stall,
-            runtime_pin: pin,
-            runtime_fetch: Mutex::new(None),
-        };
-        Self {
-            inner: Arc::new(inner),
-            runtime: self.runtime,
-        }
+    fn custom(&self) -> MutexGuard<'_, Custom> {
+        self.inner.custom.lock().unwrap_or_else(|p| p.into_inner())
     }
 
     /// `<app data>/runtime`, where a downloaded ONNX Runtime goes.
@@ -323,9 +372,13 @@ impl Tagging {
         &self.inner.models
     }
 
-    /// The catalogue in use.
+    /// The catalogue in use: the compiled-in models and the custom ones.
     pub fn catalogue(&self) -> Catalogue {
-        self.inner.catalogue
+        *self
+            .inner
+            .catalogue
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
     }
 
     /// The queue.
@@ -357,6 +410,7 @@ impl Tagging {
             .map(|s| TaggingChoice {
                 describe: s.tagging_describe,
                 keywords: s.tagging_keywords,
+                species: s.tagging_species,
             })
             .unwrap_or_default()
     }
@@ -377,28 +431,23 @@ impl Tagging {
 
     /// The chosen model of a part when it is in the catalogue and `ok`.
     fn chosen_ok(&self, part: Part, choice: &TaggingChoice) -> Option<&'static ModelChoice> {
-        let id = match part {
-            Part::Describe => choice.describe.as_deref(),
-            Part::Keywords => choice.keywords.as_deref(),
-        }?;
-        let m = self.inner.catalogue.get(id).filter(|m| m.part == part)?;
+        let id = choice.of(part)?;
+        let m = self.catalogue().get(id).filter(|m| m.part == part)?;
         (install::quick_state(&self.dir(m), m) == InstallState::Ok).then_some(m)
     }
 
     /// Tells the runtime which models are active.
     fn apply_choice(&self) {
         let choice = self.choice();
-        self.runtime.set_active([
-            self.chosen_ok(Part::Describe, &choice),
-            self.chosen_ok(Part::Keywords, &choice),
-        ]);
+        self.runtime
+            .set_active(Part::ALL.map(|part| self.chosen_ok(part, &choice)));
     }
 
     /// `tagging_models`. An `unverified` model is hashed in the background
     /// the first time it is seen.
     pub fn models(&self) -> ModelsState {
         let mut models = Vec::new();
-        for m in self.inner.catalogue.all() {
+        for m in self.catalogue().all() {
             let mut state = self.state_of(m);
             if state == InstallState::Unverified
                 && self
@@ -420,6 +469,7 @@ impl Tagging {
                 seconds_per_photo: m.seconds_per_photo,
                 state,
                 bytes_present: install::bytes_present(&self.dir(m), m),
+                repo: m.repo.to_owned(),
             });
         }
         let d = self.downloads();
@@ -459,8 +509,7 @@ impl Tagging {
     }
 
     fn model(&self, id: &str) -> AppResult<&'static ModelChoice> {
-        self.inner
-            .catalogue
+        self.catalogue()
             .get(id)
             .ok_or_else(|| AppError::new(ErrorCode::NoSuchModel, words::NO_SUCH_MODEL))
     }
@@ -597,11 +646,7 @@ impl Tagging {
         {
             self.cancel_download();
         }
-        let choice = self.choice();
-        let chosen = match m.part {
-            Part::Describe => choice.describe.as_deref() == Some(m.id),
-            Part::Keywords => choice.keywords.as_deref() == Some(m.id),
-        };
+        let chosen = self.choice().of(m.part) == Some(m.id);
         self.runtime.unload(m.part);
         if chosen {
             let mut patch = serde_json::Map::new();
@@ -617,6 +662,9 @@ impl Tagging {
             let mut d = self.downloads();
             d.damaged.remove(m.id);
         }
+        if m.part == Part::Species {
+            self.forget_custom(m.id)?;
+        }
         self.runtime.clear_not_working();
         self.apply_choice();
         Ok(())
@@ -624,17 +672,12 @@ impl Tagging {
 
     /// `tagging_set`: saves the choice. Each part takes null or a model of
     /// that part whose state is `ok`.
-    pub fn set(
-        &self,
-        describe: Option<String>,
-        keywords: Option<String>,
-    ) -> AppResult<TaggingChoice> {
+    pub fn set(&self, choice: TaggingChoice) -> AppResult<TaggingChoice> {
         let refuse = || AppError::new(ErrorCode::ModelNotReady, words::MODEL_NOT_READY);
-        for (part, id) in [(Part::Describe, &describe), (Part::Keywords, &keywords)] {
-            if let Some(id) = id {
+        for part in Part::ALL {
+            if let Some(id) = choice.of(part) {
                 let m = self
-                    .inner
-                    .catalogue
+                    .catalogue()
                     .get(id)
                     .filter(|m| m.part == part)
                     .ok_or_else(refuse)?;
@@ -644,12 +687,80 @@ impl Tagging {
             }
         }
         let mut patch = serde_json::Map::new();
-        patch.insert("tagging.describe".into(), describe.into());
-        patch.insert("tagging.keywords".into(), keywords.into());
+        patch.insert("tagging.describe".into(), choice.describe.into());
+        patch.insert("tagging.keywords".into(), choice.keywords.into());
+        patch.insert("tagging.species".into(), choice.species.into());
         self.inner.data.set_settings(&patch)?;
         self.runtime.clear_not_working();
         self.apply_choice();
         Ok(self.choice())
+    }
+
+    /// `tagging_hf_search` (docs/07-tagging.md, "Custom models"): image
+    /// classifiers on Hugging Face matching `query`, each with why Owlbum
+    /// cannot run it, if it cannot.
+    pub fn search_models(&self, query: &str) -> AppResult<HfSearch> {
+        let added: Vec<String> = self
+            .custom()
+            .entries
+            .iter()
+            .map(|e| e.repo.clone())
+            .collect();
+        hf::search(&*self.inner.fetch, query, &|repo| {
+            added.iter().any(|a| a == repo)
+        })
+        .map_err(|m| AppError::new(ErrorCode::HfSearchFailed, m))
+    }
+
+    /// `tagging_custom_add`: pins `repo` at `revision` (the commit the
+    /// search saw) and adds it to the species models, not yet downloaded.
+    /// Adding a model already added answers it again.
+    pub fn add_model(&self, repo: &str, revision: &str) -> AppResult<ModelInfo> {
+        let id = hf::model_id(repo, revision);
+        if !self.custom().entries.iter().any(|e| e.id == id) {
+            let entry = hf::pin(&*self.inner.fetch, repo, revision)
+                .map_err(|m| AppError::new(ErrorCode::ModelNotUsable, m))?;
+            let mut c = self.custom();
+            if !c.entries.iter().any(|e| e.id == entry.id) {
+                let mut entries = c.entries.clone();
+                entries.push(entry.clone());
+                custom::save(&self.inner.models, &entries)
+                    .map_err(|e| AppError::internal(format!("saving the custom models: {e}")))?;
+                c.choices
+                    .push(custom::choice(&entry, self.inner.custom_family));
+                c.entries = entries;
+                self.set_catalogue(&c);
+            }
+        }
+        self.models()
+            .models
+            .into_iter()
+            .find(|m| m.id == id)
+            .ok_or_else(|| AppError::new(ErrorCode::NoSuchModel, words::NO_SUCH_MODEL))
+    }
+
+    fn set_catalogue(&self, c: &Custom) {
+        *self
+            .inner
+            .catalogue
+            .lock()
+            .unwrap_or_else(|p| p.into_inner()) = self.inner.base.with(c.choices.clone());
+    }
+
+    /// Drops a custom model from the list and the catalogue.
+    fn forget_custom(&self, id: &str) -> AppResult<()> {
+        let mut c = self.custom();
+        let Some(i) = c.entries.iter().position(|e| e.id == id) else {
+            return Ok(());
+        };
+        let mut entries = c.entries.clone();
+        entries.remove(i);
+        custom::save(&self.inner.models, &entries)
+            .map_err(|e| AppError::internal(format!("saving the custom models: {e}")))?;
+        c.entries = entries;
+        c.choices.remove(i);
+        self.set_catalogue(&c);
+        Ok(())
     }
 
     /// One photo's tags for the details panel.
@@ -657,8 +768,8 @@ impl Tagging {
         let choice = self.choice();
         let active = self.runtime.active(Part::Describe).map(|m| m.id);
         let cx = TagsContext {
-            catalogue: self.inner.catalogue,
-            chosen: [choice.describe.as_deref(), choice.keywords.as_deref()],
+            catalogue: self.catalogue(),
+            chosen: Part::ALL.map(|p| choice.of(p)),
             active_describe: active,
             view_only: album.is_view_only(),
         };

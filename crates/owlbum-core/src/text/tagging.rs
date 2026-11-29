@@ -103,3 +103,51 @@ pub fn tagging_lost(label: &str) -> String {
 }
 
 pub const TAGGING_STOPPED: &str = "Tagging stopped.";
+
+// Custom models (docs/07-tagging.md, "Custom models").
+
+pub const SEARCH_TOO_SHORT: &str = "Type at least 2 letters to search.";
+
+pub fn hf_answered(status: u16) -> String {
+    format!("Hugging Face answered {status}. Try again later.")
+}
+
+pub const HF_BAD_ANSWER: &str = "Hugging Face sent an answer Owlbum did not expect.";
+
+pub fn hf_no_model(repo: &str) -> String {
+    format!("Hugging Face has no model {repo}.")
+}
+
+pub const BAD_REPO: &str = "That is not a Hugging Face model name (owner/name).";
+
+pub fn not_usable(repo: &str, reason: &str) -> String {
+    format!("{repo} can't be used: {reason}")
+}
+
+pub const ALREADY_ADDED: &str = "This model is already added.";
+
+// Why a search result is not usable (each is the `reason` above).
+
+pub const WHY_GATED: &str = "it needs a Hugging Face account (gated)";
+pub const WHY_NOT_CLASSIFIER: &str = "it is not an image classifier";
+pub const WHY_NO_ONNX: &str = "it has no ONNX file";
+pub const WHY_NO_CONFIG: &str = "it has no config.json";
+pub const WHY_EXTERNAL_DATA: &str = "its weights are in a separate file";
+pub const WHY_NO_LICENCE: &str = "its licence is not stated";
+pub const WHY_NO_CHECKSUM: &str = "Hugging Face gives no checksum for its ONNX file";
+
+pub fn why_too_large(size: &str, limit: &str) -> String {
+    format!("it is too large ({size}; the limit is {limit})")
+}
+
+pub fn file_too_large(path: &str) -> String {
+    format!("{path} is larger than Owlbum reads")
+}
+
+pub fn file_changed(path: &str) -> String {
+    format!("{path} is not the size Hugging Face lists")
+}
+
+pub fn not_a_classifier(reason: &str) -> String {
+    format!("This model is not an image classifier Owlbum can run: {reason}.")
+}

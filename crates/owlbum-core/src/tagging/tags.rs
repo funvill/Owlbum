@@ -41,6 +41,9 @@ pub struct PhotoTags {
     /// issue 236); null when no colour covers most of the picture.
     pub colour: Option<String>,
     pub objects: Vec<ObjectCount>,
+    /// Species from the chosen custom model, best first, lower case
+    /// (docs/07-tagging.md, "Custom models").
+    pub species: Vec<String>,
     /// The first failed row's message, when the state is failed.
     pub error: Option<String>,
     pub can_regenerate: bool,
@@ -53,8 +56,9 @@ pub struct PhotoTags {
 #[derive(Debug, Clone, Copy)]
 pub struct TagsContext<'a> {
     pub catalogue: Catalogue,
-    /// The chosen model id of each part (the settings), describe first.
-    pub chosen: [Option<&'a str>; 2],
+    /// The chosen model id of each part (the settings), in `Part::ALL`
+    /// order.
+    pub chosen: [Option<&'a str>; 3],
     /// The active describe model: chosen, installed and working.
     pub active_describe: Option<&'a str>,
     pub view_only: bool,
@@ -84,8 +88,8 @@ pub fn photo_tags(conn: &Connection, id: i64, cx: &TagsContext<'_>) -> AppResult
             .get(model)
             .map_or_else(|| model.to_owned(), |m| m.label.to_owned())
     };
-    let mut chosen_rows: [Option<TagRow>; 2] = [None, None];
-    let mut shown: [Option<TagRow>; 2] = [None, None];
+    let mut chosen_rows: [Option<TagRow>; 3] = [None, None, None];
+    let mut shown: [Option<TagRow>; 3] = [None, None, None];
     for part in Part::ALL {
         let i = part.index();
         if let Some(m) = cx.chosen[i] {
@@ -143,6 +147,9 @@ pub fn photo_tags(conn: &Connection, id: i64, cx: &TagsContext<'_>) -> AppResult
             .collect(),
         colour: colour.map(str::to_owned),
         objects: describe.map(|r| r.objects.clone()).unwrap_or_default(),
+        species: done(Part::Species.index())
+            .map(|r| r.keywords.iter().map(|k| k.label.to_lowercase()).collect())
+            .unwrap_or_default(),
         error: if state == TagsState::Failed {
             failed_row.and_then(|r| r.error.clone())
         } else {

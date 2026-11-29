@@ -232,6 +232,7 @@ On Windows the folder is deliberately not `%LOCALAPPDATA%\Owlbum`, because a per
   renders/                 edited files waiting to be moved into place; swept after an hour,
                            except a file named by a save record in an album's meta table
   models/<model id>/…      downloaded tagging models, their .part files and a verified.json marker
+  models/custom.json       the custom models added from Hugging Face, with their pins
   webview/                 the webview's own data
   logs/owlbum.log          and owlbum.previous.log; rotated at 2,000,000 bytes when first opened in a run
   update-install-failed.txt  only after an update failed to install: its reason, read and deleted at the next start
@@ -287,7 +288,7 @@ Settings keys (each has a default in code; an unknown key is ignored and kept). 
 | `updates.auto` | true | Check for updates once a day. |
 | `updates.last_check` | null | Milliseconds since the epoch. |
 | `updates.notice_seen` | false | The first-start note about the update check has been shown. |
-| `tagging.describe`, `tagging.keywords` | null, null | Chosen model id for each part, or null for Off. There is deliberately no saved "paused" setting; pause lasts until Resume or the next album. |
+| `tagging.describe`, `tagging.keywords`, `tagging.species` | null, null, null | Chosen model id for each part, or null for Off (`species` is a custom model, [Tagging](07-tagging.md), "Custom models"). There is deliberately no saved "paused" setting; pause lasts until Resume or the next album. |
 | `cache.limit_gb` | 20 | Whole number, 1 to 1000. |
 | `slideshow.interval` | 5 | Seconds each photo stays in the slideshow, a whole number from 1 to 60 (docs/04, "Slideshow", #225). |
 | `window` | 1440 × 900 | `{ x, y, width, height, maximised }` in physical pixels. |

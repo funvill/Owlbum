@@ -5,7 +5,7 @@ import { setApi } from "../../api";
 import type { ModelInfo } from "../../api/bindings/ModelInfo";
 import type { ModelsState } from "../../api/bindings/ModelsState";
 import { appError, createFakeApi, type FakeApi } from "../../api/fake";
-import { fakeModelsState } from "../../api/fake/tagging";
+import { fakeCustomModel, fakeModelsState } from "../../api/fake/tagging";
 import { seriousFindings } from "../../test/axe";
 import { taggingSettingsText as t } from "../../text/app";
 import { TaggingSettings, modelSize, modelSpeed } from "./TaggingSettings";
@@ -92,7 +92,7 @@ describe("Settings → Photo tagging", () => {
           "clip-base-q8": { state: "ok" },
           "clip-large-q8": { state: "damaged" },
         },
-        { settings: { describe: null, keywords: "clip-base-q8" } },
+        { settings: { describe: null, keywords: "clip-base-q8", species: null } },
       ),
     );
     await screen.findByRole("radiogroup", { name: t.parts.describe.title });
@@ -115,7 +115,7 @@ describe("Settings → Photo tagging", () => {
     show(
       stateWith(
         { "clip-base-q8": { state: "ok" } },
-        { settings: { describe: null, keywords: "clip-base-q8" }, not_working: ["keywords"] },
+        { settings: { describe: null, keywords: "clip-base-q8", species: null }, not_working: ["keywords"] },
       ),
     );
     await screen.findByRole("radiogroup", { name: t.parts.keywords.title });
@@ -171,7 +171,7 @@ describe("Settings → Photo tagging", () => {
     const fake = show(stateWith({ "clip-base-q8": { state: "ok" } }));
     await screen.findByRole("radiogroup", { name: t.parts.keywords.title });
     await user.click(screen.getByRole("radio", { name: /^CLIP base/ }));
-    expect(calls(fake, "tagging_set")).toEqual([{ describe: null, keywords: "clip-base-q8" }]);
+    expect(calls(fake, "tagging_set")).toEqual([{ describe: null, keywords: "clip-base-q8", species: null }]);
     await waitFor(() => expect(screen.getByRole("radio", { name: /^CLIP base/ })).toBeChecked());
 
     fake.handle("tagging_set", () => {
@@ -189,5 +189,116 @@ describe("Settings → Photo tagging", () => {
     await screen.findByRole("radiogroup", { name: t.parts.keywords.title });
     await user.click(row("CLIP base").getByRole("button", { name: t.remove }));
     expect(calls(fake, "tagging_remove")).toEqual([{ model: "clip-base-q8" }]);
+  });
+});
+
+describe("Settings → Photo tagging → Species (custom models, issue 239)", () => {
+  const BIRD = "chriamue/bird-species-classifier";
+  const w = t.search;
+
+  const speciesRow = (repo: string) => {
+    const radio = screen.getByRole("radio", { name: repo });
+    const r = radio.closest(".ow-tagging-settings__row");
+    if (!(r instanceof HTMLElement)) throw new Error("no row");
+    return within(r);
+  };
+
+  const search = async (user: ReturnType<typeof userEvent.setup>, query: string) => {
+    await user.type(screen.getByRole("searchbox", { name: w.label }), query);
+    await user.click(screen.getByRole("button", { name: w.button }));
+  };
+
+  it("lists an added model under Species with its size and licence, and chooses it", async () => {
+    const user = userEvent.setup();
+    const custom = { ...fakeCustomModel(BIRD), state: "ok" as const };
+    const fake = show({ ...fakeModelsState(), models: [...fakeModelsState().models, custom] });
+    const group = await screen.findByRole("radiogroup", { name: t.parts.species.title });
+    const radios = within(group).getAllByRole("radio");
+    expect(radios.map((r) => r.closest("label")?.textContent)).toEqual(["Off", `${BIRD}34 MB · mit`]);
+    expect(speciesRow(BIRD).getByRole("button", { name: t.remove })).toBeInTheDocument();
+    await user.click(within(group).getByRole("radio", { name: BIRD }));
+    expect(calls(fake, "tagging_set")).toEqual([{ describe: null, keywords: null, species: custom.id }]);
+    await user.click(speciesRow(BIRD).getByRole("button", { name: t.remove }));
+    expect(calls(fake, "tagging_remove")).toEqual([{ model: custom.id }]);
+    expect(await seriousFindings(document.body)).toEqual([]);
+  });
+
+  it("searches Hugging Face and shows usable models with Add, and why the others can't be used", async () => {
+    const user = userEvent.setup();
+    const fake = show();
+    await screen.findByRole("radiogroup", { name: t.parts.species.title });
+    await search(user, " bird ");
+    expect(calls(fake, "tagging_hf_search")).toEqual([{ query: "bird" }]);
+    const list = await screen.findByRole("list", { name: w.results });
+    const items = within(list).getAllByRole("listitem");
+    expect(items).toHaveLength(3);
+    const [first, , last] = items;
+    if (first === undefined || last === undefined) throw new Error("no results");
+    expect(first).toHaveTextContent(`${BIRD}216,360 downloads · mit · 34 MB`);
+    expect(within(first).getByRole("button", { name: w.addLabel(BIRD) })).toBeInTheDocument();
+    expect(last).toHaveTextContent(w.notUsable("it has no ONNX file"));
+    expect(within(last).queryByRole("button")).toBeNull();
+    expect(await seriousFindings(document.body)).toEqual([]);
+  });
+
+  it("asks for 2 letters before searching, and shows a failed search", async () => {
+    const user = userEvent.setup();
+    const fake = show();
+    await screen.findByRole("radiogroup", { name: t.parts.species.title });
+    await search(user, "b");
+    expect(await screen.findByRole("alert")).toHaveTextContent(w.tooShort);
+    expect(calls(fake, "tagging_hf_search")).toEqual([]);
+    fake.handle("tagging_hf_search", () => {
+      throw appError("hf_search_failed", "Couldn't reach Hugging Face. Check the internet connection and try again.");
+    });
+    await search(user, "ird");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't reach Hugging Face");
+  });
+
+  it("says when nothing matches", async () => {
+    const user = userEvent.setup();
+    const fake = show();
+    fake.handle("tagging_hf_search", () => ({ models: [] }));
+    await screen.findByRole("radiogroup", { name: t.parts.species.title });
+    await search(user, "zebra finch");
+    expect(await screen.findByText(w.none("zebra finch"))).toBeInTheDocument();
+  });
+
+  it("asks before adding, then adds, downloads and marks it added", async () => {
+    const user = userEvent.setup();
+    const fake = show();
+    await screen.findByRole("radiogroup", { name: t.parts.species.title });
+    await search(user, "bird");
+    await user.click(await screen.findByRole("button", { name: w.addLabel(BIRD) }));
+    const strip = screen.getByRole("group", { name: w.confirm(BIRD, "34 MB", "mit") });
+    const go = within(strip).getByRole("button", { name: w.confirmAdd });
+    await waitFor(() => expect(go).toHaveFocus());
+    await user.click(within(strip).getByRole("button", { name: t.cancel }));
+    expect(calls(fake, "tagging_custom_add")).toEqual([]);
+    await user.click(screen.getByRole("button", { name: w.addLabel(BIRD) }));
+    await user.click(screen.getByRole("button", { name: w.confirmAdd }));
+    await waitFor(() =>
+      expect(calls(fake, "tagging_custom_add")).toEqual([
+        { repo: BIRD, revision: "c8b211833491b1032250462c2b7e53e02f4de336" },
+      ]),
+    );
+    await waitFor(() => expect(calls(fake, "tagging_download")).toEqual([{ model: fakeCustomModel(BIRD).id }]));
+    const list = screen.getByRole("list", { name: w.results });
+    expect(await within(list).findByText(w.added)).toBeInTheDocument();
+  });
+
+  it("shows why Add refused a model, and downloads nothing", async () => {
+    const user = userEvent.setup();
+    const fake = show();
+    fake.handle("tagging_custom_add", () => {
+      throw appError("model_not_usable", `${BIRD} can't be used: its labels are numbers, not names`);
+    });
+    await screen.findByRole("radiogroup", { name: t.parts.species.title });
+    await search(user, "bird");
+    await user.click(await screen.findByRole("button", { name: w.addLabel(BIRD) }));
+    await user.click(screen.getByRole("button", { name: w.confirmAdd }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("its labels are numbers, not names");
+    expect(calls(fake, "tagging_download")).toEqual([]);
+    expect(screen.getByRole("button", { name: w.addLabel(BIRD) })).toBeInTheDocument();
   });
 });

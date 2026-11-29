@@ -6,4 +6,8 @@ import type { Size } from "./Size";
 /**
  * One model as Settings shows it.
  */
-export type ModelInfo = { id: string, part: Part, size: Size, label: string, bytes: number, licence: string, seconds_per_photo: number, state: InstallState, bytes_present: number, };
+export type ModelInfo = { id: string, part: Part, size: Size, label: string, bytes: number, licence: string, seconds_per_photo: number, state: InstallState, bytes_present: number, 
+/**
+ * The Hugging Face repository.
+ */
+repo: string, };

@@ -3,4 +3,4 @@
 /**
  * A tagging job.
  */
-export type Part = "describe" | "keywords";
+export type Part = "describe" | "keywords" | "species";

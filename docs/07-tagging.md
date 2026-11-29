@@ -11,16 +11,17 @@ Nothing about a photo leaves the computer. The only network use is downloading a
 
 This part builds on [Architecture](01-architecture.md) and [Data](02-data.md). Results live in the album database tables `tags` and `vectors`, keyed by photo id; the `photo_labels` table and three columns of the `search` table are derived from `tags` for filters and text search. There are no other files.
 
-## The two parts
+## The parts
 
-Tagging is two independent jobs, called **parts**.
+Tagging is three independent jobs, called **parts**. The third, Species, runs a model the user added from Hugging Face (see Custom models).
 
 | Part id | Shown in Settings as | Note under the title | Produces | Model family today |
 |---|---|---|---|---|
 | `describe` | "Descriptions and objects" | "A sentence about each photo, and the things in it." | description, objects | Florence-2 |
 | `keywords` | "Keywords and search by meaning" | "Keywords for each photo, and search that finds photos by what you mean." | keywords, vector | CLIP |
+| `species` | "Species" | "Names the bird, insect or plant in each photo, with a model you add from Hugging Face. Its names become keywords." | species, as keywords | a custom image classifier (#239) |
 
-For each part the user chooses **Off** or one installed model. The choice is the setting `tagging.describe` or `tagging.keywords` in `app.sqlite`: a model id, or null for Off. With both parts Off, tagging is off.
+For each part the user chooses **Off** or one installed model. The choice is the setting `tagging.describe`, `tagging.keywords` or `tagging.species` in `app.sqlite`: a model id, or null for Off. With every part Off, tagging is off.
 
 The choice belongs to the computer, not the album. The results belong to the album. An album tagged on one computer shows its tags on another computer where tagging is off.
 
@@ -35,7 +36,7 @@ Terms used below:
 
 ## The model catalogue
 
-The catalogue is a table compiled into `owlbum-core`. It is never fetched. Adding or replacing a model is a code change: a new entry, with a new id. An id is never reused for different files, because rows in `tags` and `vectors` are keyed by it.
+The catalogue is a table compiled into `owlbum-core`. It is never fetched. Adding or replacing a built-in model is a code change: a new entry, with a new id. Custom models the user added (see Custom models) are appended to it at run time from `custom.json`, as `species` models of the family `Classifier` with the licence their repository states; the rules below are for the compiled-in models. An id is never reused for different files, because rows in `tags` and `vectors` are keyed by it.
 
 ```rust
 pub enum Part { Describe, Keywords }
@@ -367,6 +368,7 @@ Every model run has a time limit.
 | Caption (tagging or Regenerate) | 120 s |
 | Object detection | 120 s |
 | Keywords and vector for one picture | 30 s |
+| Species for one picture (a custom model) | 30 s |
 | Search text to vector | 15 s |
 
 A running thread cannot be killed, so a limit is enforced in three steps:
@@ -598,7 +600,7 @@ tagging_progress {
   failed:      number,       // of those, photos where some active model has a failed row
   paused:      boolean,
   running:     boolean,      // the queue is tagging, or loading a model in order to tag
-  not_working: string[],     // parts, in the order describe, keywords
+  not_working: string[],     // parts, in the order describe, keywords, species
   problem:     string | null // why tagging stopped by itself
   runtime_missing: boolean // the problem is that ONNX Runtime was not found ("Downloading the runtime")
 }
@@ -765,6 +767,7 @@ interface PhotoTags {
   keywords: string[];                           // labels only, at most 12, best first, lower case
   colour: string | null;                        // the colour keyword from the scan, not a model (05, "Colour keyword"); shown first, also when off
   objects: { label: string; count: number }[];
+  species: string[];                            // from the chosen custom model's row, best first, lower case (Custom models)
   error: string | null;                         // the first failed row's message, when state is 'failed'
   can_regenerate: boolean;
   waiting_for: string | null;                   // label of the first chosen model with no row, when state is 'waiting'
@@ -922,13 +925,14 @@ What sits at the right of a model row:
 ```ts
 interface ModelsState {
   models: {
-    id: string; part: 'describe' | 'keywords'; size: 'smaller' | 'larger'; label: string;
+    id: string; part: 'describe' | 'keywords' | 'species'; size: 'smaller' | 'larger'; label: string;
     bytes: number; licence: string; seconds_per_photo: number;
     state: 'absent' | 'partial' | 'unverified' | 'checking' | 'ok' | 'damaged';
     bytes_present: number;
+    repo: string;               // the Hugging Face repository
   }[];
-  settings: { describe: string | null; keywords: string | null };
-  not_working: ('describe' | 'keywords')[];
+  settings: { describe: string | null; keywords: string | null; species: string | null };
+  not_working: ('describe' | 'keywords' | 'species')[];
   downloading: { model: string; received: number; total: number } | null;
   error: string | null;       // the last download failure
 }
@@ -936,13 +940,140 @@ interface ModelsState {
 
 File lists and hashes are not sent to the page.
 
+## Custom models
+
+The owner's feedback on 0.2.0 (#236, #239): add a model from Hugging Face through a search inside Settings, shown only when Owlbum can run it, to name the species of birds or insects in photos, and to take up better models than the built-in ones as they appear. The design was posted on #239 before it was built.
+
+### What is supported
+
+A custom model fills the third part, **Species** (`species`, setting `tagging.species`). It runs after the describe and keywords parts and never replaces them, so search by meaning stays with CLIP. One species model at a time is chosen; any number can be added.
+
+Supported layout in version 1: an **ONNX image classifier**, one picture in and one score for each label out.
+
+| Piece | Rule |
+|---|---|
+| Labels | `config.json`: `id2label` with ids 0 to n-1 and no gaps (transformers), or `label_names` (timm). At least 2, at most 100,000. |
+| Picture settings | `preprocessor_config.json` (transformers): `size` as `{height, width}`, `{shortest_edge}` or a number; `crop_size` with `do_center_crop`; ConvNeXt's `crop_pct` (below 384 it resizes to `shortest_edge / crop_pct` and crops `shortest_edge`); `image_mean`, `image_std`, `rescale_factor`, `do_normalize`, `do_rescale`, `resample` (PIL numbers). Or, with no preprocessor file, timm's `pretrained_cfg`: `input_size`, `mean`, `std`, `crop_pct` (0.875 when missing), `interpolation`. A shortest-edge resize with no crop takes the centre square. |
+| Scores | `problem_type: multi_label_classification` uses a sigmoid on each score; otherwise the softmax over all labels. |
+| The ONNX file | The first of `onnx/model.onnx`, `model.onnx`, `onnx/model_quantized.onnx`, `onnx/model_int8.onnx`, `model_quantized.onnx` the repository has. A model whose weights sit in a separate file (`model.onnx_data`) is not supported. |
+| Shapes, checked at load | One float input `[batch, 3, height, width]` (a dimension may be free) and an output `[batch, labels]`. A fixed input size the JSON files do not give wins: the picture is squashed to it. A model with another shape fails to load: "This model is not an image classifier Owlbum can run: {reason}." in the log, and the part joins the not-working set. |
+
+CLIP-family models with a species list (BioCLIP, BioCLIP 2) need a different runner: a label list of tens of thousands of names embedded at load. They are a follow-up (#246). Object detectors, segmenters and models that need code from their repository are not supported.
+
+Verified model (2026-11-28): [`chriamue/bird-species-classifier`](https://huggingface.co/chriamue/bird-species-classifier) @ `c8b211833491b1032250462c2b7e53e02f4de336`, MIT, EfficientNet-B2, 525 bird species, `onnx/model.onnx` 33,741,738 bytes, input `pixel_values [batch, 3, 260, 260]`, output `logits [batch, 525]`, opset 9. With ONNX Runtime 1.31.1 it ran in 60 to 100 ms a photo on the development machine and named a Northern Flicker photo "gilded flicker" 0.63 and "northern flicker" 0.34 (Python); through Owlbum's own runner (the opt-in test `a_custom_classifier_when_one_is_given`, with `OWLBUM_TEST_CLASSIFIER`, `OWLBUM_TEST_CLASSIFIER_PHOTO` and `OWLBUM_ORT_DYLIB`) the same photo gave 0.55 and 0.39 in 123 ms on a debug build. It knows only its 525 species (a Blue Jay is not among them). Hugging Face had no insect classifier in this layout on that date; the search shows one when it appears.
+
+### Results
+
+```text
+species(picture):
+  x      = picture resized, cropped and normalised as the spec says   // classify::tensor
+  scores = softmax(model(x))          (sigmoid for a multi-label model)
+  keep the labels with score >= 0.25, best first (ties: label order),
+       one entry for each label, at most 3
+```
+
+Labels are made fit to be keywords: `_` is a space, a leading WordNet id (`n01440764`) and anything after the first comma are dropped, spaces are collapsed, lower case, at most 100 characters. A model whose labels are mostly numbers or `LABEL_n` is refused at Add ("its labels are numbers, not names").
+
+The result is a `tags` row with `part = 'species'` and the species in its `keywords` column (`[{label, score}]`). The newest done species row adds its labels to `photo_labels` as keywords, so search and the keyword filter find them. The details panel shows them as a "Species" row of keyword chips (`PhotoTags.species`). A photo with none is `done` with no species.
+
+### The "works with Owlbum" filter
+
+Each search result is judged, and a result Owlbum cannot run says why ("Can't be used: {reason}"):
+
+| Check | Reason |
+|---|---|
+| Not gated and not private | "it needs a Hugging Face account (gated)" |
+| `pipeline_tag` is `image-classification` | "it is not an image classifier" |
+| One of the ONNX files above | "it has no ONNX file" |
+| A `config.json` | "it has no config.json" |
+| No separate weights file | "its weights are in a separate file" |
+| A licence tag | "its licence is not stated" |
+| At most 600 MB, all files together (when sizes are known) | "it is too large ({size}; the limit is 600 MB)" |
+| The ONNX file's SHA-256 is listed (LFS) | "Hugging Face gives no checksum for its ONNX file" |
+
+Add checks again at the pinned commit, then reads `config.json` and `preprocessor_config.json` and refuses a model whose labels or picture settings cannot be read (the reasons of the Labels and Picture settings rows above).
+
+### Search
+
+`tagging_hf_search(query)`: the text is trimmed and cut to 100 characters; fewer than 2 characters is refused ("Type at least 2 letters to search."). One request:
+
+`GET https://huggingface.co/api/models?search={query}&pipeline_tag=image-classification&filter=onnx&sort=downloads&direction=-1&limit=30&full=true`
+
+Then, at the same time, for each of the first 8 results that pass the filter so far: `GET https://huggingface.co/api/models/{repo}/revision/{sha}?blobs=true`, for sizes and the LFS hashes. A lookup that fails leaves that result without a size. Usable models come first, then the rest, each group by downloads. Each result has `repo`, `revision` (the commit seen), `downloads`, `likes`, `licence`, `bytes`, `why_not` and `added`.
+
+### Add, pinning and safety
+
+`tagging_custom_add(repo, revision)`, after the user confirms "Add {repo} ({size}, licence {licence}) and download it from Hugging Face?":
+
+1. Checks the names: `owner/name` of letters, digits, `-`, `_` and `.` (at most 96 each, no `..`); the revision is 40 hex characters. The page names a repository, never a URL.
+2. Reads the repository at that commit (`…/revision/{revision}?blobs=true`) and runs the filter with sizes.
+3. Fetches `config.json` and `preprocessor_config.json` at that commit (at most 16 MB each), checks each is the size the API lists, hashes it, and reads labels and picture settings.
+4. Pins every file: the two JSON files with the SHA-256 Owlbum computed, the ONNX file with the SHA-256 Hugging Face lists for it.
+5. Saves the entry in `<app data>/models/custom.json` (through a temporary file and a rename) and adds it to the catalogue. The page then calls `tagging_download`, and the download is the one in Model download: every file at the pinned commit, every hop checked, every file's size and SHA-256 checked before it is used.
+
+The id is `hf-`, the repository in lower case with every other character as `-`, and the commit's first 8 characters (`hf-chriamue-bird-species-classifier-c8b21183`). Adding the same repository and commit again changes nothing. A newer commit of the same repository is a different model.
+
+What is never done: running any code from a repository (no Python, no `trust_remote_code`, no tokenizer or processor code), fetching any file the entry does not pin, sending an account, token or cookie. Only JSON is read and only the ONNX file is run, by ONNX Runtime, on the processor.
+
+`custom.json` is read at start. An entry that Add could not have made is ignored and logged: its id must be the one its repository and commit give, its files' paths must stay inside the model's folder, every file needs a size and a SHA-256, `config.json` and the ONNX file must be among them, and the total must be at most 600 MB.
+
+Remove (`tagging_remove`) deletes the files and the entry, and sets Species to Off if it was chosen. Results in albums stay.
+
+### Settings
+
+Under the two built-in parts, a third group:
+
+```text
+| Species                                                          |
+| Names the bird, insect or plant in each photo, with a model you  |
+| add from Hugging Face. Its names become keywords.                |
+| (o) Off                                                          |
+| ( ) chriamue/bird-species-classifier                    [Remove] |
+|     34 MB · mit                                                  |
+| [ (search) bird, insect, butterfly…          ] [Search]          |
+| Only image classifiers with an ONNX file work. Each model is      |
+| pinned to the version you add and checked before it runs; nothing |
+| in it is run but the model itself.                                |
+| chriamue/bird-species-classifier                          Added  |
+|     216,360 downloads · mit · 34 MB                              |
+| dennisjooo/Birds-Classifier-EfficientNetB2                 [Add] |
+|     339 downloads · apache-2.0 · 34 MB                           |
+| dima806/bird_species_image_detection                             |
+|     1,200 downloads · apache-2.0                                 |
+|     Can't be used: it has no ONNX file                           |
+```
+
+- A custom model's row is its repository and "{size} · {licence}", with the actions of the model-row table (Download, progress, Remove, Download again).
+- The search runs on Enter or **Search**. While it runs: "Searching Hugging Face…". No match: `No image classifiers on Hugging Face match "{query}".` A failure shows its message with `role=alert`.
+- **Add** opens the strip "Add {repo} ({size}, licence {licence}) and download it from Hugging Face?" with **Cancel** and **Add and download** (focused). Confirming adds the model and starts its download; the result then reads "Added". A refusal shows its message ("{repo} can't be used: {reason}") and downloads nothing.
+- The licence is shown as the repository states it. Unlike the built-in catalogue (MIT, Apache-2.0 or BSD-3-Clause only), a custom model's licence is the user's choice; a non-commercial licence such as `cc-by-nc-4.0` is shown, not refused.
+
+### Network and limits
+
+The search and Add are requests the user makes in Settings, by Rust, to `huggingface.co` only, through the same client and allowed-hosts rule as model downloads (30 s to connect, 60 s for an answer, at most 16 MB read). Offline, both fail with "Couldn't reach Hugging Face. Check the internet connection and try again."; added and installed models keep working.
+
+| Limit | Value |
+|---|---|
+| Species models running | One (the chosen one), one photo at a time |
+| A custom model's files | 600 MB in all |
+| One picture | 30 s |
+| Species kept for a photo | 3, each with a score of at least 0.25 |
+
+### Errors
+
+| Command | Code | Message |
+|---|---|---|
+| `tagging_hf_search` | `hf_search_failed` | "Type at least 2 letters to search.", "Couldn't reach Hugging Face. Check the internet connection and try again.", "Hugging Face answered {status}. Try again later.", "Hugging Face sent an answer Owlbum did not expect." |
+| `tagging_custom_add` | `model_not_usable` | "That is not a Hugging Face model name (owner/name).", "Hugging Face has no model {repo}.", "{repo} can't be used: {reason}", or one of the search's messages. |
+
 ## Network rules
 
 - **Models never use the network.** A model is a folder of local files given to the runtime. Neither `ort` nor any wrapper around it is allowed to fetch anything at run time. Owlbum drives `ort` directly and does not use `usls` (#52).
-- **Downloads happen only on request.** Files are fetched only after the user confirms Download in Settings (models) or on the tagging bar (ONNX Runtime itself, see "Downloading the runtime"). Nothing is fetched in the background. There is no check for newer models: the catalogue is fixed in each version of Owlbum.
-- **Who makes the request.** Rust, never the webview. The page has no way to name a URL: `tagging_download` takes a model id, and the URL is built from the catalogue.
+- **Downloads happen only on request.** Files are fetched only after the user confirms Download in Settings (models) or on the tagging bar (ONNX Runtime itself, see "Downloading the runtime"). Nothing is fetched in the background. There is no check for newer models: the built-in catalogue is fixed in each version of Owlbum, and newer models come in through the user's own search (Custom models).
+- **Search and Add happen only on request.** The search for custom models and Add ask the Hugging Face API, by Rust, only when the user presses Search or confirms Add (see Custom models).
+- **Who makes the request.** Rust, never the webview. The page has no way to name a URL: `tagging_download` takes a model id, and the URL is built from the catalogue; `tagging_hf_search` takes search text, and `tagging_custom_add` a repository name and a commit, both checked before any URL is built from them.
 - **Where it may go.** Only to URLs that pass the allowed-hosts rule, on every redirect hop, over HTTPS.
-- **What is trusted.** Not the host. Every file is pinned to a commit and checked against the SHA-256 compiled into Owlbum before it is used.
+- **What is trusted.** Not the host. Every file is pinned to a commit and checked against the SHA-256 compiled into Owlbum (or, for a custom model, pinned at Add) before it is used.
 - **What is sent.** The request path (repository, commit, file name), a `Range` header when resuming, and a `User-Agent` of `Owlbum/{version}`. No account, no token, no cookie, and nothing about the user's photos.
 - **Offline.** A download fails with "Couldn't reach Hugging Face…" and keeps its `.part` files. Installed models, tagging, Regenerate and search by meaning all work with no network.
 
@@ -1004,7 +1135,9 @@ Photos are named by id. Every error is an `AppError` with a stable code.
 | `tagging_download` | `model` | nothing; the download runs in the background | `no_such_model`, `download_busy` |
 | `tagging_download_cancel` | | nothing; returns when the download has stopped | |
 | `tagging_remove` | `model` | nothing | `no_such_model` |
-| `tagging_set` | `describe`, `keywords` (each an id or null) | the saved settings | `model_not_ready` |
+| `tagging_set` | `describe`, `keywords`, `species` (each an id or null; a missing `species` is null) | the saved settings | `model_not_ready` |
+| `tagging_hf_search` | `query` | `{ models: HfModel[] }` (Custom models, "Search") | `hf_search_failed` |
+| `tagging_custom_add` | `repo`, `revision` | the added model's `ModelInfo`, not yet downloaded | `model_not_usable` |
 | `tagging_status` | | the `tagging_progress` payload | |
 | `tagging_pause` | `paused` | nothing | `view_only` |
 | `tagging_restart` | | nothing | `view_only` |
@@ -1022,7 +1155,7 @@ Photos are named by id. Every error is an `AppError` with a stable code.
 | `download_progress` | `{ model, received, total, error, finished }` | Model download |
 | `album_changed` | `{ revision, reason: "tags" }` | Telling the page that tags changed |
 
-New error codes: `no_such_model`, `download_busy`, `download_failed`, `model_not_ready`, `no_describe_model`, `not_described_yet`, `model_load_failed`, `empty_description`, `tagging_timeout`, `tagging_lost`, `tagging_stopped`. `view_only`, `photo_not_found` and `query_expired` are the shared codes in [Architecture](01-architecture.md#commands).
+New error codes: `no_such_model`, `download_busy`, `download_failed`, `model_not_ready`, `no_describe_model`, `not_described_yet`, `model_load_failed`, `empty_description`, `tagging_timeout`, `tagging_lost`, `tagging_stopped`, `hf_search_failed`, `model_not_usable`. `view_only`, `photo_not_found` and `query_expired` are the shared codes in [Architecture](01-architecture.md#commands).
 
 ## Tests
 
@@ -1085,6 +1218,7 @@ A fake catalogue has four tiny models (dim 8, keyword threshold 0.2, meaning thr
 | Search | `seaside` finds the harbour photos, best first; fewer than 3 letters finds nothing; describe-only finds nothing; a vector with another `dim` is ignored; copies appear once; text matches are not repeated; the other filters apply; at most 200; a vector written after the cache was filled is found. |
 | Search speed | A benchmark over 100,000 random vectors of 512 and of 768 numbers. |
 | Events | `tagging_progress` on each state change; `album_changed` for tags is held to one in 5 s, with the listed exceptions. |
+| Custom models | On recorded Hugging Face answers (`tagging/hf_fixtures/`, no network): the filter's every reason; the search looks up sizes for usable results only and puts them first; failures are sentences; Add pins the commit and every file's SHA-256, refuses numeric labels and a file of another size than listed; `custom.json` round-trips and ignores entries Add could not have made; the bird classifier's labels and picture settings; ConvNeXt and timm settings; label cleaning; the picture tensor; the shape check; the species softmax, sigmoid, threshold, order and cap; a fake custom model fills the Species part, its species become keywords and Remove forgets it. The real classifier runner needs ONNX Runtime and is checked by hand (see "What is supported"). |
 
 ### Real-model tests
 
@@ -1109,7 +1243,7 @@ Run with Vitest against the faked API module.
 |---|---|
 | What's in it | Each row of the states table; chips toggle a filter and show `aria-pressed`; "label ×count"; Regenerate's busy text, its lasting busy state, the toast on failure, and the dropped reply after another album opens. |
 | Tagging bar | Each row of the bar table, including "1 photo could not be tagged."; Pause, Resume, Try again and Try failed photos again call the right command. |
-| Settings | Each row of the model-row table; the size and speed text ("156 MB", "1.3 GB", "less than a second a photo", "about 6 s a photo"); the confirm strip; a refused choice puts the radio back; the bar follows `download_progress`; the error line. |
+| Settings | Each row of the model-row table; the size and speed text ("156 MB", "1.3 GB", "less than a second a photo", "about 6 s a photo"); the confirm strip; a refused choice puts the radio back; the bar follows `download_progress`; the error line. Species: an added model's row, choosing and removing it; the search's results, reasons, too-short text, failure and no-match text; Add asks, adds, downloads and marks it added; a refused Add downloads nothing. |
 | Search by meaning | The note row and the fresh row; the 300 ms wait; fewer than 3 letters makes no call; an older reply is ignored. |
 | No polling | No timer in the page asks for tagging status or model state. |
 

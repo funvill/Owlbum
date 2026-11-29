@@ -1,0 +1,79 @@
+{
+ "id": "chriamue/bird-species-classifier",
+ "private": false,
+ "gated": false,
+ "sha": "c8b211833491b1032250462c2b7e53e02f4de336",
+ "downloads": 216360,
+ "likes": 28,
+ "tags": [
+  "transformers",
+  "onnx",
+  "safetensors",
+  "image-classification",
+  "license:mit"
+ ],
+ "pipeline_tag": "image-classification",
+ "library_name": "transformers",
+ "siblings": [
+  {
+   "rfilename": ".gitattributes",
+   "size": 1519
+  },
+  {
+   "rfilename": "README.md",
+   "size": 3238
+  },
+  {
+   "rfilename": "config.json",
+   "size": 32307
+  },
+  {
+   "rfilename": "evaluate_model.py",
+   "size": 1221
+  },
+  {
+   "rfilename": "model.onnx",
+   "size": 33762565,
+   "lfs": {
+    "sha256": "dbfd1293e47384cc215f3cbf0a611548589b91d5fd5e8838a03fdd485bd7151b",
+    "size": 33762565
+   }
+  },
+  {
+   "rfilename": "model.safetensors",
+   "size": 34099540,
+   "lfs": {
+    "sha256": "2321555c8dae044f37b02055a11673543a7742910c760396e3813b4eba13e4cf",
+    "size": 34099540
+   }
+  },
+  {
+   "rfilename": "onnx/model.onnx",
+   "size": 33741738,
+   "lfs": {
+    "sha256": "09b950b371030de9003824baa66457f2e8fc4f96fe87a34cc4c3b242b2864d8b",
+    "size": 33741738
+   }
+  },
+  {
+   "rfilename": "preprocessor_config.json",
+   "size": 568
+  },
+  {
+   "rfilename": "train.py",
+   "size": 2839
+  },
+  {
+   "rfilename": "train_results.json",
+   "size": 168
+  },
+  {
+   "rfilename": "training_args.bin",
+   "size": 4600,
+   "lfs": {
+    "sha256": "817083c686e9f03595b3ef0af83f3f8fdd1a6b49d286980b33af2e23a0e330d8",
+    "size": 4600
+   }
+  }
+ ]
+}

@@ -38,8 +38,9 @@ export function taggingAbout(p: TaggingProgress, models: TaggingState["models"],
   const parts = [
     ...(models?.describe != null ? [a.describing(models.describe)] : []),
     ...(models?.keywords != null ? [a.keywords(models.keywords)] : []),
+    ...(models?.species != null ? [a.species(models.species)] : []),
   ];
-  const doing = parts.length > 0 ? parts.join(" and ") : a.tagging;
+  const doing = parts.length > 0 ? a.list(parts) : a.tagging;
   const left = secondsLeft(p, since);
   return a.running(doing, seen, p.total) + (p.failed > 0 ? a.failed(p.failed) : "") + (left === null ? "" : a.left(left));
 }

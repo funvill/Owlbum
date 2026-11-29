@@ -1,4 +1,5 @@
 import type { TaggingCommands } from "../bindings/tagging";
+import type { HfSearch } from "../bindings/HfSearch";
 import type { ModelInfo } from "../bindings/ModelInfo";
 import type { ModelsState } from "../bindings/ModelsState";
 import type { TaggingProgress } from "../bindings/TaggingProgress";
@@ -24,6 +25,62 @@ function model(
     seconds_per_photo: speed,
     state: "absent",
     bytes_present: 0,
+    repo: `owlbum-test/${id}`,
+  };
+}
+
+/** A custom species model as Add answers it, not downloaded. */
+export function fakeCustomModel(repo: string, bytes = 33_774_613, licence = "mit"): ModelInfo {
+  return {
+    id: `hf-${repo.toLowerCase().replace(/[^a-z0-9]/g, "-")}-c8b21183`,
+    part: "species",
+    size: "smaller",
+    label: repo,
+    bytes,
+    licence,
+    seconds_per_photo: 0.1,
+    state: "absent",
+    bytes_present: 0,
+    repo,
+  };
+}
+
+/** A search for birds: two models Owlbum can run, one it cannot. */
+export function fakeHfSearch(): HfSearch {
+  const rev = "c8b211833491b1032250462c2b7e53e02f4de336";
+  return {
+    models: [
+      {
+        repo: "chriamue/bird-species-classifier",
+        revision: rev,
+        downloads: 216_360,
+        likes: 28,
+        licence: "mit",
+        bytes: 33_774_613,
+        why_not: null,
+        added: false,
+      },
+      {
+        repo: "dennisjooo/Birds-Classifier-EfficientNetB2",
+        revision: "4748f6dd9363f45dd2b3ddeb3d5714f54932f7e9",
+        downloads: 339,
+        likes: 25,
+        licence: "apache-2.0",
+        bytes: null,
+        why_not: null,
+        added: false,
+      },
+      {
+        repo: "dima806/bird_species_image_detection",
+        revision: "0123456789abcdef0123456789abcdef01234567",
+        downloads: 1_200,
+        likes: 3,
+        licence: "apache-2.0",
+        bytes: null,
+        why_not: "it has no ONNX file",
+        added: false,
+      },
+    ],
   };
 }
 
@@ -65,7 +122,7 @@ export const idleProgress: TaggingProgress = {
 export function fakeModelsState(): ModelsState {
   return {
     models: fakeModels.map((m) => ({ ...m })),
-    settings: { describe: null, keywords: null },
+    settings: { describe: null, keywords: null, species: null },
     not_working: [],
     downloading: null,
     error: null,
@@ -78,7 +135,9 @@ export const taggingHandlers: AreaHandlers<TaggingCommands> = {
   tagging_download: () => null,
   tagging_download_cancel: () => null,
   tagging_remove: () => null,
-  tagging_set: ({ describe, keywords }) => ({ describe, keywords }),
+  tagging_set: ({ describe, keywords, species }) => ({ describe, keywords, species }),
+  tagging_hf_search: () => fakeHfSearch(),
+  tagging_custom_add: ({ repo }) => fakeCustomModel(repo),
   tagging_status: () => ({ ...idleProgress }),
   tagging_pause: () => null,
   tagging_restart: () => null,

@@ -7,10 +7,11 @@ use owlbum_core::appdata::AppData;
 use owlbum_core::tagging::backend::{BackendFactory, StartError, TagBackend};
 use owlbum_core::tagging::catalogue::Catalogue;
 use owlbum_core::tagging::download::HttpFetch;
+use owlbum_core::tagging::hf::HfSearch;
 use owlbum_core::tagging::onnx::{self, OnnxBackend};
 use owlbum_core::tagging::runtime::{Limits, Runtime as TagRuntime, TaggingProgress};
 use owlbum_core::tagging::service::{
-    DownloadProgress, ModelsState, RuntimeDownloadProgress, Tagging, TaggingChoice,
+    DownloadProgress, ModelInfo, ModelsState, RuntimeDownloadProgress, Tagging, TaggingChoice,
 };
 use owlbum_core::tagging::tags::PhotoTags;
 use owlbum_core::{AppError, ErrorCode, text};
@@ -39,6 +40,8 @@ area! {
         tagging_regenerate,
         tagging_runtime_download,
         tagging_runtime_download_cancel,
+        tagging_hf_search,
+        tagging_custom_add,
     ],
     events: [TaggingProgress, DownloadProgress, RuntimeDownloadProgress],
 }
@@ -160,13 +163,15 @@ command! {
 }
 
 command! {
-    /// Saves the chosen model of each part (null is Off).
+    /// Saves the chosen model of each part (null is Off; a missing
+    /// `species` is Off too).
     pub fn tagging_set<R: Runtime>(
         describe: Option<String>,
-        keywords: Option<String>;
+        keywords: Option<String>,
+        species: Option<String>;
         app: AppHandle<R>
     ) -> TaggingChoice {
-        need(&app)?.set(describe, keywords)
+        need(&app)?.set(TaggingChoice { describe, keywords, species })
     }
 }
 
@@ -246,5 +251,25 @@ command! {
             Ok(())
         })
         .await
+    }
+}
+
+command! {
+    /// Searches Hugging Face for image classifiers (docs/07-tagging.md,
+    /// "Custom models"), each with why Owlbum cannot run it, if it cannot.
+    /// Errors: `hf_search_failed`.
+    pub async fn tagging_hf_search<R: Runtime>(query: String; app: AppHandle<R>) -> HfSearch {
+        let t = need(&app)?;
+        off_main(text::appdata::READING_SETTINGS, move || t.search_models(&query)).await
+    }
+}
+
+command! {
+    /// Adds a model from Hugging Face to the species models, pinned at the
+    /// commit the search saw; it is then downloaded with
+    /// `tagging_download`. Errors: `model_not_usable`.
+    pub async fn tagging_custom_add<R: Runtime>(repo: String, revision: String; app: AppHandle<R>) -> ModelInfo {
+        let t = need(&app)?;
+        off_main(text::appdata::READING_SETTINGS, move || t.add_model(&repo, &revision)).await
     }
 }

@@ -13,17 +13,21 @@ pub enum Part {
     Describe,
     /// "Keywords and search by meaning".
     Keywords,
+    /// "Species": a model the user added from Hugging Face (docs/07-tagging.md,
+    /// "Custom models").
+    Species,
 }
 
 impl Part {
-    /// Both parts, in the order they run and are listed.
-    pub const ALL: [Part; 2] = [Part::Describe, Part::Keywords];
+    /// Every part, in the order they run and are listed.
+    pub const ALL: [Part; 3] = [Part::Describe, Part::Keywords, Part::Species];
 
     /// The id stored in `tags.part`.
     pub fn as_str(self) -> &'static str {
         match self {
             Part::Describe => "describe",
             Part::Keywords => "keywords",
+            Part::Species => "species",
         }
     }
 
@@ -43,6 +47,8 @@ impl Part {
 pub enum Family {
     Florence2,
     Clip,
+    /// An ONNX image classifier added from Hugging Face ("Custom models").
+    Classifier,
     /// The fake catalogue's models, run by the fake backend in tests.
     Fake,
 }
@@ -55,12 +61,14 @@ pub enum Size {
     Larger,
 }
 
-/// A licence a catalogue model may have.
+/// A licence a catalogue model may have. A custom model's licence is the
+/// one its repository states (`Other`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Licence {
     Mit,
     Apache2,
     Bsd3Clause,
+    Other(&'static str),
 }
 
 impl Licence {
@@ -70,6 +78,7 @@ impl Licence {
             Licence::Mit => "MIT",
             Licence::Apache2 => "Apache-2.0",
             Licence::Bsd3Clause => "BSD-3-Clause",
+            Licence::Other(name) => name,
         }
     }
 }
@@ -103,7 +112,8 @@ pub struct ModelChoice {
     pub seconds_per_photo: f32,
     /// Keywords models: the length of the vector.
     pub dim: Option<u32>,
-    /// Keywords models: the smallest softmax share for a keyword.
+    /// Keywords models: the smallest softmax share for a keyword. Species
+    /// models: the smallest score for a species.
     pub keyword_threshold: Option<f32>,
     /// Keywords models: the smallest cosine for search by meaning.
     pub meaning_threshold: Option<f32>,
@@ -141,6 +151,18 @@ impl Catalogue {
     /// All models.
     pub fn all(&self) -> &'static [ModelChoice] {
         self.0
+    }
+
+    /// This catalogue with `custom` models after its own. The list lives as
+    /// long as the program: it is made again only when the user adds or
+    /// removes a custom model, so what is kept is small.
+    pub fn with(&self, custom: Vec<ModelChoice>) -> Self {
+        if custom.is_empty() {
+            return *self;
+        }
+        let mut all = self.0.to_vec();
+        all.extend(custom);
+        Catalogue(Box::leak(all.into_boxed_slice()))
     }
 }
 
@@ -412,11 +434,13 @@ pub(crate) mod tests {
                     assert!(m.dim.is_none() && m.keyword_threshold.is_none());
                     assert!(m.meaning_threshold.is_none());
                 }
+                Part::Species => panic!("{}: species models are added by the user", m.id),
             }
+            assert!(!matches!(m.licence, Licence::Other(_)), "{} licence", m.id);
             assert!(!m.repo.starts_with("deepinsight/"));
             assert!(!m.repo.to_lowercase().contains("insightface"));
         }
-        for part in Part::ALL {
+        for part in [Part::Describe, Part::Keywords] {
             let sizes: Vec<Size> = c.choices_for(part).iter().map(|m| m.size).collect();
             assert_eq!(sizes, [Size::Smaller, Size::Larger], "{part:?}");
         }

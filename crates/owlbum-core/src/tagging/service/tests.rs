@@ -100,6 +100,22 @@ impl Fx {
     }
 
     fn with_limits(files: &[&str], limits: Limits) -> Self {
+        Self::build(files, limits, &[])
+    }
+
+    /// With custom models already added (`custom.json` written first).
+    fn with_custom(files: &[&str], custom: &[hf::Entry]) -> Self {
+        Self::build(
+            files,
+            Limits {
+                progress_event: Duration::ZERO,
+                ..Limits::default()
+            },
+            custom,
+        )
+    }
+
+    fn build(files: &[&str], limits: Limits, custom: &[hf::Entry]) -> Self {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join("album");
         for (i, f) in files.iter().enumerate() {
@@ -107,6 +123,9 @@ impl Fx {
         }
         std::fs::create_dir_all(&root).unwrap();
         let data = AppData::open(&tmp.path().join("data")).unwrap();
+        if !custom.is_empty() {
+            custom::save(&data.dir().join("models"), custom).unwrap();
+        }
         let control = Arc::new(FakeControl::default());
         let events = Arc::new(Recorder::default());
         let fetch = Arc::new(FakeFetch::serving(FAKE_MODELS));
@@ -193,9 +212,7 @@ impl Fx {
             fake::install(self.tagging.models_dir(), m);
             install::verify(&install::model_dir(self.tagging.models_dir(), m), m, false);
         }
-        self.tagging
-            .set(describe.map(str::to_owned), keywords.map(str::to_owned))
-            .unwrap();
+        self.tagging.set(pick(describe, keywords)).unwrap();
     }
 
     fn status(&self) -> TaggingProgress {
@@ -289,12 +306,7 @@ fn models_state_lists_the_catalogue_and_checks_unverified_models() {
 #[test]
 fn set_refuses_every_state_but_ok() {
     let fx = Fx::new(&[]);
-    let refused = |d: Option<&str>, k: Option<&str>| {
-        fx.tagging
-            .set(d.map(str::to_owned), k.map(str::to_owned))
-            .unwrap_err()
-            .code
-    };
+    let refused = |d: Option<&str>, k: Option<&str>| fx.tagging.set(pick(d, k)).unwrap_err().code;
     assert_eq!(refused(Some(D), None), ErrorCode::ModelNotReady, "absent");
     assert_eq!(refused(Some("nope"), None), ErrorCode::ModelNotReady);
     assert_eq!(
@@ -310,11 +322,11 @@ fn set_refuses_every_state_but_ok() {
         "unverified"
     );
     install::verify(&install::model_dir(fx.tagging.models_dir(), m), m, false);
-    let saved = fx.tagging.set(Some(D.into()), None).unwrap();
+    let saved = fx.tagging.set(pick(Some(D), None)).unwrap();
     assert_eq!(saved.describe.as_deref(), Some(D));
     assert_eq!(fx.tagging.models().settings.describe.as_deref(), Some(D));
     assert_eq!(
-        fx.tagging.set(None, None).unwrap(),
+        fx.tagging.set(TaggingChoice::default()).unwrap(),
         TaggingChoice::default()
     );
 }
@@ -346,7 +358,7 @@ fn a_download_installs_and_reports_progress() {
         InstallState::Ok
     );
     assert!(s.downloading.is_none());
-    fx.tagging.set(None, Some(K.into())).unwrap();
+    fx.tagging.set(pick(None, Some(K))).unwrap();
 }
 
 #[test]
@@ -653,7 +665,7 @@ fn reading_the_status_changes_nothing_and_an_earlier_session_counts() {
 }
 
 #[test]
-fn the_runtime_that_will_not_start_stops_both_parts() {
+fn the_runtime_that_will_not_start_stops_every_part() {
     let tmp = tempfile::tempdir().unwrap();
     let data = AppData::open(tmp.path()).unwrap();
     let events = Arc::new(Recorder::default());
@@ -677,7 +689,7 @@ fn the_runtime_that_will_not_start_stops_both_parts() {
     let album = Album::open(&root, &OpenOptions::default()).unwrap();
     let scanner = Arc::new(Scanner::new(Arc::new(album), ScanEnv::new(events.clone())));
     scanner.scan_and_wait(Request::default());
-    runtime.set_active([None, Some(m)]);
+    runtime.set_active([None, Some(m), None]);
     runtime.attach(Some(AlbumWork {
         pictures: Arc::new(NamedPictures(Arc::clone(scanner.album()))),
         album: Arc::clone(scanner.album()),
@@ -693,7 +705,7 @@ fn the_runtime_that_will_not_start_stops_both_parts() {
         s.problem.as_deref(),
         Some("The model runtime would not start: no library")
     );
-    assert_eq!(s.not_working, [Part::Describe, Part::Keywords]);
+    assert_eq!(s.not_working, Part::ALL);
     assert!(s.runtime_missing, "the bar offers the download");
     runtime.restart();
     assert!(!runtime.status().runtime_missing);
@@ -748,7 +760,7 @@ fn photo_tags_follow_the_states_table() {
     assert!(!t.can_regenerate, "the shown row is not the active model's");
 
     // Off, with rows from before: done.
-    fx.tagging.set(None, None).unwrap();
+    fx.tagging.set(TaggingChoice::default()).unwrap();
     let t = tags(&fx, id);
     assert_eq!(t.state, TagsState::Done);
     assert!(!t.can_regenerate);
@@ -1109,4 +1121,185 @@ fn a_failed_runtime_download_says_why() {
             .exists()
     );
     t.shutdown();
+}
+
+/// The choice of the two built-in parts, species Off.
+fn pick(describe: Option<&str>, keywords: Option<&str>) -> TaggingChoice {
+    TaggingChoice {
+        describe: describe.map(str::to_owned),
+        keywords: keywords.map(str::to_owned),
+        species: None,
+    }
+}
+
+// ------------------------------------------------------- custom models --
+
+const BIRDS_REPO: &str = "owlbum-test/birds";
+const REV: &str = "0123456789abcdef0123456789abcdef01234567";
+
+/// A custom species model whose files are fake files, as Add would have
+/// pinned them.
+fn fake_entry() -> hf::Entry {
+    let id = hf::model_id(BIRDS_REPO, REV);
+    let file = |path: &str| {
+        let c = fake::file_content(&id, path);
+        hf::EntryFile {
+            path: path.to_owned(),
+            bytes: c.len() as u64,
+            sha256: install::hex(&<sha2::Sha256 as sha2::Digest>::digest(&c)),
+        }
+    };
+    hf::Entry {
+        id: id.clone(),
+        repo: BIRDS_REPO.to_owned(),
+        revision: REV.to_owned(),
+        licence: "cc-by-nc-4.0".to_owned(),
+        onnx: "onnx/model.onnx".to_owned(),
+        files: vec![file("config.json"), file("onnx/model.onnx")],
+        labels: 5,
+        threshold: 0.25,
+    }
+}
+
+fn species(id: &str) -> TaggingChoice {
+    TaggingChoice {
+        species: Some(id.to_owned()),
+        ..TaggingChoice::default()
+    }
+}
+
+#[test]
+fn a_custom_model_fills_the_species_part_and_its_species_are_keywords() {
+    let e = fake_entry();
+    let mut fx = Fx::with_custom(&["robin-owl.jpg", "lake.jpg"], std::slice::from_ref(&e));
+    let state = fx.tagging.models();
+    let info = state.models.iter().find(|m| m.id == e.id).unwrap();
+    assert_eq!(info.part, Part::Species);
+    assert_eq!(info.repo, BIRDS_REPO);
+    assert_eq!(info.licence, "cc-by-nc-4.0");
+    assert_eq!(info.state, InstallState::Absent);
+    // Not downloaded: it cannot be chosen.
+    let refused = fx.tagging.set(species(&e.id));
+    assert_eq!(refused.unwrap_err().code, ErrorCode::ModelNotReady);
+    let m = fx.tagging.catalogue().get(&e.id).unwrap();
+    fake::install(fx.tagging.models_dir(), m);
+    install::verify(&install::model_dir(fx.tagging.models_dir(), m), m, false);
+    // A species model cannot fill the keywords part.
+    let wrong = fx.tagging.set(TaggingChoice {
+        keywords: Some(e.id.clone()),
+        ..TaggingChoice::default()
+    });
+    assert_eq!(wrong.unwrap_err().code, ErrorCode::ModelNotReady);
+    let saved = fx.tagging.set(species(&e.id)).unwrap();
+    assert_eq!(saved.species.as_deref(), Some(e.id.as_str()));
+    fx.open();
+    fx.finished();
+    let row = fx.row("robin-owl.jpg", &e.id).unwrap();
+    assert_eq!(row.part, Part::Species);
+    let labels: Vec<&str> = row.keywords.iter().map(|k| k.label.as_str()).collect();
+    assert_eq!(labels, ["robin", "owl"]);
+    assert!(fx.row("lake.jpg", &e.id).unwrap().keywords.is_empty());
+    // Search and the keyword filter see them.
+    let id = fx.id("robin-owl.jpg");
+    let keywords: Vec<String> = fx
+        .album()
+        .db()
+        .read(|c| {
+            let mut st = c
+                .prepare("SELECT label FROM photo_labels WHERE photo_id = ?1 AND kind = 'keyword'")
+                .unwrap();
+            Ok(st
+                .query_map([id], |r| r.get(0))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect())
+        })
+        .unwrap();
+    assert!(keywords.contains(&"robin".to_owned()), "{keywords:?}");
+    assert!(keywords.contains(&"owl".to_owned()), "{keywords:?}");
+    let tags = fx.tagging.photo_tags(fx.album(), id).unwrap();
+    assert_eq!(tags.species, ["robin", "owl"]);
+    assert_eq!(tags.state, tags::TagsState::Done);
+    // Remove: the files, the entry and the choice go; the results stay.
+    fx.tagging.remove(&e.id).unwrap();
+    assert!(fx.tagging.catalogue().get(&e.id).is_none());
+    assert!(custom::load(fx.tagging.models_dir()).is_empty());
+    assert_eq!(fx.tagging.choice().species, None);
+    assert!(fx.row("robin-owl.jpg", &e.id).is_some());
+    assert_eq!(
+        fx.tagging.remove(&e.id).unwrap_err().code,
+        ErrorCode::NoSuchModel
+    );
+}
+
+/// The service over recorded Hugging Face answers.
+fn over_api(fetch: hf::tests::ApiFetch) -> (Tagging, tempfile::TempDir) {
+    let tmp = tempfile::tempdir().unwrap();
+    let data = AppData::open(&tmp.path().join("data")).unwrap();
+    let factory: BackendFactory = Arc::new(|| {
+        Ok(Box::new(FakeBackend::new(Arc::default()))
+            as Box<dyn crate::tagging::backend::TagBackend>)
+    });
+    let events = Arc::new(Recorder::default());
+    let runtime = Runtime::new(
+        factory,
+        data.dir().join("models"),
+        1,
+        events.clone(),
+        Limits::default(),
+    );
+    let t = Tagging::new(data, Catalogue::real(), Arc::new(fetch), events, runtime);
+    (t, tmp)
+}
+
+#[test]
+fn search_and_add_pin_a_model_from_hugging_face() {
+    use hf::tests::{ApiFetch, BIRD, BIRD_REV};
+    let (t, _tmp) = over_api(ApiFetch::bird());
+    let found = t.search_models("bird").unwrap();
+    assert_eq!(found.models[0].repo, BIRD);
+    assert!(!found.models[0].added);
+    let info = t.add_model(BIRD, BIRD_REV).unwrap();
+    assert_eq!(info.id, "hf-chriamue-bird-species-classifier-c8b21183");
+    assert_eq!(info.part, Part::Species);
+    assert_eq!(info.label, BIRD);
+    assert_eq!(info.bytes, 33_774_613);
+    assert_eq!(info.licence, "mit");
+    assert_eq!(info.state, InstallState::Absent);
+    let m = t.catalogue().get(&info.id).unwrap();
+    assert_eq!(m.family, Family::Classifier);
+    assert_eq!(m.revision, BIRD_REV);
+    // Kept with its pins, and read again at the next start.
+    let stored = custom::load(t.models_dir());
+    assert_eq!(stored.len(), 1);
+    assert_eq!(
+        stored[0].files[2].sha256,
+        "09b950b371030de9003824baa66457f2e8fc4f96fe87a34cc4c3b242b2864d8b"
+    );
+    // Adding it again changes nothing; the search marks it added.
+    assert_eq!(t.add_model(BIRD, BIRD_REV).unwrap().id, info.id);
+    assert_eq!(custom::load(t.models_dir()).len(), 1);
+    assert!(t.search_models("bird").unwrap().models[0].added);
+    t.shutdown();
+    // The settings database closes before its folder goes.
+    drop(t);
+}
+
+#[test]
+fn search_and_add_failures_have_their_codes() {
+    use hf::tests::{ApiFetch, BIRD, BIRD_REV};
+    let (t, _tmp) = over_api(ApiFetch {
+        offline: true,
+        ..ApiFetch::default()
+    });
+    let e = t.search_models("bird").unwrap_err();
+    assert_eq!(e.code, ErrorCode::HfSearchFailed);
+    assert_eq!(e.message, words::UNREACHABLE);
+    let e = t.add_model(BIRD, BIRD_REV).unwrap_err();
+    assert_eq!(e.code, ErrorCode::ModelNotUsable);
+    let e = t.add_model("../../x", BIRD_REV).unwrap_err();
+    assert_eq!(e.message, words::BAD_REPO);
+    assert!(t.models().models.iter().all(|m| m.part != Part::Species));
+    t.shutdown();
+    drop(t);
 }

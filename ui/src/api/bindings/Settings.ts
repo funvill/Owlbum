@@ -102,6 +102,10 @@ reopen_last: boolean,
  */
 "tagging.keywords": string | null, 
 /**
+ * The chosen species model's id (a custom model), or null for Off.
+ */
+"tagging.species": string | null, 
+/**
  * The thumbnail cache's size limit in whole gigabytes, 1 to 1000.
  */
 "cache.limit_gb": number, 

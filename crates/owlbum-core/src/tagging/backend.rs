@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use image::RgbImage;
 
 use super::catalogue::{ModelChoice, Part};
-use super::results::{Described, Keyworded};
+use super::results::{Described, KeywordScore, Keyworded};
 
 /// The picture given to a model.
 pub struct TagImage<'a> {
@@ -103,7 +103,7 @@ pub trait TagBackend: Send {
     /// what the slot held. A keywords model embeds `vocabulary` here.
     fn load(
         &mut self,
-        model: &ModelChoice,
+        model: &'static ModelChoice,
         dir: &Path,
         threads: usize,
         vocabulary: &[&str],
@@ -127,6 +127,13 @@ pub trait TagBackend: Send {
         image: &TagImage,
         deadline: &Deadline,
     ) -> Result<Keyworded, BackendError>;
+    /// Species from a custom classifier (docs/07-tagging.md, "Custom
+    /// models"): at most three, best first.
+    fn species(
+        &mut self,
+        image: &TagImage,
+        deadline: &Deadline,
+    ) -> Result<Vec<KeywordScore>, BackendError>;
     /// The loaded keywords model's text side, for search by meaning.
     fn text_embedder(&self) -> Option<Arc<dyn TextEmbedder>>;
 }

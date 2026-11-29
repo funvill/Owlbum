@@ -2,6 +2,8 @@
 // run scripts/bindings.sh after changing a command, an event or a type.
 
 import type { DownloadProgress } from "./DownloadProgress";
+import type { HfSearch } from "./HfSearch";
+import type { ModelInfo } from "./ModelInfo";
 import type { ModelsState } from "./ModelsState";
 import type { PhotoTags } from "./PhotoTags";
 import type { RetryCleared } from "./RetryCleared";
@@ -10,9 +12,11 @@ import type { TaggingChoice } from "./TaggingChoice";
 import type { TaggingProgress } from "./TaggingProgress";
 
 export type TaggingCommands = {
+  tagging_custom_add: { args: { repo: string; revision: string }; result: ModelInfo };
   tagging_download: { args: { model: string }; result: null };
   tagging_download_cancel: { args: Record<string, never>; result: null };
   tagging_focus: { args: { ids: Array<number> }; result: null };
+  tagging_hf_search: { args: { query: string }; result: HfSearch };
   tagging_models: { args: Record<string, never>; result: ModelsState };
   tagging_pause: { args: { paused: boolean }; result: null };
   tagging_regenerate: { args: { id: number }; result: PhotoTags };
@@ -21,7 +25,7 @@ export type TaggingCommands = {
   tagging_retry_failed: { args: Record<string, never>; result: RetryCleared };
   tagging_runtime_download: { args: Record<string, never>; result: null };
   tagging_runtime_download_cancel: { args: Record<string, never>; result: null };
-  tagging_set: { args: { describe: string | null; keywords: string | null }; result: TaggingChoice };
+  tagging_set: { args: { describe: string | null; keywords: string | null; species: string | null }; result: TaggingChoice };
   tagging_status: { args: Record<string, never>; result: TaggingProgress };
 };
 

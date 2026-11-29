@@ -93,6 +93,11 @@ pub enum ErrorCode {
     TaggingTimeout,
     TaggingLost,
     TaggingStopped,
+    /// Custom models (docs/07-tagging.md, "Custom models"): the search on
+    /// Hugging Face failed.
+    HfSearchFailed,
+    /// Custom models: the repository is not one Owlbum can run.
+    ModelNotUsable,
     /// `file_trash` could not run at all; per-file failures are in its
     /// reply.
     TrashFailed,

@@ -1,0 +1,793 @@
+//! Finding and adding custom models on Hugging Face (docs/07-tagging.md,
+//! "Custom models"): the search, the "works with Owlbum" filter, and the
+//! pinned entry Add makes. Requests go through the download module's
+//! checked client: HTTPS, Hugging Face hosts only on every hop, no account.
+//! Only JSON is read here; nothing from a repository is ever run.
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+use ts_rs::TS;
+
+use super::classify;
+use super::download::{Fetch, SmallError, fetch_small};
+use crate::text::tagging as words;
+
+/// The Hugging Face API.
+pub const API: &str = "https://huggingface.co/api/models";
+/// The most a custom model may download, all files together.
+pub const MAX_BYTES: u64 = 600_000_000;
+/// Results asked for in one search.
+pub const SEARCH_LIMIT: usize = 30;
+/// Usable results whose sizes are looked up after a search.
+pub const DETAILS: usize = 8;
+/// The largest API answer or JSON file read.
+pub const MAX_JSON: u64 = 16_000_000;
+/// The ONNX files Owlbum runs, in order of preference.
+pub const ONNX_CHOICES: [&str; 5] = [
+    "onnx/model.onnx",
+    "model.onnx",
+    "onnx/model_quantized.onnx",
+    "onnx/model_int8.onnx",
+    "model_quantized.onnx",
+];
+/// The labels and settings files.
+pub const CONFIG: &str = "config.json";
+pub const PREPROCESSOR: &str = "preprocessor_config.json";
+
+/// One search result as Settings shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct HfModel {
+    /// `owner/name`.
+    pub repo: String,
+    /// The commit the search saw: 40 hex characters.
+    pub revision: String,
+    pub downloads: u64,
+    pub likes: u64,
+    /// As the repository states it, such as `mit`; null when not stated.
+    pub licence: Option<String>,
+    /// The files Owlbum would download, when looked up.
+    pub bytes: Option<u64>,
+    /// Why Owlbum can't run it; null when it can (as far as the search
+    /// can tell: Add checks the labels too).
+    pub why_not: Option<String>,
+    /// Already among the added models.
+    pub added: bool,
+}
+
+/// `tagging_hf_search`'s reply: usable models first, then the rest, each
+/// group by downloads.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct HfSearch {
+    pub models: Vec<HfModel>,
+}
+
+/// A file of a repository as the API lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Sibling {
+    pub name: String,
+    pub size: Option<u64>,
+    /// The SHA-256 of a file kept in LFS.
+    pub sha256: Option<String>,
+}
+
+/// One repository as the API describes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listing {
+    pub repo: String,
+    pub revision: String,
+    pub gated: bool,
+    pub private: bool,
+    pub pipeline: Option<String>,
+    pub licence: Option<String>,
+    pub downloads: u64,
+    pub likes: u64,
+    pub files: Vec<Sibling>,
+}
+
+/// True for `owner/name` with Hugging Face's characters.
+pub fn valid_repo(repo: &str) -> bool {
+    let part = |p: &str| {
+        !p.is_empty()
+            && p.len() <= 96
+            && p.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+            && !p.starts_with(['.', '-'])
+            && !p.contains("..")
+    };
+    matches!(repo.split_once('/'), Some((a, b)) if part(a) && part(b))
+}
+
+/// True for 40 lower-case hex characters.
+pub fn valid_revision(rev: &str) -> bool {
+    rev.len() == 40
+        && rev
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+/// Percent-encodes everything but the unreserved characters.
+fn encode(text: &str) -> String {
+    let mut out = String::new();
+    for b in text.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+/// The search text, trimmed; None when it is shorter than 2 characters.
+pub fn search_text(query: &str) -> Option<String> {
+    let q: String = query.trim().chars().take(100).collect();
+    (q.chars().count() >= 2).then_some(q)
+}
+
+/// The search: ONNX image classifiers matching the text, most downloaded
+/// first, with their file lists.
+pub fn search_url(query: &str) -> String {
+    format!(
+        "{API}?search={}&pipeline_tag=image-classification&filter=onnx&sort=downloads&direction=-1&limit={SEARCH_LIMIT}&full=true",
+        encode(query)
+    )
+}
+
+/// One repository at one commit, with file sizes and LFS hashes.
+pub fn info_url(repo: &str, revision: &str) -> String {
+    format!("{API}/{repo}/revision/{revision}?blobs=true")
+}
+
+/// A file of a repository at one commit.
+pub fn file_url(repo: &str, revision: &str, path: &str) -> String {
+    format!("https://huggingface.co/{repo}/resolve/{revision}/{path}")
+}
+
+/// Reads one model object of the API.
+pub fn listing(v: &Value) -> Option<Listing> {
+    let repo = v["id"]
+        .as_str()
+        .or_else(|| v["modelId"].as_str())?
+        .to_owned();
+    let revision = v["sha"].as_str()?.to_owned();
+    if !valid_repo(&repo) || !valid_revision(&revision) {
+        return None;
+    }
+    let licence = v["tags"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .find_map(|t| t.strip_prefix("license:"))
+        .filter(|l| !l.is_empty() && *l != "unknown" && l.len() <= 64)
+        .map(str::to_owned);
+    let files = v["siblings"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|s| {
+            Some(Sibling {
+                name: s["rfilename"].as_str()?.to_owned(),
+                size: s["size"].as_u64(),
+                sha256: s["lfs"]["sha256"]
+                    .as_str()
+                    .filter(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()))
+                    .map(str::to_ascii_lowercase),
+            })
+        })
+        .collect();
+    Some(Listing {
+        repo,
+        revision,
+        // `gated` is false, or "auto" / "manual".
+        gated: !matches!(v["gated"], Value::Bool(false) | Value::Null),
+        private: v["private"].as_bool().unwrap_or(false),
+        pipeline: v["pipeline_tag"].as_str().map(str::to_owned),
+        licence,
+        downloads: v["downloads"].as_u64().unwrap_or(0),
+        likes: v["likes"].as_u64().unwrap_or(0),
+        files,
+    })
+}
+
+/// What the filter makes of a listing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Judgement {
+    /// The ONNX file Owlbum would run.
+    pub onnx: Option<String>,
+    /// The files to download, in order: config, preprocessor (when
+    /// there is one), the ONNX file.
+    pub files: Vec<String>,
+    /// The total, when every file's size is listed.
+    pub bytes: Option<u64>,
+    /// Why not usable, as the `reason` of "can't be used: {reason}".
+    pub why_not: Option<String>,
+}
+
+/// The "works with Owlbum" filter (docs/07-tagging.md, "Custom models").
+/// Sizes and hashes are checked only when the listing has them (a search
+/// result has not; a repository's details have).
+pub fn judge(l: &Listing) -> Judgement {
+    let has = |name: &str| l.files.iter().find(|f| f.name == name);
+    let onnx = ONNX_CHOICES
+        .iter()
+        .find(|n| has(n).is_some())
+        .map(|n| (*n).to_owned());
+    let mut files = Vec::new();
+    if has(CONFIG).is_some() {
+        files.push(CONFIG.to_owned());
+    }
+    if has(PREPROCESSOR).is_some() {
+        files.push(PREPROCESSOR.to_owned());
+    }
+    if let Some(o) = &onnx {
+        files.push(o.clone());
+    }
+    let sizes: Option<Vec<u64>> = files.iter().map(|f| has(f).and_then(|s| s.size)).collect();
+    let bytes = sizes.map(|s| s.iter().sum());
+    let external = onnx.as_ref().is_some_and(|o| {
+        l.files
+            .iter()
+            .any(|f| f.name.starts_with(o.as_str()) && f.name != *o)
+    });
+    let why = if l.gated || l.private {
+        Some(words::WHY_GATED.to_owned())
+    } else if l.pipeline.as_deref() != Some("image-classification") {
+        Some(words::WHY_NOT_CLASSIFIER.to_owned())
+    } else if onnx.is_none() {
+        Some(words::WHY_NO_ONNX.to_owned())
+    } else if has(CONFIG).is_none() {
+        Some(words::WHY_NO_CONFIG.to_owned())
+    } else if external {
+        Some(words::WHY_EXTERNAL_DATA.to_owned())
+    } else if l.licence.is_none() {
+        Some(words::WHY_NO_LICENCE.to_owned())
+    } else if let Some(b) = bytes.filter(|b| *b > MAX_BYTES) {
+        Some(words::why_too_large(&size_text(b), &size_text(MAX_BYTES)))
+    } else if bytes.is_some()
+        && onnx
+            .as_deref()
+            .and_then(has)
+            .is_some_and(|f| f.sha256.is_none())
+    {
+        Some(words::WHY_NO_CHECKSUM.to_owned())
+    } else {
+        None
+    };
+    Judgement {
+        onnx,
+        files,
+        bytes,
+        why_not: why,
+    }
+}
+
+/// "34 MB", "1.3 GB": as Settings writes sizes.
+pub fn size_text(bytes: u64) -> String {
+    if bytes >= 1_000_000_000 {
+        format!("{:.1} GB", bytes as f64 / 1e9)
+    } else {
+        let mb = bytes as f64 / 1e6;
+        if mb >= 10.0 {
+            format!("{} MB", mb.round())
+        } else {
+            format!("{mb:.1} MB")
+        }
+    }
+}
+
+/// The search's results from the API's list answer, judged without sizes.
+pub fn results_of(list: &Value) -> Vec<(Listing, Judgement)> {
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(listing)
+        .map(|l| {
+            let j = judge(&l);
+            (l, j)
+        })
+        .collect()
+}
+
+/// A failure of a request, as the sentence to show.
+fn failed(e: SmallError, repo: Option<&str>) -> String {
+    match e {
+        SmallError::Status(404) if repo.is_some() => words::hf_no_model(repo.unwrap_or_default()),
+        SmallError::Status(401 | 403) if repo.is_some() => {
+            words::not_usable(repo.unwrap_or_default(), words::WHY_GATED)
+        }
+        SmallError::Status(s) => words::hf_answered(s),
+        SmallError::TooLarge => words::HF_BAD_ANSWER.to_owned(),
+        SmallError::Failed(r) => r,
+    }
+}
+
+fn json(bytes: &[u8]) -> Result<Value, String> {
+    serde_json::from_slice(bytes).map_err(|_| words::HF_BAD_ANSWER.to_owned())
+}
+
+/// Searches Hugging Face. `added` says which repositories are already
+/// added. Sizes are looked up for the first [`DETAILS`] usable results.
+pub fn search(
+    fetch: &dyn Fetch,
+    query: &str,
+    added: &dyn Fn(&str) -> bool,
+) -> Result<HfSearch, String> {
+    let q = search_text(query).ok_or_else(|| words::SEARCH_TOO_SHORT.to_owned())?;
+    let list = fetch_small(fetch, &search_url(&q), MAX_JSON).map_err(|e| failed(e, None))?;
+    let mut found = results_of(&json(&list)?);
+    let wanted: Vec<usize> = found
+        .iter()
+        .enumerate()
+        .filter(|(_, (_, j))| j.why_not.is_none())
+        .map(|(i, _)| i)
+        .take(DETAILS)
+        .collect();
+    let details: Vec<Option<Listing>> = std::thread::scope(|s| {
+        let handles: Vec<_> = wanted
+            .iter()
+            .map(|&i| {
+                let l = &found[i].0;
+                s.spawn(move || {
+                    fetch_small(fetch, &info_url(&l.repo, &l.revision), MAX_JSON)
+                        .ok()
+                        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+                        .and_then(|v| listing(&v))
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| h.join().ok().flatten())
+            .collect()
+    });
+    for (i, d) in wanted.into_iter().zip(details) {
+        if let Some(d) = d.filter(|d| d.revision == found[i].0.revision) {
+            let j = judge(&d);
+            found[i] = (d, j);
+        }
+    }
+    let mut models: Vec<HfModel> = found
+        .into_iter()
+        .map(|(l, j)| HfModel {
+            added: added(&l.repo),
+            repo: l.repo,
+            revision: l.revision,
+            downloads: l.downloads,
+            likes: l.likes,
+            licence: l.licence,
+            bytes: j.bytes,
+            why_not: j.why_not,
+        })
+        .collect();
+    models.sort_by(|a, b| {
+        a.why_not
+            .is_some()
+            .cmp(&b.why_not.is_some())
+            .then(b.downloads.cmp(&a.downloads))
+    });
+    Ok(HfSearch { models })
+}
+
+/// A pinned file of a custom model.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EntryFile {
+    pub path: String,
+    pub bytes: u64,
+    pub sha256: String,
+}
+
+/// A custom model as Add pins it and `custom.json` keeps it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Entry {
+    pub id: String,
+    pub repo: String,
+    pub revision: String,
+    pub licence: String,
+    /// The ONNX file run.
+    pub onnx: String,
+    pub files: Vec<EntryFile>,
+    /// How many labels it has.
+    pub labels: u32,
+    /// The smallest score for a species.
+    pub threshold: f32,
+}
+
+/// The id of a custom model: `hf-`, the repository in lower case with
+/// other characters as `-`, and the commit's first 8 characters.
+pub fn model_id(repo: &str, revision: &str) -> String {
+    let name: String = repo
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    format!("hf-{name}-{}", &revision[..8.min(revision.len())])
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// Add (docs/07-tagging.md, "Custom models"): reads the repository at the
+/// commit the search saw, checks it, reads its labels and picture
+/// settings, and pins every file. Downloads only the two small JSON files.
+pub fn pin(fetch: &dyn Fetch, repo: &str, revision: &str) -> Result<Entry, String> {
+    if !valid_repo(repo) || !valid_revision(revision) {
+        return Err(words::BAD_REPO.to_owned());
+    }
+    let info = fetch_small(fetch, &info_url(repo, revision), MAX_JSON)
+        .map_err(|e| failed(e, Some(repo)))?;
+    let l = listing(&json(&info)?)
+        .filter(|l| l.repo == repo && l.revision == revision)
+        .ok_or_else(|| words::HF_BAD_ANSWER.to_owned())?;
+    let j = judge(&l);
+    if let Some(why) = &j.why_not {
+        return Err(words::not_usable(repo, why));
+    }
+    let (Some(onnx), Some(_)) = (j.onnx.clone(), j.bytes) else {
+        return Err(words::HF_BAD_ANSWER.to_owned());
+    };
+    let listed = |name: &str| l.files.iter().find(|f| f.name == name);
+    let mut files = Vec::new();
+    let mut texts = Vec::new();
+    for name in [CONFIG, PREPROCESSOR] {
+        let Some(f) = listed(name) else { continue };
+        let bytes = fetch_small(fetch, &file_url(repo, revision, name), MAX_JSON).map_err(|e| {
+            if e == SmallError::TooLarge {
+                words::not_usable(repo, &words::file_too_large(name))
+            } else {
+                failed(e, Some(repo))
+            }
+        })?;
+        if f.size.is_some_and(|s| s != bytes.len() as u64) {
+            return Err(words::not_usable(repo, &words::file_changed(name)));
+        }
+        files.push(EntryFile {
+            path: name.to_owned(),
+            bytes: bytes.len() as u64,
+            sha256: sha256_hex(&bytes),
+        });
+        texts.push(json(&bytes).map_err(|_| words::not_usable(repo, words::WHY_NO_CONFIG))?);
+    }
+    let spec = classify::parse(&texts[0], texts.get(1)).map_err(|r| words::not_usable(repo, &r))?;
+    let f = listed(&onnx).ok_or_else(|| words::HF_BAD_ANSWER.to_owned())?;
+    files.push(EntryFile {
+        path: onnx.clone(),
+        bytes: f.size.unwrap_or(0),
+        sha256: f.sha256.clone().unwrap_or_default(),
+    });
+    Ok(Entry {
+        id: model_id(repo, revision),
+        repo: repo.to_owned(),
+        revision: revision.to_owned(),
+        licence: l.licence.unwrap_or_default(),
+        onnx,
+        files,
+        labels: spec.labels.len() as u32,
+        threshold: classify::SPECIES_THRESHOLD,
+    })
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use crate::tagging::download::{FetchError, Response};
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+
+    pub(crate) const BIRD: &str = "chriamue/bird-species-classifier";
+    pub(crate) const BIRD_REV: &str = "c8b211833491b1032250462c2b7e53e02f4de336";
+
+    pub(crate) fn fixture(name: &str) -> Vec<u8> {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("src/tagging/hf_fixtures")
+            .join(name);
+        std::fs::read(path).unwrap()
+    }
+
+    /// Serves recorded API answers by URL; anything else is 404, or no
+    /// answer at all when offline.
+    #[derive(Default)]
+    pub(crate) struct ApiFetch {
+        pub answers: Mutex<HashMap<String, (u16, Vec<u8>)>>,
+        pub offline: bool,
+        pub log: Mutex<Vec<String>>,
+    }
+
+    impl ApiFetch {
+        /// The recorded bird search and the bird classifier's files.
+        pub(crate) fn bird() -> Self {
+            let f = Self::default();
+            f.answer(&search_url("bird"), 200, fixture("search_bird.json"));
+            f.answer(&info_url(BIRD, BIRD_REV), 200, fixture("info_bird.json"));
+            f.answer(
+                &file_url(BIRD, BIRD_REV, CONFIG),
+                200,
+                fixture("bird_config.json"),
+            );
+            f.answer(
+                &file_url(BIRD, BIRD_REV, PREPROCESSOR),
+                200,
+                fixture("bird_preprocessor_config.json"),
+            );
+            f
+        }
+
+        pub(crate) fn answer(&self, url: &str, status: u16, body: Vec<u8>) {
+            self.answers
+                .lock()
+                .unwrap()
+                .insert(url.to_owned(), (status, body));
+        }
+    }
+
+    impl Fetch for ApiFetch {
+        fn get(&self, url: &str, _range: Option<u64>) -> Result<Response, FetchError> {
+            self.log.lock().unwrap().push(url.to_owned());
+            if self.offline {
+                return Err(FetchError::Unreachable("offline".into()));
+            }
+            let (status, body) = self
+                .answers
+                .lock()
+                .unwrap()
+                .get(url)
+                .cloned()
+                .unwrap_or((404, Vec::new()));
+            Ok(Response {
+                status,
+                headers: Vec::new(),
+                body: Box::new(std::io::Cursor::new(body)),
+            })
+        }
+    }
+
+    fn found() -> Vec<(Listing, Judgement)> {
+        results_of(&serde_json::from_slice(&fixture("search_bird.json")).unwrap())
+    }
+
+    fn why(repo: &str) -> Option<String> {
+        found()
+            .into_iter()
+            .find(|(l, _)| l.repo == repo)
+            .unwrap()
+            .1
+            .why_not
+    }
+
+    #[test]
+    fn names_and_urls_are_checked_and_encoded() {
+        assert!(valid_repo(BIRD));
+        assert!(valid_repo("Org_1/model.v2"));
+        for bad in [
+            "bird", "a/b/c", "../x", "a/..", "a/ b", "a/b?x=1", "/b", "a/", ".a/b",
+        ] {
+            assert!(!valid_repo(bad), "{bad}");
+        }
+        assert!(valid_revision(BIRD_REV));
+        assert!(!valid_revision("main"));
+        assert_eq!(search_text("  b "), None);
+        assert_eq!(search_text(" owl "), Some("owl".into()));
+        let url = search_url("blue jay&x=1");
+        assert!(url.starts_with("https://huggingface.co/api/models?search=blue%20jay%26x%3D1&"));
+        assert!(url.contains("pipeline_tag=image-classification") && url.contains("filter=onnx"));
+        assert!(crate::tagging::hosts::allowed(&url).is_ok());
+        assert_eq!(
+            info_url(BIRD, BIRD_REV),
+            format!("https://huggingface.co/api/models/{BIRD}/revision/{BIRD_REV}?blobs=true")
+        );
+        assert_eq!(
+            model_id(BIRD, BIRD_REV),
+            "hf-chriamue-bird-species-classifier-c8b21183"
+        );
+    }
+
+    #[test]
+    fn the_filter_reads_the_recorded_search() {
+        let all = found();
+        assert_eq!(all.len(), 30);
+        assert_eq!(why("chriamue/bird-species-classifier"), None);
+        assert_eq!(why("dennisjooo/Birds-Classifier-EfficientNetB2"), None);
+        // A CC-BY-NC model is usable: its licence is stated and shown.
+        assert_eq!(why("warden123/BirdTrace-FastViT-MA36-10K"), None);
+        assert_eq!(
+            why("dima806/bird_species_image_detection").as_deref(),
+            Some(words::WHY_NO_ONNX)
+        );
+        assert_eq!(
+            why("birder-project/resnet_v2_50_inat21").as_deref(),
+            Some(words::WHY_NO_ONNX)
+        );
+        let (l, j) = all.into_iter().find(|(l, _)| l.repo == BIRD).unwrap();
+        assert_eq!(l.licence.as_deref(), Some("mit"));
+        assert_eq!(j.onnx.as_deref(), Some("onnx/model.onnx"));
+        assert_eq!(j.files, [CONFIG, PREPROCESSOR, "onnx/model.onnx"]);
+        assert_eq!(j.bytes, None, "a search result lists no sizes");
+    }
+
+    #[test]
+    fn the_filter_gives_each_reason() {
+        let info: Value = serde_json::from_slice(&fixture("info_bird.json")).unwrap();
+        let base = listing(&info).unwrap();
+        let j = judge(&base);
+        assert_eq!(j.why_not, None);
+        assert_eq!(j.bytes, Some(32_307 + 568 + 33_741_738));
+        let with = |f: &dyn Fn(&mut Listing)| {
+            let mut l = base.clone();
+            f(&mut l);
+            judge(&l).why_not
+        };
+        assert_eq!(with(&|l| l.gated = true).as_deref(), Some(words::WHY_GATED));
+        assert_eq!(
+            with(&|l| l.pipeline = Some("object-detection".into())).as_deref(),
+            Some(words::WHY_NOT_CLASSIFIER)
+        );
+        assert_eq!(
+            with(&|l| l.files.retain(|f| !f.name.ends_with(".onnx"))).as_deref(),
+            Some(words::WHY_NO_ONNX)
+        );
+        assert_eq!(
+            with(&|l| l.files.retain(|f| f.name != CONFIG)).as_deref(),
+            Some(words::WHY_NO_CONFIG)
+        );
+        assert_eq!(
+            with(&|l| l.files.push(Sibling {
+                name: "onnx/model.onnx_data".into(),
+                size: Some(1),
+                sha256: None
+            }))
+            .as_deref(),
+            Some(words::WHY_EXTERNAL_DATA)
+        );
+        assert_eq!(
+            with(&|l| l.licence = None).as_deref(),
+            Some(words::WHY_NO_LICENCE)
+        );
+        assert_eq!(
+            with(&|l| {
+                for f in &mut l.files {
+                    f.size = f.size.map(|s| s * 20);
+                }
+            }),
+            Some(words::why_too_large("675 MB", "600 MB"))
+        );
+        assert_eq!(
+            with(&|l| {
+                for f in &mut l.files {
+                    f.sha256 = None;
+                }
+            })
+            .as_deref(),
+            Some(words::WHY_NO_CHECKSUM)
+        );
+    }
+
+    #[test]
+    fn a_search_looks_up_sizes_and_puts_usable_models_first() {
+        let fetch = ApiFetch::bird();
+        let r = search(&fetch, " bird ", &|repo| repo == BIRD).unwrap();
+        assert_eq!(r.models.len(), 30);
+        let first = &r.models[0];
+        assert_eq!(first.repo, BIRD);
+        assert!(first.added);
+        assert_eq!(first.bytes, Some(33_774_613));
+        let usable = r.models.iter().take_while(|m| m.why_not.is_none()).count();
+        assert_eq!(usable, 3);
+        assert!(r.models[usable..].iter().all(|m| m.why_not.is_some()));
+        // Sizes were asked for the usable ones only.
+        let log = fetch.log.lock().unwrap().clone();
+        assert_eq!(log.len(), 4, "{log:?}");
+    }
+
+    #[test]
+    fn search_failures_are_sentences() {
+        let fetch = ApiFetch {
+            offline: true,
+            ..ApiFetch::default()
+        };
+        assert_eq!(
+            search(&fetch, "bird", &|_| false).unwrap_err(),
+            words::UNREACHABLE
+        );
+        assert_eq!(
+            search(&fetch, "b", &|_| false).unwrap_err(),
+            words::SEARCH_TOO_SHORT
+        );
+        let fetch = ApiFetch::default();
+        fetch.answer(&search_url("bird"), 503, Vec::new());
+        assert_eq!(
+            search(&fetch, "bird", &|_| false).unwrap_err(),
+            words::hf_answered(503)
+        );
+        fetch.answer(&search_url("bird"), 200, b"<html>".to_vec());
+        assert_eq!(
+            search(&fetch, "bird", &|_| false).unwrap_err(),
+            words::HF_BAD_ANSWER
+        );
+    }
+
+    #[test]
+    fn add_pins_the_commit_and_every_files_hash() {
+        let fetch = ApiFetch::bird();
+        let e = pin(&fetch, BIRD, BIRD_REV).unwrap();
+        assert_eq!(e.id, "hf-chriamue-bird-species-classifier-c8b21183");
+        assert_eq!(e.licence, "mit");
+        assert_eq!(e.onnx, "onnx/model.onnx");
+        assert_eq!(e.labels, 525);
+        let files: Vec<(&str, u64, &str)> = e
+            .files
+            .iter()
+            .map(|f| (f.path.as_str(), f.bytes, f.sha256.as_str()))
+            .collect();
+        assert_eq!(
+            files,
+            [
+                (
+                    CONFIG,
+                    32_307,
+                    "c0e5dcd2132ca2bb1e25c2b6d5bddee5201418307fda9d7cfe063600729afeb4"
+                ),
+                (
+                    PREPROCESSOR,
+                    568,
+                    "e3902c9a869edcc79488457af8e5db1f95ca75df61055ca105cf1447117ee0f8"
+                ),
+                (
+                    "onnx/model.onnx",
+                    33_741_738,
+                    "09b950b371030de9003824baa66457f2e8fc4f96fe87a34cc4c3b242b2864d8b"
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn add_refuses_what_cannot_run() {
+        let fetch = ApiFetch::bird();
+        assert_eq!(pin(&fetch, "bird", BIRD_REV).unwrap_err(), words::BAD_REPO);
+        assert_eq!(pin(&fetch, BIRD, "main").unwrap_err(), words::BAD_REPO);
+        let other = "c8b211833491b1032250462c2b7e53e02f4de337";
+        assert_eq!(
+            pin(&fetch, BIRD, other).unwrap_err(),
+            words::hf_no_model(BIRD)
+        );
+        // Labels that are numbers are found when the config is read.
+        let mut cfg: Value = serde_json::from_slice(&fixture("bird_config.json")).unwrap();
+        let ids: serde_json::Map<String, Value> = (0..525)
+            .map(|i| (i.to_string(), Value::from(format!("{}", 1000 + i))))
+            .collect();
+        cfg["id2label"] = Value::Object(ids);
+        let bytes = serde_json::to_vec(&cfg).unwrap();
+        let mut info: Value = serde_json::from_slice(&fixture("info_bird.json")).unwrap();
+        for s in info["siblings"].as_array_mut().unwrap() {
+            if s["rfilename"] == CONFIG {
+                s["size"] = Value::from(bytes.len());
+            }
+        }
+        fetch.answer(
+            &info_url(BIRD, BIRD_REV),
+            200,
+            serde_json::to_vec(&info).unwrap(),
+        );
+        fetch.answer(&file_url(BIRD, BIRD_REV, CONFIG), 200, bytes);
+        assert_eq!(
+            pin(&fetch, BIRD, BIRD_REV).unwrap_err(),
+            words::not_usable(BIRD, "its labels are numbers, not names")
+        );
+        // A config of another size than listed is refused.
+        fetch.answer(&file_url(BIRD, BIRD_REV, CONFIG), 200, b"{}".to_vec());
+        assert_eq!(
+            pin(&fetch, BIRD, BIRD_REV).unwrap_err(),
+            words::not_usable(BIRD, &words::file_changed(CONFIG))
+        );
+    }
+}

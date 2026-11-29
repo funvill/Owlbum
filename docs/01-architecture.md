@@ -213,7 +213,7 @@ Owlbum makes five kinds of network request. Map tiles, model downloads and the r
 | Use | Made by | Host | Turned on by |
 |---|---|---|---|
 | Map tiles | The webview | `tile.openstreetmap.org` | Choosing "Load maps" on the Map tab. |
-| Model downloads | Rust | `huggingface.co`, `*.huggingface.co`, `*.hf.co`; HTTPS only, default port, no credentials | Choosing Download in Settings. |
+| Model downloads | Rust | `huggingface.co`, `*.huggingface.co`, `*.hf.co`; HTTPS only, default port, no credentials | Choosing Download in Settings. The search for custom models and Add ask the Hugging Face API on the same terms, only when the user presses Search or confirms Add ([Tagging](07-tagging.md), "Custom models"). |
 | Runtime download | Rust | `www.nuget.org` and `*.nuget.org` (Microsoft's NuGet package of ONNX Runtime, the same pinned version the installer bundles); HTTPS only, default port, no credentials | Choosing Download on the tagging bar when ONNX Runtime is missing (#227; [Tagging](07-tagging.md), "Downloading the runtime"). |
 | Update check | Rust (the updater) | `github.com` and its release-asset hosts | On by default, once a day; can be turned off in Settings (Updates). The first start says so. |
 | Feedback | The user's own browser | `github.com` | Choosing More > Give feedback (F2). |

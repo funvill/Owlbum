@@ -203,6 +203,40 @@ fn get(fetch: &dyn Fetch, url: &str, range_from: Option<u64>) -> Result<Response
     Err(Stop::Failed(words::TOO_MANY_REDIRECTS.to_owned()))
 }
 
+/// GETs a small file or API answer from Hugging Face (redirects checked as
+/// for downloads) and reads at most `cap` bytes of it. `Err` carries the
+/// HTTP status when there was an answer that was not 200, else the
+/// sentence to show (custom models' search and Add).
+pub fn fetch_small(fetch: &dyn Fetch, url: &str, cap: u64) -> Result<Vec<u8>, SmallError> {
+    let res = get(fetch, url, None).map_err(|s| match s {
+        Stop::Failed(r) => SmallError::Failed(r),
+        Stop::Cancelled => SmallError::Failed(words::UNREACHABLE.to_owned()),
+    })?;
+    if res.status != 200 {
+        return Err(SmallError::Status(res.status));
+    }
+    let mut body = Vec::new();
+    res.body
+        .take(cap + 1)
+        .read_to_end(&mut body)
+        .map_err(|_| SmallError::Failed(words::UNREACHABLE.to_owned()))?;
+    if body.len() as u64 > cap {
+        return Err(SmallError::TooLarge);
+    }
+    Ok(body)
+}
+
+/// Why [`fetch_small`] failed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SmallError {
+    /// An answer other than 200.
+    Status(u16),
+    /// More than the cap.
+    TooLarge,
+    /// No answer, or a refused redirect: the sentence to show.
+    Failed(String),
+}
+
 fn download_file(
     job: &mut Job<'_>,
     f: &ModelFile,

@@ -15,7 +15,7 @@ export interface TaggingState {
   /** The finished-with-failures line was closed while the counts were these. */
   hiddenAt: string | null;
   /** The chosen models' names by part, read with `tagging_models` when a run starts; for the bar's tooltip. */
-  models: { describe: string | null; keywords: string | null } | null;
+  models: { describe: string | null; keywords: string | null; species?: string | null } | null;
   /** When this run was first seen running, and how many photos were seen then: the time left is worked out from it. */
   since: { at: number; seen: number } | null;
   /**
@@ -43,7 +43,13 @@ async function readModels(): Promise<void> {
   try {
     const state = await api().invoke("tagging_models");
     const label = (id: string | null) => (id === null ? null : (state.models.find((m) => m.id === id)?.label ?? null));
-    useTaggingStore.setState({ models: { describe: label(state.settings.describe), keywords: label(state.settings.keywords) } });
+    useTaggingStore.setState({
+      models: {
+        describe: label(state.settings.describe),
+        keywords: label(state.settings.keywords),
+        species: label(state.settings.species),
+      },
+    });
   } catch {
     // The tooltip says what tagging does without the models' names.
   }

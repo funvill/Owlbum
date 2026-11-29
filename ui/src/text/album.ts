@@ -165,6 +165,10 @@ export const taggingBarText = {
   about: {
     describing: (model: string | null) => (model === null ? "describing photos" : `describing photos with ${model}`),
     keywords: (model: string | null) => (model === null ? "finding keywords" : `finding keywords with ${model}`),
+    species: (model: string) => `naming species with ${model}`,
+    /** "a and b", "a, b and c". */
+    list: (parts: string[]) =>
+      parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : (parts[0] ?? ""),
     running: (doing: string, seen: number, total: number) =>
       `Photo tagging: ${doing}, ${count(seen)} of ${count(total)} done`,
     tagging: "tagging photos on this computer",

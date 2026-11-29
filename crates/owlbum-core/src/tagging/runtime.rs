@@ -42,6 +42,8 @@ pub struct Limits {
     pub load: Duration,
     pub describe: Duration,
     pub keywords: Duration,
+    /// One custom classifier run ("Custom models").
+    pub species: Duration,
     /// One sampled caption (Regenerate).
     pub caption: Duration,
     /// A run that has not returned this long after it was asked to end
@@ -61,6 +63,7 @@ impl Default for Limits {
             // A caption and the object detection, 120 s each.
             describe: Duration::from_secs(240),
             keywords: Duration::from_secs(30),
+            species: Duration::from_secs(30),
             caption: Duration::from_secs(120),
             stuck: Duration::from_secs(30),
             idle_unload: Duration::from_secs(300),
@@ -180,12 +183,12 @@ struct State {
     jobs: VecDeque<Job>,
     /// Bumped on every album open and close.
     generation: u64,
-    active: [Option<&'static ModelChoice>; 2],
+    active: [Option<&'static ModelChoice>; 3],
     paused: bool,
     problem: Option<String>,
     runtime_missing: bool,
     not_working: BTreeSet<Part>,
-    losses: [u32; 2],
+    losses: [u32; 3],
     focus: VecDeque<i64>,
     /// The ids that need work; None until built.
     list: Option<BTreeSet<i64>>,
@@ -241,12 +244,12 @@ impl Runtime {
                     in_run: None,
                     jobs: VecDeque::new(),
                     generation: 0,
-                    active: [None, None],
+                    active: [None, None, None],
                     paused: false,
                     problem: None,
                     runtime_missing: false,
                     not_working: BTreeSet::new(),
-                    losses: [0, 0],
+                    losses: [0, 0, 0],
                     focus: VecDeque::new(),
                     list: None,
                     counts: None,
@@ -339,7 +342,7 @@ impl Runtime {
 
     /// The models that run. A part whose model changed is unloaded, and the
     /// list and counts are built again.
-    pub fn set_active(&self, active: [Option<&'static ModelChoice>; 2]) {
+    pub fn set_active(&self, active: [Option<&'static ModelChoice>; 3]) {
         self.change(|s| {
             for part in Part::ALL {
                 if s.active[part.index()].map(|m| m.id) != active[part.index()].map(|m| m.id) {
@@ -357,7 +360,7 @@ impl Runtime {
     pub fn clear_not_working(&self) {
         self.change(|s| {
             s.not_working.clear();
-            s.losses = [0, 0];
+            s.losses = [0, 0, 0];
         });
     }
 
@@ -380,7 +383,7 @@ impl Runtime {
             s.problem = None;
             s.runtime_missing = false;
             s.not_working.clear();
-            s.losses = [0, 0];
+            s.losses = [0, 0, 0];
             s.list = None;
         });
     }
@@ -839,8 +842,9 @@ fn run(shared: &Arc<Shared>, epoch: u64) {
         match next {
             Next::Exit => {
                 if let Some(mut b) = backend.take() {
-                    b.unload(Part::Describe);
-                    b.unload(Part::Keywords);
+                    for part in Part::ALL {
+                        b.unload(part);
+                    }
                 }
                 *shared.text.lock().unwrap_or_else(|p| p.into_inner()) = None;
                 return;
@@ -851,10 +855,11 @@ fn run(shared: &Arc<Shared>, epoch: u64) {
                 let idle = last_work.elapsed();
                 if idle >= shared.limits.idle_unload
                     && let Some(b) = backend.as_mut()
-                    && (b.loaded(Part::Describe).is_some() || b.loaded(Part::Keywords).is_some())
+                    && Part::ALL.iter().any(|p| b.loaded(*p).is_some())
                 {
-                    b.unload(Part::Describe);
-                    b.unload(Part::Keywords);
+                    for part in Part::ALL {
+                        b.unload(part);
+                    }
                     shared.set_text(&**b);
                 }
                 let s = shared.lock();
@@ -1198,6 +1203,7 @@ fn tag(
             let limit = match m.part {
                 Part::Describe => shared.limits.describe,
                 Part::Keywords => shared.limits.keywords,
+                Part::Species => shared.limits.species,
             };
             let deadline = Deadline::new(limit, Arc::clone(stop));
             running(
@@ -1478,6 +1484,9 @@ fn run_model(
             }
             row.keywords = k.keywords;
             row.vector = Some(k.vector);
+        }
+        Part::Species => {
+            row.keywords = b.species(image, deadline)?;
         }
     }
     Ok(row)

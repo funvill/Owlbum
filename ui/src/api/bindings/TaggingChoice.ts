@@ -3,4 +3,8 @@
 /**
  * The chosen model of each part; null is Off.
  */
-export type TaggingChoice = { describe: string | null, keywords: string | null, };
+export type TaggingChoice = { describe: string | null, keywords: string | null, 
+/**
+ * A custom model (docs/07-tagging.md, "Custom models").
+ */
+species: string | null, };

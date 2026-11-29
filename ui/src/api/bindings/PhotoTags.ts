@@ -22,6 +22,11 @@ keywords: Array<string>,
  */
 colour: string | null, objects: Array<ObjectCount>, 
 /**
+ * Species from the chosen custom model, best first, lower case
+ * (docs/07-tagging.md, "Custom models").
+ */
+species: Array<string>, 
+/**
  * The first failed row's message, when the state is failed.
  */
 error: string | null, can_regenerate: boolean, 

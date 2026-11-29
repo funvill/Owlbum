@@ -27,6 +27,7 @@ export const defaultSettings: Settings = {
   "updates.notice_seen": false,
   "tagging.describe": null,
   "tagging.keywords": null,
+  "tagging.species": null,
   "cache.limit_gb": 20,
   "slideshow.interval": 5,
   window: { x: null, y: null, width: 1440, height: 900, maximised: false },

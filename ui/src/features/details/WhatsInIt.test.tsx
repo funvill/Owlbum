@@ -29,6 +29,7 @@ const tags = (over: Partial<PhotoTags> = {}): PhotoTags => ({
     { label: "dog", count: 1 },
     { label: "person", count: 2 },
   ],
+  species: [],
   error: null,
   can_regenerate: true,
   waiting_for: null,
@@ -105,6 +106,19 @@ describe("What's in it", () => {
     // One row of chips: the keywords, then the objects.
     expect(document.querySelectorAll(".ow-whatsinit__chips")).toHaveLength(1);
     expect(screen.queryByText(t.notWorking)).toBeNull();
+  });
+
+  it("shows a custom model's species as keyword chips that filter (issue 239)", async () => {
+    const user = userEvent.setup();
+    show(detail({ species: ["northern flicker", "gilded flicker"] }));
+    expect(screen.getByText(t.species)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "northern flicker" }));
+    expect(queries.at(-1)?.filter.tags).toEqual([{ kind: "keyword", value: "northern flicker" }]);
+  });
+
+  it("shows no species row when there are none", () => {
+    show(detail());
+    expect(screen.queryByText(t.species)).toBeNull();
   });
 
   it("says not looked at yet, or waits for the chosen model under other results", () => {

@@ -113,6 +113,10 @@ export const taggingSettingsText = {
       title: "Keywords and search by meaning",
       note: "Keywords for each photo, and search that finds photos by what you mean.",
     },
+    species: {
+      title: "Species",
+      note: "Names the bird, insect or plant in each photo, with a model you add from Hugging Face. Its names become keywords.",
+    },
   },
   off: "Off",
   sizes: { smaller: "smaller", larger: "larger" },
@@ -129,6 +133,30 @@ export const taggingSettingsText = {
   downloading: (label: string) => `Downloading ${label}`,
   percent: (n: number) => `${n}%`,
   confirm: (label: string, size: string) => `Download ${label}, ${size}, from Hugging Face?`,
+  /** A custom model's line: "34 MB · mit". */
+  customDetails: (bytes: string, licence: string) => `${bytes} · ${licence}`,
+  /** Finding a model on Hugging Face (docs/07-tagging.md, "Custom models"). */
+  search: {
+    label: "Find a model on Hugging Face",
+    placeholder: "bird, insect, butterfly…",
+    button: "Search",
+    searching: "Searching Hugging Face…",
+    tooShort: "Type at least 2 letters to search.",
+    none: (query: string) => `No image classifiers on Hugging Face match "${query}".`,
+    results: "Models on Hugging Face",
+    downloads: (n: number) => `${n.toLocaleString()} downloads`,
+    noLicence: "licence not stated",
+    notUsable: (why: string) => `Can't be used: ${why}`,
+    added: "Added",
+    add: "Add",
+    adding: "Adding…",
+    addLabel: (repo: string) => `Add ${repo}`,
+    sizeUnknown: "size not known yet",
+    confirm: (repo: string, size: string, licence: string) =>
+      `Add ${repo} (${size}, licence ${licence}) and download it from Hugging Face?`,
+    confirmAdd: "Add and download",
+    note: "Only image classifiers with an ONNX file work. Each model is pinned to the version you add and checked before it runs; nothing in it is run but the model itself.",
+  },
 };
 
 /** Updates (docs/08-desktop-and-release.md, "Messages" and "What the first start says"). */

@@ -21,7 +21,8 @@ use tokenizers::Tokenizer;
 
 use super::backend::{BackendError, Deadline, TagBackend, TagImage, TextEmbedder};
 use super::catalogue::{Family, ModelChoice, Part};
-use super::results::{self, Described, Keyworded};
+use super::classify::{self, Spec};
+use super::results::{self, Described, KeywordScore, Keyworded};
 
 static LIBRARY: OnceLock<PathBuf> = OnceLock::new();
 /// `<app data>/runtime`, where a downloaded library goes.
@@ -768,12 +769,81 @@ fn choose(row: &[f32], banned: &[u32], pick: Pick, rng: &mut u64) -> u32 {
     }
 }
 
+// ---------------------------------------------------------- classifier --
+
+/// A custom image classifier (docs/07-tagging.md, "Custom models"): one
+/// session, one picture in, one score for each label out.
+struct Classifier {
+    model: &'static ModelChoice,
+    session: Session,
+    input: String,
+    spec: Spec,
+}
+
+impl Classifier {
+    fn load(model: &'static ModelChoice, dir: &Path, threads: usize) -> Result<Self, BackendError> {
+        let onnx =
+            super::custom::onnx_file(model).ok_or_else(|| load_err("it has no ONNX file"))?;
+        let config = read_json(dir, super::hf::CONFIG)?;
+        let pre = if dir.join(super::hf::PREPROCESSOR).is_file() {
+            Some(read_json(dir, super::hf::PREPROCESSOR)?)
+        } else {
+            None
+        };
+        let mut spec = classify::parse(&config, pre.as_ref()).map_err(load_err)?;
+        let session = session(dir, onnx, threads)?;
+        let shape = |o: &ort::value::Outlet| -> Vec<i64> {
+            o.dtype()
+                .tensor_shape()
+                .map(|s| s.iter().copied().collect())
+                .unwrap_or_default()
+        };
+        let (Some(i), Some(o)) = (session.inputs().first(), session.outputs().first()) else {
+            return Err(load_err("it has no input or no output"));
+        };
+        if session.inputs().len() != 1
+            || i.dtype().tensor_type() != Some(ort::value::TensorElementType::Float32)
+        {
+            return Err(load_err("it does not take one picture of float numbers"));
+        }
+        classify::check_shapes(&mut spec, &shape(i), &shape(o)).map_err(load_err)?;
+        let input = i.name().to_owned();
+        Ok(Self {
+            model,
+            session,
+            input,
+            spec,
+        })
+    }
+
+    fn species(
+        &mut self,
+        image: &TagImage,
+        deadline: &Deadline,
+    ) -> Result<Vec<KeywordScore>, BackendError> {
+        let (shape, data) = classify::tensor(&self.spec, image.rgb);
+        let input = Tensor::from_array((shape, data)).map_err(lost)?;
+        let dog = Watchdog::start(deadline)?;
+        let out = self
+            .session
+            .run_with_options(ort::inputs![self.input.as_str() => input], &dog.options)
+            .map_err(run_err(deadline))?;
+        let (_, logits) = out[0].try_extract_tensor::<f32>().map_err(lost)?;
+        let threshold = self
+            .model
+            .keyword_threshold
+            .unwrap_or(classify::SPECIES_THRESHOLD);
+        Ok(classify::species(&self.spec, logits, threshold))
+    }
+}
+
 // --------------------------------------------------------------- backend --
 
 /// Runs the real models.
 pub struct OnnxBackend {
     describe: Option<(&'static ModelChoice, Florence)>,
     keywords: Option<Clip>,
+    species: Option<Classifier>,
 }
 
 impl OnnxBackend {
@@ -783,6 +853,7 @@ impl OnnxBackend {
         Ok(Self {
             describe: None,
             keywords: None,
+            species: None,
         })
     }
 
@@ -819,15 +890,12 @@ impl OnnxBackend {
 impl TagBackend for OnnxBackend {
     fn load(
         &mut self,
-        model: &ModelChoice,
+        model: &'static ModelChoice,
         dir: &Path,
         threads: usize,
         vocabulary: &[&str],
         deadline: &Deadline,
     ) -> Result<(), BackendError> {
-        let model = super::catalogue::Catalogue::real()
-            .get(model.id)
-            .ok_or_else(|| load_err(format!("{} is not in the catalogue", model.id)))?;
         match model.part {
             Part::Describe => {
                 self.describe = None;
@@ -837,6 +905,10 @@ impl TagBackend for OnnxBackend {
                 self.keywords = None;
                 self.keywords = Some(Clip::load(model, dir, threads, vocabulary, deadline)?);
             }
+            Part::Species => {
+                self.species = None;
+                self.species = Some(Classifier::load(model, dir, threads)?);
+            }
         }
         Ok(())
     }
@@ -845,6 +917,7 @@ impl TagBackend for OnnxBackend {
         match part {
             Part::Describe => self.describe = None,
             Part::Keywords => self.keywords = None,
+            Part::Species => self.species = None,
         }
     }
 
@@ -852,6 +925,7 @@ impl TagBackend for OnnxBackend {
         match part {
             Part::Describe => self.describe.as_ref().map(|(m, _)| m.id),
             Part::Keywords => self.keywords.as_ref().map(|c| c.model.id),
+            Part::Species => self.species.as_ref().map(|c| c.model.id),
         }
     }
 
@@ -891,6 +965,17 @@ impl TagBackend for OnnxBackend {
             .as_mut()
             .ok_or_else(|| BackendError::Lost("no keywords model is loaded".into()))?
             .keywords(image, deadline)
+    }
+
+    fn species(
+        &mut self,
+        image: &TagImage,
+        deadline: &Deadline,
+    ) -> Result<Vec<KeywordScore>, BackendError> {
+        self.species
+            .as_mut()
+            .ok_or_else(|| BackendError::Lost("no species model is loaded".into()))?
+            .species(image, deadline)
     }
 
     fn text_embedder(&self) -> Option<Arc<dyn TextEmbedder>> {
@@ -951,6 +1036,56 @@ mod tests {
             .collect();
         assert!(seen.iter().all(|t| *t >= 95));
         assert!(seen.len() > 1);
+    }
+
+    /// A custom classifier by hand (docs/07-tagging.md, "Custom models"):
+    /// runs only when `OWLBUM_TEST_CLASSIFIER` names a folder holding a
+    /// classifier's `config.json`, `preprocessor_config.json` and
+    /// `onnx/model.onnx`, and `OWLBUM_TEST_CLASSIFIER_PHOTO` a picture; it
+    /// prints the species and checks `OWLBUM_TEST_CLASSIFIER_EXPECT`, when
+    /// given, is among them. Never downloads.
+    #[test]
+    fn a_custom_classifier_when_one_is_given() {
+        let (Some(dir), Some(photo)) = (
+            std::env::var_os("OWLBUM_TEST_CLASSIFIER").map(PathBuf::from),
+            std::env::var_os("OWLBUM_TEST_CLASSIFIER_PHOTO").map(PathBuf::from),
+        ) else {
+            return;
+        };
+        let file = |path: &str| super::super::hf::EntryFile {
+            path: path.to_owned(),
+            bytes: 1,
+            sha256: "0".repeat(64),
+        };
+        let entry = super::super::hf::Entry {
+            id: "hf-test-classifier-00000000".into(),
+            repo: "test/classifier".into(),
+            revision: "0".repeat(40),
+            licence: "mit".into(),
+            onnx: "onnx/model.onnx".into(),
+            files: vec![file("config.json"), file("onnx/model.onnx")],
+            labels: 0,
+            threshold: 0.05,
+        };
+        let m: &'static ModelChoice = Box::leak(Box::new(super::super::custom::choice(
+            &entry,
+            Family::Classifier,
+        )));
+        let mut b = OnnxBackend::new().expect("ONNX Runtime starts");
+        let long = Deadline::after(Duration::from_secs(120));
+        b.load(m, &dir, default_threads(), &[], &long)
+            .expect("loads");
+        let rgb = image::open(&photo).expect("the photo reads").to_rgb8();
+        let img = TagImage {
+            rgb: &rgb,
+            name: "photo.jpg",
+        };
+        let t = std::time::Instant::now();
+        let species = b.species(&img, &long).expect("runs");
+        println!("species in {:?}: {species:?}", t.elapsed());
+        if let Ok(expect) = std::env::var("OWLBUM_TEST_CLASSIFIER_EXPECT") {
+            assert!(species.iter().any(|k| k.label == expect), "{species:?}");
+        }
     }
 
     /// The real-model checks (docs/07-tagging.md, "Real-model tests"). They
@@ -1021,6 +1156,7 @@ mod tests {
                     // The painted lake fixture is not recognised as a lake
                     // by CLIP (#52), so `lake` is not required here.
                 }
+                Part::Species => {}
             }
         }
     }

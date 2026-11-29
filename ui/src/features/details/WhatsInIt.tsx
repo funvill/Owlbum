@@ -76,6 +76,21 @@ function Chips({ tags }: { tags: PhotoTags }) {
   );
 }
 
+/** The species a custom model named, as keyword chips (docs/07-tagging.md, "Custom models"). */
+function Species({ tags }: { tags: PhotoTags }) {
+  if (tags.state === "off" || tags.species.length === 0) return null;
+  return (
+    <>
+      <p className="ow-whatsinit__label">{t.species}</p>
+      <div className="ow-whatsinit__chips">
+        {tags.species.map((k) => (
+          <TagChip key={`s:${k}`} kind="keyword" label={k} text={k} />
+        ))}
+      </div>
+    </>
+  );
+}
+
 interface WhatsInItProps {
   detail: PhotoDetail;
   /** Why changes are off (view-only), or null. */
@@ -110,7 +125,8 @@ export function WhatsInIt({ detail, disabledReason }: WhatsInItProps) {
     );
   }
 
-  const nothing = tags.description === null && tags.keywords.length === 0 && tags.objects.length === 0;
+  const nothing =
+    tags.description === null && tags.keywords.length === 0 && tags.objects.length === 0 && tags.species.length === 0;
   const writer = tags.written_by;
   return (
     <div className="ow-whatsinit">
@@ -160,6 +176,7 @@ export function WhatsInIt({ detail, disabledReason }: WhatsInItProps) {
       )}
       {/* Keywords and objects share one row of chips (owner's feedback, issue 208). */}
       <Chips tags={tags} />
+      <Species tags={tags} />
       {tags.state === "waiting" && !nothing && tags.waiting_for !== null && (
         <p className="ow-details__muted">{t.waitingFor(tags.waiting_for)}</p>
       )}

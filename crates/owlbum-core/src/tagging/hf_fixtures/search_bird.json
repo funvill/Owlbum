@@ -1,0 +1,1310 @@
+[
+ {
+  "id": "chriamue/bird-species-classifier",
+  "private": false,
+  "gated": false,
+  "sha": "c8b211833491b1032250462c2b7e53e02f4de336",
+  "downloads": 216360,
+  "likes": 28,
+  "tags": [
+   "transformers",
+   "onnx",
+   "safetensors",
+   "image-classification",
+   "license:mit"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "transformers",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "config.json"
+   },
+   {
+    "rfilename": "evaluate_model.py"
+   },
+   {
+    "rfilename": "model.onnx"
+   },
+   {
+    "rfilename": "model.safetensors"
+   },
+   {
+    "rfilename": "onnx/model.onnx"
+   },
+   {
+    "rfilename": "preprocessor_config.json"
+   },
+   {
+    "rfilename": "train.py"
+   },
+   {
+    "rfilename": "train_results.json"
+   },
+   {
+    "rfilename": "training_args.bin"
+   }
+  ]
+ },
+ {
+  "id": "DBD-research-group/ConvNeXT-Base-BirdSet-XCL",
+  "private": false,
+  "gated": false,
+  "sha": "136d36f4e29cb7f1b79309cc6f94a468aaa62622",
+  "downloads": 9251,
+  "likes": 1,
+  "tags": [
+   "transformers",
+   "safetensors",
+   "image-classification"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "transformers",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "config.json"
+   },
+   {
+    "rfilename": "model.safetensors"
+   }
+  ]
+ },
+ {
+  "id": "DBD-research-group/EfficientNet-B1-BirdSet-XCL",
+  "private": false,
+  "gated": false,
+  "sha": "2db0607ef5c950f7d1a679663c0f4b89d029db6a",
+  "downloads": 3996,
+  "likes": 0,
+  "tags": [
+   "transformers",
+   "safetensors",
+   "image-classification"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "transformers",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "config.json"
+   },
+   {
+    "rfilename": "model.safetensors"
+   }
+  ]
+ },
+ {
+  "id": "birder-project/resnet_v2_50_inat21",
+  "private": false,
+  "gated": false,
+  "sha": "49717febc2a695d5e9d5d6c4287e8d73b8b323da",
+  "downloads": 658,
+  "likes": 0,
+  "tags": [
+   "image-classification",
+   "license:apache-2.0"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "birder",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "resnet_v2_50_inat21-256px.json"
+   },
+   {
+    "rfilename": "resnet_v2_50_inat21-256px.pt"
+   },
+   {
+    "rfilename": "resnet_v2_50_inat21.json"
+   },
+   {
+    "rfilename": "resnet_v2_50_inat21.pt"
+   }
+  ]
+ },
+ {
+  "id": "dennisjooo/Birds-Classifier-EfficientNetB2",
+  "private": false,
+  "gated": false,
+  "sha": "4748f6dd9363f45dd2b3ddeb3d5714f54932f7e9",
+  "downloads": 339,
+  "likes": 25,
+  "tags": [
+   "transformers",
+   "onnx",
+   "safetensors",
+   "image-classification",
+   "license:apache-2.0"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "transformers",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "config.json"
+   },
+   {
+    "rfilename": "model.onnx"
+   },
+   {
+    "rfilename": "model.safetensors"
+   },
+   {
+    "rfilename": "onnx/model.onnx"
+   },
+   {
+    "rfilename": "preprocessor_config.json"
+   },
+   {
+    "rfilename": "pytorch_model.bin"
+   }
+  ]
+ },
+ {
+  "id": "DBD-research-group/ConvNeXT-Base-BirdSet-XCM",
+  "private": false,
+  "gated": false,
+  "sha": "02d5dea1963404baaa504e615f35dc7335f6371a",
+  "downloads": 238,
+  "likes": 0,
+  "tags": [
+   "transformers",
+   "safetensors",
+   "image-classification"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "transformers",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "config.json"
+   },
+   {
+    "rfilename": "model.safetensors"
+   }
+  ]
+ },
+ {
+  "id": "warden123/BirdTrace-FastViT-MA36-10K",
+  "private": false,
+  "gated": false,
+  "sha": "134a1f8702fe439e99cf936e496777ec8464b352",
+  "downloads": 201,
+  "likes": 2,
+  "tags": [
+   "onnx",
+   "safetensors",
+   "image-classification",
+   "license:cc-by-nc-4.0"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "pytorch",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "SHA256SUMS"
+   },
+   {
+    "rfilename": "THIRD_PARTY_NOTICES.txt"
+   },
+   {
+    "rfilename": "classes.json"
+   },
+   {
+    "rfilename": "config.json"
+   },
+   {
+    "rfilename": "model.onnx"
+   },
+   {
+    "rfilename": "model.safetensors"
+   },
+   {
+    "rfilename": "preprocessor_config.json"
+   }
+  ]
+ },
+ {
+  "id": "trouvaille-k/Bird_Detector",
+  "private": false,
+  "gated": false,
+  "sha": "3a8c027dde795f952630f9eb34504066f2e1b791",
+  "downloads": 200,
+  "likes": 0,
+  "tags": [
+   "transformers",
+   "image-classification"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "transformers",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "all_results.json"
+   },
+   {
+    "rfilename": "checkpoint-100/config.json"
+   },
+   {
+    "rfilename": "checkpoint-100/optimizer.pt"
+   },
+   {
+    "rfilename": "checkpoint-100/preprocessor_config.json"
+   },
+   {
+    "rfilename": "checkpoint-100/pytorch_model.bin"
+   },
+   {
+    "rfilename": "checkpoint-100/rng_state.pth"
+   },
+   {
+    "rfilename": "checkpoint-100/scheduler.pt"
+   },
+   {
+    "rfilename": "checkpoint-100/trainer_state.json"
+   },
+   {
+    "rfilename": "checkpoint-100/training_args.bin"
+   },
+   {
+    "rfilename": "config.json"
+   },
+   {
+    "rfilename": "preprocessor_config.json"
+   },
+   {
+    "rfilename": "pytorch_model.bin"
+   },
+   {
+    "rfilename": "runs/Jun26_12-38-39_c90e63392629/events.out.tfevents.1687783125.c90e63392629.803.0"
+   },
+   {
+    "rfilename": "train_results.json"
+   },
+   {
+    "rfilename": "trainer_state.json"
+   },
+   {
+    "rfilename": "training_args.bin"
+   }
+  ]
+ },
+ {
+  "id": "trouvaille-k/FL-Invasive-Bird-Detector",
+  "private": false,
+  "gated": false,
+  "sha": "2c7e6751607cb9602ae7a692659159205b1cce2f",
+  "downloads": 199,
+  "likes": 0,
+  "tags": [
+   "transformers",
+   "image-classification"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "transformers",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "all_results.json"
+   },
+   {
+    "rfilename": "checkpoint-500/config.json"
+   },
+   {
+    "rfilename": "checkpoint-500/optimizer.pt"
+   },
+   {
+    "rfilename": "checkpoint-500/preprocessor_config.json"
+   },
+   {
+    "rfilename": "checkpoint-500/pytorch_model.bin"
+   },
+   {
+    "rfilename": "checkpoint-500/rng_state.pth"
+   },
+   {
+    "rfilename": "checkpoint-500/scheduler.pt"
+   },
+   {
+    "rfilename": "checkpoint-500/trainer_state.json"
+   },
+   {
+    "rfilename": "checkpoint-500/training_args.bin"
+   },
+   {
+    "rfilename": "checkpoint-600/config.json"
+   },
+   {
+    "rfilename": "checkpoint-600/optimizer.pt"
+   },
+   {
+    "rfilename": "checkpoint-600/preprocessor_config.json"
+   },
+   {
+    "rfilename": "checkpoint-600/pytorch_model.bin"
+   },
+   {
+    "rfilename": "checkpoint-600/rng_state.pth"
+   },
+   {
+    "rfilename": "checkpoint-600/scheduler.pt"
+   },
+   {
+    "rfilename": "checkpoint-600/trainer_state.json"
+   },
+   {
+    "rfilename": "checkpoint-600/training_args.bin"
+   },
+   {
+    "rfilename": "config.json"
+   },
+   {
+    "rfilename": "preprocessor_config.json"
+   },
+   {
+    "rfilename": "pytorch_model.bin"
+   },
+   {
+    "rfilename": "runs/Jun26_12-38-39_c90e63392629/events.out.tfevents.1687783125.c90e63392629.803.0"
+   },
+   {
+    "rfilename": "runs/Jun26_13-28-19_c90e63392629/events.out.tfevents.1687786101.c90e63392629.803.1"
+   },
+   {
+    "rfilename": "runs/Jun26_13-32-01_c90e63392629/events.out.tfevents.1687786324.c90e63392629.18154.0"
+   },
+   {
+    "rfilename": "runs/Jun26_13-48-39_c90e63392629/events.out.tfevents.1687787320.c90e63392629.18154.1"
+   },
+   {
+    "rfilename": "runs/Jun26_14-25-15_c90e63392629/events.out.tfevents.1687789520.c90e63392629.31370.0"
+   },
+   {
+    "rfilename": "train_results.json"
+   },
+   {
+    "rfilename": "trainer_state.json"
+   },
+   {
+    "rfilename": "training_args.bin"
+   }
+  ]
+ },
+ {
+  "id": "prithivMLmods/Bird-Species-Classifier-526",
+  "private": false,
+  "gated": false,
+  "sha": "02d4d8edadf594a8b6b8d9c30993e26d1db6f3fb",
+  "downloads": 169,
+  "likes": 4,
+  "tags": [
+   "transformers",
+   "safetensors",
+   "image-classification",
+   "license:apache-2.0"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "transformers",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "checkpoint-2645/config.json"
+   },
+   {
+    "rfilename": "checkpoint-2645/model.safetensors"
+   },
+   {
+    "rfilename": "checkpoint-2645/optimizer.pt"
+   },
+   {
+    "rfilename": "checkpoint-2645/preprocessor_config.json"
+   },
+   {
+    "rfilename": "checkpoint-2645/rng_state.pth"
+   },
+   {
+    "rfilename": "checkpoint-2645/scheduler.pt"
+   },
+   {
+    "rfilename": "checkpoint-2645/trainer_state.json"
+   },
+   {
+    "rfilename": "checkpoint-2645/training_args.bin"
+   },
+   {
+    "rfilename": "checkpoint-5290/config.json"
+   },
+   {
+    "rfilename": "checkpoint-5290/model.safetensors"
+   },
+   {
+    "rfilename": "checkpoint-5290/optimizer.pt"
+   },
+   {
+    "rfilename": "checkpoint-5290/preprocessor_config.json"
+   },
+   {
+    "rfilename": "checkpoint-5290/rng_state.pth"
+   },
+   {
+    "rfilename": "checkpoint-5290/scheduler.pt"
+   },
+   {
+    "rfilename": "checkpoint-5290/trainer_state.json"
+   },
+   {
+    "rfilename": "checkpoint-5290/training_args.bin"
+   },
+   {
+    "rfilename": "checkpoint-7935/config.json"
+   },
+   {
+    "rfilename": "checkpoint-7935/model.safetensors"
+   },
+   {
+    "rfilename": "checkpoint-7935/optimizer.pt"
+   },
+   {
+    "rfilename": "checkpoint-7935/preprocessor_config.json"
+   },
+   {
+    "rfilename": "checkpoint-7935/rng_state.pth"
+   },
+   {
+    "rfilename": "checkpoint-7935/scheduler.pt"
+   },
+   {
+    "rfilename": "checkpoint-7935/trainer_state.json"
+   },
+   {
+    "rfilename": "checkpoint-7935/training_args.bin"
+   },
+   {
+    "rfilename": "config.json"
+   },
+   {
+    "rfilename": "model.safetensors"
+   },
+   {
+    "rfilename": "preprocessor_config.json"
+   },
+   {
+    "rfilename": "training_args.bin"
+   }
+  ]
+ },
+ {
+  "id": "birder-project/vit_reg4_so150m_p14_avg_mim-bio",
+  "private": false,
+  "gated": false,
+  "sha": "a3c35fe1c1c8612792d85ea0c909ca89cfa75058",
+  "downloads": 161,
+  "likes": 0,
+  "tags": [
+   "image-classification",
+   "license:apache-2.0"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "birder",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "vit_reg4_so150m_p14_avg_mim-bio.json"
+   },
+   {
+    "rfilename": "vit_reg4_so150m_p14_avg_mim-bio.pt"
+   }
+  ]
+ },
+ {
+  "id": "dima806/bird_species_image_detection",
+  "private": false,
+  "gated": false,
+  "sha": "17f60b5a737c4afbf1c8652a6cfea94a40770540",
+  "downloads": 152,
+  "likes": 5,
+  "tags": [
+   "transformers",
+   "safetensors",
+   "image-classification",
+   "license:apache-2.0"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "transformers",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "checkpoint-22480/config.json"
+   },
+   {
+    "rfilename": "checkpoint-22480/optimizer.pt"
+   },
+   {
+    "rfilename": "checkpoint-22480/preprocessor_config.json"
+   },
+   {
+    "rfilename": "checkpoint-22480/pytorch_model.bin"
+   },
+   {
+    "rfilename": "checkpoint-22480/rng_state.pth"
+   },
+   {
+    "rfilename": "checkpoint-22480/scheduler.pt"
+   },
+   {
+    "rfilename": "checkpoint-22480/trainer_state.json"
+   },
+   {
+    "rfilename": "checkpoint-22480/training_args.bin"
+   },
+   {
+    "rfilename": "config.json"
+   },
+   {
+    "rfilename": "model.safetensors"
+   },
+   {
+    "rfilename": "preprocessor_config.json"
+   },
+   {
+    "rfilename": "pytorch_model.bin"
+   },
+   {
+    "rfilename": "training_args.bin"
+   }
+  ]
+ },
+ {
+  "id": "dhanesh123in/image_classification_obipix_birdID",
+  "private": false,
+  "gated": false,
+  "sha": "a153bdffe3a074ea1403ce2c4afbe12642cd1c2d",
+  "downloads": 136,
+  "likes": 1,
+  "tags": [
+   "transformers",
+   "safetensors",
+   "image-classification",
+   "license:apache-2.0"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "transformers",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "all_results.json"
+   },
+   {
+    "rfilename": "config.json"
+   },
+   {
+    "rfilename": "model.safetensors"
+   },
+   {
+    "rfilename": "preprocessor_config.json"
+   },
+   {
+    "rfilename": "runs/Mar18_12-43-54_user-desktop/events.out.tfevents.1710746066.user-desktop.44603.0"
+   },
+   {
+    "rfilename": "runs/Mar18_12-43-54_user-desktop/events.out.tfevents.1710780657.user-desktop.44603.1"
+   },
+   {
+    "rfilename": "test_results.json"
+   },
+   {
+    "rfilename": "train_results.json"
+   },
+   {
+    "rfilename": "trainer_state.json"
+   },
+   {
+    "rfilename": "training_args.bin"
+   }
+  ]
+ },
+ {
+  "id": "gungbgs/bird_species_classifier",
+  "private": false,
+  "gated": false,
+  "sha": "78b3ac2e1b4a5fa82fc9eee1b98fe10d2dacdcb3",
+  "downloads": 135,
+  "likes": 0,
+  "tags": [
+   "transformers",
+   "safetensors",
+   "image-classification",
+   "license:apache-2.0"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "transformers",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "config.json"
+   },
+   {
+    "rfilename": "model.safetensors"
+   },
+   {
+    "rfilename": "preprocessor_config.json"
+   },
+   {
+    "rfilename": "runs/Mar20_12-30-55_7a64853e4b8f/events.out.tfevents.1710937859.7a64853e4b8f.226.0"
+   },
+   {
+    "rfilename": "runs/Mar20_13-01-33_8a96b04f4142/events.out.tfevents.1710939695.8a96b04f4142.34.0"
+   },
+   {
+    "rfilename": "runs/Mar20_13-01-33_8a96b04f4142/events.out.tfevents.1710956029.8a96b04f4142.34.1"
+   },
+   {
+    "rfilename": "training_args.bin"
+   }
+  ]
+ },
+ {
+  "id": "Hemg/Birdsclassification",
+  "private": false,
+  "gated": false,
+  "sha": "ae470be227292838f60b0b00ee484ff68fd0a03a",
+  "downloads": 124,
+  "likes": 0,
+  "tags": [
+   "transformers",
+   "safetensors",
+   "image-classification",
+   "license:apache-2.0"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "transformers",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "config.json"
+   },
+   {
+    "rfilename": "model.safetensors"
+   },
+   {
+    "rfilename": "preprocessor_config.json"
+   },
+   {
+    "rfilename": "runs/Mar19_11-52-53_0d2afe0d4f6b/events.out.tfevents.1710849174.0d2afe0d4f6b.34.0"
+   },
+   {
+    "rfilename": "runs/Mar20_02-24-16_b27516841dd2/events.out.tfevents.1710901456.b27516841dd2.35.0"
+   },
+   {
+    "rfilename": "training_args.bin"
+   }
+  ]
+ },
+ {
+  "id": "Hemg/Birds-Classification",
+  "private": false,
+  "gated": false,
+  "sha": "04bf964575b4f58e4a5b5ae33d620d6d348dccc5",
+  "downloads": 122,
+  "likes": 0,
+  "tags": [
+   "transformers",
+   "safetensors",
+   "image-classification",
+   "license:apache-2.0"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "transformers",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "config.json"
+   },
+   {
+    "rfilename": "model.safetensors"
+   },
+   {
+    "rfilename": "preprocessor_config.json"
+   },
+   {
+    "rfilename": "runs/Mar19_05-01-46_662b27242ae4/events.out.tfevents.1710824507.662b27242ae4.34.0"
+   },
+   {
+    "rfilename": "runs/Mar19_07-44-04_f3b04c87f885/events.out.tfevents.1710834244.f3b04c87f885.34.0"
+   },
+   {
+    "rfilename": "runs/Mar19_10-01-37_f3b04c87f885/events.out.tfevents.1710842497.f3b04c87f885.34.1"
+   },
+   {
+    "rfilename": "runs/Mar19_10-15-00_f3b04c87f885/events.out.tfevents.1710843302.f3b04c87f885.34.2"
+   },
+   {
+    "rfilename": "runs/Mar19_10-17-58_f3b04c87f885/events.out.tfevents.1710843479.f3b04c87f885.34.3"
+   },
+   {
+    "rfilename": "runs/Mar20_02-33-59_58b3a3a6c665/events.out.tfevents.1710902040.58b3a3a6c665.34.0"
+   },
+   {
+    "rfilename": "training_args.bin"
+   }
+  ]
+ },
+ {
+  "id": "Hemg/Birds-class",
+  "private": false,
+  "gated": false,
+  "sha": "b967bbcb0cadabe59c27aa300292404c0f96f3c4",
+  "downloads": 122,
+  "likes": 0,
+  "tags": [
+   "transformers",
+   "safetensors",
+   "image-classification",
+   "license:apache-2.0"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "transformers",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "config.json"
+   },
+   {
+    "rfilename": "model.safetensors"
+   },
+   {
+    "rfilename": "preprocessor_config.json"
+   },
+   {
+    "rfilename": "runs/Mar20_08-59-50_b27516841dd2/events.out.tfevents.1710925191.b27516841dd2.35.1"
+   },
+   {
+    "rfilename": "training_args.bin"
+   }
+  ]
+ },
+ {
+  "id": "DBD-research-group/EfficientNet-B1-BirdSet-XCM",
+  "private": false,
+  "gated": false,
+  "sha": "5de418bfb9604750f9df6c43ec65e515dbbaec6e",
+  "downloads": 114,
+  "likes": 0,
+  "tags": [
+   "transformers",
+   "safetensors",
+   "image-classification"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "transformers",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "config.json"
+   },
+   {
+    "rfilename": "model.safetensors"
+   }
+  ]
+ },
+ {
+  "id": "arslanafzal/birds_transform_full",
+  "private": false,
+  "gated": false,
+  "sha": "17bd48078f273614a2dbb4d673f3ad5bab2071f4",
+  "downloads": 112,
+  "likes": 0,
+  "tags": [
+   "transformers",
+   "image-classification",
+   "license:apache-2.0"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "transformers",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "config.json"
+   },
+   {
+    "rfilename": "preprocessor_config.json"
+   },
+   {
+    "rfilename": "pytorch_model.bin"
+   },
+   {
+    "rfilename": "training_args.bin"
+   }
+  ]
+ },
+ {
+  "id": "Emiel/cub-200-bird-classifier-swin",
+  "private": false,
+  "gated": false,
+  "sha": "b9ff7f53188cdf568967ce879a2c67dec9f17814",
+  "downloads": 101,
+  "likes": 1,
+  "tags": [
+   "transformers",
+   "safetensors",
+   "image-classification",
+   "license:apache-2.0"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "transformers",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "config.json"
+   },
+   {
+    "rfilename": "example_inputs.json"
+   },
+   {
+    "rfilename": "model.safetensors"
+   },
+   {
+    "rfilename": "preprocessor_config.json"
+   }
+  ]
+ },
+ {
+  "id": "birder-project/hieradet_d_small_dino-v2-inat21",
+  "private": false,
+  "gated": false,
+  "sha": "cbd6a5e2e2647374d8f1c66a3a515560b2d8fa4b",
+  "downloads": 94,
+  "likes": 0,
+  "tags": [
+   "image-classification",
+   "license:apache-2.0"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "birder",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "hieradet_d_small_dino-v2-inat21-256px.json"
+   },
+   {
+    "rfilename": "hieradet_d_small_dino-v2-inat21-256px.pt"
+   },
+   {
+    "rfilename": "hieradet_d_small_dino-v2-inat21.json"
+   },
+   {
+    "rfilename": "hieradet_d_small_dino-v2-inat21.pt"
+   }
+  ]
+ },
+ {
+  "id": "birder-project/rdnet_t_ibot-bioscan5m",
+  "private": false,
+  "gated": false,
+  "sha": "d9caae97a4eb60ce0ba71f68230c1021c979a8a4",
+  "downloads": 79,
+  "likes": 1,
+  "tags": [
+   "image-classification",
+   "license:apache-2.0"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "birder",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "rdnet_t_ibot-bioscan5m-family.head.pt"
+   },
+   {
+    "rfilename": "rdnet_t_ibot-bioscan5m-genus.head.pt"
+   },
+   {
+    "rfilename": "rdnet_t_ibot-bioscan5m-order.head.pt"
+   },
+   {
+    "rfilename": "rdnet_t_ibot-bioscan5m-species.head.pt"
+   },
+   {
+    "rfilename": "rdnet_t_ibot-bioscan5m.json"
+   },
+   {
+    "rfilename": "rdnet_t_ibot-bioscan5m.pt"
+   }
+  ]
+ },
+ {
+  "id": "houlette/birdclass-na",
+  "private": false,
+  "gated": false,
+  "sha": "467935ddc72eba2322f16b84bfa0d41f9a46c1df",
+  "downloads": 77,
+  "likes": 0,
+  "tags": [
+   "transformers",
+   "safetensors",
+   "image-classification",
+   "license:cc-by-nc-4.0"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "transformers",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "config.json"
+   },
+   {
+    "rfilename": "model.safetensors"
+   },
+   {
+    "rfilename": "preprocessor_config.json"
+   }
+  ]
+ },
+ {
+  "id": "birder-project/vit_reg4_m16_rms_avg_i-jepa-inat21",
+  "private": false,
+  "gated": false,
+  "sha": "ba244c276cb2731e2629eb04d2e642126a9ed996",
+  "downloads": 70,
+  "likes": 0,
+  "tags": [
+   "image-classification",
+   "license:apache-2.0"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "birder",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "vit_reg4_m16_rms_avg_i-jepa-inat21-256px.json"
+   },
+   {
+    "rfilename": "vit_reg4_m16_rms_avg_i-jepa-inat21-256px.pt"
+   },
+   {
+    "rfilename": "vit_reg4_m16_rms_avg_i-jepa-inat21.json"
+   },
+   {
+    "rfilename": "vit_reg4_m16_rms_avg_i-jepa-inat21.pt"
+   }
+  ]
+ },
+ {
+  "id": "birder-project/uniformer_s_eu-common",
+  "private": false,
+  "gated": false,
+  "sha": "880752ba4157813f2a1efa25f272d4c04ac02386",
+  "downloads": 61,
+  "likes": 0,
+  "tags": [
+   "image-classification",
+   "license:apache-2.0"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "birder",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "uniformer_s_eu-common.json"
+   },
+   {
+    "rfilename": "uniformer_s_eu-common.pt"
+   },
+   {
+    "rfilename": "uniformer_s_eu-common256px.json"
+   },
+   {
+    "rfilename": "uniformer_s_eu-common256px.pt"
+   }
+  ]
+ },
+ {
+  "id": "birder-project/vit_b16_ls_franca-bioscan5m",
+  "private": false,
+  "gated": false,
+  "sha": "3e9ef2f823eb836d5363801fe0094d62d597870e",
+  "downloads": 55,
+  "likes": 1,
+  "tags": [
+   "image-classification",
+   "license:apache-2.0"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "birder",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "vit_b16_ls_franca-bioscan5m-family.head.pt"
+   },
+   {
+    "rfilename": "vit_b16_ls_franca-bioscan5m-genus.head.pt"
+   },
+   {
+    "rfilename": "vit_b16_ls_franca-bioscan5m-order.head.pt"
+   },
+   {
+    "rfilename": "vit_b16_ls_franca-bioscan5m-species.head.pt"
+   },
+   {
+    "rfilename": "vit_b16_ls_franca-bioscan5m.json"
+   },
+   {
+    "rfilename": "vit_b16_ls_franca-bioscan5m.pt"
+   }
+  ]
+ },
+ {
+  "id": "birder-project/rope_vit_reg4_b14_capi-places365",
+  "private": false,
+  "gated": false,
+  "sha": "a2a400a2c583f108a5fa266db3e15e28bfc5b980",
+  "downloads": 52,
+  "likes": 1,
+  "tags": [
+   "image-classification",
+   "license:apache-2.0"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "birder",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "rope_vit_reg4_b14_capi-places365.json"
+   },
+   {
+    "rfilename": "rope_vit_reg4_b14_capi-places365.pt"
+   }
+  ]
+ },
+ {
+  "id": "psiddh/bird-classifier-executorch",
+  "private": false,
+  "gated": false,
+  "sha": "afa09cc2467aa544f2ead9a223b1949dc6d63ea5",
+  "downloads": 52,
+  "likes": 0,
+  "tags": [
+   "image-classification",
+   "license:mit"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "executorch",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "bird_classifier.pte"
+   }
+  ]
+ },
+ {
+  "id": "HaotianZG/vit-cub-200-2011-bird",
+  "private": false,
+  "gated": false,
+  "sha": "c87ad31b77751c3c4d6c32d2d6ef288a1b31a0a1",
+  "downloads": 49,
+  "likes": 1,
+  "tags": [
+   "transformers",
+   "safetensors",
+   "image-classification",
+   "license:apache-2.0"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "transformers",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "config.json"
+   },
+   {
+    "rfilename": "model.safetensors"
+   },
+   {
+    "rfilename": "optimizer.pt"
+   },
+   {
+    "rfilename": "preprocessor_config.json"
+   },
+   {
+    "rfilename": "rng_state.pth"
+   },
+   {
+    "rfilename": "scheduler.pt"
+   },
+   {
+    "rfilename": "trainer_state.json"
+   },
+   {
+    "rfilename": "training_args.bin"
+   }
+  ]
+ },
+ {
+  "id": "birder-project/convnext_v2_tiny_intermediate-eu-common",
+  "private": false,
+  "gated": false,
+  "sha": "131d830f06dc168ae76c12766797d90470b2672d",
+  "downloads": 49,
+  "likes": 0,
+  "tags": [
+   "image-classification",
+   "license:apache-2.0"
+  ],
+  "pipeline_tag": "image-classification",
+  "library_name": "birder",
+  "siblings": [
+   {
+    "rfilename": ".gitattributes"
+   },
+   {
+    "rfilename": "README.md"
+   },
+   {
+    "rfilename": "convnext_v2_tiny_intermediate-eu-common.json"
+   },
+   {
+    "rfilename": "convnext_v2_tiny_intermediate-eu-common.pt"
+   }
+  ]
+ }
+]

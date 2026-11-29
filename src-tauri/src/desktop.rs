@@ -111,23 +111,51 @@ impl<R: Runtime> Desktop for NativeDesktop<R> {
         clipboard_win::raw::set_file_list(&list).map_err(|e| e.to_string())
     }
 
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    fn copy_files(&self, paths: &[PathBuf]) -> Result<(), String> {
+        linux::copy_files(&self.app, paths)
+    }
+
+    #[cfg(not(any(windows, target_os = "linux")))]
     fn copy_files(&self, _paths: &[PathBuf]) -> Result<(), String> {
         Err(owlbum_core::text::files::NOT_SUPPORTED.to_owned())
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     fn start_drag(&self, paths: Vec<PathBuf>, icon: Vec<u8>) -> Result<(), String> {
         let window = self
             .app
             .get_webview_window("main")
             .ok_or_else(|| "no window".to_owned())?;
+        // Linux: not offered yet (`Capabilities::current`), so not reached
+        // until a drag is shown to land on a real desktop (issue 147). The
+        // GTK path of `drag` writes `file://` and the path as it is, so a
+        // space or `#` would break the URI: it is given the path already
+        // percent-encoded.
+        #[cfg(target_os = "linux")]
+        let paths: Vec<PathBuf> = paths
+            .iter()
+            .map(|p| {
+                let uri = owlbum_core::files::file_uri(p);
+                PathBuf::from(uri.trim_start_matches("file://"))
+            })
+            .collect();
         let (send, receive) = std::sync::mpsc::channel();
         self.app
             .run_on_main_thread(move || {
+                #[cfg(target_os = "linux")]
+                let target = match window.gtk_window() {
+                    Ok(w) => w,
+                    Err(e) => {
+                        let _ = send.send(Err(e.to_string()));
+                        return;
+                    }
+                };
+                #[cfg(windows)]
+                let target = window;
                 // Copy only: the receiving program never moves the original.
                 let started = drag::start_drag(
-                    &window,
+                    &target,
                     drag::DragItem::Files(paths),
                     drag::Image::Raw(icon),
                     |_, _| {},
@@ -142,8 +170,52 @@ impl<R: Runtime> Desktop for NativeDesktop<R> {
         receive.recv().map_err(|e| e.to_string())?
     }
 
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "linux")))]
     fn start_drag(&self, _paths: Vec<PathBuf>, _icon: Vec<u8>) -> Result<(), String> {
         Err(owlbum_core::text::files::NOT_SUPPORTED.to_owned())
+    }
+}
+
+/// Linux: files on the clipboard through the window's GTK (issue 147).
+#[cfg(target_os = "linux")]
+mod linux {
+    use std::path::PathBuf;
+
+    use tauri::{AppHandle, Runtime};
+
+    /// The formats offered, in order of preference: GNOME Files, Nemo and
+    /// Caja read the first; Dolphin, browsers and chat programs the second.
+    const TARGETS: [&str; 2] = ["x-special/gnome-copied-files", "text/uri-list"];
+
+    /// Puts the files on the CLIPBOARD selection. GTK serves them while
+    /// Owlbum runs, on X11 and Wayland alike; after Owlbum quits they stay
+    /// only where a clipboard manager took a copy.
+    pub fn copy_files<R: Runtime>(app: &AppHandle<R>, paths: &[PathBuf]) -> Result<(), String> {
+        let gnome = owlbum_core::files::gnome_copied_files(paths);
+        let uris = owlbum_core::files::uri_list(paths);
+        let (send, receive) = std::sync::mpsc::channel();
+        app.run_on_main_thread(move || {
+            let clipboard = gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD);
+            let targets: Vec<gtk::TargetEntry> = TARGETS
+                .iter()
+                .zip(0u32..)
+                .map(|(name, info)| gtk::TargetEntry::new(name, gtk::TargetFlags::empty(), info))
+                .collect();
+            let set = clipboard.set_with_data(&targets, move |_, data, info| {
+                let bytes = if info == 0 {
+                    gnome.as_bytes()
+                } else {
+                    uris.as_bytes()
+                };
+                data.set(&data.target(), 8, bytes);
+            });
+            let _ = send.send(set);
+        })
+        .map_err(|e| e.to_string())?;
+        if receive.recv().map_err(|e| e.to_string())? {
+            Ok(())
+        } else {
+            Err("the system clipboard did not take the files".to_owned())
+        }
     }
 }

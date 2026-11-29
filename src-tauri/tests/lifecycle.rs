@@ -12,10 +12,10 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use common::invoke;
-use owlbum_core::app::update::{UpdateMessage, UpdateState, UpdateStateKind};
+use owlbum_core::app::update::{InstallCheck, UpdateMessage, UpdateState, UpdateStateKind};
 use owlbum_core::app::whats_new::WhatsNewEntry;
 use owlbum_core::appdata::{AppData, Settings};
-use owlbum_lib::update::{UpdateSource, Updates};
+use owlbum_lib::update::{Installed, UpdateSource, Updates};
 use serde_json::json;
 use tauri::test::{MockRuntime, mock_builder};
 use tauri::{Listener, Manager};
@@ -94,6 +94,8 @@ struct Fake {
     found: Mutex<Result<Option<String>, String>>,
     download: Mutex<Result<(), String>>,
     problem: Mutex<Option<String>>,
+    /// Asks about the administrator password first (a Linux `.deb`).
+    asks: Mutex<bool>,
 }
 
 impl UpdateSource for Fake {
@@ -105,10 +107,14 @@ impl UpdateSource for Fake {
         progress(100);
         self.download.lock().unwrap().clone()
     }
-    fn install_problem(&self) -> Option<String> {
-        self.problem.lock().unwrap().clone()
+    fn install_check(&self) -> InstallCheck {
+        match self.problem.lock().unwrap().clone() {
+            Some(problem) => InstallCheck::Cannot(problem),
+            None if *self.asks.lock().unwrap() => InstallCheck::AskPassword,
+            None => InstallCheck::Go,
+        }
     }
-    fn install(&self) -> Result<(), String> {
+    fn install(&self) -> Result<Installed, String> {
         Err("not in a test".into())
     }
 }
@@ -118,6 +124,7 @@ fn with_fake(f: &Fixture) -> Arc<Fake> {
         found: Mutex::new(Ok(None)),
         download: Mutex::new(Ok(())),
         problem: Mutex::new(None),
+        asks: Mutex::new(false),
     });
     f.app
         .state::<Updates>()
@@ -257,6 +264,39 @@ fn an_install_that_cannot_run_closes_nothing() {
         messages(&seen).last().unwrap(),
         &UpdateMessage::CannotInstall {
             problem: "the downloaded update is gone.".into()
+        }
+    );
+    assert_eq!(f.state().state, UpdateStateKind::Ready);
+    assert!(closing.lock().unwrap().is_empty(), "nothing was closed");
+}
+
+#[test]
+fn a_deb_install_asks_about_the_password_before_closing_anything() {
+    let f = fixture();
+    let fake = with_fake(&f);
+    *fake.found.lock().unwrap() = Ok(Some("99.0.0".into()));
+    *fake.asks.lock().unwrap() = true;
+    let seen = f.collect("update_message");
+    let closing = f.collect("app_closing");
+    invoke(&f.window, "app_check_updates", json!({})).unwrap();
+    f.wait_for(UpdateStateKind::Available);
+    invoke(&f.window, "app_update_download", json!({})).unwrap();
+    f.wait_for(UpdateStateKind::Ready);
+    invoke(&f.window, "app_update_install", json!({})).unwrap();
+    assert_eq!(
+        messages(&seen).last().unwrap(),
+        &UpdateMessage::AdminPassword
+    );
+    assert_eq!(f.state().state, UpdateStateKind::Ready);
+    assert!(closing.lock().unwrap().is_empty(), "nothing was closed");
+    // Continue does not ask again, but a problem found since still stops it.
+    *fake.problem.lock().unwrap() =
+        Some("there is no way to ask for the administrator password (pkexec).".into());
+    invoke(&f.window, "app_update_install_confirmed", json!({})).unwrap();
+    assert_eq!(
+        messages(&seen).last().unwrap(),
+        &UpdateMessage::CannotInstall {
+            problem: "there is no way to ask for the administrator password (pkexec).".into()
         }
     );
     assert_eq!(f.state().state, UpdateStateKind::Ready);

@@ -79,6 +79,14 @@ function shape(m: UpdateMessage): Shape {
           { label: u.later, act: () => {} },
         ],
       };
+    case "admin_password":
+      return {
+        text: u.adminPassword,
+        buttons: [
+          { label: u.continue, act: () => updateCommand("app_update_install_confirmed") },
+          { label: u.cancel, act: () => {} },
+        ],
+      };
     case "cannot_install":
       return { text: u.cannotInstall(m.problem), buttons: [releasePage, close] };
     case "install_failed":

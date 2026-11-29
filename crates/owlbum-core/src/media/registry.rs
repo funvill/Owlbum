@@ -833,6 +833,33 @@ mod tests {
         assert!(!has_extension_alternation("x | y", &known));
     }
 
+    /// The Linux packages' `.desktop` entry (docs/08, "Opening pictures")
+    /// offers Owlbum for every format it reads by itself: pictures, RAW
+    /// and video. HEIC and AVIF need a system codec Linux builds do not
+    /// have, so they are left out.
+    #[test]
+    fn the_linux_desktop_entry_names_every_format_owlbum_reads_itself() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let entry = std::fs::read_to_string(root.join("src-tauri/linux/owlbum.desktop")).unwrap();
+        let line = |key: &str| {
+            entry
+                .lines()
+                .find_map(|l| l.strip_prefix(key))
+                .unwrap_or_else(|| panic!("no {key} line"))
+                .to_owned()
+        };
+        let mime_types = line("MimeType=");
+        let listed: HashSet<&str> = mime_types.split(';').filter(|m| !m.is_empty()).collect();
+        let wanted: HashSet<&str> = FORMATS
+            .iter()
+            .filter(|f| f.system.is_none())
+            .map(|f| f.mime)
+            .collect();
+        assert_eq!(listed, wanted);
+        // A file manager hands the chosen files to Owlbum.
+        assert!(line("Exec=").ends_with(" %F"));
+    }
+
     #[test]
     fn no_extension_list_outside_the_registry() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

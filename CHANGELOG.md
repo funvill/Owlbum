@@ -20,6 +20,20 @@ the window's title shows the version that is running.
   found." and videos keep their placeholder tiles.
 - On Linux, videos play inside Owlbum (up to 256 MB each; a larger one
   offers Show in folder).
+- On Linux, Ctrl+C with several photos selected now copies the files, so
+  they paste into GNOME Files, Nemo, Dolphin and other programs that take
+  files; before, only their paths were copied.
+- On Linux, the packages offer Owlbum in the file manager's "Open with"
+  list for pictures, camera RAW files and videos.
+- On Linux, updates check before closing: an AppImage in a folder Owlbum
+  cannot write to, or a .deb on a system without pkexec, says "Cannot
+  install" instead; a .deb first says that the system will ask for an
+  administrator password, with Continue and Cancel.
+
+### Changed
+
+- On Linux, the shortcut overlay says that dragging photos out to other
+  programs works on Windows only for now.
 
 ### Fixed
 

@@ -3960,6 +3960,7 @@ dependencies = [
  "arboard",
  "clipboard-win",
  "drag",
+ "gtk",
  "image",
  "muda",
  "owlbum-core",

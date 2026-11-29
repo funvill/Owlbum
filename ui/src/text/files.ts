@@ -41,7 +41,7 @@ export const filesText = {
       dropped > 0 ? `Copied the first ${group(copied)} photos` : `Copied ${group(copied)} photos`,
     /** The fallback where files cannot be put on the clipboard. */
     copiedPathsInstead: (copied: number) =>
-      `Copied ${group(copied)} paths. Copying files is not supported on Linux yet.`,
+      `Copied ${group(copied)} paths. Copying files is not supported on this system.`,
     withoutEdits: " (without their edits)",
     trashFailedOne: (bin: string, name: string, reason: string) => `Couldn't move ${name} to the ${bin}: ${reason}`,
     trashFailedMany: (bin: string, n: number, reason: string) =>
@@ -53,5 +53,5 @@ export const filesText = {
   /** The trash question's refusing button, its default (Rust writes the rest). */
   trashCancel: "Cancel",
   /** The shortcut overlay's note where dragging out is not offered. */
-  dragWindowsOnly: "Windows only for now",
+  dragWindowsOnly: "Dragging photos out to other programs: Windows only for now.",
 };

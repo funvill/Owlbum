@@ -151,6 +151,10 @@ export const updateText = {
   cannotInstall: (problem: string) =>
     `Owlbum cannot install this update by itself: ${problem} Download it from the release page and install it from there.`,
   installFailed: (reason: string) => `The update did not install: ${reason}`,
+  /** A Linux package installs through the system's password prompt. */
+  adminPassword: "Your system will ask for an administrator password to install the update.",
+  continue: "Continue",
+  cancel: "Cancel",
   checkNow: "Check now",
 };
 

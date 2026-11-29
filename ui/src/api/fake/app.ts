@@ -153,6 +153,7 @@ export const appHandlers: AreaHandlers<AppCommands> = {
   app_update_state: () => ({ state: "unavailable", version: null, percent: null }),
   app_update_download: () => null,
   app_update_install: () => null,
+  app_update_install_confirmed: () => null,
   app_update_notice_answer: ({ keep_on }) => ({
     ...structuredClone(defaultSettings),
     "updates.notice_seen": true,

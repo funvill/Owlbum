@@ -793,10 +793,10 @@ Ctrl+C with several photos selected calls `file_copy_files(photo_ids)`. It puts 
 | What is copied | The original files, as they are on disk. A stored edit is not in them. |
 | Limit | The first 500 photos whose files exist, in the order of the result, each once. |
 | Windows | A file drop list, which Explorer and chat programs paste as files. |
-| Linux | The `text/uri-list` and `x-special/gnome-copied-files` clipboard formats, which GNOME Files, Nemo and Dolphin paste as files. This is checked by a prototype on X11 and Wayland. Linux work is paused, so version 1 builds use the fallback below on Linux until the prototype is done. |
-| Linux fallback | If the prototype cannot make it reliable, Linux copies the paths as text instead, and the reply says so. The toast then never claims files were copied. An issue stays open. |
+| Linux | The `x-special/gnome-copied-files` (`copy`, then one URI per line) and `text/uri-list` (one URI per line, CRLF) clipboard formats, which GNOME Files, Nemo, Caja and Dolphin paste as files. Every byte of a path but the RFC 3986 unreserved characters and `/` is percent-encoded (`owlbum_core::files::file_uri`). As built (#147): the shell offers both formats on the CLIPBOARD selection through the window's own GTK (`gtk::Clipboard::set_with_data`, on the main thread), which works the same on X11 and Wayland. GTK serves the list while Owlbum runs, so it survives the window losing focus; after Owlbum quits it stays only where a clipboard manager took a copy. Checked in WSLg (Weston) on both backends with `xclip` and `wl-paste`, and in the running app on X11; pasting into a real GNOME Files, Dolphin and a chat program is left to the owner's Linux desktop. |
+| Fallback | A platform that cannot put files on the clipboard copies the paths as text instead, and the reply says so (`as: "paths"`). The toast then never claims files were copied. No platform uses it since #147. |
 | Toast, files | "Copied N photos"; "Copied the first 500 photos" when more were selected. |
-| Toast, paths (the fallback) | "Copied N paths. Copying files is not supported on Linux yet." |
+| Toast, paths (the fallback) | "Copied N paths. Copying files is not supported on this system." |
 | Edits left out | When any copied photo has a stored edit, the toast adds " (without their edits)". |
 | Failures | "Those photos are not in the album any more."; "Couldn't copy the photos: <reason>" |
 
@@ -830,6 +830,8 @@ Rust starts the drag from the shell crate. `tauri-plugin-drag` offers the page a
 After a drag or a file copy that included photos with a stored edit, an info toast says, once per session: "Photos are dragged as they are on disk, without edits kept in the album. Use Save as… for an edited copy."
 
 **Linux.** A prototype checks drag-out on Linux before the feature is built: X11 and Wayland, into GNOME Files, Dolphin, a browser upload field and one chat program, with 1, 20 and 500 files. If it cannot be made reliable, drag-out ships on Windows only. On Linux no drag starts, the shortcut overlay lists dragging as "Windows only for now", and an issue stays open. The page learns this from `app_capabilities() → { drag_out, copy_files }`, which the shell answers, not from the user agent.
+
+As built (#147): drag-out ships on Windows only for now. `Capabilities::current` answers `drag_out: false` on Linux, the page starts no drag, and the shortcut overlay adds the note "Dragging photos out to other programs: Windows only for now." The shell's Linux path is written (`drag`'s GTK path on `window.gtk_window()`, given percent-encoded paths because that path writes `file://` and the path unescaped) but not reached: in WSLg a drag from the running app into a GTK drop target did not land, and WSLg cannot stand in for GNOME or KDE here. Turning it on is one line once it is shown to work on a real desktop (#240).
 
 ## View-only
 
@@ -910,7 +912,7 @@ Error codes this part adds to `AppError`:
 | Save as… could overwrite an existing file. | The existing file goes to the bin first. |
 | The embedded EXIF thumbnail kept showing the picture before the edit. | It is removed on save. |
 | The confirm for one photo said "restore them". | "restore it" for one photo. |
-| Copying several files worked on Windows only and said nothing elsewhere. | A stated Linux method, a stated fallback, and a toast that says which happened. |
+| Copying several files worked on Windows only and said nothing elsewhere. | Files on the clipboard on Windows and Linux, a stated fallback, and a toast that says which happened. |
 | Dragging and copying gave unedited files with no notice. | A toast says so, and points to Save as…. |
 | Any photo ever catalogued could be dragged. | Only photos of the open album can be named, because commands take ids. |
 
@@ -983,11 +985,11 @@ Error codes this part adds to `AppError`:
 
 1. **Is the close question in `file` mode wanted at all?** Nothing is lost by closing, so it is only a reminder. It could be dropped, or shown once per session.
 2. **Does the trash library ever delete for good?** On a Windows drive with no Recycle Bin, a recycle request can turn into a permanent delete unless the right flags are set. A prototype must show that `trash` fails there instead, on Windows and on Linux mounts with no trash folder. If it cannot, the shell needs its own call. Settled on Windows: Rust sends a file to the bin only on a local fixed drive and refuses any other drive itself (see [Move to the Recycle Bin or Trash](#move-to-the-recycle-bin-or-trash)). Linux mounts are still to check.
-3. **File lists on the Linux clipboard.** Which mechanism works on both X11 and Wayland, and whether the clipboard keeps the list after the window loses focus, is not known until the prototype.
+3. **File lists on the Linux clipboard.** Settled (#147): GTK's own clipboard with both formats works on X11 and Wayland, and keeps the list while Owlbum runs, whatever has focus. See [Copy several photos](#copy-several-photos).
 4. **Writing metadata.** Settled in #150: a small pure-Rust rewriter instead of `little_exif`; see [Metadata as built](#metadata-as-built).
 5. **Colour management.** Settled: the renderer decodes through the handlers' `source` call and converts with `moxcms` (8- and 16-bit transforms) by the [Colour profiles](#rendering) table (#150).
 6. **SVG filters on many tiles in WebKitGTK.** A grid in which most tiles carry a colour filter and a transform may scroll slowly on Linux. If it does, tiles with a colour edit need small rendered thumbnails from Rust instead.
 7. **TIFF in place.** TIFF is copy-only in version 1 because writing TIFF with its metadata intact is unproven. Scans kept as TIFF would be better served by saving as TIFF.
 8. **Lossless JPEG turns.** A save whose edit is only a quarter turn or a flip could turn the JPEG without re-encoding. Version 1 re-encodes at quality 95.
-9. **Starting a drag from Rust.** Settled on Windows: the shell calls the `drag` crate with a list of paths and offers copy only (link is left out). The Linux prototype still checks it there.
+9. **Starting a drag from Rust.** Settled on Windows: the shell calls the `drag` crate with a list of paths and offers copy only (link is left out). On Linux the call is written but drag-out is not offered until it is shown to land on a real desktop (#147, see [Dragging photos out](#dragging-photos-out)).
 10. **A file changed by another program while it has a stored edit.** The edit is kept and drawn on the new content. Whether to warn is undecided.

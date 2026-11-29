@@ -46,6 +46,7 @@
     "createUpdaterArtifacts": false,
     "linux": {
       "deb": {
+        "desktopTemplate": "linux/owlbum.desktop",
         "depends": ["xdg-utils"],
         "recommends": ["pkexec | policykit-1", "gstreamer1.0-plugins-good", "gstreamer1.0-libav"]
       },

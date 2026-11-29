@@ -265,14 +265,10 @@ fn a_prepared_drag_is_used_for_the_same_ids_in_order_within_the_time() {
 
 #[test]
 fn capabilities_name_what_this_platform_does() {
+    // Windows and Linux (issue 147) both copy files; only Windows drags out.
     let c = Capabilities::current();
-    if cfg!(windows) {
-        assert!(c.drag_out);
-        assert_eq!(c.copy_files, CopyAs::Files);
-    } else {
-        assert!(!c.drag_out);
-        assert_eq!(c.copy_files, CopyAs::Paths);
-    }
+    assert_eq!(c.drag_out, cfg!(windows));
+    assert_eq!(c.copy_files, CopyAs::Files);
     assert_eq!(
         serde_json::to_value(CopiedFiles {
             copied: 1,
@@ -342,4 +338,32 @@ fn only_a_video_has_a_frame_to_save() {
     let e = save_frame(&target, 0).unwrap_err();
     assert_eq!(e.code, ErrorCode::NotSupported);
     assert!(!dir.path().join("photo_00-00-00.jpg").exists());
+}
+
+#[test]
+fn file_uris_are_percent_encoded() {
+    assert_eq!(
+        file_uri(Path::new("/home/ann/My Photos/a#1%.jpg")),
+        "file:///home/ann/My%20Photos/a%231%25.jpg"
+    );
+    assert_eq!(
+        file_uri(Path::new("/p/\u{e9}t\u{e9}.jpg")),
+        "file:///p/%C3%A9t%C3%A9.jpg"
+    );
+    assert_eq!(file_uri(Path::new("/a-b_c.d~e/f")), "file:///a-b_c.d~e/f");
+}
+
+#[test]
+fn the_linux_clipboard_formats_list_every_file_in_order() {
+    let paths = [PathBuf::from("/a/1.jpg"), PathBuf::from("/b c/2.jpg")];
+    // text/uri-list (RFC 2483): one URI per line, CRLF.
+    assert_eq!(
+        uri_list(&paths),
+        "file:///a/1.jpg\r\nfile:///b%20c/2.jpg\r\n"
+    );
+    // GNOME Files, Nemo and Caja: the operation, then one URI per line.
+    assert_eq!(
+        gnome_copied_files(&paths),
+        "copy\nfile:///a/1.jpg\nfile:///b%20c/2.jpg"
+    );
 }

@@ -64,6 +64,10 @@ tauri-plugin-opener = "2"
 # Dragging photos out: the library under `tauri-plugin-drag`, called from
 # the shell so the page never names a path.
 drag = "2"
+# Linux: files on the clipboard in the formats file managers paste
+# (`text/uri-list`, `x-special/gnome-copied-files`), through the window's
+# own GTK. The version Tauri and `drag` already depend on.
+gtk = "0.18"
 uuid = { version = "1", features = ["v4"] }
 windows-sys = "0.61"
 # Owlbum as the program that opens pictures (docs/08-desktop-and-release.md,

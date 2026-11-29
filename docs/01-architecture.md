@@ -260,7 +260,7 @@ These are the starting choices. A prototype may replace one; the replacement is 
 | Licence notices | `cargo-about` plus a small script for npm packages | |
 | Folder watching | `notify` | |
 | Trash | `trash` | Called through `owlbum_core::files::no_bin_reason` first: on Windows only a local fixed drive is sent to the Recycle Bin (#39). |
-| Drag-out | `drag`, the library under `tauri-plugin-drag`, called from the shell | The plugin's own command takes paths, so it is not used. Windows only for now; the Linux prototype waits for Linux work to resume (#42). |
+| Drag-out | `drag`, the library under `tauri-plugin-drag`, called from the shell | The plugin's own command takes paths, so it is not used. Windows only for now: on Linux it is written but not offered until a drag is shown to land on a real desktop (#147). |
 | Clipboard | `arboard` for text and one image; `clipboard-win` for a list of files on Windows | `arboard` is what `tauri-plugin-clipboard-manager` uses; called directly, since no clipboard command is granted to the page. The shell keeps one `arboard::Clipboard` for the program's life, as its Linux backend needs (#40, #41). |
 | Reveal in file manager | `tauri-plugin-opener` | Its `reveal_item_in_dir` function only; the plugin is not registered. |
 | Updates | `tauri-plugin-updater` | Signed with the project's Ed25519 key pair (created 2026-11-28): the public key is in `plugins.updater.pubkey`, the private key and password are repository secrets. |

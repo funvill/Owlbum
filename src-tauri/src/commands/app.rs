@@ -58,6 +58,7 @@ area! {
         app_update_choose,
         app_update_download,
         app_update_install,
+        app_update_install_confirmed,
         app_update_notice_answer,
         app_update_state,
         app_version,
@@ -171,6 +172,15 @@ command! {
     /// Restart now: the install steps, through the closing steps.
     pub fn app_update_install<R: Runtime>(; app: AppHandle<R>) -> () {
         crate::update::install(&app);
+        Ok(())
+    }
+}
+
+command! {
+    /// Continue, after the administrator password question of a Linux
+    /// `.deb` (docs/08, "Install"): the install goes on.
+    pub fn app_update_install_confirmed<R: Runtime>(; app: AppHandle<R>) -> () {
+        crate::update::install_confirmed(&app);
         Ok(())
     }
 }

@@ -53,6 +53,7 @@
     "allow-app-update-choose",
     "allow-app-update-download",
     "allow-app-update-install",
+    "allow-app-update-install-confirmed",
     "allow-app-update-notice-answer",
     "allow-app-update-state",
     "allow-app-version",

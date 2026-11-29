@@ -101,6 +101,7 @@ export function updateCommand(
     | "app_check_updates"
     | "app_update_download"
     | "app_update_install"
+    | "app_update_install_confirmed"
     | "app_open_release_page"
     | "app_open_release_notes",
 ): void {

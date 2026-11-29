@@ -201,7 +201,7 @@ describe("Ctrl+C", () => {
     await show(1, [3]);
     press("c", { ctrlKey: true });
     await waitFor(() =>
-      expect(toasts()).toContain("Copied 2 paths. Copying files is not supported on Linux yet."),
+      expect(toasts()).toContain("Copied 2 paths. Copying files is not supported on this system."),
     );
   });
 

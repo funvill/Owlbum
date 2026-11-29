@@ -313,23 +313,57 @@ pub struct Capabilities {
 }
 
 impl Capabilities {
-    /// This build's platform. Linux work is paused: copying several photos
-    /// copies their paths there, and dragging out is not offered, until the
-    /// Linux prototype (docs/06, "Copy several photos" and "Dragging
-    /// photos out") is done.
+    /// This build's platform. Windows and Linux both put files on the
+    /// clipboard (Linux since issue 147: docs/06, "Copy several photos");
+    /// [`CopyAs::Paths`] stays as the fallback for a platform that cannot.
+    /// Dragging out is offered on Windows only: on Linux the shell can
+    /// start the drag, but it has not been shown to land in another program
+    /// yet (docs/06, "Dragging photos out").
     pub const fn current() -> Self {
-        if cfg!(windows) {
-            Self {
-                drag_out: true,
-                copy_files: CopyAs::Files,
-            }
-        } else {
-            Self {
-                drag_out: false,
-                copy_files: CopyAs::Paths,
-            }
+        Self {
+            drag_out: cfg!(windows),
+            copy_files: CopyAs::Files,
         }
     }
+}
+
+/// A local file's `file://` URI: every byte of the path but the
+/// unreserved characters of RFC 3986 and `/` is percent-encoded, so a
+/// space, `#` or `%` in a name survives the trip to the receiving program.
+pub fn file_uri(path: &Path) -> String {
+    #[cfg(unix)]
+    let bytes = std::os::unix::ffi::OsStrExt::as_bytes(path.as_os_str()).to_vec();
+    #[cfg(not(unix))]
+    let bytes = path.to_string_lossy().into_owned().into_bytes();
+    let mut uri = String::from("file://");
+    for b in bytes {
+        if b.is_ascii_alphanumeric() || b"-._~/".contains(&b) {
+            uri.push(char::from(b));
+        } else {
+            uri.push_str(&format!("%{b:02X}"));
+        }
+    }
+    uri
+}
+
+/// The Linux clipboard's `text/uri-list` for some files (RFC 2483): one
+/// URI per line, each line ended by CRLF. Dolphin, browsers and chat
+/// programs read it.
+pub fn uri_list(paths: &[impl AsRef<Path>]) -> String {
+    paths
+        .iter()
+        .map(|p| file_uri(p.as_ref()) + "\r\n")
+        .collect()
+}
+
+/// The Linux clipboard's `x-special/gnome-copied-files` for some files:
+/// `copy`, then one URI per line. GNOME Files, Nemo and Caja paste it as
+/// files (a copy, never a move).
+pub fn gnome_copied_files(paths: &[impl AsRef<Path>]) -> String {
+    std::iter::once("copy".to_owned())
+        .chain(paths.iter().map(|p| file_uri(p.as_ref())))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// `file_copy_image`'s answer. The picture is drawn with the photo's

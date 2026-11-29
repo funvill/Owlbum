@@ -22,11 +22,23 @@ pub trait UpdateSource: Send + Sync {
     /// Downloads and verifies the offered version, telling `progress` each
     /// rounded percentage.
     fn download(&self, progress: &mut dyn FnMut(u8)) -> Result<(), String>;
-    /// Something that stops the install before anything is closed.
-    fn install_problem(&self) -> Option<String>;
-    /// Installs and starts the new version. On Windows the installer takes
-    /// over and this process ends; an answer means it failed.
-    fn install(&self) -> Result<(), String>;
+    /// What must happen before anything is closed: go, ask about the
+    /// administrator password first (a Linux `.deb`), or a problem that
+    /// stops the install ("Cannot install").
+    fn install_check(&self) -> rules::InstallCheck;
+    /// Installs the new version. On Windows the installer takes over and
+    /// this process ends.
+    fn install(&self) -> Result<Installed, String>;
+}
+
+/// How an install ended without failing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Installed {
+    /// The new version is in place: it starts now.
+    Done,
+    /// The user dismissed the system's password prompt: the current
+    /// version starts again, with no message.
+    CalledOff,
 }
 
 struct Inner {
@@ -310,11 +322,45 @@ pub fn install<R: Runtime>(app: &AppHandle<R>) {
     let (Some(source), UpdateStateKind::Ready) = (updates.source(), now.state) else {
         return;
     };
-    if let Some(problem) = source.install_problem() {
+    match source.install_check() {
+        rules::InstallCheck::Go => {}
+        rules::InstallCheck::AskPassword => {
+            say(app, UpdateMessage::AdminPassword);
+            return;
+        }
+        rules::InstallCheck::Cannot(problem) => {
+            tracing::warn!(target: "update", "cannot install: {problem}");
+            say(app, UpdateMessage::CannotInstall { problem });
+            return;
+        }
+    }
+    close_to_install(app);
+}
+
+/// Continue, after "Your system will ask for an administrator password":
+/// the install goes on as Restart now does, without asking again. Only
+/// from `ready`.
+pub fn install_confirmed<R: Runtime>(app: &AppHandle<R>) {
+    let Some(updates) = app.try_state::<Updates>() else {
+        return;
+    };
+    let (Some(source), UpdateStateKind::Ready) = (updates.source(), updates.current().state) else {
+        return;
+    };
+    if let rules::InstallCheck::Cannot(problem) = source.install_check() {
         tracing::warn!(target: "update", "cannot install: {problem}");
         say(app, UpdateMessage::CannotInstall { problem });
         return;
     }
+    close_to_install(app);
+}
+
+/// The install's closing steps, from `ready`.
+fn close_to_install<R: Runtime>(app: &AppHandle<R>) {
+    let Some(updates) = app.try_state::<Updates>() else {
+        return;
+    };
+    let now = updates.current();
     set(app, state(UpdateStateKind::Installing, now.version.clone()));
     tracing::info!(target: "update", "closing to install {}", now.version.unwrap_or_default());
     if !crate::closing::requested_for(app, crate::closing::Reason::Update) {
@@ -342,7 +388,14 @@ pub fn after_close<R: Runtime>(app: &AppHandle<R>) {
         return;
     };
     match source.install() {
-        Ok(()) => app.exit(0),
+        // On Windows the installer starts the new version itself.
+        Ok(Installed::Done) if cfg!(windows) => app.exit(0),
+        // Linux: the new AppImage or package is in place; start it.
+        Ok(Installed::Done) => app.restart(),
+        Ok(Installed::CalledOff) => {
+            tracing::info!(target: "update", "the password prompt was dismissed; starting this version again");
+            app.restart();
+        }
         Err(e) => {
             tracing::error!(target: "update", "the install failed: {e}; starting this version again");
             if let Some(data) = app.try_state::<AppData>() {
@@ -495,16 +548,23 @@ impl<R: Runtime> UpdateSource for PluginSource<R> {
         Ok(())
     }
 
-    fn install_problem(&self) -> Option<String> {
+    fn install_check(&self) -> rules::InstallCheck {
         let have = self
             .downloaded
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .is_some();
-        (!have).then(|| "the downloaded update is gone.".to_owned())
+        if !have {
+            return rules::InstallCheck::Cannot("the downloaded update is gone.".to_owned());
+        }
+        rules::install_check(
+            &package(),
+            rules::folder_writable,
+            rules::on_path("pkexec", std::env::var_os("PATH").as_deref()),
+        )
     }
 
-    fn install(&self) -> Result<(), String> {
+    fn install(&self) -> Result<Installed, String> {
         let update = self
             .offered
             .lock()
@@ -517,7 +577,53 @@ impl<R: Runtime> UpdateSource for PluginSource<R> {
             .unwrap_or_else(PoisonError::into_inner)
             .take()
             .ok_or("the downloaded update is gone.")?;
-        update.install(bytes).map_err(|e| e.to_string())
+        if package() == rules::Package::Deb {
+            return install_deb(&bytes);
+        }
+        update
+            .install(bytes)
+            .map(|()| Installed::Done)
+            .map_err(|e| e.to_string())
+    }
+}
+
+/// How this copy was installed: Tauri marks the binary when it bundles it.
+fn package() -> rules::Package {
+    use tauri::utils::{config::BundleType, platform::bundle_type};
+    match bundle_type() {
+        Some(BundleType::AppImage) => std::env::var_os("APPIMAGE")
+            .map_or(rules::Package::Other, |f| {
+                rules::Package::AppImage(f.into())
+            }),
+        Some(BundleType::Deb) => rules::Package::Deb,
+        _ => rules::Package::Other,
+    }
+}
+
+/// A `.deb` through `pkexec dpkg -i` (docs/08, "Install"). Done here, not
+/// by the plugin, so a dismissed password prompt calls the install off
+/// instead of falling back to other password programs.
+fn install_deb(bytes: &[u8]) -> Result<Installed, String> {
+    let folder = std::env::temp_dir().join(format!("owlbum-update-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    let file = folder.join("owlbum.deb");
+    let ran = std::fs::write(&file, bytes)
+        .map_err(|e| e.to_string())
+        .and_then(|()| {
+            std::process::Command::new("pkexec")
+                .arg("dpkg")
+                .arg("-i")
+                .arg(&file)
+                .status()
+                .map_err(|e| format!("pkexec could not start: {e}"))
+        });
+    let _ = std::fs::remove_dir_all(&folder);
+    let status = ran?;
+    match status.code() {
+        Some(0) => Ok(Installed::Done),
+        Some(code) if rules::PKEXEC_DISMISSED.contains(&code) => Ok(Installed::CalledOff),
+        Some(code) => Err(format!("dpkg ended with code {code}.")),
+        None => Err("dpkg was stopped.".to_owned()),
     }
 }
 

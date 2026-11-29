@@ -91,6 +91,10 @@ pub enum UpdateMessage {
     Downloaded { version: String },
     /// Something stops the install before anything closes.
     CannotInstall { problem: String },
+    /// A Linux `.deb` installs through `pkexec`, which asks for an
+    /// administrator password: said before anything closes. Continue,
+    /// Cancel.
+    AdminPassword,
     /// The install failed.
     InstallFailed { reason: String },
 }
@@ -188,6 +192,79 @@ pub fn take_install_failed(data_dir: &std::path::Path) -> Option<String> {
     let _ = std::fs::remove_file(&path);
     Some(reason(&text))
 }
+
+/// How this copy of Owlbum was installed, as far as the install check
+/// cares (docs/08, "Install").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Package {
+    /// A Linux AppImage: the file that is replaced (`$APPIMAGE`).
+    AppImage(std::path::PathBuf),
+    /// A Linux `.deb`, installed through `pkexec`.
+    Deb,
+    /// Anything else (the Windows installer): no check here.
+    Other,
+}
+
+/// What Restart now must do before anything is closed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum InstallCheck {
+    /// Close and install.
+    Go,
+    /// Ask first: the system will ask for an administrator password.
+    AskPassword,
+    /// "Cannot install", with the problem.
+    Cannot(String),
+}
+
+/// The install check (docs/08, "Install", issue 178): an AppImage needs
+/// its folder writable, a `.deb` needs `pkexec` and asks first.
+pub fn install_check(
+    package: &Package,
+    writable: impl Fn(&std::path::Path) -> bool,
+    has_pkexec: bool,
+) -> InstallCheck {
+    match package {
+        Package::AppImage(file) => {
+            let folder = file
+                .parent()
+                .filter(|f| !f.as_os_str().is_empty())
+                .unwrap_or_else(|| std::path::Path::new("."));
+            if writable(folder) {
+                InstallCheck::Go
+            } else {
+                InstallCheck::Cannot(format!("it cannot write to {}.", folder.display()))
+            }
+        }
+        Package::Deb if has_pkexec => InstallCheck::AskPassword,
+        Package::Deb => InstallCheck::Cannot(
+            "there is no way to ask for the administrator password (pkexec).".to_owned(),
+        ),
+        Package::Other => InstallCheck::Go,
+    }
+}
+
+/// Whether a new file can be made in `folder`: one is made and removed.
+pub fn folder_writable(folder: &std::path::Path) -> bool {
+    let probe = folder.join(format!(".owlbum-update-check-{}", std::process::id()));
+    let made = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&probe)
+        .is_ok();
+    if made {
+        let _ = std::fs::remove_file(&probe);
+    }
+    made
+}
+
+/// Whether a program of that name is in one of the `PATH` folders.
+pub fn on_path(program: &str, path: Option<&std::ffi::OsStr>) -> bool {
+    path.is_some_and(|p| std::env::split_paths(p).any(|dir| dir.join(program).is_file()))
+}
+
+/// `pkexec`'s exit code when the user dismissed the password prompt (or
+/// was not allowed): the install is called off without a message.
+pub const PKEXEC_DISMISSED: [i32; 2] = [126, 127];
 
 #[cfg(test)]
 mod tests {
@@ -315,5 +392,56 @@ more",
             Some("the installer could not start")
         );
         assert_eq!(take_install_failed(tmp.path()), None);
+    }
+
+    #[test]
+    fn an_appimage_installs_only_where_its_folder_can_be_written() {
+        let app = Package::AppImage("/opt/apps/Owlbum.AppImage".into());
+        assert_eq!(install_check(&app, |_| true, false), InstallCheck::Go);
+        assert_eq!(
+            install_check(&app, |f| f != std::path::Path::new("/opt/apps"), true),
+            InstallCheck::Cannot("it cannot write to /opt/apps.".into())
+        );
+    }
+
+    #[test]
+    fn a_deb_asks_first_and_needs_pkexec() {
+        assert_eq!(
+            install_check(&Package::Deb, |_| true, true),
+            InstallCheck::AskPassword
+        );
+        assert_eq!(
+            install_check(&Package::Deb, |_| true, false),
+            InstallCheck::Cannot(
+                "there is no way to ask for the administrator password (pkexec).".into()
+            )
+        );
+        assert_eq!(
+            install_check(&Package::Other, |_| false, false),
+            InstallCheck::Go
+        );
+    }
+
+    #[test]
+    fn a_folder_is_writable_when_a_file_can_be_made_there() {
+        let tmp = tempfile::tempdir().unwrap();
+        assert!(folder_writable(tmp.path()));
+        assert_eq!(
+            std::fs::read_dir(tmp.path()).unwrap().count(),
+            0,
+            "probe left"
+        );
+        assert!(!folder_writable(&tmp.path().join("missing")));
+    }
+
+    #[test]
+    fn a_program_is_found_on_the_path() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::write(tmp.path().join("pkexec"), b"").unwrap();
+        let path =
+            std::env::join_paths([tmp.path().join("none"), tmp.path().to_path_buf()]).unwrap();
+        assert!(on_path("pkexec", Some(&path)));
+        assert!(!on_path("zenity", Some(&path)));
+        assert!(!on_path("pkexec", None));
     }
 }

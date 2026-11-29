@@ -55,6 +55,7 @@ export type AppCommands = {
   app_update_choose: { args: Record<string, never>; result: null };
   app_update_download: { args: Record<string, never>; result: null };
   app_update_install: { args: Record<string, never>; result: null };
+  app_update_install_confirmed: { args: Record<string, never>; result: null };
   app_update_notice_answer: { args: { keep_on: boolean }; result: Settings };
   app_update_state: { args: Record<string, never>; result: UpdateState };
   app_version: { args: Record<string, never>; result: AppVersion };

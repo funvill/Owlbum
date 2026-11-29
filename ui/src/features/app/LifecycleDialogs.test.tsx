@@ -109,6 +109,20 @@ describe("update messages", () => {
     expect(commands("app_update_install")).toEqual(["app_update_install"]);
   });
 
+  it("asks before a Linux package install, and Continue goes on", async () => {
+    const user = userEvent.setup();
+    render(<UpdateMessageDialog />);
+    act(() => fake.emit("update_message", { kind: "admin_password" }));
+    expect(
+      screen.getByText("Your system will ask for an administrator password to install the update."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(commands("app_update_install_confirmed")).toEqual([]);
+    act(() => fake.emit("update_message", { kind: "admin_password" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(commands("app_update_install_confirmed")).toEqual(["app_update_install_confirmed"]);
+  });
+
   it("says when this copy cannot update itself", async () => {
     const user = userEvent.setup();
     render(<UpdateMessageDialog />);

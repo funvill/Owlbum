@@ -4,6 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { KEYMAP, KEY_IDS } from "../../keys";
 import { seriousFindings } from "../../test/axe";
 import { keyLabels, shortcutsText as t } from "../../text/keys";
+import { filesText } from "../../text/files";
+import { useCapabilities } from "../files/capabilities";
 import { ShortcutOverlay } from "./ShortcutOverlay";
 import { closeSettings, useSettingsOpen } from "./settingsOpen";
 import { NOT_YET, closeShortcuts, sections, useShortcutKey, useShortcutsStore, type Where } from "./shortcuts";
@@ -99,5 +101,16 @@ describe("the overlay", () => {
     expect(screen.getAllByRole("region")[0]).toHaveAccessibleName(t.places.map);
     rerender(<Harness here="viewer" />);
     expect(screen.getAllByRole("region")[0]).toHaveAccessibleName(t.places.viewer);
+  });
+
+  it("says dragging out is Windows only where the platform does not offer it (Linux)", () => {
+    act(() => useShortcutsStore.setState({ open: true }));
+    act(() => useCapabilities.setState({ capabilities: { drag_out: true, copy_files: "files" } }));
+    const { rerender } = render(<Harness />);
+    expect(screen.queryByText(filesText.dragWindowsOnly)).toBeNull();
+    act(() => useCapabilities.setState({ capabilities: { drag_out: false, copy_files: "files" } }));
+    rerender(<Harness />);
+    expect(screen.getByText(filesText.dragWindowsOnly)).toBeInTheDocument();
+    act(() => useCapabilities.setState({ capabilities: null }));
   });
 });

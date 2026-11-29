@@ -1,7 +1,9 @@
 import { Fragment } from "react";
 import { Button, Dialog } from "../../controls";
 import { parseKey, type KeyRow, type Place } from "../../keys";
+import { filesText } from "../../text/files";
 import { keyCapText, keyLabels, shortcutsText as t } from "../../text/keys";
+import { useCapabilities } from "../files/capabilities";
 import { openSettings } from "./settingsOpen";
 import { closeShortcuts, sections, useShortcutsStore, type Where } from "./shortcuts";
 import "./ShortcutOverlay.css";
@@ -56,6 +58,7 @@ function Row({ row }: { row: KeyRow }) {
  */
 export function ShortcutOverlay({ here, view }: ShortcutOverlayProps) {
   const open = useShortcutsStore((s) => s.open);
+  const noDrag = useCapabilities((s) => s.capabilities?.drag_out === false);
   return (
     <Dialog
       open={open}
@@ -97,6 +100,7 @@ export function ShortcutOverlay({ here, view }: ShortcutOverlayProps) {
         ))}
       </div>
       <p className="ow-shortcuts__note">{t.readOnly}</p>
+      {noDrag && <p className="ow-shortcuts__note">{filesText.dragWindowsOnly}</p>}
     </Dialog>
   );
 }

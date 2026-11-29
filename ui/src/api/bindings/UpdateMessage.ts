@@ -4,4 +4,4 @@
  * What a check, a download or an install came to, for the page's
  * dialog (docs/08, "Messages"). Sent as `update_message`.
  */
-export type UpdateMessage = { "kind": "found", latest: string, current: string, } | { "kind": "up_to_date", current: string, } | { "kind": "check_failed", reason: string, } | { "kind": "dev_build" } | { "kind": "not_set_up" } | { "kind": "download_failed", reason: string, } | { "kind": "downloaded", version: string, } | { "kind": "cannot_install", problem: string, } | { "kind": "install_failed", reason: string, };
+export type UpdateMessage = { "kind": "found", latest: string, current: string, } | { "kind": "up_to_date", current: string, } | { "kind": "check_failed", reason: string, } | { "kind": "dev_build" } | { "kind": "not_set_up" } | { "kind": "download_failed", reason: string, } | { "kind": "downloaded", version: string, } | { "kind": "cannot_install", problem: string, } | { "kind": "admin_password" } | { "kind": "install_failed", reason: string, };

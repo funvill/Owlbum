@@ -9,6 +9,8 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-28
+
 ### Added
 
 - Save as… in the photo menu now saves copies of the selected photos
@@ -503,7 +505,8 @@ The first test build: milestones 0 (foundation), 1 (browse) and 2
   text search, undo, and Tidy.
 - Timeline and map views, and reopening where you were.
 
-[Unreleased]: https://github.com/funvill/Owlbum/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/funvill/Owlbum/compare/460f83e...HEAD
+[0.2.1]: https://github.com/funvill/Owlbum/tree/460f83e
 [0.2.0]: https://github.com/funvill/Owlbum/releases/tag/v0.2.0
 [0.1.7]: https://github.com/funvill/Owlbum/tree/f0e5ed1
 [0.1.6]: https://github.com/funvill/Owlbum/tree/9c97718

@@ -390,7 +390,7 @@ A cell that names two ids stands for two rows of the file, one per key. If this 
 - Rows whose action is unavailable on this platform (a Linux gap, see the README) are left out.
 - The overlay is read-only. Keys cannot be changed in version 1.
 
-As built (#60, `ui/src/features/app/ShortcutOverlay.tsx`): each row of the table is one line, its keys side by side as caps and its label from `ui/src/text/keys.ts`; rows are not merged into pairs such as "Previous, next photo". Focus starts on the list rather than the close button, so the first Esc closes the overlay. At the owner's request the overlay has a **Settings…** button, which closes it and opens Settings. About and Give feedback are listed since #61. No row is left out for a platform yet, because no row is known to be missing on Windows or Linux: on Linux every key's action is there (checked in the Linux pass of #69; dragging out, which differs there, has no key).
+As built (#60, `ui/src/features/app/ShortcutOverlay.tsx`): each row of the table is one line, its keys side by side as caps and its label from `ui/src/text/keys.ts`; rows are not merged into pairs such as "Previous, next photo". Focus starts on the list rather than the close button, so the first Esc closes the overlay. At the owner's request the overlay has a **Settings…** button, which closes it and opens Settings. About and Give feedback are listed since #61. No row is left out for a platform yet, because no row is known to be missing on Windows or Linux: on Linux every key's action is there (checked in the Linux pass of #69). Dragging out has no key; where it is not offered (Linux, #240) the overlay says so in a note under the list (#147).
 
 ## Updates
 

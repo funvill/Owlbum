@@ -11,6 +11,7 @@ use ts_rs::TS;
 
 use super::classify;
 use super::download::{Fetch, SmallError, fetch_small};
+use super::zeroshot;
 use crate::text::tagging as words;
 
 /// The Hugging Face API.
@@ -34,6 +35,22 @@ pub const ONNX_CHOICES: [&str; 5] = [
 /// The labels and settings files.
 pub const CONFIG: &str = "config.json";
 pub const PREPROCESSOR: &str = "preprocessor_config.json";
+/// A CLIP-family model's tokenizer.
+pub const TOKENIZER: &str = "tokenizer.json";
+/// The pipeline tag of CLIP-family models.
+pub const ZERO_SHOT: &str = "zero-shot-image-classification";
+
+/// How a custom model is laid out, and so how it is run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    /// (a) An ONNX image classifier: one picture in, a score per label out.
+    #[default]
+    Classifier,
+    /// (b) A CLIP-family model such as BioCLIP: an image encoder and a text
+    /// encoder, run against the species list compiled into Owlbum.
+    Clip,
+}
 
 /// One search result as Settings shows it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -128,8 +145,17 @@ pub fn search_text(query: &str) -> Option<String> {
 /// The search: ONNX image classifiers matching the text, most downloaded
 /// first, with their file lists.
 pub fn search_url(query: &str) -> String {
+    search_url_for(query, "image-classification")
+}
+
+/// The second search: ONNX CLIP-family (zero-shot) models.
+pub fn zero_shot_url(query: &str) -> String {
+    search_url_for(query, ZERO_SHOT)
+}
+
+fn search_url_for(query: &str, pipeline: &str) -> String {
     format!(
-        "{API}?search={}&pipeline_tag=image-classification&filter=onnx&sort=downloads&direction=-1&limit={SEARCH_LIMIT}&full=true",
+        "{API}?search={}&pipeline_tag={pipeline}&filter=onnx&sort=downloads&direction=-1&limit={SEARCH_LIMIT}&full=true",
         encode(query)
     )
 }
@@ -194,10 +220,14 @@ pub fn listing(v: &Value) -> Option<Listing> {
 /// What the filter makes of a listing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Judgement {
-    /// The ONNX file Owlbum would run.
+    pub kind: Kind,
+    /// The ONNX file Owlbum would run (a CLIP model's image encoder).
     pub onnx: Option<String>,
+    /// A CLIP model's text encoder.
+    pub text_onnx: Option<String>,
     /// The files to download, in order: config, preprocessor (when
-    /// there is one), the ONNX file.
+    /// there is one), the ONNX file; for a CLIP model the tokenizer, the
+    /// image encoder, the text encoder.
     pub files: Vec<String>,
     /// The total, when every file's size is listed.
     pub bytes: Option<u64>,
@@ -210,6 +240,13 @@ pub struct Judgement {
 /// result has not; a repository's details have).
 pub fn judge(l: &Listing) -> Judgement {
     let has = |name: &str| l.files.iter().find(|f| f.name == name);
+    let classifier = ONNX_CHOICES.iter().any(|n| has(n).is_some());
+    let clip_pair = || matches!(encoders(l), (Some(_), Some(_)));
+    if l.pipeline.as_deref() == Some(ZERO_SHOT)
+        || (!classifier && l.pipeline.as_deref() == Some("image-classification") && clip_pair())
+    {
+        return judge_clip(l);
+    }
     let onnx = ONNX_CHOICES
         .iter()
         .find(|n| has(n).is_some())
@@ -256,7 +293,85 @@ pub fn judge(l: &Listing) -> Judgement {
         None
     };
     Judgement {
+        kind: Kind::Classifier,
         onnx,
+        text_onnx: None,
+        files,
+        bytes,
+        why_not: why,
+    }
+}
+
+/// A CLIP model's image and text encoders: ONNX files whose names say
+/// `image`, `vision` or `visual`, and `text`; the smallest of each when
+/// several fit (by name when sizes are not listed).
+fn encoders(l: &Listing) -> (Option<String>, Option<String>) {
+    let pick = |want: &dyn Fn(&str) -> bool| {
+        l.files
+            .iter()
+            .filter(|f| {
+                let n = f.name.to_ascii_lowercase();
+                n.ends_with(".onnx") && want(&n)
+            })
+            .min_by(|a, b| {
+                a.size
+                    .unwrap_or(u64::MAX)
+                    .cmp(&b.size.unwrap_or(u64::MAX))
+                    .then(a.name.cmp(&b.name))
+            })
+            .map(|f| f.name.clone())
+    };
+    let image = |n: &str| ["image", "vision", "visual"].iter().any(|w| n.contains(w));
+    let text = |n: &str| n.contains("text");
+    (
+        pick(&|n| image(n) && !text(n)),
+        pick(&|n| text(n) && !image(n)),
+    )
+}
+
+/// The filter for layout (b), a CLIP-family model.
+fn judge_clip(l: &Listing) -> Judgement {
+    let has = |name: &str| l.files.iter().find(|f| f.name == name);
+    let (image, text) = encoders(l);
+    let mut files = Vec::new();
+    if has(TOKENIZER).is_some() {
+        files.push(TOKENIZER.to_owned());
+    }
+    files.extend(image.clone());
+    files.extend(text.clone());
+    let sizes: Option<Vec<u64>> = files.iter().map(|f| has(f).and_then(|s| s.size)).collect();
+    let bytes = sizes.map(|s| s.iter().sum());
+    let external = [&image, &text].into_iter().flatten().any(|o| {
+        l.files
+            .iter()
+            .any(|f| f.name.starts_with(o.as_str()) && f.name != *o)
+    });
+    let why = if l.gated || l.private {
+        Some(words::WHY_GATED.to_owned())
+    } else if image.is_none() || text.is_none() {
+        Some(words::WHY_NO_ENCODERS.to_owned())
+    } else if has(TOKENIZER).is_none() {
+        Some(words::WHY_NO_TOKENIZER.to_owned())
+    } else if external {
+        Some(words::WHY_EXTERNAL_DATA.to_owned())
+    } else if l.licence.is_none() {
+        Some(words::WHY_NO_LICENCE.to_owned())
+    } else if let Some(b) = bytes.filter(|b| *b > MAX_BYTES) {
+        Some(words::why_too_large(&size_text(b), &size_text(MAX_BYTES)))
+    } else if bytes.is_some()
+        && [&image, &text]
+            .into_iter()
+            .flatten()
+            .any(|o| has(o).is_some_and(|f| f.sha256.is_none()))
+    {
+        Some(words::WHY_NO_CHECKSUM.to_owned())
+    } else {
+        None
+    };
+    Judgement {
+        kind: Kind::Clip,
+        onnx: image,
+        text_onnx: text,
         files,
         bytes,
         why_not: why,
@@ -317,6 +432,18 @@ pub fn search(
     let q = search_text(query).ok_or_else(|| words::SEARCH_TOO_SHORT.to_owned())?;
     let list = fetch_small(fetch, &search_url(&q), MAX_JSON).map_err(|e| failed(e, None))?;
     let mut found = results_of(&json(&list)?);
+    // CLIP-family models are a second list; when it fails, the
+    // classifiers still show.
+    if let Some(more) = fetch_small(fetch, &zero_shot_url(&q), MAX_JSON)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+    {
+        for (l, j) in results_of(&more) {
+            if !found.iter().any(|(f, _)| f.repo == l.repo) {
+                found.push((l, j));
+            }
+        }
+    }
     let wanted: Vec<usize> = found
         .iter()
         .enumerate()
@@ -388,10 +515,20 @@ pub struct Entry {
     /// The ONNX file run.
     pub onnx: String,
     pub files: Vec<EntryFile>,
-    /// How many labels it has.
+    /// How many labels it has (a CLIP model: names in the species list).
     pub labels: u32,
     /// The smallest score for a species.
     pub threshold: f32,
+    /// Classifier or CLIP; entries saved before CLIP models are
+    /// classifiers.
+    #[serde(default)]
+    pub kind: Kind,
+    /// A CLIP model's text encoder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_onnx: Option<String>,
+    /// A CLIP model: the smallest cosine for a species.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_cosine: Option<f32>,
 }
 
 /// The id of a custom model: `hf-`, the repository in lower case with
@@ -437,10 +574,10 @@ pub fn pin(fetch: &dyn Fetch, repo: &str, revision: &str) -> Result<Entry, Strin
         return Err(words::HF_BAD_ANSWER.to_owned());
     };
     let listed = |name: &str| l.files.iter().find(|f| f.name == name);
-    let mut files = Vec::new();
-    let mut texts = Vec::new();
-    for name in [CONFIG, PREPROCESSOR] {
-        let Some(f) = listed(name) else { continue };
+    // The small files are fetched, checked against the listed size and
+    // hashed by Owlbum (Hugging Face lists hashes only for LFS files).
+    let small = |name: &str| -> Result<(EntryFile, Vec<u8>), String> {
+        let f = listed(name).ok_or_else(|| words::HF_BAD_ANSWER.to_owned())?;
         let bytes = fetch_small(fetch, &file_url(repo, revision, name), MAX_JSON).map_err(|e| {
             if e == SmallError::TooLarge {
                 words::not_usable(repo, &words::file_too_large(name))
@@ -451,30 +588,70 @@ pub fn pin(fetch: &dyn Fetch, repo: &str, revision: &str) -> Result<Entry, Strin
         if f.size.is_some_and(|s| s != bytes.len() as u64) {
             return Err(words::not_usable(repo, &words::file_changed(name)));
         }
-        files.push(EntryFile {
+        let file = EntryFile {
             path: name.to_owned(),
             bytes: bytes.len() as u64,
             sha256: sha256_hex(&bytes),
-        });
-        texts.push(json(&bytes).map_err(|_| words::not_usable(repo, words::WHY_NO_CONFIG))?);
-    }
-    let spec = classify::parse(&texts[0], texts.get(1)).map_err(|r| words::not_usable(repo, &r))?;
-    let f = listed(&onnx).ok_or_else(|| words::HF_BAD_ANSWER.to_owned())?;
-    files.push(EntryFile {
-        path: onnx.clone(),
-        bytes: f.size.unwrap_or(0),
-        sha256: f.sha256.clone().unwrap_or_default(),
-    });
-    Ok(Entry {
+        };
+        Ok((file, bytes))
+    };
+    // A large file is pinned to the SHA-256 Hugging Face lists for it.
+    let lfs = |name: &str| -> Result<EntryFile, String> {
+        let f = listed(name).ok_or_else(|| words::HF_BAD_ANSWER.to_owned())?;
+        Ok(EntryFile {
+            path: name.to_owned(),
+            bytes: f.size.unwrap_or(0),
+            sha256: f.sha256.clone().unwrap_or_default(),
+        })
+    };
+    let mut entry = Entry {
         id: model_id(repo, revision),
         repo: repo.to_owned(),
         revision: revision.to_owned(),
-        licence: l.licence.unwrap_or_default(),
-        onnx,
-        files,
-        labels: spec.labels.len() as u32,
+        licence: l.licence.clone().unwrap_or_default(),
+        onnx: onnx.clone(),
+        files: Vec::new(),
+        labels: 0,
         threshold: classify::SPECIES_THRESHOLD,
-    })
+        kind: j.kind,
+        text_onnx: None,
+        min_cosine: None,
+    };
+    if j.kind == Kind::Clip {
+        let text = j
+            .text_onnx
+            .clone()
+            .ok_or_else(|| words::HF_BAD_ANSWER.to_owned())?;
+        let (tok, bytes) = small(TOKENIZER)?;
+        if !tokenizer_usable(&bytes) {
+            return Err(words::not_usable(repo, words::WHY_BAD_TOKENIZER));
+        }
+        entry.files = vec![tok, lfs(&onnx)?, lfs(&text)?];
+        entry.labels = zeroshot::list().len() as u32;
+        entry.threshold = zeroshot::SHARE_THRESHOLD;
+        entry.text_onnx = Some(text);
+        entry.min_cosine = Some(zeroshot::COSINE_FLOOR);
+        return Ok(entry);
+    }
+    let mut texts = Vec::new();
+    for name in [CONFIG, PREPROCESSOR] {
+        if listed(name).is_none() {
+            continue;
+        }
+        let (file, bytes) = small(name)?;
+        entry.files.push(file);
+        texts.push(json(&bytes).map_err(|_| words::not_usable(repo, words::WHY_NO_CONFIG))?);
+    }
+    let spec = classify::parse(&texts[0], texts.get(1)).map_err(|r| words::not_usable(repo, &r))?;
+    entry.files.push(lfs(&onnx)?);
+    entry.labels = spec.labels.len() as u32;
+    Ok(entry)
+}
+
+/// True when `bytes` is a tokenizer.json the tokenizers library reads and
+/// that has CLIP's end token. Reading it runs nothing.
+pub fn tokenizer_usable(bytes: &[u8]) -> bool {
+    tokenizers::Tokenizer::from_bytes(bytes).is_ok_and(|t| t.token_to_id("<|endoftext|>").is_some())
 }
 
 #[cfg(test)]
@@ -683,9 +860,11 @@ pub(crate) mod tests {
         let usable = r.models.iter().take_while(|m| m.why_not.is_none()).count();
         assert_eq!(usable, 3);
         assert!(r.models[usable..].iter().all(|m| m.why_not.is_some()));
-        // Sizes were asked for the usable ones only.
+        // The two searches (the zero-shot one finds nothing here), then
+        // sizes for the usable ones only.
         let log = fetch.log.lock().unwrap().clone();
-        assert_eq!(log.len(), 4, "{log:?}");
+        assert_eq!(log.len(), 5, "{log:?}");
+        assert_eq!(log[1], zero_shot_url("bird"));
     }
 
     #[test]
@@ -788,6 +967,184 @@ pub(crate) mod tests {
         assert_eq!(
             pin(&fetch, BIRD, BIRD_REV).unwrap_err(),
             words::not_usable(BIRD, &words::file_changed(CONFIG))
+        );
+    }
+
+    pub(crate) const BIOCLIP: &str = "jsteinshouer/trail-bingo-bioclip-onnx";
+    pub(crate) const BIOCLIP_REV: &str = "25d50dd481d6a748ce78c8bc513a420bf7d3d279";
+
+    /// A tokenizer.json the tokenizers library reads, with CLIP's end token.
+    pub(crate) fn tiny_tokenizer() -> Vec<u8> {
+        br#"{"version":"1.0","truncation":null,"padding":null,"added_tokens":[],"normalizer":null,"pre_tokenizer":{"type":"Whitespace"},"post_processor":null,"decoder":null,"model":{"type":"WordLevel","vocab":{"<|endoftext|>":0,"a":1},"unk_token":"<|endoftext|>"}}"#.to_vec()
+    }
+
+    impl ApiFetch {
+        /// The recorded BioCLIP searches and the BioCLIP export's files,
+        /// with a small stand-in for its 2 MB tokenizer.json.
+        pub(crate) fn bioclip() -> Self {
+            let f = Self::default();
+            f.answer(&search_url("bioclip"), 200, fixture("search_bioclip.json"));
+            f.answer(
+                &zero_shot_url("bioclip"),
+                200,
+                fixture("search_bioclip_zero_shot.json"),
+            );
+            let tok = tiny_tokenizer();
+            let mut info: Value = serde_json::from_slice(&fixture("info_bioclip.json")).unwrap();
+            for s in info["siblings"].as_array_mut().unwrap() {
+                if s["rfilename"] == TOKENIZER {
+                    s["size"] = Value::from(tok.len());
+                }
+            }
+            f.answer(
+                &info_url(BIOCLIP, BIOCLIP_REV),
+                200,
+                serde_json::to_vec(&info).unwrap(),
+            );
+            f.answer(&file_url(BIOCLIP, BIOCLIP_REV, TOKENIZER), 200, tok);
+            f
+        }
+    }
+
+    #[test]
+    fn the_search_finds_clip_models_and_judges_their_layout() {
+        let fetch = ApiFetch::bioclip();
+        let r = search(&fetch, "bioclip", &|_| false).unwrap();
+        let usable: Vec<&str> = r
+            .models
+            .iter()
+            .filter(|m| m.why_not.is_none())
+            .map(|m| m.repo.as_str())
+            .collect();
+        // The LepiNet classifier passes as far as a search can tell (its
+        // size lookup has no recorded answer here).
+        assert_eq!(usable, ["gmougeot/lepinet-bioclip2-vitl14", BIOCLIP]);
+        assert_eq!(r.models.len(), 10, "both lists, each repository once");
+        let why = |repo: &str| {
+            r.models
+                .iter()
+                .find(|m| m.repo == repo)
+                .unwrap()
+                .why_not
+                .clone()
+        };
+        // Image encoders without a text encoder cannot embed the list.
+        assert_eq!(
+            why("mahan-ym/bioclip-2-quantized").as_deref(),
+            Some(words::WHY_NO_ENCODERS)
+        );
+        assert_eq!(
+            why("DrayPrescot/bioclip2-onnx").as_deref(),
+            Some(words::WHY_NO_ENCODERS)
+        );
+        assert_eq!(
+            why("m3r1al/naturalist-bioclip-v1").as_deref(),
+            Some(words::WHY_NO_ONNX)
+        );
+        let m = r.models.iter().find(|m| m.repo == BIOCLIP).unwrap();
+        assert_eq!(
+            m.bytes,
+            Some(172_899_543 + 127_573_460 + tiny_tokenizer().len() as u64)
+        );
+        assert_eq!(m.licence.as_deref(), Some("mit"));
+    }
+
+    #[test]
+    fn the_clip_filter_gives_each_reason() {
+        let info: Value = serde_json::from_slice(&fixture("info_bioclip.json")).unwrap();
+        let base = listing(&info).unwrap();
+        let j = judge(&base);
+        assert_eq!(j.why_not, None);
+        assert_eq!(j.kind, Kind::Clip);
+        assert_eq!(j.onnx.as_deref(), Some("image_encoder_fp16.onnx"));
+        assert_eq!(j.text_onnx.as_deref(), Some("text_encoder_fp16.onnx"));
+        assert_eq!(
+            j.files,
+            [
+                TOKENIZER,
+                "image_encoder_fp16.onnx",
+                "text_encoder_fp16.onnx"
+            ]
+        );
+        let with = |f: &dyn Fn(&mut Listing)| {
+            let mut l = base.clone();
+            f(&mut l);
+            judge(&l).why_not
+        };
+        assert_eq!(
+            with(&|l| l.files.retain(|f| !f.name.starts_with("text"))).as_deref(),
+            Some(words::WHY_NO_ENCODERS)
+        );
+        assert_eq!(
+            with(&|l| l.files.retain(|f| f.name != TOKENIZER)).as_deref(),
+            Some(words::WHY_NO_TOKENIZER)
+        );
+        assert_eq!(
+            with(&|l| l.files.push(Sibling {
+                name: "text_encoder_fp16.onnx.data".into(),
+                size: Some(1),
+                sha256: None
+            }))
+            .as_deref(),
+            Some(words::WHY_EXTERNAL_DATA)
+        );
+        assert_eq!(
+            with(&|l| {
+                for f in &mut l.files {
+                    f.size = f.size.map(|s| s * 2);
+                }
+            }),
+            Some(words::why_too_large("605 MB", "600 MB"))
+        );
+        // The smallest of several encoders is taken.
+        let mut l = base.clone();
+        l.files.push(Sibling {
+            name: "image_encoder_fp32.onnx".into(),
+            size: Some(345_000_000),
+            sha256: Some("a".repeat(64)),
+        });
+        assert_eq!(judge(&l).onnx.as_deref(), Some("image_encoder_fp16.onnx"));
+    }
+
+    #[test]
+    fn add_pins_a_clip_model_with_the_species_list() {
+        let fetch = ApiFetch::bioclip();
+        let e = pin(&fetch, BIOCLIP, BIOCLIP_REV).unwrap();
+        assert_eq!(e.kind, Kind::Clip);
+        assert_eq!(e.id, "hf-jsteinshouer-trail-bingo-bioclip-onnx-25d50dd4");
+        assert_eq!(e.onnx, "image_encoder_fp16.onnx");
+        assert_eq!(e.text_onnx.as_deref(), Some("text_encoder_fp16.onnx"));
+        assert_eq!(e.labels as usize, zeroshot::list().len());
+        assert_eq!(e.threshold, zeroshot::SHARE_THRESHOLD);
+        assert_eq!(e.min_cosine, Some(zeroshot::COSINE_FLOOR));
+        let paths: Vec<&str> = e.files.iter().map(|f| f.path.as_str()).collect();
+        assert_eq!(
+            paths,
+            [
+                TOKENIZER,
+                "image_encoder_fp16.onnx",
+                "text_encoder_fp16.onnx"
+            ]
+        );
+        assert_eq!(
+            e.files[0].sha256,
+            sha256_hex(&tiny_tokenizer()),
+            "the tokenizer is hashed by Owlbum"
+        );
+        assert_eq!(
+            e.files[1].sha256,
+            "5758de50beec26ac65a4fbd9cdcafe09a968bd2ba0183898c63f0ecfa0687bc3"
+        );
+        assert_eq!(e.files[2].bytes, 127_573_460);
+        // A tokenizer.json the library cannot read is refused at Add.
+        fetch.answer(
+            &file_url(BIOCLIP, BIOCLIP_REV, TOKENIZER),
+            200,
+            vec![b'x'; tiny_tokenizer().len()],
+        );
+        assert_eq!(
+            pin(&fetch, BIOCLIP, BIOCLIP_REV).unwrap_err(),
+            words::not_usable(BIOCLIP, words::WHY_BAD_TOKENIZER)
         );
     }
 }

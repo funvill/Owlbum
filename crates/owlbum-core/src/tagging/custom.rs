@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::catalogue::{Family, Licence, ModelChoice, ModelFile, Part, Size};
-use super::hf::{self, Entry};
+use super::hf::{self, Entry, Kind};
 
 /// The file, inside `<app data>/models`.
 pub const FILE: &str = "custom.json";
@@ -48,7 +48,16 @@ pub fn sound(e: &Entry) -> bool {
         && e.threshold > 0.0
         && e.threshold < 1.0
         && e.files.iter().any(|f| f.path == e.onnx)
-        && e.files.iter().any(|f| f.path == hf::CONFIG)
+        && match e.kind {
+            Kind::Classifier => e.files.iter().any(|f| f.path == hf::CONFIG),
+            Kind::Clip => {
+                e.text_onnx
+                    .as_ref()
+                    .is_some_and(|t| t != &e.onnx && e.files.iter().any(|f| &f.path == t))
+                    && e.files.iter().any(|f| f.path == hf::TOKENIZER)
+                    && e.min_cosine.is_some_and(|c| c > -1.0 && c < 1.0)
+            }
+        }
         && e.files.iter().map(|f| f.bytes).sum::<u64>() <= hf::MAX_BYTES
         && e.files
             .iter()
@@ -90,11 +99,25 @@ fn leak(s: &str) -> &'static str {
 
 /// A catalogue entry for an added model. Its strings live as long as the
 /// program; this runs once for each model when it is added or read at
-/// start. `family` is [`Family::Classifier`], or the fake in tests.
+/// start. `family` is [`Family::Classifier`] (a CLIP entry becomes
+/// [`Family::ClipSpecies`]), or the fake in tests. A CLIP entry's files are
+/// kept in Add's order: tokenizer, image encoder, text encoder.
 pub fn choice(e: &Entry, family: Family) -> ModelChoice {
-    let files: Vec<ModelFile> = e
-        .files
-        .iter()
+    let family = match (family, e.kind) {
+        (Family::Classifier, Kind::Clip) => Family::ClipSpecies,
+        (f, _) => f,
+    };
+    let mut ordered: Vec<&hf::EntryFile> = e.files.iter().collect();
+    // The ONNX files in the order the runner reads them: the image
+    // encoder (or the classifier) first.
+    ordered.sort_by_key(|f| {
+        (
+            f.path.ends_with(".onnx"),
+            Some(&f.path) == e.text_onnx.as_ref(),
+        )
+    });
+    let files: Vec<ModelFile> = ordered
+        .into_iter()
         .map(|f| ModelFile {
             path: leak(&f.path),
             bytes: f.bytes,
@@ -115,16 +138,26 @@ pub fn choice(e: &Entry, family: Family) -> ModelChoice {
         seconds_per_photo: 0.1,
         dim: None,
         keyword_threshold: Some(e.threshold),
-        meaning_threshold: None,
+        meaning_threshold: e.min_cosine,
     }
 }
 
-/// The ONNX file of a custom model's files: the one that ends in `.onnx`.
+/// The ONNX file of a custom model's files: the first that ends in
+/// `.onnx` (a CLIP model's image encoder).
 pub fn onnx_file(m: &ModelChoice) -> Option<&'static str> {
+    onnx_files(m).next()
+}
+
+/// A CLIP model's text encoder: its second ONNX file.
+pub fn text_onnx_file(m: &ModelChoice) -> Option<&'static str> {
+    onnx_files(m).nth(1)
+}
+
+fn onnx_files(m: &ModelChoice) -> impl Iterator<Item = &'static str> {
     m.files
         .iter()
         .map(|f| f.path)
-        .find(|p| p.ends_with(".onnx"))
+        .filter(|p| p.ends_with(".onnx"))
 }
 
 #[cfg(test)]
@@ -150,6 +183,39 @@ mod tests {
         assert_eq!(m.bytes(), 33_774_613);
         assert_eq!(onnx_file(&m), Some("onnx/model.onnx"));
         assert_eq!(m.keyword_threshold, Some(0.25));
+    }
+
+    #[test]
+    fn a_clip_entry_is_kept_with_its_two_encoders() {
+        use crate::tagging::hf::tests::{BIOCLIP, BIOCLIP_REV};
+        let dir = tempfile::tempdir().unwrap();
+        let e = hf::pin(&ApiFetch::bioclip(), BIOCLIP, BIOCLIP_REV).unwrap();
+        save(dir.path(), std::slice::from_ref(&e)).unwrap();
+        assert_eq!(load(dir.path()), std::slice::from_ref(&e));
+        let m = choice(&e, Family::Classifier);
+        assert_eq!(m.family, Family::ClipSpecies);
+        assert_eq!(onnx_file(&m), Some("image_encoder_fp16.onnx"));
+        assert_eq!(text_onnx_file(&m), Some("text_encoder_fp16.onnx"));
+        assert_eq!(m.keyword_threshold, Some(0.25));
+        assert_eq!(m.meaning_threshold, Some(0.28));
+        assert_eq!(choice(&e, Family::Fake).family, Family::Fake);
+        // Its pins must name both encoders and the tokenizer.
+        let bad = |f: &dyn Fn(&mut Entry)| {
+            let mut b = e.clone();
+            f(&mut b);
+            sound(&b)
+        };
+        assert!(sound(&e));
+        assert!(!bad(&|b| b.text_onnx = None));
+        assert!(!bad(&|b| b.text_onnx = Some(b.onnx.clone())));
+        assert!(!bad(&|b| b.files.retain(|f| f.path != hf::TOKENIZER)));
+        assert!(!bad(&|b| b.min_cosine = None));
+        // An entry saved before CLIP models reads as a classifier.
+        let old = serde_json::to_value(bird()).unwrap();
+        let mut old = old.as_object().unwrap().clone();
+        old.remove("kind");
+        let back: Entry = serde_json::from_value(serde_json::Value::Object(old)).unwrap();
+        assert_eq!(back.kind, Kind::Classifier);
     }
 
     #[test]

@@ -49,6 +49,9 @@ pub enum Family {
     Clip,
     /// An ONNX image classifier added from Hugging Face ("Custom models").
     Classifier,
+    /// A CLIP-family model added from Hugging Face (BioCLIP), run against
+    /// the species list compiled into Owlbum.
+    ClipSpecies,
     /// The fake catalogue's models, run by the fake backend in tests.
     Fake,
 }

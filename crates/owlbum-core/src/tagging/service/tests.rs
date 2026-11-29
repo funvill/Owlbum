@@ -1158,6 +1158,9 @@ fn fake_entry() -> hf::Entry {
         files: vec![file("config.json"), file("onnx/model.onnx")],
         labels: 5,
         threshold: 0.25,
+        kind: hf::Kind::Classifier,
+        text_onnx: None,
+        min_cosine: None,
     }
 }
 

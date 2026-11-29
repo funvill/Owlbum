@@ -26,6 +26,12 @@ the window's title shows the version that is running.
   that search and the keyword filter find, and show as a Species row in
   "What's in it". Each added model is pinned to the version you chose
   and checked before it runs.
+- The Species part can also use a CLIP model such as BioCLIP (search for
+  "bioclip"), which names birds and insects from a list of about 31,000
+  species built into Owlbum: every bird species, and every insect species
+  that has a common name. Its first start reads the whole list once and
+  can take half an hour or more; closing the album stops it and the next
+  start goes on from there. Photos with no bird or insect get no species.
 - Linux packages: a .deb for Ubuntu and Debian and an AppImage for most
   other distributions, both with ONNX Runtime for photo tagging, built by
   the release workflow beside the Windows installer.

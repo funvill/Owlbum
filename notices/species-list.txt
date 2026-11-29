@@ -1,0 +1,16 @@
+Species list
+
+Owlbum's species list (crates/owlbum-core/src/tagging/species.txt), which
+CLIP-family species models such as BioCLIP name birds and insects from, is
+made from the TreeOfLife-200M dataset of the Imageomics Institute
+(https://huggingface.co/datasets/imageomics/TreeOfLife-200M, file
+embeddings/txt_emb_bioclip-2.json at revision
+5f2dc493b3dc0e544438a04038ab15faa646b749): every species of the class Aves,
+and every species of the class Insecta that has a common name. The dataset
+is under CC0-1.0 (no rights reserved).
+
+Its common names come from the GBIF Backbone Taxonomy's vernacular names:
+GBIF Secretariat, GBIF Backbone Taxonomy, https://doi.org/10.15468/39omei,
+under the Creative Commons Attribution 4.0 International licence
+(https://creativecommons.org/licenses/by/4.0/). Owlbum keeps only names of
+plain letters and punctuation, and shows them in lower case.

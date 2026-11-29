@@ -21,11 +21,12 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::backend::{BackendError, BackendFactory, Deadline, TagBackend, TagImage, TextEmbedder};
-use super::catalogue::{ModelChoice, Part};
+use super::catalogue::{Family, ModelChoice, Part};
 use super::install;
 use super::results;
 use super::store::{self, Status, TagRow};
 use super::vocabulary::VOCABULARY;
+use super::zeroshot;
 use crate::album::{Album, AlbumChanged, ChangeReason};
 use crate::error::{AppError, AppResult, ErrorCode};
 use crate::events::{Emitter, Event, emit};
@@ -40,6 +41,9 @@ pub const MAX_FOCUS: usize = 1000;
 #[derive(Debug, Clone, Copy)]
 pub struct Limits {
     pub load: Duration,
+    /// A CLIP species model's first load, which embeds the species list
+    /// ("Custom models"); it can be stopped and resumes.
+    pub species_list: Duration,
     pub describe: Duration,
     pub keywords: Duration,
     /// One custom classifier run ("Custom models").
@@ -60,6 +64,7 @@ impl Default for Limits {
     fn default() -> Self {
         Self {
             load: Duration::from_secs(180),
+            species_list: Duration::from_secs(2 * 60 * 60),
             // A caption and the object detection, 120 s each.
             describe: Duration::from_secs(240),
             keywords: Duration::from_secs(30),
@@ -1057,7 +1062,15 @@ fn ensure_loaded(
     }
     let (epoch, generation, id) = turn;
     let dir = install::model_dir(&shared.models, model);
-    let deadline = Deadline::after(shared.limits.load);
+    // A CLIP species model embeds its species list at its first load: a
+    // long run, which closing the album stops (it resumes next time).
+    let limit = if model.family == Family::ClipSpecies && !zeroshot::cache_path(&dir).is_file() {
+        shared.limits.species_list
+    } else {
+        shared.limits.load
+    };
+    let stop = Arc::clone(&shared.lock().stop);
+    let deadline = Deadline::new(limit, stop);
     running(
         shared,
         epoch,
@@ -1065,7 +1078,7 @@ fn ensure_loaded(
         RunKind::Load,
         id,
         model,
-        shared.limits.load,
+        limit,
         None,
     );
     let loaded = match install::quick_state(&dir, model) {
@@ -1083,6 +1096,11 @@ fn ensure_loaded(
         ))),
     };
     if !returned(shared, epoch) {
+        return false;
+    }
+    if loaded.is_err() && deadline.stopped() {
+        // Stopped, not broken: the album closed or Owlbum is closing.
+        b.unload(model.part);
         return false;
     }
     match loaded {

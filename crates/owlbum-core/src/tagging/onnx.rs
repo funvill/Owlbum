@@ -23,6 +23,7 @@ use super::backend::{BackendError, Deadline, TagBackend, TagImage, TextEmbedder}
 use super::catalogue::{Family, ModelChoice, Part};
 use super::classify::{self, Spec};
 use super::results::{self, Described, KeywordScore, Keyworded};
+use super::zeroshot;
 
 static LIBRARY: OnceLock<PathBuf> = OnceLock::new();
 /// `<app data>/runtime`, where a downloaded library goes.
@@ -837,13 +838,224 @@ impl Classifier {
     }
 }
 
+// ------------------------------------------------------ CLIP species --
+
+/// The dimensions of a session input or output, `-1` when free.
+fn dims(o: &ort::value::Outlet) -> Vec<i64> {
+    o.dtype()
+        .tensor_shape()
+        .map(|s| s.iter().copied().collect())
+        .unwrap_or_default()
+}
+
+fn element(o: &ort::value::Outlet) -> Option<ort::value::TensorElementType> {
+    o.dtype().tensor_type()
+}
+
+/// A CLIP-family species model such as BioCLIP (docs/07-tagging.md,
+/// "Custom models", layout (b)): its image encoder, and the unit vectors of
+/// the species list, made once by its text encoder and cached.
+struct ClipSpecies {
+    model: &'static ModelChoice,
+    vision: Session,
+    input: String,
+    spec: Spec,
+    labels: Vec<&'static str>,
+    vocab: Vec<Vec<f32>>,
+}
+
+impl ClipSpecies {
+    fn load(
+        model: &'static ModelChoice,
+        dir: &Path,
+        threads: usize,
+        deadline: &Deadline,
+    ) -> Result<Self, BackendError> {
+        use ort::value::TensorElementType::Float32;
+        let (Some(image_file), Some(text_file)) = (
+            super::custom::onnx_file(model),
+            super::custom::text_onnx_file(model),
+        ) else {
+            return Err(load_err("it has no image and text encoder"));
+        };
+        let vision = session(dir, image_file, threads)?;
+        let (Some(vi), Some(vo)) = (vision.inputs().first(), vision.outputs().first()) else {
+            return Err(load_err("its image encoder has no input or no output"));
+        };
+        if vision.inputs().len() != 1
+            || element(vi) != Some(Float32)
+            || element(vo) != Some(Float32)
+        {
+            return Err(load_err(
+                "its image encoder does not take and give float32 numbers",
+            ));
+        }
+        let shape = dims(vi);
+        if shape.len() != 4 || !(shape[1] == 3 || shape[1] < 0) {
+            return Err(load_err(format!(
+                "its image input is {shape:?}, not a picture [batch, 3, height, width]"
+            )));
+        }
+        let mut spec = zeroshot::picture_spec(u32::try_from(shape[2]).unwrap_or(224));
+        if let (Ok(h), Ok(w)) = (u32::try_from(shape[2]), u32::try_from(shape[3])) {
+            spec.fit_to(w, h);
+        }
+        let input = vi.name().to_owned();
+        let dim = usize::try_from(dims(vo).last().copied().unwrap_or(-1))
+            .ok()
+            .filter(|d| *d > 0)
+            .ok_or_else(|| load_err("its image encoder's output size is not fixed"))?;
+
+        let list = zeroshot::list();
+        let labels: Vec<&'static str> = list.iter().map(|s| s.label.as_str()).collect();
+        let prompts: Vec<&str> = list.iter().map(|s| s.prompt.as_str()).collect();
+        let vocab = match zeroshot::read_cache(dir, prompts.len(), dim) {
+            Some(v) => v,
+            None => embed_list(model, dir, text_file, threads, &prompts, dim, deadline)?,
+        };
+        Ok(Self {
+            model,
+            vision,
+            input,
+            spec,
+            labels,
+            vocab,
+        })
+    }
+
+    fn species(
+        &mut self,
+        image: &TagImage,
+        deadline: &Deadline,
+    ) -> Result<Vec<KeywordScore>, BackendError> {
+        let (shape, data) = classify::tensor(&self.spec, image.rgb);
+        let input = Tensor::from_array((shape, data)).map_err(lost)?;
+        let dog = Watchdog::start(deadline)?;
+        let out = self
+            .vision
+            .run_with_options(ort::inputs![self.input.as_str() => input], &dog.options)
+            .map_err(run_err(deadline))?;
+        let (_, v) = out[0].try_extract_tensor::<f32>().map_err(lost)?;
+        let v = results::unit(v.to_vec());
+        Ok(zeroshot::species(
+            &v,
+            &self.vocab,
+            &self.labels,
+            self.model
+                .keyword_threshold
+                .unwrap_or(zeroshot::SHARE_THRESHOLD),
+            self.model
+                .meaning_threshold
+                .unwrap_or(zeroshot::COSINE_FLOOR),
+        ))
+    }
+}
+
+/// The species list's unit vectors from the text encoder, resuming what a
+/// stopped load left and caching the result (`zeroshot::vectors`).
+fn embed_list(
+    model: &'static ModelChoice,
+    dir: &Path,
+    text_file: &str,
+    threads: usize,
+    prompts: &[&str],
+    dim: usize,
+    deadline: &Deadline,
+) -> Result<Vec<Vec<f32>>, BackendError> {
+    use ort::value::TensorElementType::{Float32, Int64};
+    let tok = tokenizer(dir)?;
+    let eos = i64::from(
+        tok.token_to_id("<|endoftext|>")
+            .ok_or_else(|| load_err("the tokenizer has no end token"))?,
+    );
+    let mut text = session(dir, text_file, threads)?;
+    let (Some(ti), Some(to)) = (text.inputs().first(), text.outputs().first()) else {
+        return Err(load_err("its text encoder has no input or no output"));
+    };
+    if text.inputs().len() != 1 || element(ti) != Some(Int64) || element(to) != Some(Float32) {
+        return Err(load_err(
+            "its text encoder does not take token ids and give float32 numbers",
+        ));
+    }
+    let tshape = dims(ti);
+    let len = tshape
+        .get(1)
+        .and_then(|l| usize::try_from(*l).ok())
+        .filter(|l| *l > 1)
+        .unwrap_or(zeroshot::TEXT_LEN);
+    // A text encoder whose batch is fixed takes one name at a time.
+    let one_at_a_time = tshape.first().is_some_and(|b| *b > 0);
+    let tname = ti.name().to_owned();
+    let mut embed = |batch: &[&str]| -> Result<Vec<Vec<f32>>, BackendError> {
+        let rows: Vec<Vec<i64>> = batch
+            .iter()
+            .map(|p| {
+                let enc = tok.encode(*p, true).map_err(load_err)?;
+                let ids = enc.get_ids().iter().map(|&i| i64::from(i)).collect();
+                Ok(zeroshot::fit_ids(ids, len, eos))
+            })
+            .collect::<Result<_, BackendError>>()?;
+        let size = if one_at_a_time { 1 } else { rows.len().max(1) };
+        let mut out = Vec::with_capacity(rows.len());
+        for g in rows.chunks(size) {
+            let flat: Vec<i64> = g.iter().flatten().copied().collect();
+            let t =
+                Tensor::from_array((vec![g.len() as i64, len as i64], flat)).map_err(load_err)?;
+            let o = text
+                .run(ort::inputs![tname.as_str() => t])
+                .map_err(|e| load_err(format!("the text encoder: {e}")))?;
+            let (_, data) = o[0].try_extract_tensor::<f32>().map_err(load_err)?;
+            if data.len() != g.len() * dim {
+                return Err(load_err(format!(
+                    "its text vectors are not {dim} long like its picture vectors"
+                )));
+            }
+            out.extend(data.chunks(dim).map(|c| results::unit(c.to_vec())));
+        }
+        Ok(out)
+    };
+    let go_on = || {
+        deadline
+            .check()
+            .map_err(|_| load_err("preparing the species list was stopped"))
+    };
+    tracing::info!(target: "tagging", "{}: embedding the species list ({} names)", model.id, prompts.len());
+    zeroshot::vectors(dir, prompts, dim, &mut embed, &go_on)
+}
+
+/// What fills the species slot.
+enum SpeciesRunner {
+    Classifier(Classifier),
+    Clip(ClipSpecies),
+}
+
+impl SpeciesRunner {
+    fn id(&self) -> &'static str {
+        match self {
+            SpeciesRunner::Classifier(c) => c.model.id,
+            SpeciesRunner::Clip(c) => c.model.id,
+        }
+    }
+
+    fn species(
+        &mut self,
+        image: &TagImage,
+        deadline: &Deadline,
+    ) -> Result<Vec<KeywordScore>, BackendError> {
+        match self {
+            SpeciesRunner::Classifier(c) => c.species(image, deadline),
+            SpeciesRunner::Clip(c) => c.species(image, deadline),
+        }
+    }
+}
+
 // --------------------------------------------------------------- backend --
 
 /// Runs the real models.
 pub struct OnnxBackend {
     describe: Option<(&'static ModelChoice, Florence)>,
     keywords: Option<Clip>,
-    species: Option<Classifier>,
+    species: Option<SpeciesRunner>,
 }
 
 impl OnnxBackend {
@@ -907,7 +1119,11 @@ impl TagBackend for OnnxBackend {
             }
             Part::Species => {
                 self.species = None;
-                self.species = Some(Classifier::load(model, dir, threads)?);
+                self.species = Some(if model.family == Family::ClipSpecies {
+                    SpeciesRunner::Clip(ClipSpecies::load(model, dir, threads, deadline)?)
+                } else {
+                    SpeciesRunner::Classifier(Classifier::load(model, dir, threads)?)
+                });
             }
         }
         Ok(())
@@ -925,7 +1141,7 @@ impl TagBackend for OnnxBackend {
         match part {
             Part::Describe => self.describe.as_ref().map(|(m, _)| m.id),
             Part::Keywords => self.keywords.as_ref().map(|c| c.model.id),
-            Part::Species => self.species.as_ref().map(|c| c.model.id),
+            Part::Species => self.species.as_ref().map(SpeciesRunner::id),
         }
     }
 
@@ -1066,6 +1282,9 @@ mod tests {
             files: vec![file("config.json"), file("onnx/model.onnx")],
             labels: 0,
             threshold: 0.05,
+            kind: super::super::hf::Kind::Classifier,
+            text_onnx: None,
+            min_cosine: None,
         };
         let m: &'static ModelChoice = Box::leak(Box::new(super::super::custom::choice(
             &entry,
@@ -1085,6 +1304,97 @@ mod tests {
         println!("species in {:?}: {species:?}", t.elapsed());
         if let Ok(expect) = std::env::var("OWLBUM_TEST_CLASSIFIER_EXPECT") {
             assert!(species.iter().any(|k| k.label == expect), "{species:?}");
+        }
+    }
+
+    /// A CLIP species model by hand (docs/07-tagging.md, "Custom models"):
+    /// runs only when `OWLBUM_TEST_CLIP` names a folder holding
+    /// `tokenizer.json`, `image_encoder_fp16.onnx` and
+    /// `text_encoder_fp16.onnx` (the BioCLIP export), and
+    /// `OWLBUM_TEST_CLIP_PHOTOS` a `;`-separated list of pictures. The first
+    /// load embeds the whole species list into the folder's cache (long);
+    /// with a cache there, the first 64 names are embedded again and must
+    /// match it. Prints each photo's species. Never downloads.
+    #[test]
+    fn a_clip_species_model_when_one_is_given() {
+        let (Some(dir), Some(photos)) = (
+            std::env::var_os("OWLBUM_TEST_CLIP").map(PathBuf::from),
+            std::env::var("OWLBUM_TEST_CLIP_PHOTOS").ok(),
+        ) else {
+            return;
+        };
+        let file = |path: &str| super::super::hf::EntryFile {
+            path: path.to_owned(),
+            bytes: 1,
+            sha256: "0".repeat(64),
+        };
+        let entry = super::super::hf::Entry {
+            id: "hf-test-clip-00000000".into(),
+            repo: "test/clip".into(),
+            revision: "0".repeat(40),
+            licence: "mit".into(),
+            onnx: "image_encoder_fp16.onnx".into(),
+            files: vec![
+                file("tokenizer.json"),
+                file("image_encoder_fp16.onnx"),
+                file("text_encoder_fp16.onnx"),
+            ],
+            labels: 0,
+            threshold: zeroshot::SHARE_THRESHOLD,
+            kind: super::super::hf::Kind::Clip,
+            text_onnx: Some("text_encoder_fp16.onnx".into()),
+            min_cosine: Some(zeroshot::COSINE_FLOOR),
+        };
+        let m: &'static ModelChoice = Box::leak(Box::new(super::super::custom::choice(
+            &entry,
+            Family::Classifier,
+        )));
+        let long = Deadline::after(Duration::from_secs(4 * 60 * 60));
+        let cached = zeroshot::cache_path(&dir).is_file();
+        let mut b = OnnxBackend::new().expect("ONNX Runtime starts");
+        let t = std::time::Instant::now();
+        b.load(m, &dir, default_threads(), &[], &long)
+            .expect("loads");
+        println!(
+            "loaded in {:.1} s (cache there: {cached})",
+            t.elapsed().as_secs_f32()
+        );
+        if cached {
+            let list = zeroshot::list();
+            let prompts: Vec<&str> = list.iter().take(64).map(|s| s.prompt.as_str()).collect();
+            let fresh = tempfile::tempdir().unwrap();
+            for f in ["tokenizer.json", "text_encoder_fp16.onnx"] {
+                std::fs::copy(dir.join(f), fresh.path().join(f)).unwrap();
+            }
+            let dim = zeroshot::read_cache(&dir, list.len(), 512).map(|v| v[..64].to_vec());
+            let again = embed_list(
+                m,
+                fresh.path(),
+                "text_encoder_fp16.onnx",
+                default_threads(),
+                &prompts,
+                512,
+                &long,
+            )
+            .expect("embeds");
+            if let Some(old) = dim {
+                for (a, b) in old.iter().zip(&again) {
+                    assert!(
+                        results::dot(a, b) > 0.999,
+                        "the text path matches the cache"
+                    );
+                }
+            }
+        }
+        for photo in photos.split(';') {
+            let rgb = image::open(photo).expect("the photo reads").to_rgb8();
+            let img = TagImage {
+                rgb: &rgb,
+                name: "photo.jpg",
+            };
+            let t = std::time::Instant::now();
+            let species = b.species(&img, &long).expect("runs");
+            println!("{photo}: {species:?} in {:?}", t.elapsed());
         }
     }
 

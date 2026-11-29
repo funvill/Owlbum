@@ -142,7 +142,7 @@ export const taggingSettingsText = {
     button: "Search",
     searching: "Searching Hugging Face…",
     tooShort: "Type at least 2 letters to search.",
-    none: (query: string) => `No image classifiers on Hugging Face match "${query}".`,
+    none: (query: string) => `No image classifiers or CLIP models on Hugging Face match "${query}".`,
     results: "Models on Hugging Face",
     downloads: (n: number) => `${n.toLocaleString()} downloads`,
     noLicence: "licence not stated",
@@ -155,7 +155,7 @@ export const taggingSettingsText = {
     confirm: (repo: string, size: string, licence: string) =>
       `Add ${repo} (${size}, licence ${licence}) and download it from Hugging Face?`,
     confirmAdd: "Add and download",
-    note: "Only image classifiers with an ONNX file work. Each model is pinned to the version you add and checked before it runs; nothing in it is run but the model itself.",
+    note: "Image classifiers with an ONNX file work, and CLIP models such as BioCLIP with an image and a text ONNX file; a CLIP model names birds and insects from Owlbum's list of 31,000 species, and its first start, which reads the whole list, can take half an hour. Each model is pinned to the version you add and checked before it runs; nothing in it is run but the model itself.",
   },
 };
 

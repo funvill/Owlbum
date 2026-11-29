@@ -5,7 +5,7 @@
 //! - [`catalogue`], [`vocabulary`]: what can be installed, compiled in.
 //! - [`hosts`], [`download`], [`install`]: getting a model onto the disk
 //!   and knowing it is sound.
-//! - [`hf`], [`custom`], [`classify`]: custom models from Hugging Face
+//! - [`hf`], [`custom`], [`classify`], [`zeroshot`]: custom models from Hugging Face
 //!   (search, the pinned entries the user added, and the classifier's
 //!   labels and picture settings).
 //! - [`ort_fetch`]: downloading ONNX Runtime itself when it is missing.
@@ -37,3 +37,4 @@ pub mod service;
 pub mod store;
 pub mod tags;
 pub mod vocabulary;
+pub mod zeroshot;

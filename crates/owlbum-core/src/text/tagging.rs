@@ -135,6 +135,9 @@ pub const WHY_NO_CONFIG: &str = "it has no config.json";
 pub const WHY_EXTERNAL_DATA: &str = "its weights are in a separate file";
 pub const WHY_NO_LICENCE: &str = "its licence is not stated";
 pub const WHY_NO_CHECKSUM: &str = "Hugging Face gives no checksum for its ONNX file";
+pub const WHY_NO_ENCODERS: &str = "it has no image and text encoder ONNX files";
+pub const WHY_NO_TOKENIZER: &str = "it has no tokenizer.json";
+pub const WHY_BAD_TOKENIZER: &str = "its tokenizer.json can't be read";
 
 pub fn why_too_large(size: &str, limit: &str) -> String {
     format!("it is too large ({size}; the limit is {limit})")

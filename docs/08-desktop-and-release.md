@@ -390,7 +390,7 @@ A cell that names two ids stands for two rows of the file, one per key. If this 
 - Rows whose action is unavailable on this platform (a Linux gap, see the README) are left out.
 - The overlay is read-only. Keys cannot be changed in version 1.
 
-As built (#60, `ui/src/features/app/ShortcutOverlay.tsx`): each row of the table is one line, its keys side by side as caps and its label from `ui/src/text/keys.ts`; rows are not merged into pairs such as "Previous, next photo". Focus starts on the list rather than the close button, so the first Esc closes the overlay. At the owner's request the overlay has a **Settings…** button, which closes it and opens Settings. About and Give feedback are listed since #61. No row is left out for a platform yet, because no row is known to be missing on Windows or Linux.
+As built (#60, `ui/src/features/app/ShortcutOverlay.tsx`): each row of the table is one line, its keys side by side as caps and its label from `ui/src/text/keys.ts`; rows are not merged into pairs such as "Previous, next photo". Focus starts on the list rather than the close button, so the first Esc closes the overlay. At the owner's request the overlay has a **Settings…** button, which closes it and opens Settings. About and Give feedback are listed since #61. No row is left out for a platform yet, because no row is known to be missing on Windows or Linux: on Linux every key's action is there (checked in the Linux pass of #69; dragging out, which differs there, has no key).
 
 ## Updates
 
@@ -988,7 +988,7 @@ The buttons link to the release page rather than to a file, because file names c
 | 2. Core integration tests | Whole features against a real album in a temp folder: scan, thumbnails, database, queries, edits, tagging with fake models. | `crates/owlbum-core/tests/` | `cargo test`, fixtures from `owlbum-fixtures` |
 | 3. Shell tests | Commands through Tauri's mock runtime (`tauri::test`) where the wiring matters: argument checks, error mapping, menu text per update state, the capability file, the CSP string, the key table against the menu. | `src-tauri/src/**`, `src-tauri/tests/` | `cargo test` |
 | 4. Page tests | Components and flows against a faked `ui/src/api/` module. No Tauri, no Rust. | `ui/src/**/*.test.tsx` | Vitest, Testing Library, jsdom |
-| 5. Smoke test (optional) | The release program, in its real window, against a generated `trip` album: the window title before and after opening and closing a folder, F1, F2, F11, Ctrl+O, Ctrl+W and Ctrl+Q (F1 also while typing, and ignored inside a dialog as Typing above says), the `?` overlay and its Settings button, T and I, the More menu, thumbnails and the preview actually drawing, starring with F, the map asking before it loads tiles, and no CSP errors. Issue 204 lists which items of the owner's checklist (#69) it covers. | `e2e/`, `scripts/smoke.sh` | `tauri-driver`, msedgedriver and a small WebDriver client in `e2e/webdriver.mjs` (no packages) |
+| 5. Smoke test (optional) | The release program, in its real window, against a generated `trip` album: the window title before and after opening and closing a folder, F1, F2, Ctrl+O, Ctrl+W and Ctrl+Q (F1 also while typing, and ignored inside a dialog as Typing above says), F11's three steps and the window's size after them, the `?` overlay and its Settings button, T and I, the More menu, thumbnails and the preview actually drawing, the page's and the pictures' address forms for the platform, a navigation to another site refused, starring with F, the map asking before it loads tiles, and no CSP errors (20 checks). Issue 204 lists which items of the owner's checklist (#69) it covers. | `e2e/`, `scripts/smoke.sh` | `tauri-driver`, msedgedriver (Windows) or WebKitWebDriver (Linux), and a small WebDriver client in `e2e/webdriver.mjs` (no packages) |
 
 Rules for the layers:
 
@@ -996,9 +996,11 @@ Rules for the layers:
 - **Page tests never import `@tauri-apps/api`.** They use the fake in `ui/src/api/fake/`, which implements the same TypeScript interface as the real module. The compiler therefore keeps the fake honest.
 - **The updater is always faked** in tests, behind a small trait in the shell.
 - **No test uses the network.** No test reads a personal photo. Model tests use tiny fake models; a test against real models runs only when `OWLBUM_TEST_MODELS_DIR` is set, and is skipped otherwise.
-- **The smoke test is not required for an issue.** It is run by hand before a release (Windows only while Linux is paused). `scripts/check.sh` does not run it, and CI does not either: GitHub's Windows runner would need a release build and an msedgedriver matching its WebView2, which is more time than the check is worth on every push.
+- **The smoke test is not required for an issue.** It is run by hand before a release, on Windows and on Linux. `scripts/check.sh` does not run it, and CI does not either: GitHub's Windows runner would need a release build and an msedgedriver matching its WebView2, which is more time than the check is worth on every push.
 
 **Running the smoke test.** Once: `cargo install tauri-driver --locked`, and download the msedgedriver whose version matches the installed WebView2 runtime (the `pv` value under `HKLM\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`; `https://msedgedriver.microsoft.com/<version>/edgedriver_win64.zip`), outside the repository. Then `MSEDGEDRIVER=<path to msedgedriver.exe> ./scripts/smoke.sh` builds the release program and runs the checks (`--no-build` reuses the last build; `SMOKE_KEEP=1` keeps the temp folder). The program runs on a copy of the exe with `OWLBUM_DATA_DIR` in a temp folder (msedgedriver gives WebView2 a fresh profile, kept in the same folder), without update checks or What's new, with `OWLBUM_NO_BROWSER` and `OWLBUM_PICK_FOLDER` standing in for the browser and the folder dialog (WebDriver cannot reach native windows). It never uses the network or the registry. Since worktrees share the target directory, the script refuses an exe that does not know `OWLBUM_NO_BROWSER` (another branch's build), which would show the real folder dialog and open the real browser.
+
+**The smoke test on Linux** (#69, Linux pass). Once: `cargo install tauri-driver --locked` and the packages `webkit2gtk-driver` (for `WebKitWebDriver`) and `xdotool`. Then `./scripts/smoke.sh` as on Windows (`WEBKIT_DRIVER` names another `WebKitWebDriver`). WebDriver sees only the page, and Wayland lets no other program read a window's title, so the script runs the program with `GDK_BACKEND=x11` and the test reads the title from the X server with `xdotool`: through XWayland on a Wayland desktop (WSLg included), or, with no `DISPLAY`, on an `Xvfb` of its own (`xvfb` package). The checks are the same 20 as on Windows; the page and the pictures are at `tauri://localhost` and `owlbum://…` there. All 20 passed under WSLg on Ubuntu 26.04 (2026-11-28). What the smoke test cannot reach on Linux, such as the native Wayland window, the size kept across starts, the Trash and the theme, was checked by hand once, as recorded on #69.
 
 ### Running them
 
@@ -1017,7 +1019,7 @@ Tests run locally, on Windows and on Linux under WSL, and on GitHub Actions on W
 | Page build | `npm --prefix ui run build` |
 | Core tests only | `cargo test -p owlbum-core` |
 | Rewrite the TypeScript bindings | `./scripts/bindings.sh` |
-| Smoke test (Windows, opt-in) | `MSEDGEDRIVER=<msedgedriver.exe> ./scripts/smoke.sh` |
+| Smoke test (opt-in) | Windows: `MSEDGEDRIVER=<msedgedriver.exe> ./scripts/smoke.sh`; Linux: `./scripts/smoke.sh` |
 
 `scripts/check.sh` first checks that text files are UTF-8 and that the website is sound (`node scripts/check-site.mjs`, see [The marketing site](#the-marketing-site)). It then installs the page's packages when `ui/node_modules` is missing or older than `ui/package-lock.json`, waits for any other gate run that shares the build directory (a lock folder in it), then runs the eight rows after it, in that order, and stops at the first failure. `./scripts/check.sh --quick` runs only format, lint, bindings, page types and page lint: the merge check for one issue, with the full run on `main` every few merges. There is one script for both systems; on Windows it runs under Git Bash. It points `CARGO_TARGET_DIR` at the main checkout's `target/` when the variable is not set, so every git worktree of a clone shares one build directory.
 
@@ -1027,7 +1029,7 @@ Tests run locally, on Windows and on Linux under WSL, and on GitHub Actions on W
 
 **Windows test binaries.** `src-tauri/build.rs` links `src-tauri/windows-app-manifest.xml` into every binary of the shell crate, tests included, instead of letting Tauri add it to the program only. Without it, shell test binaries fail to start (`STATUS_ENTRYPOINT_NOT_FOUND`).
 
-**WSL.** Use a second clone inside the Linux file system (for example `~/owlbum`), not the Windows folder through `/mnt/c`. A shared folder is slow, and `node_modules` and `target` hold platform-specific files that must not be mixed. Install Tauri's Linux build packages once. Layers 1 to 4 need no display. The smoke test needs `webkit2gtk-driver` and either WSLg or `xvfb-run`.
+**WSL.** Use a second clone inside the Linux file system (for example `~/owlbum`), not the Windows folder through `/mnt/c`. A shared folder is slow, and `node_modules` and `target` hold platform-specific files that must not be mixed. Install Tauri's Linux build packages once. Layers 1 to 4 need no display. The smoke test needs `webkit2gtk-driver`, `xdotool`, and either WSLg or `xvfb`.
 
 ### Fixtures
 

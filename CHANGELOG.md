@@ -35,8 +35,13 @@ the window's title shows the version that is running.
 - On Linux, the shortcut overlay says that dragging photos out to other
   programs works on Windows only for now.
 
+- On Linux, About names the package kind after the version: deb or
+  AppImage.
+
 ### Fixed
 
+- On Linux under Wayland, the window no longer grows a little every time
+  Owlbum starts.
 - On Linux, the offer to download ONNX Runtime for tagging now fetches the
   Linux library instead of the Windows one.
 

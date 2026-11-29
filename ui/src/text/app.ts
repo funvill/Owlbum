@@ -73,7 +73,11 @@ export const settingsText = {
 export const aboutText = {
   title: "About Owlbum",
   name: (version: string) => `Owlbum ${version}`,
-  versionLine: (version: string, platform: string, arch: string) => `Version ${version} (${platform} ${arch})`,
+  /** On Linux the package kind follows: deb or AppImage (none for a development build). */
+  versionLine: (version: string, platform: string, arch: string, packageKind = "") => {
+    const kind = platform === "linux" ? ({ deb: " deb", appimage: " AppImage" }[packageKind] ?? "") : "";
+    return `Version ${version} (${platform} ${arch})${kind}`;
+  },
   description:
     "Look through folders of photos, star the best ones, find things by what is in them, and drag photos into other programs.",
   network:

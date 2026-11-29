@@ -87,7 +87,7 @@ function AboutBody({ onNotices }: { onNotices: (has: boolean) => void }) {
         <div>
           <p className="ow-about__name">{about === null ? t.loading : t.name(about.version)}</p>
           {about !== null && (
-            <p className="ow-about__version">{t.versionLine(about.version, about.platform, about.arch)}</p>
+            <p className="ow-about__version">{t.versionLine(about.version, about.platform, about.arch, about.package)}</p>
           )}
         </div>
       </div>

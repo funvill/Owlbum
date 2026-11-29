@@ -38,6 +38,16 @@ describe("the About box", () => {
     expect(await screen.findByText(t.onnxRuntime(null))).toBeInTheDocument();
   });
 
+  it("names the package kind on Linux, and not on Windows", async () => {
+    expect(t.versionLine("1.0.0", "windows", "x86_64", "nsis")).toBe("Version 1.0.0 (windows x86_64)");
+    expect(t.versionLine("1.0.0", "linux", "x86_64", "dev")).toBe("Version 1.0.0 (linux x86_64)");
+    fake = createFakeApi({ app_about: () => ({ ...appHandlers.app_about({}), platform: "linux", package: "appimage" }) });
+    setApi(fake);
+    render(<AboutDialog open onClose={() => {}} />);
+    expect(await screen.findByText("Version 0.0.0-fake (linux x86_64) AppImage")).toBeInTheDocument();
+    expect(t.versionLine("0.0.0-fake", "linux", "x86_64", "deb")).toBe("Version 0.0.0-fake (linux x86_64) deb");
+  });
+
   it("opens the repository and the feedback page through Rust, never by itself", async () => {
     const user = userEvent.setup();
     render(<AboutDialog open onClose={() => {}} />);

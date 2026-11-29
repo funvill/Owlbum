@@ -1,16 +1,16 @@
-// The smoke test (issue 204): drives the real program in its real WebView2
-// window through tauri-driver and checks the items of the owner's
-// checklist (issue 69) that WebDriver can reach. Started by
-// scripts/smoke.sh, which builds the program, makes the album and the temp
-// data folder, and starts the driver.
+// The smoke test (issue 204): drives the real program in its real window
+// (WebView2 on Windows, WebKitGTK on Linux) through tauri-driver and checks
+// the items of the owner's checklist (issue 69) that WebDriver can reach.
+// Started by scripts/smoke.sh, which builds the program, makes the album
+// and the temp data folder, and starts the driver.
 //
-// Usage: node e2e/smoke.mjs <owlbum.exe> <album folder> <data folder>
+// Usage: node e2e/smoke.mjs <program> <album folder> <data folder>
 //
 // Every check runs even when an earlier one failed; the exit code is 1 when
 // any failed.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
 import { KEY, Session, until } from "./webdriver.mjs";
 
@@ -38,12 +38,51 @@ function expect(cond, message) {
 }
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** The native window's title, read from Windows (WebDriver sees only the page's). */
+const linux = process.platform === "linux";
+
+/** The program's process ids (Linux: the processes whose executable is `exe`). */
+function pids() {
+  const out = [];
+  for (const pid of readdirSync("/proc")) {
+    if (!/^\d+$/.test(pid)) continue;
+    try {
+      if (readlinkSync(`/proc/${pid}/exe`) === exe) out.push(pid);
+    } catch {
+      // Gone, or not ours to read.
+    }
+  }
+  return out;
+}
+
+/**
+ * The native window's title (WebDriver sees only the page's): from Windows,
+ * or on Linux from the X server with xdotool (smoke.sh runs the program
+ * under X11, through XWayland or Xvfb, since Wayland lets no other program
+ * read a window's title).
+ */
 function windowTitle() {
+  if (linux) {
+    for (const pid of pids()) {
+      let ids = [];
+      try {
+        ids = execFileSync("xdotool", ["search", "--onlyvisible", "--pid", pid], { encoding: "utf8" })
+          .split("\n")
+          .filter(Boolean);
+      } catch {
+        // xdotool exits 1 when it finds none.
+      }
+      for (const id of ids) {
+        const title = execFileSync("xdotool", ["getwindowname", id], { encoding: "utf8" }).trim();
+        if (title) return title;
+      }
+    }
+    return "";
+  }
   const ps = `(Get-Process | Where-Object { $_.Path -eq '${exe.replace(/'/g, "''")}' -and $_.MainWindowTitle } | Select-Object -First 1).MainWindowTitle`;
   return execFileSync("powershell", ["-NoProfile", "-Command", ps], { encoding: "utf8" }).trim();
 }
 function running() {
+  if (linux) return pids().length > 0;
   const ps = `@(Get-Process | Where-Object { $_.Path -eq '${exe.replace(/'/g, "''")}' }).Count`;
   return Number(execFileSync("powershell", ["-NoProfile", "-Command", ps], { encoding: "utf8" }).trim()) > 0;
 }
@@ -150,6 +189,33 @@ try {
       30000,
     );
     return `${w} px wide`;
+  });
+
+  // docs/08 "Network policy" and "Navigation": the page and the custom
+  // scheme have one form per platform.
+  await check("The page and the pictures use this platform's addresses", async () => {
+    const { page, picture } = await s.run(() => ({
+      page: location.origin,
+      picture: document.querySelector("img.ow-tile__picture")?.src ?? "",
+    }));
+    const [wantPage, wantPicture] = linux
+      ? ["tauri://localhost", "owlbum://"]
+      : ["http://tauri.localhost", "http://owlbum.localhost/"];
+    expect(page === wantPage, `the page is at ${page}`);
+    expect(picture.startsWith(wantPicture), `a thumbnail is at ${picture}`);
+    return `${page}, ${picture.slice(0, picture.indexOf("/", wantPicture.length) + 1)}…`;
+  });
+
+  await check("The window never navigates away to another site", async () => {
+    const at = await s.run(() => location.href);
+    // `.invalid` never resolves, so nothing reaches the network even if the
+    // rule failed.
+    await s.run(() => {
+      location.assign("https://example.invalid/");
+    });
+    await pause(1500);
+    const now = await s.run(() => location.href);
+    expect(now === at, `the window went to ${now}`);
   });
 
   await check("F stars the current photo", async () => {

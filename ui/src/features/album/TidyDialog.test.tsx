@@ -109,7 +109,9 @@ describe("Tidy dialog", () => {
     await listed();
     expect(box("Day 1")).toBeChecked();
     expect(box("IMG_0511.jpg")).not.toBeChecked();
-    expect(box("Day 2")).toHaveProperty("indeterminate", true);
+    // The mixed state is set by the checkbox's effect, which may land a
+    // moment after the list on a loaded runner.
+    await waitFor(() => expect(box("Day 2")).toHaveProperty("indeterminate", true));
     expect(screen.getByText("starred · notes · 2 people")).toBeInTheDocument();
     expect(box("Scans")).not.toBeChecked();
     expect(screen.getByText(t.tidyFolderGone)).toBeInTheDocument();

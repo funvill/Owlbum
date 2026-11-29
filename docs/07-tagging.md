@@ -1000,11 +1000,11 @@ species(picture):
   v      = unit(image_encoder(picture prepared as above))
   sims_i = dot(v, list_vector_i)                       // cosine
   p_i    = softmax over the list of 100 * sims_i
-  keep the names with p_i >= 0.25 and sims_i >= 0.28, best first (ties: list order),
+  keep the names with p_i >= 0.25 and sims_i >= 0.30, best first (ties: list order),
        one entry for each label, at most 3
 ```
 
-The share alone is not enough for CLIP: a softmax over the list always has a winner, and on photos with no bird or insect (a dog, a fox, a pizza, a rose, a tower) BioCLIP gave it up to 0.84, but at a cosine of 0.17 to 0.25, against 0.32 to 0.36 for real matches. Both numbers are stored in the model's entry (`threshold`, `min_cosine`).
+The share alone is not enough for CLIP: a softmax over the list always has a winner, and on photos with no bird or insect (a dog, a fox, a pizza, a rose, a tower) BioCLIP gave its winner up to 0.56 of the softmax over the full list (0.84 over a 430-name subset), but at a cosine of at most 0.283, against 0.33 to 0.36 for real matches; the floor of 0.30 sits between. Both numbers are stored in the model's entry (`threshold`, `min_cosine`).
 
 A classifier's labels are made fit to be keywords: `_` is a space, a leading WordNet id (`n01440764`) and anything after the first comma are dropped, spaces are collapsed, lower case, at most 100 characters. A model whose labels are mostly numbers or `LABEL_n` is refused at Add ("its labels are numbers, not names").
 
@@ -1097,7 +1097,7 @@ The search and Add are requests the user makes in Settings, by Rust, to `hugging
 | A custom model's files | 600 MB in all |
 | One picture | 30 s |
 | A CLIP model's first load (embedding the species list) | 2 hours, can be stopped, resumes |
-| Species kept for a photo | 3, each with a score of at least 0.25 (CLIP: and a cosine of at least 0.28) |
+| Species kept for a photo | 3, each with a score of at least 0.25 (CLIP: and a cosine of at least 0.30) |
 
 ### Errors
 

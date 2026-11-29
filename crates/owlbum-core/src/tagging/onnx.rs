@@ -1387,7 +1387,10 @@ mod tests {
             }
         }
         for photo in photos.split(';') {
-            let rgb = image::open(photo).expect("the photo reads").to_rgb8();
+            let bytes = std::fs::read(photo).expect("the photo reads");
+            let rgb = image::load_from_memory(&bytes)
+                .expect("the photo decodes")
+                .to_rgb8();
             let img = TagImage {
                 rgb: &rgb,
                 name: "photo.jpg",

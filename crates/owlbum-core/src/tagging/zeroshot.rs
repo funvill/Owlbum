@@ -20,8 +20,8 @@ const LIST: &str = include_str!("species.txt");
 /// The smallest softmax share a species needs.
 pub const SHARE_THRESHOLD: f32 = 0.25;
 /// The smallest cosine between the picture and a species (BioCLIP: matches
-/// 0.32–0.36, pictures with no bird or insect at most 0.25).
-pub const COSINE_FLOOR: f32 = 0.28;
+/// 0.32–0.36, pictures with no bird or insect at most 0.28).
+pub const COSINE_FLOOR: f32 = 0.30;
 /// Names embedded in one run of the text encoder.
 pub const BATCH: usize = 64;
 /// Progress is written to the `.part` file after this many batches.

@@ -197,7 +197,7 @@ mod tests {
         assert_eq!(onnx_file(&m), Some("image_encoder_fp16.onnx"));
         assert_eq!(text_onnx_file(&m), Some("text_encoder_fp16.onnx"));
         assert_eq!(m.keyword_threshold, Some(0.25));
-        assert_eq!(m.meaning_threshold, Some(0.28));
+        assert_eq!(m.meaning_threshold, Some(0.30));
         assert_eq!(choice(&e, Family::Fake).family, Family::Fake);
         // Its pins must name both encoders and the tokenizer.
         let bad = |f: &dyn Fn(&mut Entry)| {

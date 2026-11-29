@@ -297,7 +297,10 @@ pub fn set_full_screen<R: Runtime>(window: &WebviewWindow<R>, on: bool) -> tauri
             return Ok(());
         }
         if let Some(memory) = &memory
-            && let (Ok(position), Ok(size)) = (window.outer_position(), content_size(&window.as_ref().window()))
+            && let (Ok(position), Ok(size)) = (
+                window.outer_position(),
+                content_size(&window.as_ref().window()),
+            )
         {
             let maximised = window.is_maximized().unwrap_or(false);
             *memory.lock() = Some(Before {

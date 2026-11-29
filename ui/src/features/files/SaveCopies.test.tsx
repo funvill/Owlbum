@@ -114,7 +114,6 @@ describe("Save as… in the photo menu", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(callsOf("file_save_copies")).toHaveLength(1));
     expect(callsOf("file_save_copies")[0]).toMatchObject({ photo_ids: [1, 2] });
-    expect(callsOf("edit_save_as")).toEqual([]);
   });
 });
 

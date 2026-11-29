@@ -42,7 +42,7 @@
 //!
 //! # Memory
 //!
-//! A [`Photo`] is 136 bytes. The index also keeps every file name once in
+//! A [`Photo`] is 144 bytes. The index also keeps every file name once in
 //! one string, each folder once, and the name order (4 bytes a photo).
 //! [`AlbumIndex::heap_bytes`] counts it all.
 
@@ -120,9 +120,9 @@ struct State {
     dead_names: usize,
     /// Photo ids in name order.
     name_order: Vec<u32>,
-    /// The sharpness of every analysed photo at the last rescore, sorted
-    /// ascending: the `S` of the photo score's Focus line.
-    sharpness: Vec<f32>,
+    /// What the photo score reads from the whole index, at the last
+    /// rescore: the sharpness lists and the megapixel range.
+    stats: score::Stats,
 }
 
 /// The columns the index reads, in the order [`facts_from_row`] expects.
@@ -395,7 +395,7 @@ impl AlbumIndex {
                 Some((id, derived)) if *id == photo.id => *derived,
                 _ => Derived::default(),
             };
-            photo.derived.score = score::score(photo, &state.sharpness);
+            photo.derived.score = score::score(photo, &state.stats);
         }
     }
 
@@ -409,7 +409,8 @@ impl AlbumIndex {
     /// Does not change [`AlbumIndex::generation`].
     pub fn rebuild(&self) {
         let photos = self.read(|v| v.photos().to_vec());
-        let sharpness = sharpness_of(&photos);
+        let stats = score::Stats::of(&photos);
+        let sharpness = &stats.sharpness;
         let found = bursts::find(&photos);
         let worked: Vec<(u32, f32, u8, Option<NonZeroU32>)> = photos
             .iter()
@@ -417,8 +418,8 @@ impl AlbumIndex {
             .map(|(p, b)| {
                 (
                     p.id,
-                    bursts::quality(p, &sharpness),
-                    facts::flags(p, &sharpness),
+                    bursts::quality(p, sharpness),
+                    facts::flags(p, sharpness),
                     b,
                 )
             })
@@ -438,7 +439,7 @@ impl AlbumIndex {
             photo.derived.burst = burst;
         }
         bursts::pick_keepers(&mut state.photos, None);
-        state.sharpness = sharpness;
+        state.stats = stats;
         state.score_all();
     }
 
@@ -486,7 +487,7 @@ impl AlbumIndex {
             s.photos.capacity() * size_of::<Photo>()
                 + s.names.capacity()
                 + s.name_order.capacity() * size_of::<u32>()
-                + s.sharpness.capacity() * size_of::<f32>()
+                + s.stats.heap_bytes()
                 + s.folders.capacity() * size_of::<Box<str>>()
                 + s.folder_ids.capacity() * (size_of::<Box<str>>() + size_of::<u32>() + 1)
                 + 2 * folder_text
@@ -565,7 +566,13 @@ impl IndexView<'_> {
     /// The sharpness of every analysed photo at the last rescore, sorted
     /// ascending (the photo score's `S`).
     pub fn sharpness(&self) -> &[f32] {
-        &self.state.sharpness
+        &self.state.stats.sharpness
+    }
+
+    /// What the photo score reads from the whole index, at the last
+    /// rescore.
+    pub fn stats(&self) -> &score::Stats {
+        &self.state.stats
     }
 }
 
@@ -605,24 +612,24 @@ impl State {
     }
 
     fn rescore(&mut self) {
-        self.sharpness = sharpness_of(&self.photos);
+        self.stats = score::Stats::of(&self.photos);
         self.score_all();
     }
 
     /// Every photo's score against the kept sharpness list.
     fn score_all(&mut self) {
         for photo in &mut self.photos {
-            photo.derived.score = score::score(photo, &self.sharpness);
+            photo.derived.score = score::score(photo, &self.stats);
         }
     }
 
     /// The whole rebuild in place, for a state no one else can see yet.
     fn rebuild(&mut self) {
-        self.sharpness = sharpness_of(&self.photos);
+        self.stats = score::Stats::of(&self.photos);
         let found = bursts::find(&self.photos);
         for (photo, burst) in self.photos.iter_mut().zip(found) {
-            photo.derived.quality = bursts::quality(photo, &self.sharpness);
-            photo.derived.quality_flags = facts::flags(photo, &self.sharpness);
+            photo.derived.quality = bursts::quality(photo, &self.stats.sharpness);
+            photo.derived.quality_flags = facts::flags(photo, &self.stats.sharpness);
             photo.derived.burst = burst;
         }
         bursts::pick_keepers(&mut self.photos, None);
@@ -644,7 +651,7 @@ impl State {
                 .burst
                 .is_some_and(|b| changed.binary_search(&b).is_ok())
             {
-                photo.derived.score = score::score(photo, &self.sharpness);
+                photo.derived.score = score::score(photo, &self.stats);
             }
         }
     }
@@ -779,7 +786,7 @@ impl State {
                 Ok(at) => {
                     let old = self.photos[at];
                     photo.derived = old.derived;
-                    photo.derived.score = score::score(&photo, &self.sharpness);
+                    photo.derived.score = score::score(&photo, &self.stats);
                     if let Some(b) = old.derived.burst
                         && (old.star() != photo.star() || old.hidden() != photo.hidden())
                     {
@@ -881,17 +888,6 @@ impl State {
         self.names = names;
         self.dead_names = 0;
     }
-}
-
-/// The sharpness of every analysed photo, sorted ascending: the `S` of
-/// the photo score's Focus line.
-fn sharpness_of(photos: &[Photo]) -> Vec<f32> {
-    let mut sharpness: Vec<f32> = photos
-        .iter()
-        .filter_map(|p| p.analysis().map(|a| a.sharpness))
-        .collect();
-    sharpness.sort_unstable_by(f32::total_cmp);
-    sharpness
 }
 
 /// Record positions by photo id, built in one pass for a change that looks

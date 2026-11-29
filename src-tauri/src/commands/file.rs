@@ -64,11 +64,6 @@ pub trait Desktop: Send + Sync {
     /// Starts dragging `paths` out with `icon` (PNG bytes), offering copy
     /// only, never move. Only called where the platform offers drag-out.
     fn start_drag(&self, paths: Vec<PathBuf>, icon: Vec<u8>) -> Result<(), String>;
-    /// The native Save dialog of Save as… (docs/06, "Save as…"), modal to
-    /// the window. It asks before replacing a file. None when cancelled.
-    fn save_dialog(&self, _dialog: &owlbum_core::edit::save::SaveAsDialog) -> Option<PathBuf> {
-        None
-    }
     /// A native folder picker titled `title`, starting in `start` when it
     /// is a folder. None when cancelled.
     fn pick_folder(&self, _title: &str, _start: Option<&Path>) -> Option<PathBuf> {

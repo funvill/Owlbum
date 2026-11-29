@@ -63,6 +63,19 @@ the window's title shows the version that is running.
 - The first-start notice about update checks has "Turn on" and "Turn off"
   buttons instead of a close ×.
 - Starred thumbnails show a gold star instead of a brown one.
+- The photo score looks at more: how sharp the sharpest part of the
+  photo is (a bird sharp on a soft background no longer counts as
+  blurry), contrast, grain in smooth areas and how vivid the colours
+  are. Size is now a smooth scale against the album's own range of
+  sizes, so photos from one camera no longer all get the same points and
+  a small crop scores below zero. The best shot of a burst gets 5 points.
+  The score card explains each line. The next scan reads every photo
+  again to measure the new lines; until then the card says so.
+
+### Removed
+
+- The old one-photo "Save as" command that no menu used any more (Save
+  as… saves copies).
 
 ### Fixed
 

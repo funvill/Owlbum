@@ -11,11 +11,11 @@ use crate::{area, command};
 use owlbum_core::album::{AlbumChanged, ChangeReason};
 use owlbum_core::appdata::AppData;
 use owlbum_core::appdata::settings::EditTarget;
-use owlbum_core::edit::save::{self, EditStatus, SaveEnv, SaveProgress, SavedAs, SavedEdits};
+use owlbum_core::edit::save::{self, EditStatus, SaveEnv, SaveProgress, SavedEdits};
 use owlbum_core::edit::store::{self, EditSet, Reverted, Turned};
 use owlbum_core::edit::{Colour, EditInput, EditPlan, PhotoEdit, TurnOp, auto, plan};
 use owlbum_core::files;
-use owlbum_core::scan::{Folders, Request, Scanner};
+use owlbum_core::scan::{Request, Scanner};
 use owlbum_core::thumbs::{Thumbs, lookup};
 use owlbum_core::{AppError, ErrorCode, text};
 use tauri::{AppHandle, Manager, Runtime};
@@ -32,7 +32,6 @@ area! {
         edit_status,
         edit_save_to_file,
         edit_save_all,
-        edit_save_as,
     ],
     events: [SaveProgress],
 }
@@ -58,16 +57,6 @@ pub fn bin_of(desktop: Arc<dyn Desktop>) -> impl Fn(&Path) -> Result<(), String>
     move |p: &Path| match files::no_bin_reason(p) {
         Some(reason) => Err(reason),
         None => desktop.trash(p),
-    }
-}
-
-/// A request for a scan of the one folder `rel_dir`.
-fn folder_scan(rel_dir: &str) -> Request {
-    let mut folders = Folders::new();
-    folders.add(rel_dir, false);
-    Request {
-        folders: Some(folders),
-        ..Request::default()
     }
 }
 
@@ -265,39 +254,5 @@ command! {
     /// `no_album`.
     pub async fn edit_save_all<R: Runtime>(; app: AppHandle<R>) -> SavedEdits {
         run_save(app, Box::new(|album, env, progress| save::save_all(album, env, progress))).await
-    }
-}
-
-command! {
-    /// Save as…: opens the native Save dialog for photo `photo_id` and
-    /// writes an edited copy where the user chose; the original and its
-    /// edit stay as they are. Offered in both modes and in a view-only
-    /// album. Errors: `edit_none`, `edit_not_editable`, `save_as_same_file`,
-    /// `save_as_exists`, `edit_render_failed`, `edit_original_not_moved`.
-    pub async fn edit_save_as<R: Runtime>(photo_id: i64; app: AppHandle<R>) -> SavedAs {
-        let scanner = app.state::<Session>().queries()?.0;
-        let desktop = desktop(&app)?;
-        let renders = renders_dir(&app);
-        let out = off_main(text::edit::SAVING, move || {
-            let album = scanner.album();
-            let dialog = save::save_as_dialog(album, photo_id)?;
-            let Some(chosen) = desktop.save_dialog(&dialog) else {
-                return Ok(SavedAs { cancelled: true, revision: album.revision(), ..SavedAs::default() });
-            };
-            let bin = bin_of(Arc::clone(&desktop));
-            let env = SaveEnv::new(renders, &bin);
-            let rescan = |rel_dir: &str| {
-                scanner.scan_and_wait(folder_scan(rel_dir));
-            };
-            save::save_as(album, &env, photo_id, &chosen, &rescan)
-        })
-        .await?;
-        if out.photo_id.is_some() {
-            let _ = crate::events::emit(
-                &app,
-                &AlbumChanged { revision: out.revision, reason: ChangeReason::Saved, rekeyed: Vec::new() },
-            );
-        }
-        Ok(out)
     }
 }

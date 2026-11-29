@@ -251,7 +251,7 @@ describe("DetailsPanel", () => {
     await screen.findByText("Taken");
     await userEvent.click(screen.getByRole("button", { name: "Copy" }));
     await waitFor(() => expect(calls(fake, "file_copy_text")).toHaveLength(1));
-    expect(copied).toContain("Photo score: 105");
+    expect(copied).toContain("Photo score: 133");
     expect(copied).toContain("Photo\nTaken: 12 Jun 2024, 14:03");
     expect(copied).toContain("Path: D:\\Photos\\2024\\Trip\\IMG_0042.jpg");
     expect(copied).toContain("Camera\nCamera: ");

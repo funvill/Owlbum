@@ -20,7 +20,7 @@ pub fn small_alpha(px: &Pixels) -> Option<GrayImage> {
 
 /// The `analysis` JSON from the pass's buffers and the small alpha plane.
 pub fn analysis_of(b: &Buffers, alpha: Option<&GrayImage>) -> String {
-    analysis::analyse(&b.small, alpha).to_json()
+    analysis::analyse_buffers(b, alpha).to_json()
 }
 
 /// The `analysis` JSON of a picture.
@@ -163,7 +163,7 @@ fn buffer_timings() {
         let t = std::time::Instant::now();
         let b = make::buffers(&px);
         let mid = t.elapsed();
-        let a = analysis::analyse(&b.small, None);
+        let a = analysis::analyse_buffers(&b, None);
         println!(
             "buffers {mid:?}, analysis {:?} ({})",
             t.elapsed() - mid,

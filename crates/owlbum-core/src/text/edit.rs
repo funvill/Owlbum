@@ -93,45 +93,6 @@ pub fn interrupted(name: &str) -> String {
     )
 }
 
-/// The Save dialog's title.
-pub const SAVE_AS_TITLE: &str = "Save the edited photo as";
-
-/// The Save dialog's one filter.
-pub fn save_as_filter(label: &str) -> String {
-    format!("{label} photo")
-}
-
-/// Save as: forcing the extension named an existing file.
-pub const SAVE_AS_EXISTS: &str = "A file with that name already exists. Choose another name.";
-
-/// Save as: the original's own path.
-pub const SAVE_AS_SAME: &str = "Choose a different name: Save as keeps the original.";
-
-/// Save as: the file being replaced could not go to the bin.
-pub fn replaced_not_moved(reason: &str) -> String {
-    format!(
-        "Couldn't move the existing file to the {}, so nothing was changed: {reason}",
-        bin()
-    )
-}
-
-/// Save as: the render or the move failed.
-pub fn copy_failed(reason: &str) -> String {
-    format!("Couldn't save the copy: {reason}")
-}
-
-/// Save as: the copy inside the album could not be read.
-pub fn copy_not_read(file: &str, reason: &str) -> String {
-    format!("The copy was saved as {file}, but Owlbum could not read it: {reason}")
-}
-
-/// Save as: the typed info could not be copied.
-pub fn copy_info_failed(file: &str, reason: &str) -> String {
-    format!(
-        "The copy was saved as {file}, but its star, people, date, place, description and notes could not be copied to it: {reason}"
-    )
-}
-
 /// The close question, one photo or several.
 pub fn close_message(n: u64) -> String {
     if n == 1 {

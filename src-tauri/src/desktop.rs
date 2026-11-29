@@ -38,23 +38,6 @@ impl<R: Runtime> NativeDesktop<R> {
 }
 
 impl<R: Runtime> Desktop for NativeDesktop<R> {
-    fn save_dialog(&self, d: &owlbum_core::edit::save::SaveAsDialog) -> Option<PathBuf> {
-        use tauri_plugin_dialog::DialogExt;
-        let exts: Vec<&str> = d.extensions.iter().map(String::as_str).collect();
-        let mut dialog = self
-            .app
-            .dialog()
-            .file()
-            .set_title(owlbum_core::text::edit::SAVE_AS_TITLE)
-            .set_directory(&d.folder)
-            .set_file_name(&d.default_name)
-            .add_filter(&d.filter, &exts);
-        if let Some(window) = self.app.get_webview_window("main") {
-            dialog = dialog.set_parent(&window);
-        }
-        dialog.blocking_save_file()?.into_path().ok()
-    }
-
     fn pick_folder(&self, title: &str, start: Option<&Path>) -> Option<PathBuf> {
         use tauri_plugin_dialog::DialogExt;
         let mut dialog = self.app.dialog().file().set_title(title);

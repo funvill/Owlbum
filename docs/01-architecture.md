@@ -103,7 +103,7 @@ A command is a request with a reply (`invoke`). Names are `snake_case`, grouped 
 | `album_` | Open, close, status, scan, undo, tidy, people list | [Browsing](04-browsing.md) (`album_open`, `album_status`), [Media and scanning](03-media-and-scanning.md), [Organising](05-organising.md) | `album_open`, `album_close`, `album_status`, `album_rescan`, `album_undo`, `album_tidy_list` |
 | `query_` | Ask for rows | [Organising](05-organising.md) | `query_run`, `query_window`, `query_locate`, `query_facets`, `query_parse` |
 | `photo_` | Read or change one or more photos | [Browsing](04-browsing.md), [Organising](05-organising.md) | `photo_detail`, `photo_set_info`, `photo_nudge`, `photo_histogram` |
-| `edit_` | The edit model, rendering and saving | [Editing and file actions](06-editing-and-file-actions.md) | `edit_plan`, `edit_set`, `edit_turn`, `edit_save_to_file`, `edit_save_as` |
+| `edit_` | The edit model, rendering and saving | [Editing and file actions](06-editing-and-file-actions.md) | `edit_plan`, `edit_set`, `edit_turn`, `edit_save_to_file`, `edit_save_all` |
 | `file_` | File actions | [Editing and file actions](06-editing-and-file-actions.md) | `file_trash_ask`, `file_trash`, `file_reveal`, `file_copy_image`, `file_copy_files`, `file_copy_paths`, `file_prepare_drag`, `file_start_drag` |
 | `tagging_` | Models and the queue | [Tagging](07-tagging.md) | `tagging_models`, `tagging_download`, `tagging_pause`, `tagging_regenerate` |
 | `search_` | Search by meaning | [Tagging](07-tagging.md) | `search_meaning` |

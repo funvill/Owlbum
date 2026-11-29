@@ -50,13 +50,4 @@ export const editHandlers: AreaHandlers<EditCommands> = {
   edit_status: () => ({ edited: 0, copy_only: 0, waiting: 0, saving: 0 }),
   edit_save_to_file: ({ photo_ids }) => ({ saved: photo_ids, failed: [], skipped: 0, warnings: [], revision: 2 }),
   edit_save_all: () => ({ saved: [], failed: [], skipped: 0, warnings: [], revision: 2 }),
-  // The dialog was cancelled. A test that saves a copy replaces this.
-  edit_save_as: () => ({
-    cancelled: true,
-    saved_name: null,
-    in_album: false,
-    photo_id: null,
-    warning: null,
-    revision: 1,
-  }),
 };

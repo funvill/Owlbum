@@ -72,11 +72,6 @@ pub enum ErrorCode {
     PhotoNotFound,
     /// The token was dropped; run the query again.
     QueryExpired,
-    /// Save as: the chosen name, after its extension was forced, names a
-    /// file that already exists.
-    SaveAsExists,
-    /// Save as: the chosen file is the original.
-    SaveAsSameFile,
     /// The action must wait for the scan.
     ScanRunning,
     /// `app_settings_set` was given a value outside the setting's range.

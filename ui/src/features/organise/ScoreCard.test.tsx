@@ -18,7 +18,7 @@ describe("The score card", () => {
     show();
     const card = await screen.findByTestId("score-card");
     expect(card).toHaveTextContent("Photo score");
-    expect(card).toHaveTextContent("105");
+    expect(card).toHaveTextContent("133");
     expect(screen.queryByRole("tooltip")).toBeNull();
 
     fireEvent.focus(card);
@@ -26,17 +26,22 @@ describe("The score card", () => {
     expect(popup).toHaveTextContent("What made this score");
     const rows = within(popup).getAllByRole("row");
     expect(rows.map((r) => r.textContent)).toEqual([
-      "Focussharper than 80 % of this album+28",
+      "Focusthe whole frame is sharper than 80 % of this album+16",
+      "Subject focusits sharpest part is sharper than 90 % of this album+18",
       "Exposurewell exposed+19",
+      "Contrasta full range of tones+4",
+      "Noisea little grain in smooth areas−2",
       "Colour varietysome colour across the frame+6",
-      "Size12 megapixels+10",
-      "Bursta similar shot in this burst is better−10",
+      "Saturationvivid colours+5",
+      "Size24 megapixels, large for this album+10",
+      "Burstthe best shot of its burst+5",
       "Starstarred+50",
       "Your nudgesUp pressed 2 times more+2",
-      "Total105",
+      "Total133",
     ]);
-    expect(within(rows[4]!).getByText("−10")).toHaveClass("ow-score-card__points--minus");
-    expect(within(rows[0]!).getByText("+28")).toHaveClass("ow-score-card__points--plus");
+    expect(within(rows[4]!).getByText("−2")).toHaveClass("ow-score-card__points--minus");
+    expect(within(rows[0]!).getByText("+16")).toHaveClass("ow-score-card__points--plus");
+    expect(popup).not.toHaveTextContent("next scan");
     expect(popup).toHaveTextContent("Up and Down nudge it by 1. Star +50, hidden −50.");
 
     fireEvent.blur(card);
@@ -69,6 +74,31 @@ describe("The score card", () => {
     expect(screen.getByRole("tooltip")).toHaveTextContent(
       "Focus, exposure and colour are added once the photo has been read.",
     );
+  });
+
+  it("says which lines wait for the next scan on a photo read by an older one", async () => {
+    show(
+      fakeScore({
+        remeasure: true,
+        total: 39,
+        lines: [
+          { label: "Focus", why: "the whole frame is sharper than 50 % of this album", points: 10 },
+          { label: "Exposure", why: "well exposed", points: 20 },
+          { label: "Size", why: "12 megapixels", points: 9 },
+        ],
+      }),
+    );
+    const card = await screen.findByTestId("score-card");
+    expect(card).not.toHaveTextContent("still reading the photo");
+    fireEvent.focus(card);
+    const rows = within(screen.getByRole("tooltip")).getAllByRole("row");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      "Focusthe whole frame is sharper than 50 % of this album+10",
+      "Exposurewell exposed+20",
+      "Size12 megapixels+9",
+      "Subject focus, contrast, noise and saturation are added when the next scan reads this photo again.",
+      "Total39",
+    ]);
   });
 
   it("reads the score again when the photo's details are read again", async () => {

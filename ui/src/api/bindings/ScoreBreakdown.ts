@@ -16,6 +16,12 @@ total: number,
  */
 analysed: boolean, 
 /**
+ * True for an analysed photo read by a scan older than version 5:
+ * Subject focus, Contrast, Noise and Saturation are left out until the
+ * next scan reads it again.
+ */
+remeasure: boolean, 
+/**
  * The non-zero lines, in the order of the spec's table.
  */
 lines: Array<ScoreLine>, };

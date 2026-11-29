@@ -486,7 +486,7 @@ After the last write the scanner emits the final `scan_progress` and starts the 
 
 ### `scan_version`
 
-`SCAN_VERSION` is an integer constant in `owlbum-core`, starting at 1. Version 1 stored `analysis = '{}'` and no metadata facts; version 2 (#10) added the metadata reader and the [image analysis](#image-analysis); version 3 (#114) decodes a large JPEG's preview at a reduced DCT scale, which moves the analysis numbers a little; version 4 (#49, #50) reads RAW and video files, which version 3 recorded as `unsupported` error rows. It is raised in the same commit as any change to the metadata rules, the analysis formulas or the placeholders. On the next scan every row with an older value is treated as changed: facts and analysis are read again. Thumbnails that already exist under the same `thumb_key` are not encoded again.
+`SCAN_VERSION` is an integer constant in `owlbum-core`, starting at 1. Version 1 stored `analysis = '{}'` and no metadata facts; version 2 (#10) added the metadata reader and the [image analysis](#image-analysis); version 3 (#114) decodes a large JPEG's preview at a reduced DCT scale, which moves the analysis numbers a little; version 4 (#49, #50) reads RAW and video files, which version 3 recorded as `unsupported` error rows; version 5 (#237) adds `subject_sharpness`, `noise`, `tonal_range` and `saturation` to the analysis for the photo score. It is raised in the same commit as any change to the metadata rules, the analysis formulas or the placeholders. On the next scan every row with an older value is treated as changed: facts and analysis are read again. Thumbnails that already exist under the same `thumb_key` are not encoded again.
 
 ### Concurrency and writes
 
@@ -650,6 +650,10 @@ Below, `p(x, y)` is a grey pixel, `l, r, u, d` are its left, right, upper and lo
 | `avg_colour` | `[R, G, B]`: the mean of each channel over the colour analysis image. | Integers 0..255 |
 | `colour_grid` | 27 integers: the colour analysis image resized to exactly 3 × 3 with a box (area average) filter, row-major RGB. | Integers 0..255 |
 | `transparent` | See below. | Boolean |
+| `subject_sharpness` | The `sharpness` formula over the interior pixels inside each cell of a 4 × 4 grid (cell `(cx, cy)` covers `x` from `floor(cx·w/4)` to `floor((cx+1)·w/4)`, the same for `y`; neighbours may lie outside the cell); the largest. 0 when no cell has an interior pixel. | 2 decimals |
+| `noise` | See below. Measured on the 1600 px buffer, not the analysis image. | 2 decimals |
+| `tonal_range` | `(P99 − P1) / 255`, where `Pk` is the lowest grey level whose running count reaches `ceil(k · w·h / 100)` pixels (at least 1). | 3 decimals |
+| `saturation` | The mean over the colour analysis image's pixels of `(max − min) / max` of R, G and B; 0 for a black pixel. | 3 decimals |
 
 **Saliency.** For each interior pixel:
 
@@ -666,6 +670,8 @@ saliency_y = Σ(e · y / h) / Σe
 Both are 0.5 when `Σe` is 0.
 
 **dHash.** Resize the grey analysis image to exactly 9 wide by 8 high, ignoring the aspect ratio, with a box filter. For each row top to bottom and `x = 0..7`, the bit is 1 when `p(x) < p(x+1)`. The 64 bits, in that order, are written as 16 hex digits, four bits per digit, most significant bit first.
+
+**Noise.** Noise in flat areas, in grey levels (#237). Take the grey of the 1600 px buffer (the same integer formula), size `W × H`, and cut it into whole 16 × 16 blocks from the top left (a part block at the right or bottom is left out). Skip every block with a pixel `≤ 8` or `≥ 247`: clipping hides grain. For each remaining block, sum `|r|` over its 14 × 14 inner pixels, where `r` is Immerkær's mask `[1 −2 1; −2 4 −2; 1 −2 1]` applied at the pixel. Sort the blocks by that sum, keep the lowest tenth (`max(1, floor(count / 10))` blocks; the flattest areas, where texture does not count as noise) and answer `√(π/2) · Σ / (6 · 196 · kept)`. 0 when no block is left. A picture smaller than 1600 px is measured at its own size.
 
 **Transparency.** `transparent` is false when the source has no alpha channel. Otherwise take the source's alpha channel at the analysis image's size (before flattening); it is true when more than `w·h / 200` pixels (0.5%) have alpha below 250.
 

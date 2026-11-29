@@ -68,25 +68,26 @@ export function fakeHistogram(): Histogram {
   return { l: hill, r: [...hill], g: [...hill], b: [...hill] };
 }
 
-/** A score breakdown for page tests: the spec's example card, 105 in all. */
+/** A score breakdown for page tests: the spec's example card, 133 in all. */
 export function fakeScore(changes: Partial<ScoreBreakdown> = {}): ScoreBreakdown {
   return {
-    total: 105,
+    total: 133,
     analysed: true,
+    remeasure: false,
     lines: [
-      { label: "Focus", why: "sharper than 80 % of this album", points: 28 },
+      { label: "Focus", why: "the whole frame is sharper than 80 % of this album", points: 16 },
+      { label: "Subject focus", why: "its sharpest part is sharper than 90 % of this album", points: 18 },
       { label: "Exposure", why: "well exposed", points: 19 },
+      { label: "Contrast", why: "a full range of tones", points: 4 },
+      { label: "Noise", why: "a little grain in smooth areas", points: -2 },
       {
         label: "Colour variety",
         why: "some colour across the frame",
         points: 6,
       },
-      { label: "Size", why: "12 megapixels", points: 10 },
-      {
-        label: "Burst",
-        why: "a similar shot in this burst is better",
-        points: -10,
-      },
+      { label: "Saturation", why: "vivid colours", points: 5 },
+      { label: "Size", why: "24 megapixels, large for this album", points: 10 },
+      { label: "Burst", why: "the best shot of its burst", points: 5 },
       { label: "Star", why: "starred", points: 50 },
       { label: "Your nudges", why: "Up pressed 2 times more", points: 2 },
     ],

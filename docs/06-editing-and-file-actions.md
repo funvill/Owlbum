@@ -570,24 +570,7 @@ While any save runs, every Save, Save all and Save as… control is disabled.
 
 ### Save as…
 
-**Superseded in the menu (owner's feedback, #238).** The photo menu's Save as… now opens the [Save copies](#save-copies) dialog, for one photo or many; an edited copy is "Changed copies" with **Apply my edits** ticked. The command below is kept in Rust, but no control calls it; it is described as built.
-
-`edit_save_as(photo_id)` writes an edited copy and leaves the original and its stored edit as they are. It is offered whenever the photo has an edit, in both modes, and in a view-only album.
-
-| Step | Rule |
-|---|---|
-| Dialog | Rust opens a native Save dialog titled "Save the edited photo as". It starts in the photo's own folder. The one filter is "<Format label> photo" with that format's extensions. The dialog asks before replacing a file. Cancel does nothing. |
-| Default name | `<name>-edited<ext>`. `<ext>` is the photo's own extension when the copy is written in the photo's own format, else the written format's default extension (`.jpg`, `.png`, `.webp`). |
-| Extension forcing | The chosen name's extension is forced to fit the written format. A chosen `.jpeg` is kept for JPEG. If forcing changed the name and a file already exists under the new name, the dialog did not ask about it, so the save stops with "A file with that name already exists. Choose another name." |
-| The original's own path | Refused with "Choose a different name: Save as keeps the original." The comparison ignores case on Windows. |
-| Replacing a file | If the user agreed to replace an existing file, that file is moved to the Recycle Bin or Trash first, never overwritten. A failure stops the save with "Couldn't move the existing file to the <bin>, so nothing was changed: <reason>". |
-| Render and move | The same render as Save, then the move rules above. A failure deletes the render and shows "Couldn't save the copy: <reason>". |
-| A copy inside the album | The new file is read and gets its own row. The original's typed info is copied to it: star, people, date, place (position and name), description and notes. Not copied: hidden, the score nudge, the edit, and tags (the copy is a different picture and is tagged afresh). In a view-only album nothing is copied. |
-| A copy outside the album | Nothing more happens. |
-| Success | Toast "Saved a copy as <file name>". |
-| Partly done | "The copy was saved as <file name>, but Owlbum could not read it: <reason>", or "The copy was saved as <file name>, but its star, people, date, place, description and notes could not be copied to it: <reason>". |
-
-The Save as… button's tooltip is "Save the edited photo as a new file; this one stays as it is".
+The photo menu's Save as… opens the [Save copies](#save-copies) dialog, for one photo or many; an edited copy is "Changed copies" with **Apply my edits** ticked (owner's feedback, #238). The earlier one-photo command `edit_save_as` (a native Save dialog that also copied the typed info to a copy inside the album) had no control left calling it and was removed (#245), with its error codes `save_as_same_file` and `save_as_exists`.
 
 ### Save copies
 
@@ -879,7 +862,7 @@ As built (#147): drag-out ships on Windows only for now. `Capabilities::current`
 | Works in a view-only album | Disabled |
 |---|---|
 | Seeing stored edits everywhere; before/after | Edit mode |
-| Save as… (typed info is not copied to the copy) | Rotate, flip |
+| Save as… | Rotate, flip |
 | Copy image, copy files, copy path | Save, Save all, Revert to original |
 | Show in folder | Move to the Recycle Bin or Trash |
 | Dragging photos out | |
@@ -901,7 +884,6 @@ Every command takes photo ids. An unknown id answers `photo_not_found`. A comman
 | `edit_status` | | `{ edited, copy_only, waiting, saving }` | |
 | `edit_save_to_file` | `photo_ids` | `{ saved: [id], failed: [{ id, name, message }], skipped, warnings, revision }` | The sequence above, one photo after another. `warnings` holds "A later change to <name> was not saved". |
 | `edit_save_all` | | the same | `file` mode only (`not_supported` in `album` mode). |
-| `edit_save_as` | `photo_id` | `{ cancelled, saved_name, in_album, photo_id, warning, revision }` | Rust opens the dialog. One flat shape: `cancelled` true leaves the rest empty. |
 | `file_trash_ask` | `photo_ids` | `{ ticket, count, message, detail, button }` or null when no file is left | Rust writes the question; the page shows it. |
 | `file_trash` | `ticket` | `{ trashed: [id], failed: [{ id, name, message }], cancelled, revision }` | Only the latest unused ticket moves anything. |
 | `file_reveal` | `photo_id` | nothing | |
@@ -939,8 +921,6 @@ Error codes this part adds to `AppError`:
 | `edit_original_not_moved` | The original could not go to the bin; nothing was changed. |
 | `edit_not_placed` | The original is in the bin and the render could not be moved into place. |
 | `edit_saved_not_read` | The file was saved and could not be read again. |
-| `save_as_same_file` | The target is the original. |
-| `save_as_exists` | The forced extension names an existing file. |
 | `file_missing` | The photo's file is not there. |
 | `trash_failed` | The command could not run at all. Per-file failures are in the reply. |
 | `clipboard_failed` | The clipboard could not be written. |
@@ -955,7 +935,7 @@ Error codes this part adds to `AppError`:
 | Unsaved edits lived in the page's memory and were lost on close, behind a warning. | Every edit is in the album database at once. Closing loses nothing. |
 | The page told the shell how many edits were unsaved. | Rust counts from the database. |
 | A crash between writing the file and clearing the edit drew the edit twice. | The save record and its recovery on open. |
-| Save as… could overwrite an existing file. | The existing file goes to the bin first. |
+| Save as… could overwrite an existing file. | Save copies never overwrites: a taken name gets a number (see [Save copies](#save-copies)). |
 | The embedded EXIF thumbnail kept showing the picture before the edit. | It is removed on save. |
 | The confirm for one photo said "restore them". | "restore it" for one photo. |
 | Copying several files worked on Windows only and said nothing elsewhere. | Files on the clipboard on Windows and Linux, a stated fallback, and a toast that says which happened. |
@@ -1003,7 +983,6 @@ Error codes this part adds to `AppError`:
 | Another drive | The copy-and-rename path leaves no `.part` file on success or failure. |
 | Recovery | Each of the four rows of the recovery table, by building the state by hand and opening the album. The edit is never applied twice. |
 | Scanner during a save | A scan started between steps 5 and 6 does not mark the row missing and does not make a second row. |
-| Save as | The default name; extension forcing; refusing the original's path, with different case on Windows; an existing target goes to the bin; typed info is copied to a copy inside the album and nothing is copied outside it. |
 | Copy-only and not editable | Each row of the formats table gives the stated result. |
 | Trash | Rows become missing and keep their typed info; a file that fails stays and is reported; restoring the file and rescanning brings the row back; a cancelled confirm changes nothing. |
 | Limits | 600 ids give 500 and `dropped: 100` for copy files, copy path and drag; duplicates count once; missing files are left out. |

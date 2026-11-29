@@ -77,6 +77,13 @@ export function ScoreCard({ id, revision }: { id: number; revision: number }) {
                   </td>
                 </tr>
               )}
+              {score.remeasure && (
+                <tr>
+                  <td colSpan={3} className="ow-score-card__why">
+                    {t.card.remeasure}
+                  </td>
+                </tr>
+              )}
               <tr className="ow-score-card__sum">
                 <th scope="row">{t.card.total}</th>
                 <td />

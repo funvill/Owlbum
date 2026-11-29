@@ -409,9 +409,9 @@ fn each_sort_gives_its_written_out_order() {
     assert_eq!(sorted(&engine, &album, QuerySort::Name), [e, d, a, c, b]);
     // Oldest first; a and e share a time and tie by name; undated last.
     assert_eq!(sorted(&engine, &album, QuerySort::Date), [d, b, e, a, c]);
-    // Scores: a 65, c 63 (13 + 50 for the star), b and e 42 (tie by
+    // Scores: c 53 (3 + 50 for the star), a 40, b and e 27 (tie by
     // name), d none yet, so last.
-    assert_eq!(sorted(&engine, &album, QuerySort::Score), [a, c, e, b, d]);
+    assert_eq!(sorted(&engine, &album, QuerySort::Score), [c, a, e, b, d]);
     // Interesting: a 0.8, b and e 0.57 (tie by name), c 0.2 (dark, least
     // quality); d not analysed, so last. The star does not count.
     assert_eq!(

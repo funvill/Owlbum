@@ -22,6 +22,10 @@ pub const HIGHLIGHTS: u8 = 247;
 pub const SALIENCY_SIGMA: f64 = 0.3;
 /// Alpha below this is a transparent pixel.
 pub const ALPHA_OPAQUE: u8 = 250;
+/// `subject_sharpness` looks at this many cells a side.
+pub const SUBJECT_CELLS: usize = 4;
+/// The side of a `noise` block, in pixels of the 1600 px buffer.
+pub const NOISE_BLOCK: usize = 16;
 
 /// The `analysis` JSON, keys in the order docs/03 lists them.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -38,6 +42,14 @@ pub struct Analysis {
     /// 3 × 3 cells, row-major, RGB.
     pub colour_grid: Vec<u8>,
     pub transparent: bool,
+    /// The Laplacian variance of the sharpest cell of a 4 × 4 grid.
+    pub subject_sharpness: f64,
+    /// Noise in flat areas of the 1600 px buffer, in grey levels.
+    pub noise: f64,
+    /// (99th − 1st percentile grey level) / 255.
+    pub tonal_range: f64,
+    /// Mean HSV saturation, 0 to 1.
+    pub saturation: f64,
 }
 
 impl Analysis {
@@ -47,8 +59,20 @@ impl Analysis {
 }
 
 /// Analyses the small thumbnail's pixels (`small`) and, when the source has
-/// alpha, its alpha plane (`alpha`, the same size).
+/// alpha, its alpha plane (`alpha`, the same size). `noise` is measured on
+/// `small` itself; the scan uses [`analyse_buffers`], which measures it on
+/// the 1600 px buffer.
 pub fn analyse(small: &RgbImage, alpha: Option<&GrayImage>) -> Analysis {
+    analyse_with(small, small, alpha)
+}
+
+/// [`analyse`] of the pixels pass's buffers: everything from the small one,
+/// except `noise`, from the 1600 px one, where grain is not averaged away.
+pub fn analyse_buffers(b: &crate::thumbs::make::Buffers, alpha: Option<&GrayImage>) -> Analysis {
+    analyse_with(&b.small, &b.medium, alpha)
+}
+
+fn analyse_with(small: &RgbImage, medium: &RgbImage, alpha: Option<&GrayImage>) -> Analysis {
     let (w, h) = crate::thumbs::make::fitted(small.width(), small.height(), SIDE);
     let colour = resized(small, w, h);
     let transparent = alpha.is_some_and(|a| transparent(&resized(a, w, h)));
@@ -84,7 +108,141 @@ pub fn analyse(small: &RgbImage, alpha: Option<&GrayImage>) -> Analysis {
         avg_colour,
         colour_grid,
         transparent,
+        subject_sharpness: round(subject_sharpness(&grey, w, h), 2),
+        noise: round(
+            noise(
+                &grey_of(medium),
+                medium.width() as usize,
+                medium.height() as usize,
+            ),
+            2,
+        ),
+        tonal_range: round(tonal_range(&grey), 3),
+        saturation: round(saturation(&colour), 3),
     }
+}
+
+/// The 4-neighbour Laplacian's variance over the interior pixels inside
+/// each cell of a [`SUBJECT_CELLS`]-a-side grid; the largest. 0 when no
+/// cell has an interior pixel.
+fn subject_sharpness(grey: &[u8], w: usize, h: usize) -> f64 {
+    if w < 3 || h < 3 {
+        return 0.0;
+    }
+    let p = |x: usize, y: usize| i64::from(grey[y * w + x]);
+    let n = SUBJECT_CELLS;
+    let mut best = 0.0_f64;
+    for cy in 0..n {
+        for cx in 0..n {
+            let (x0, x1) = ((cx * w / n).max(1), ((cx + 1) * w / n).min(w - 1));
+            let (y0, y1) = ((cy * h / n).max(1), ((cy + 1) * h / n).min(h - 1));
+            let (mut sum, mut squares, mut count) = (0i128, 0i128, 0i128);
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    let v = 4 * p(x, y) - p(x - 1, y) - p(x + 1, y) - p(x, y - 1) - p(x, y + 1);
+                    sum += i128::from(v);
+                    squares += i128::from(v * v);
+                    count += 1;
+                }
+            }
+            if count > 0 {
+                best = best.max((count * squares - sum * sum) as f64 / (count * count) as f64);
+            }
+        }
+    }
+    best
+}
+
+/// Noise in flat areas: Immerkær's estimate (the 3 × 3 mask
+/// `[1 −2 1; −2 4 −2; 1 −2 1]`, σ = √(π/2) · Σ|r| / (6 · count)) over the
+/// interior of each whole [`NOISE_BLOCK`]-pixel block with no clipped
+/// pixel, then over the flattest tenth of those blocks (at least one). 0
+/// when no block qualifies.
+fn noise(grey: &[u8], w: usize, h: usize) -> f64 {
+    let b = NOISE_BLOCK;
+    let p = |x: usize, y: usize| i64::from(grey[y * w + x]);
+    let mut blocks: Vec<u64> = Vec::with_capacity((w / b) * (h / b));
+    for by in 0..h / b {
+        'block: for bx in 0..w / b {
+            let (x0, y0) = (bx * b, by * b);
+            for y in y0..y0 + b {
+                for &v in &grey[y * w + x0..y * w + x0 + b] {
+                    if v <= SHADOWS || v >= HIGHLIGHTS {
+                        continue 'block;
+                    }
+                }
+            }
+            let mut activity = 0u64;
+            for y in y0 + 1..y0 + b - 1 {
+                for x in x0 + 1..x0 + b - 1 {
+                    let r = p(x - 1, y - 1) - 2 * p(x, y - 1) + p(x + 1, y - 1) - 2 * p(x - 1, y)
+                        + 4 * p(x, y)
+                        - 2 * p(x + 1, y)
+                        + p(x - 1, y + 1)
+                        - 2 * p(x, y + 1)
+                        + p(x + 1, y + 1);
+                    activity += r.unsigned_abs();
+                }
+            }
+            blocks.push(activity);
+        }
+    }
+    if blocks.is_empty() {
+        return 0.0;
+    }
+    blocks.sort_unstable();
+    let k = (blocks.len() / 10).max(1);
+    let total: u64 = blocks[..k].iter().sum();
+    let count = (k * (b - 2) * (b - 2)) as f64;
+    (std::f64::consts::PI / 2.0).sqrt() * total as f64 / (6.0 * count)
+}
+
+/// (99th − 1st percentile grey level) / 255: the percentile level is the
+/// lowest whose running count reaches that share of the pixels.
+fn tonal_range(grey: &[u8]) -> f64 {
+    if grey.is_empty() {
+        return 0.0;
+    }
+    let mut hist = [0u64; 256];
+    for &v in grey {
+        hist[usize::from(v)] += 1;
+    }
+    let n = grey.len() as u64;
+    // The level where the running count first reaches `per_100 · n / 100`.
+    let level = |per_100: u64| {
+        let need = (per_100 * n).div_ceil(100).max(1);
+        let mut seen = 0;
+        for (level, &c) in hist.iter().enumerate() {
+            seen += c;
+            if seen >= need {
+                return level;
+            }
+        }
+        255
+    };
+    (level(99) - level(1)) as f64 / 255.0
+}
+
+/// The mean over the pixels of `(max − min) / max` of R, G and B; 0 for a
+/// black pixel.
+fn saturation(img: &RgbImage) -> f64 {
+    let n = u64::from(img.width()) * u64::from(img.height());
+    if n == 0 {
+        return 0.0;
+    }
+    let sum: f64 = img
+        .pixels()
+        .map(|p| {
+            let [r, g, b] = p.0;
+            let (max, min) = (r.max(g).max(b), r.min(g).min(b));
+            if max == 0 {
+                0.0
+            } else {
+                f64::from(max - min) / f64::from(max)
+            }
+        })
+        .sum();
+    sum / n as f64
 }
 
 /// `img` resized to `w × h` with Lanczos3; unchanged when it is that size.
@@ -240,7 +398,7 @@ mod tests {
         RgbImage::from_pixel(w, h, Rgb([v, v, v]))
     }
 
-    fn grey_image(w: u32, h: u32, f: impl Fn(u32, u32) -> u8) -> RgbImage {
+    fn grey_image(w: u32, h: u32, mut f: impl FnMut(u32, u32) -> u8) -> RgbImage {
         RgbImage::from_fn(w, h, |x, y| {
             let v = f(x, y);
             Rgb([v, v, v])
@@ -453,13 +611,17 @@ mod tests {
             "mean_luma",
             "saliency_x",
             "saliency_y",
+            "noise",
+            "saturation",
             "sharpness",
+            "subject_sharpness",
+            "tonal_range",
             "transparent",
         ];
         sorted.sort_unstable();
         assert_eq!(keys, sorted);
         assert!(a.starts_with(r#"{"sharpness":"#), "{a}");
-        assert!(a.ends_with(r#""transparent":false}"#), "{a}");
+        assert!(a.ends_with(r#""saturation":0.0}"#), "{a}");
         assert_eq!(v["colour_grid"].as_array().unwrap().len(), 27);
         // Rounded: 3 decimals for shares, 2 for sharpness.
         for k in ["mean_luma", "clipped_shadows", "saliency_x"] {
@@ -468,5 +630,103 @@ mod tests {
         }
         let s = v["sharpness"].as_f64().unwrap();
         assert_eq!((s * 100.0).round() / 100.0, s);
+    }
+
+    /// A grey level from a fixed xorshift sequence, `128 ± amp`.
+    fn noisy(amp: i32) -> impl FnMut() -> u8 {
+        let mut state = 0x2545_f491_u32;
+        move || {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            let off = (state % (2 * amp as u32 + 1)) as i32 - amp;
+            (128 + off) as u8
+        }
+    }
+
+    #[test]
+    fn subject_sharpness_finds_a_sharp_corner_on_a_soft_frame() {
+        // A sharp checker patch in the top-left sixteenth, flat elsewhere.
+        let img = grey_image(128, 128, |x, y| {
+            if x < 32 && y < 32 && (x + y) % 2 == 0 {
+                200
+            } else {
+                100
+            }
+        });
+        let a = analyse(&img, None);
+        assert!(a.subject_sharpness > 4.0 * a.sharpness, "{a:?}");
+        // Flat: nothing sharp anywhere.
+        assert_eq!(analyse(&flat(64, 64, 90), None).subject_sharpness, 0.0);
+        // Sharp all over: the sharpest cell is about the whole frame.
+        let all = grey_image(128, 128, |x, y| if (x + y) % 2 == 0 { 200 } else { 100 });
+        let a = analyse(&all, None);
+        assert!(
+            (a.subject_sharpness - a.sharpness).abs() < 0.05 * a.sharpness,
+            "{a:?}"
+        );
+    }
+
+    #[test]
+    fn noise_grows_with_grain_in_flat_areas() {
+        assert_eq!(analyse(&flat(256, 256, 128), None).noise, 0.0);
+        let grain = |amp: i32| {
+            let mut next = noisy(amp);
+            let img = grey_image(256, 256, |_, _| next());
+            analyse(&img, None).noise
+        };
+        let (low, high) = (grain(4), grain(20));
+        // Uniform noise of ±a has σ = a / √3: 11.5 for ±20.
+        assert!(low > 0.5 && low < high, "{low} {high}");
+        assert!(high > 7.0 && high < 14.0, "{high}");
+        // Sharp texture next to a clean flat area reads as clean: the
+        // flattest blocks decide.
+        let img = grey_image(256, 256, |x, y| {
+            if x < 128 && (x + y) % 2 == 0 {
+                220
+            } else {
+                120
+            }
+        });
+        assert_eq!(analyse(&img, None).noise, 0.0);
+        // Clipped blocks are skipped: noisy white is no evidence.
+        let mut next = noisy(20);
+        let img = grey_image(64, 64, |_, _| next().saturating_add(120));
+        assert_eq!(analyse(&img, None).noise, 0.0);
+    }
+
+    #[test]
+    fn the_buffers_measure_noise_on_the_1600_buffer() {
+        let mut next = noisy(20);
+        let medium = grey_image(256, 256, |_, _| next());
+        let small = flat(64, 64, 128);
+        let b = crate::thumbs::make::Buffers { medium, small };
+        let a = analyse_buffers(&b, None);
+        assert!(a.noise > 7.0, "{a:?}");
+        assert_eq!(a.sharpness, 0.0, "the rest is from the small buffer");
+    }
+
+    #[test]
+    fn tonal_range_spans_the_1st_to_99th_percentile() {
+        assert_eq!(analyse(&flat(40, 40, 99), None).tonal_range, 0.0);
+        let split = grey_image(40, 40, |x, _| if x < 20 { 0 } else { 255 });
+        assert_eq!(analyse(&split, None).tonal_range, 1.0);
+        // A ramp over 64..=191: about half the range.
+        let ramp = grey_image(128, 8, |x, _| (64 + x) as u8);
+        let r = analyse(&ramp, None).tonal_range;
+        assert!((r - 0.49).abs() < 0.02, "{r}");
+        // One stray white pixel in 1600 is not the range.
+        let speck = grey_image(40, 40, |x, y| if (x, y) == (3, 3) { 255 } else { 80 });
+        assert_eq!(analyse(&speck, None).tonal_range, 0.0);
+    }
+
+    #[test]
+    fn saturation_is_the_mean_hsv_saturation() {
+        assert_eq!(analyse(&flat(8, 8, 128), None).saturation, 0.0);
+        assert_eq!(analyse(&flat(8, 8, 0), None).saturation, 0.0);
+        let red = RgbImage::from_pixel(8, 8, Rgb([255, 0, 0]));
+        assert_eq!(analyse(&red, None).saturation, 1.0);
+        let pink = RgbImage::from_pixel(8, 8, Rgb([200, 100, 100]));
+        assert_eq!(analyse(&pink, None).saturation, 0.5);
     }
 }

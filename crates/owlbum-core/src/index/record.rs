@@ -95,14 +95,41 @@ pub struct Analysis {
     /// `saliency_y`, 0 to 1.
     pub saliency_y: f32,
     dhash: u64,
+    subject_sharpness: f32,
     avg_colour: [u8; 3],
     colour_grid: [u8; 27],
+    /// `noise` in tenths of a grey level, at most 25.5.
+    noise_tenths: u8,
+    /// `tonal_range` in 255ths.
+    tonal_range: u8,
+    /// `saturation` in 255ths.
+    saturation: u8,
     present: u8,
 }
 
 const HAS_DHASH: u8 = 1;
 const HAS_AVG_COLOUR: u8 = 2;
 const HAS_COLOUR_GRID: u8 = 4;
+const HAS_MORE: u8 = 8;
+
+/// The measures scan version 5 added (docs/03, "Image analysis"): a photo
+/// read by an older scan has none of them until the next scan reads it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct More {
+    /// `subject_sharpness`.
+    pub subject_sharpness: f32,
+    /// `noise`, in grey levels, to a tenth; at most 25.5.
+    pub noise: f32,
+    /// `tonal_range`, 0 to 1, to a 255th.
+    pub tonal_range: f32,
+    /// `saturation`, 0 to 1, to a 255th.
+    pub saturation: f32,
+}
+
+/// A share 0 to 1 in 255ths.
+fn share_byte(x: f64) -> u8 {
+    (x.clamp(0.0, 1.0) * 255.0).round() as u8
+}
 
 impl Analysis {
     /// Reads the `analysis` JSON. Answers None when it is not analysed: no
@@ -137,7 +164,29 @@ impl Analysis {
             a.colour_grid = g;
             a.present |= HAS_COLOUR_GRID;
         }
+        if let (Some(subject), Some(noise), Some(range), Some(sat)) = (
+            raw.subject_sharpness,
+            raw.noise,
+            raw.tonal_range,
+            raw.saturation,
+        ) {
+            a.subject_sharpness = subject as f32;
+            a.noise_tenths = (noise * 10.0).round().clamp(0.0, 255.0) as u8;
+            a.tonal_range = share_byte(range);
+            a.saturation = share_byte(sat);
+            a.present |= HAS_MORE;
+        }
         Some(a)
+    }
+
+    /// The measures of scan version 5, when the photo was read by it.
+    pub fn more(&self) -> Option<More> {
+        (self.present & HAS_MORE != 0).then(|| More {
+            subject_sharpness: self.subject_sharpness,
+            noise: f32::from(self.noise_tenths) / 10.0,
+            tonal_range: f32::from(self.tonal_range) / 255.0,
+            saturation: f32::from(self.saturation) / 255.0,
+        })
     }
 
     /// The 64-bit dHash, when there is one.
@@ -429,6 +478,10 @@ struct RawAnalysis {
     dhash: Option<String>,
     avg_colour: Option<[u8; 3]>,
     colour_grid: Option<Vec<u8>>,
+    subject_sharpness: Option<f64>,
+    noise: Option<f64>,
+    tonal_range: Option<f64>,
+    saturation: Option<f64>,
 }
 
 #[cfg(test)]
@@ -451,9 +504,9 @@ mod tests {
 
     #[test]
     fn a_record_is_small() {
-        // docs/05 budgets about 150 bytes a photo for the whole index.
+        // docs/05 budgets about 160 bytes a photo for the whole index.
         assert!(
-            size_of::<Photo>() <= 136,
+            size_of::<Photo>() <= 144,
             "Photo is {} bytes",
             size_of::<Photo>()
         );
@@ -679,5 +732,26 @@ mod tests {
         .unwrap();
         assert_eq!(a.dhash(), None);
         assert_eq!(a.sharpness, 1.0);
+    }
+
+    #[test]
+    fn the_version_5_measures_are_read_together() {
+        let a = Analysis::parse(FULL).unwrap();
+        assert_eq!(a.more(), None, "read by an older scan");
+        let json = FULL.replace(
+            r#""transparent":false"#,
+            r#""transparent":false,"subject_sharpness":410.5,"noise":2.34,"tonal_range":0.8,"saturation":0.2"#,
+        );
+        let m = Analysis::parse(&json).unwrap().more().unwrap();
+        assert_eq!(m.subject_sharpness, 410.5);
+        assert!((m.noise - 2.3).abs() < 1e-6, "{m:?}");
+        assert!((m.tonal_range - 204.0 / 255.0).abs() < 1e-6, "{m:?}");
+        assert!((m.saturation - 51.0 / 255.0).abs() < 1e-6, "{m:?}");
+        // One missing: none of them.
+        let part = FULL.replace(r#""transparent":false"#, r#""transparent":false,"noise":1"#);
+        assert_eq!(Analysis::parse(&part).unwrap().more(), None);
+        // Very noisy stays at the top of the byte.
+        let loud = json.replace(r#""noise":2.34"#, r#""noise":90"#);
+        assert_eq!(Analysis::parse(&loud).unwrap().more().unwrap().noise, 25.5);
     }
 }

@@ -1,8 +1,8 @@
 //! The photo score (docs/05-organising.md, "Photo score").
 //!
 //! The score is a sum of lines, each worked out from one photo's record in
-//! the album index and, for Focus, the sorted sharpness values of every
-//! analysed photo in the index. It is kept in the index
+//! the album index and, for Focus, Subject focus and Size, [`Stats`] over
+//! every photo in the index. It is kept in the index
 //! ([`crate::index::Derived::score`]); this module only works it out.
 //! [`photo_score`] answers the breakdown the score card shows.
 
@@ -19,7 +19,7 @@ use crate::text;
 pub struct ScoreLine {
     /// "Focus", "Exposure", ...
     pub label: String,
-    /// Why it scored this, e.g. "sharper than 80 % of this album".
+    /// Why it scored this, e.g. "well exposed".
     pub why: String,
     /// Signed whole points; never 0 (a line worth 0 is left out).
     pub points: i32,
@@ -34,17 +34,79 @@ pub struct ScoreBreakdown {
     /// False while the photo has not been read: Focus, Exposure, Clipping,
     /// Colour variety and Composition are then left out.
     pub analysed: bool,
+    /// True for an analysed photo read by a scan older than version 5:
+    /// Subject focus, Contrast, Noise and Saturation are left out until the
+    /// next scan reads it again.
+    pub remeasure: bool,
     /// The non-zero lines, in the order of the spec's table.
     pub lines: Vec<ScoreLine>,
+}
+
+/// What the score reads from the whole album index, worked out at each
+/// rescore (docs/05-organising.md, "Inputs").
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Stats {
+    /// `S`: the sharpness of every analysed photo, sorted ascending.
+    pub sharpness: Vec<f32>,
+    /// `T`: the subject sharpness of every photo that has it, sorted
+    /// ascending.
+    pub subject: Vec<f32>,
+    /// The album's megapixel range `(lo, hi)`: the 5th and 95th percentile
+    /// of every photo that is not a video and has a size. None when there
+    /// is none.
+    pub size: Option<(f64, f64)>,
+}
+
+impl Stats {
+    /// The stats of every photo in `photos`.
+    pub fn of(photos: &[Photo]) -> Self {
+        let mut sharpness = Vec::new();
+        let mut subject = Vec::new();
+        let mut sizes = Vec::new();
+        for p in photos {
+            if let Some(a) = p.analysis() {
+                sharpness.push(a.sharpness);
+                if let Some(m) = a.more() {
+                    subject.push(m.subject_sharpness);
+                }
+            }
+            let mp = megapixels(p);
+            if p.kind != Kind::Video && mp > 0.0 {
+                sizes.push(mp);
+            }
+        }
+        sharpness.sort_unstable_by(f32::total_cmp);
+        subject.sort_unstable_by(f32::total_cmp);
+        sizes.sort_unstable_by(f64::total_cmp);
+        let size = (!sizes.is_empty()).then(|| {
+            let last = (sizes.len() - 1) as f64;
+            let at = |share: f64| sizes[(last * share).floor() as usize];
+            (at(0.05), at(0.95))
+        });
+        Self {
+            sharpness,
+            subject,
+            size,
+        }
+    }
+
+    /// The heap bytes the lists hold, by capacity.
+    pub fn heap_bytes(&self) -> usize {
+        (self.sharpness.capacity() + self.subject.capacity()) * size_of::<f32>()
+    }
 }
 
 /// Which line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Line {
     Focus,
+    Subject,
     Exposure,
     Clipping,
+    Contrast,
+    Noise,
     Variety,
+    Saturation,
     Composition,
     People,
     Size,
@@ -107,15 +169,42 @@ fn megapixels(p: &Photo) -> f64 {
     f64::from(p.width) * f64::from(p.height) / 1_000_000.0
 }
 
-/// Every line's points, unrounded where a line has a fraction, in table
-/// order. Lines that do not apply are left out.
-fn raw_lines(p: &Photo, sharpness: &[f32]) -> Vec<(Line, i32)> {
-    let mut out = Vec::with_capacity(11);
+/// The megapixels that score 0 on the absolute part of the Size line.
+const SIZE_FLOOR: f64 = 0.3;
+/// The megapixels that score 1 on it.
+const SIZE_FULL: f64 = 24.0;
+
+/// `u`, the absolute part of the Size line: 0 at 0.3 MP, 1 at 24 MP, on a
+/// log scale.
+fn size_absolute(mp: f64) -> f64 {
+    clamp((mp / SIZE_FLOOR).log2() / (SIZE_FULL / SIZE_FLOOR).log2())
+}
+
+/// `t`, the photo's place in the album's own range on a log scale; None
+/// when the album has one size (its range within 5 %), which counts as 1.
+fn size_relative(mp: f64, range: Option<(f64, f64)>) -> Option<f64> {
+    match range {
+        Some((lo, hi)) if hi > lo * 1.05 => Some(clamp((mp / lo).ln() / (hi / lo).ln())),
+        _ => None,
+    }
+}
+
+/// Every line's points, rounded, in table order. Lines that do not apply
+/// are left out.
+fn raw_lines(p: &Photo, stats: &Stats) -> Vec<(Line, i32)> {
+    let mut out = Vec::with_capacity(15);
     if let Some(a) = p.analysis() {
+        let more = a.more();
         out.push((
             Line::Focus,
-            round(35.0 * percentile(sharpness, a.sharpness)),
+            round(20.0 * percentile(&stats.sharpness, a.sharpness)),
         ));
+        if let Some(m) = more {
+            out.push((
+                Line::Subject,
+                round(20.0 * percentile(&stats.subject, m.subject_sharpness)),
+            ));
+        }
         let luma = f64::from(a.mean_luma);
         out.push((
             Line::Exposure,
@@ -128,10 +217,23 @@ fn raw_lines(p: &Photo, sharpness: &[f32]) -> Vec<(Line, i32)> {
                 round(-15.0 * clamp((clipped - 0.02) / (0.12 - 0.02))),
             ));
         }
+        if let Some(m) = more {
+            let range = f64::from(m.tonal_range);
+            out.push((
+                Line::Contrast,
+                round(10.0 * clamp((range - 0.3) / 0.5) - 5.0),
+            ));
+            let noise = f64::from(m.noise);
+            out.push((Line::Noise, round(-10.0 * clamp((noise - 1.5) / 3.5))));
+        }
         out.push((
             Line::Variety,
             round(10.0 * clamp(variety(a.colour_grid()) / 0.3)),
         ));
+        if let Some(m) = more {
+            let sat = f64::from(m.saturation);
+            out.push((Line::Saturation, round(5.0 * clamp((sat - 0.1) / 0.3))));
+        }
         let d = (f64::from(a.saliency_x) - 0.5).hypot(f64::from(a.saliency_y) - 0.5);
         let big_d = (1.0_f64 / 6.0).hypot(1.0 / 6.0);
         out.push((
@@ -140,11 +242,16 @@ fn raw_lines(p: &Photo, sharpness: &[f32]) -> Vec<(Line, i32)> {
         ));
     }
     out.push((Line::People, (5 * i32::from(p.people)).min(10)));
-    if p.kind != Kind::Video {
-        out.push((Line::Size, round(10.0 * clamp(megapixels(p) / 8.0))));
+    let mp = megapixels(p);
+    if p.kind != Kind::Video && mp > 0.0 {
+        let t = size_relative(mp, stats.size).unwrap_or(1.0);
+        out.push((
+            Line::Size,
+            round(15.0 * (t + size_absolute(mp)) / 2.0 - 5.0),
+        ));
     }
-    if p.derived.burst.is_some() && !p.derived.keeper {
-        out.push((Line::Burst, -10));
+    if p.derived.burst.is_some() {
+        out.push((Line::Burst, if p.derived.keeper { 5 } else { -10 }));
     }
     if p.star() {
         out.push((Line::Star, 50));
@@ -159,22 +266,22 @@ fn raw_lines(p: &Photo, sharpness: &[f32]) -> Vec<(Line, i32)> {
 
 /// The score the album index keeps and a tile shows: None while the photo
 /// is not analysed ("–").
-pub fn score(p: &Photo, sharpness: &[f32]) -> Option<i32> {
+pub fn score(p: &Photo, stats: &Stats) -> Option<i32> {
     p.analysis()?;
     Some(
-        raw_lines(p, sharpness)
+        raw_lines(p, stats)
             .iter()
             .fold(0_i32, |sum, (_, n)| sum.saturating_add(*n)),
     )
 }
 
 /// The breakdown of `p`'s score, with the "why" of each line.
-pub fn breakdown(p: &Photo, sharpness: &[f32]) -> ScoreBreakdown {
-    let lines: Vec<ScoreLine> = raw_lines(p, sharpness)
+pub fn breakdown(p: &Photo, stats: &Stats) -> ScoreBreakdown {
+    let lines: Vec<ScoreLine> = raw_lines(p, stats)
         .into_iter()
         .map(|(line, points)| ScoreLine {
             label: label(line).to_owned(),
-            why: why(line, p, sharpness),
+            why: why(line, p, stats),
             points,
         })
         .collect();
@@ -183,6 +290,7 @@ pub fn breakdown(p: &Photo, sharpness: &[f32]) -> ScoreBreakdown {
             .iter()
             .fold(0_i32, |sum, l| sum.saturating_add(l.points)),
         analysed: p.analysis().is_some(),
+        remeasure: p.analysis().is_some_and(|a| a.more().is_none()),
         lines,
     }
 }
@@ -191,9 +299,13 @@ fn label(line: Line) -> &'static str {
     use text::score as t;
     match line {
         Line::Focus => t::FOCUS,
+        Line::Subject => t::SUBJECT,
         Line::Exposure => t::EXPOSURE,
         Line::Clipping => t::CLIPPING,
+        Line::Contrast => t::CONTRAST,
+        Line::Noise => t::NOISE,
         Line::Variety => t::VARIETY,
+        Line::Saturation => t::SATURATION,
         Line::Composition => t::COMPOSITION,
         Line::People => t::PEOPLE,
         Line::Size => t::SIZE,
@@ -209,11 +321,16 @@ fn percent(share: f64) -> i64 {
     (share * 100.0).round() as i64
 }
 
-fn why(line: Line, p: &Photo, sharpness: &[f32]) -> String {
+fn why(line: Line, p: &Photo, stats: &Stats) -> String {
     use text::score as t;
     let a = p.analysis().copied().unwrap_or_default();
+    let more = a.more();
     match line {
-        Line::Focus => t::sharper_than(percent(percentile(sharpness, a.sharpness))),
+        Line::Focus => t::frame_sharper_than(percent(percentile(&stats.sharpness, a.sharpness))),
+        Line::Subject => {
+            let v = more.map_or(0.0, |m| m.subject_sharpness);
+            t::part_sharper_than(percent(percentile(&stats.subject, v)))
+        }
         Line::Exposure => {
             if a.mean_luma < 0.3 {
                 t::DARK_SIDE.to_owned()
@@ -237,6 +354,23 @@ fn why(line: Line, p: &Photo, sharpness: &[f32]) -> String {
                 parts.join(", ")
             }
         }
+        Line::Contrast => {
+            let r = more.map_or(0.0, |m| m.tonal_range);
+            if r >= 0.7 {
+                t::FULL_RANGE.to_owned()
+            } else if r <= 0.4 {
+                t::FLAT_RANGE.to_owned()
+            } else {
+                t::SOME_RANGE.to_owned()
+            }
+        }
+        Line::Noise => {
+            if more.is_some_and(|m| m.noise >= 3.0) {
+                t::GRAINY.to_owned()
+            } else {
+                t::LITTLE_GRAIN.to_owned()
+            }
+        }
         Line::Variety => {
             if variety(a.colour_grid()) >= 0.198 {
                 t::MANY_COLOURS.to_owned()
@@ -244,10 +378,30 @@ fn why(line: Line, p: &Photo, sharpness: &[f32]) -> String {
                 t::SOME_COLOUR.to_owned()
             }
         }
+        Line::Saturation => {
+            if more.is_some_and(|m| m.saturation >= 0.3) {
+                t::VIVID.to_owned()
+            } else {
+                t::MUTED.to_owned()
+            }
+        }
         Line::Composition => t::NEAR_A_THIRD.to_owned(),
         Line::People => t::people(p.people),
-        Line::Size => t::megapixels(megapixels(p)),
-        Line::Burst => t::BETTER_IN_BURST.to_owned(),
+        Line::Size => {
+            let mp = megapixels(p);
+            match size_relative(mp, stats.size) {
+                Some(r) if r >= 0.75 => t::megapixels_large(mp),
+                Some(r) if r <= 0.25 => t::megapixels_small(mp),
+                _ => t::megapixels(mp),
+            }
+        }
+        Line::Burst => {
+            if p.derived.keeper {
+                t::BEST_IN_BURST.to_owned()
+            } else {
+                t::BETTER_IN_BURST.to_owned()
+            }
+        }
         Line::Star => t::STARRED.to_owned(),
         Line::Hidden => t::HIDDEN_WHY.to_owned(),
         Line::Nudges => t::nudged(p.score_adjust),
@@ -262,7 +416,7 @@ pub fn photo_score(album: &Album, id: i64) -> AppResult<ScoreBreakdown> {
     let id = u32::try_from(id).map_err(|_| not_found())?;
     album
         .index()
-        .read(|v| v.get(id).map(|p| breakdown(p, v.sharpness())))
+        .read(|v| v.get(id).map(|p| breakdown(p, v.stats())))
         .ok_or_else(not_found)
 }
 

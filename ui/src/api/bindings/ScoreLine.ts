@@ -9,7 +9,7 @@ export type ScoreLine = {
  */
 label: string, 
 /**
- * Why it scored this, e.g. "sharper than 80 % of this album".
+ * Why it scored this, e.g. "well exposed".
  */
 why: string, 
 /**

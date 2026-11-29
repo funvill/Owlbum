@@ -88,7 +88,7 @@ The photo score is one whole number per photo, with no upper or lower bound. A p
 
 ### Inputs
 
-`analysis` gives `sharpness`, `mean_luma`, `clipped_shadows`, `clipped_highlights`, `saliency_x`, `saliency_y`, `avg_colour` and `colour_grid` ([Media and scanning](03-media-and-scanning.md) defines how they are measured). A photo is **analysed** when `analysis` is not NULL and holds the measures. A video with no poster frame stores `{}` and counts as not analysed.
+`analysis` gives `sharpness`, `mean_luma`, `clipped_shadows`, `clipped_highlights`, `saliency_x`, `saliency_y`, `avg_colour` and `colour_grid`, and, from scan version 5 (#237), `subject_sharpness`, `noise`, `tonal_range` and `saturation` ([Media and scanning](03-media-and-scanning.md#image-analysis) defines how they are measured). A photo is **analysed** when `analysis` is not NULL and holds the first six measures. A video with no poster frame stores `{}` and counts as not analysed. An analysed photo **has the newer measures** when its `analysis` holds all four of them; a photo read by an older scan has none until the next scan reads it again (`SCAN_VERSION` 5 makes that scan read every photo).
 
 **Which rows are scored.** The eligible rows are the same ones [Tagging](07-tagging.md#the-two-parts) looks at: inside the open scope, with `missing = 0` and no `scan_error`. Rows with a `scan_error`, rows with `missing = 1` and rows outside the scope are not scored: they are not in the album index, they take no part in the sharpness list or in bursts, and they are in no result. A video is scored from the analysis of its poster frame, the same frame [Media and scanning](03-media-and-scanning.md#image-analysis) makes its medium thumbnail from. Because the album-wide values are worked out over the scope, a photo's score and burst can differ between a scoped open and an open of the whole album.
 
@@ -96,14 +96,22 @@ The photo score is one whole number per photo, with no upper or lower bound. A p
 clamp(x)     = min(1, max(0, x))
 MP           = width × height / 1,000,000
 S            = the sharpness values of every analysed photo in the album index, sorted ascending; n = its length
+T            = the subject_sharpness values of every photo in the album index that has them, sorted ascending
 percentile(v)= 0.5                                   when n ≤ 1
              = (how many values in S are < v) / (n − 1)   otherwise
+               (percentile_T is the same over T)
 variety      = clamp( mean over the 9 grid colours of |colour − mean colour| / √(3 × 255²) )
                (Euclidean distance in RGB; 0 when there is no grid)
 d            = hypot(saliency_x − 0.5, saliency_y − 0.5)
 D            = hypot(1/6, 1/6)
 clipped      = clipped_highlights + clipped_shadows
+M            = the megapixels of every photo in the album index that is not a video and has a size, sorted ascending; m = its length
+lo, hi       = M[floor((m − 1) × 0.05)], M[floor((m − 1) × 0.95)]   (the album's own range, its 5th and 95th percentile)
+u            = clamp( log2(MP / 0.3) / log2(24 / 0.3) )            (absolute size: 0.3 MP → 0, 24 MP → 1)
+t            = clamp( ln(MP / lo) / ln(hi / lo) )   when hi > lo × 1.05; else 1, and the album counts as having one size
 ```
+
+`S`, `T` and the range are worked out at each rescore, with the sharpness list. The index keeps `noise` to a tenth of a level (at most 25.5) and `tonal_range` and `saturation` to a 255th; the lines read those kept values.
 
 ### Lines
 
@@ -111,14 +119,18 @@ Each line is rounded to a whole number (halves away from zero) before the lines 
 
 | Line | Points | "Why" text |
 |---|---|---|
-| Focus | `35 × percentile(sharpness)` | "sharper than N % of this album", N = `round(percentile × 100)` |
+| Focus | `20 × percentile(sharpness)` | "the whole frame is sharper than N % of this album", N = `round(percentile × 100)` |
+| Subject focus | `20 × percentile_T(subject_sharpness)`; only with the newer measures | "its sharpest part is sharper than N % of this album" |
 | Exposure | `20 × clamp(1 − \|mean_luma − 0.48\| × 2.2)` | "on the dark side" when `mean_luma < 0.3`; "on the bright side" when `> 0.68`; else "well exposed" |
 | Clipping | `−15 × clamp((clipped − 0.02) / (0.12 − 0.02))`, only when `clipped > 0.02` | "N % blown to white" and "N % crushed to black", joined by ", "; each part only when its share is above 0.005; "clipped highlights or shadows" if neither is |
+| Contrast | `10 × clamp((tonal_range − 0.3) / 0.5) − 5`, so −5 to +5; only with the newer measures | "a full range of tones" when `tonal_range ≥ 0.7`; "flat, few tones between dark and light" when `≤ 0.4`; else "some range of tones" |
+| Noise | `−10 × clamp((noise − 1.5) / 3.5)`; only with the newer measures | "grainy in smooth areas" when `noise ≥ 3`; else "a little grain in smooth areas" |
 | Colour variety | `10 × clamp(variety / 0.3)` | "many colours across the frame" when `variety ≥ 0.198`; else "some colour across the frame" |
+| Saturation | `5 × clamp((saturation − 0.1) / 0.3)`; only with the newer measures | "vivid colours" when `saturation ≥ 0.3`; else "muted colours" |
 | Composition | `5 × clamp(1 − \|d − D\| / D)` | "subject near a third, not dead centre" |
 | People | `min(10, 5 × number of people on the photo)` | "1 person tagged" or "N people tagged" |
-| Size | `10 × clamp(MP / 8)` | "N megapixels": one decimal below 10, whole at 10 and above |
-| Burst | `−10` when the photo is in a burst and is not its keeper | "a similar shot in this burst is better" |
+| Size | `15 × (t + u) / 2 − 5`, so −5 to +10, a smooth curve; only when the photo has a size | "N megapixels" (one decimal below 10, whole at 10 and above), with ", large for this album" when `t ≥ 0.75` and ", small for this album" when `t ≤ 0.25`; neither when the album has one size |
+| Burst | `−10` when the photo is in a burst and is not its keeper; `+5` for the keeper | "a similar shot in this burst is better"; for the keeper "the best shot of its burst" |
 | Star | `+50` when starred | "starred" |
 | Hidden | `−50` when hidden | "hidden" |
 | Your nudges | `score_adjust` | "Up pressed N time(s) more" or "Down pressed N time(s) more" |
@@ -128,7 +140,10 @@ Special cases:
 | Photo | Lines it gets |
 |---|---|
 | Not analysed yet | People, Size, Burst, Star, Hidden and Your nudges only. Its tile shows "–" in place of a number. |
-| Video | The same lines as a still, from the analysis of its poster frame, but no Size line: a video's frame size says nothing about its quality. A video with no poster frame is not analysed. |
+| Analysed by a scan older than version 5 | Every line but Subject focus, Contrast, Noise and Saturation, until the next scan reads it again. Its tile shows its score. |
+| Video | The same lines as a still, from the analysis of its poster frame, but no Size line: a video's frame size says nothing about its quality, and videos are left out of the album's megapixel range. A video with no poster frame is not analysed. |
+
+**Why these lines (owner's feedback on 0.2.0, #237).** "Find other ways to score the photo, other stats. The megapixels range should have more of a range of effects." Subject focus keeps a bird sharp on a soft background from reading as blurry; Focus went from 35 to 20 so the two together weigh 40. Noise is measured on the 1600 px buffer, where grain is not averaged away. Size used to reach its full 10 at 8 MP, so nearly every camera photo scored the same; it is now graded against the album's own range, so a 12 MP phone album and a 45 MP camera album both spread out, and a small crop scores below zero. A plain photo still lands roughly between 30 and 90. Left out for now: horizon tilt (a guess from edge angles penalises deliberate angles and textures) and face or eye sharpness and tagging confidence (faces and tags come from tagging models, and tags do not feed the score).
 
 ### The score card
 
@@ -137,21 +152,28 @@ The details panel shows a card reading "Photo score" with the total. For a photo
 ```text
 +--------------------------------------------------------------+
 | What made this score                                         |
-| Focus           sharper than 80 % of this album         +28  |
+| Focus           the whole frame is sharper than 80 %    +16  |
+|                 of this album                                |
+| Subject focus   its sharpest part is sharper than 90 %  +18  |
+|                 of this album                                |
 | Exposure        well exposed                            +19  |
+| Contrast        a full range of tones                    +4  |
+| Noise           a little grain in smooth areas           −2  |
 | Colour variety  some colour across the frame             +6  |
-| Size            12 megapixels                           +10  |
-| Burst           a similar shot in this burst is better  −10  |
+| Saturation      vivid colours                            +5  |
+| Size            24 megapixels, large for this album     +10  |
+| Burst           the best shot of its burst               +5  |
 | Star            starred                                 +50  |
 | Your nudges     Up pressed 2 times more                  +2  |
 | ------------------------------------------------------------ |
-| Total                                                    105 |
+| Total                                                    133 |
 | Up and Down nudge it by 1. Star +50, hidden −50.             |
 +--------------------------------------------------------------+
 ```
 
 - One row per non-zero line, in the order of the table above: the label, the "why" text in `--muted`, and signed points. Positive points use `--score-plus`, negative use `--score-minus` (red) with a real minus sign (U+2212). A total below zero is also in `--score-minus`, on the card and in the pop-up. Each row's label and points sit at the top of the row, so a "why" that wraps does not push the label down to its middle (owner's feedback, #168).
 - A photo that is not analysed adds the row "Focus, exposure and colour are added once the photo has been read."
+- An analysed photo without the newer measures (`remeasure` in the breakdown) adds the row "Subject focus, contrast, noise and saturation are added when the next scan reads this photo again."
 - The breakdown comes from `photo_score(id)`. The total is also on every `Row`, so tiles never ask for it.
 
 ### Nudges (Up and Down)
@@ -185,7 +207,7 @@ It is brought up to date like this:
 |---|---|
 | Star, hidden, nudge, or people on a photo | That photo's score. If it is in a burst and the star or hidden flag changed: the burst's keeper, then the score of every member of that burst. |
 | A date override on a photo | Bursts for the whole album (dates decide burst membership), then scores. |
-| A scan added, removed or re-analysed photos | Everything: the sharpness list, flags, bursts, keepers, "interesting", colour and all scores. |
+| A scan added, removed or re-analysed photos | Everything: the sharpness lists and the megapixel range, flags, bursts, keepers, "interesting", colour and all scores. |
 | Tags arrived | Nothing here. Tags do not feed the score. |
 
 A change of the first kind is applied before the command that made it returns, so the next `query_run` is already correct. The whole-album rebuild is described next.
@@ -198,10 +220,10 @@ A change of the first kind is applied before the command that made it returns, s
 |---|---|
 | Identity and order | `id`, folder (an index into the album's folder list), `name_rank` (see [Sorting](#sorting)), kind |
 | Filter columns | effective date, star, hidden, `score_adjust`, width, height, has location, number of people, has an edit |
-| Analysis | sharpness, mean luma, the two clipping shares, saliency point, dHash as a 64-bit integer, average colour, colour grid |
+| Analysis | sharpness, mean luma, the two clipping shares, saliency point, dHash as a 64-bit integer, average colour, colour grid; subject sharpness, noise, tonal range and saturation when present |
 | Derived | quality flags, `quality`, `interesting`, colour bucket and lightness, burst id, keeper flag, score |
 
-It holds every row inside the open scope with `missing = 0` and no `scan_error`, and nothing for missing rows, rows that could not be read or rows outside the scope, because none of them is ever in a result. In a view-only album it also holds the rows that exist only in memory for the session. At about 150 bytes a photo, 100,000 photos take about 15 MB: a fixed 136-byte record, each file name once in one shared string, each folder once, and the name order at 4 bytes a photo.
+It holds every row inside the open scope with `missing = 0` and no `scan_error`, and nothing for missing rows, rows that could not be read or rows outside the scope, because none of them is ever in a result. In a view-only album it also holds the rows that exist only in memory for the session. At about 165 bytes a photo, 100,000 photos take about 16.5 MB: a fixed 144-byte record (136 until the newer measures of #237), each file name once in one shared string, each folder once, and the name order at 4 bytes a photo.
 
 ### Loading and keeping in step
 

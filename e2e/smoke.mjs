@@ -258,13 +258,21 @@ try {
     await until("Settings to close", async () => !(await is(".ow-settings")));
   });
 
-  await check("F11 enters and leaves full screen", async () => {
+  // docs/08 "Full screen and the slideshow" (issue 225): full screen, then
+  // the slideshow, then the window as it was.
+  await check("F11 cycles full screen, the slideshow and the window as it was", async () => {
     const full = () => s.run(() => window.innerWidth === screen.width && window.innerHeight === screen.height);
+    const size = () => s.run(() => `${window.innerWidth}x${window.innerHeight}`);
     expect(!(await full()), "the window starts full screen");
+    const was = await size();
     await s.press(KEY.f11);
     await until("full screen", full);
     await s.press(KEY.f11);
-    await until("the window again", async () => !(await full()));
+    await until("the slideshow", () => is(".ow-slideshow"));
+    await s.press(KEY.f11);
+    await until("the window again", async () => !(await full()) && !(await is(".ow-slideshow")));
+    const now = await until("the size from before", async () => ((await size()) === was ? was : false));
+    return now;
   });
 
   await check("T hides and shows the thumbnails", async () => {

@@ -117,7 +117,7 @@ The `window` setting holds `{ "x", "y", "width", "height", "maximised" }`. The f
 
 On Linux under Wayland a program cannot read or set its window position. There only the size and the maximised state are restored.
 
-As built (#58): the window is made hidden (`visible: false`), placed, and shown when `app_startup` arrives or 3 seconds after start, whichever is first. The saved bounds are the window's outer position and inner size, which is what Tauri sets back. "The display it lands on" is the display that holds the saved top-left corner, else the primary display. The loading background is `--bg` (`#161618`), set as the window's `backgroundColor` in `tauri.conf.json`; a unit test keeps the two the same.
+As built (#58): the window is made hidden (`visible: false`), placed, and shown when `app_startup` arrives or 3 seconds after start, whichever is first. The saved bounds are the window's outer position and inner size, which is what Tauri sets back. On Linux the size is the webview's: under Wayland GTK draws the title bar and shadow inside the window, the inner size Tauri reports includes them, and the window grew by them (52 × 89 pixels in WSLg) at every start (found in the Linux pass of #69). Under Wayland the saved position is `0, 0` and setting it does nothing. "The display it lands on" is the display that holds the saved top-left corner, else the primary display. The loading background is `--bg` (`#161618`), set as the window's `backgroundColor` in `tauri.conf.json`; a unit test keeps the two the same.
 
 ### Closing and quitting
 

@@ -3,8 +3,9 @@
 //! as the window moves and is resized, written 2 seconds after the last
 //! change, and written again when the window closes.
 //!
-//! The bounds are the window's outer position and inner size, in physical
-//! pixels, as Tauri sets them back.
+//! The bounds are the window's outer position and inner size (on Linux the
+//! webview's size: see [`content_size`]), in physical pixels, as Tauri sets
+//! them back.
 
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -135,6 +136,24 @@ fn displays<R: Runtime>(window: &WebviewWindow<R>) -> Vec<Display> {
     all
 }
 
+/// The window's size as `set_size` sets it back: its inner size. On Linux
+/// under Wayland, GTK draws the title bar and shadow inside the window
+/// (client-side decorations) and the inner size Tauri reports includes
+/// them, so a restored window grew by them at every start (#69, Linux
+/// pass). The webview fills the content area, so on Linux its size is
+/// taken instead, when it has one (the mock runtime's is 0 by 0).
+fn content_size<R: Runtime>(window: &tauri::Window<R>) -> tauri::Result<PhysicalSize<u32>> {
+    #[cfg(target_os = "linux")]
+    if let Some(webview) = window.app_handle().get_webview_window(window.label())
+        && let Ok(size) = webview.as_ref().size()
+        && size.width > 0
+        && size.height > 0
+    {
+        return Ok(size);
+    }
+    window.inner_size()
+}
+
 /// Places the hidden window as the `window` setting says.
 pub fn place<R: Runtime>(window: &WebviewWindow<R>, saved: &WindowSetting) {
     let placement = restore(saved, &displays(window));
@@ -194,7 +213,7 @@ pub fn changed<R: Runtime>(window: &tauri::Window<R>) {
             .unwrap_or_default()
     });
     bounds.maximised = maximised;
-    if !maximised && let (Ok(pos), Ok(size)) = (window.outer_position(), window.inner_size()) {
+    if !maximised && let (Ok(pos), Ok(size)) = (window.outer_position(), content_size(window)) {
         bounds.x = Some(pos.x);
         bounds.y = Some(pos.y);
         bounds.width = Some(size.width);
@@ -278,7 +297,7 @@ pub fn set_full_screen<R: Runtime>(window: &WebviewWindow<R>, on: bool) -> tauri
             return Ok(());
         }
         if let Some(memory) = &memory
-            && let (Ok(position), Ok(size)) = (window.outer_position(), window.inner_size())
+            && let (Ok(position), Ok(size)) = (window.outer_position(), content_size(&window.as_ref().window()))
         {
             let maximised = window.is_maximized().unwrap_or(false);
             *memory.lock() = Some(Before {

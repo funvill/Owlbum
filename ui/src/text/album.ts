@@ -152,7 +152,7 @@ export const taggingBarText = {
   hide: "Hide",
   // docs/07-tagging.md, "Downloading the runtime": offered when the library is missing, and only fetched when asked.
   runtimeMissing:
-    "Tagging needs ONNX Runtime, Microsoft's library for running the models, and it is not on this computer. Download it (about 6.4 MB, from Microsoft's NuGet package)?",
+    "Tagging needs ONNX Runtime, Microsoft's library for running the models, and it is not on this computer. Download it (about 6.4 MB on Windows or 11 MB on Linux, from Microsoft's NuGet package)?",
   download: "Download",
   downloadingRuntime: "Downloading ONNX Runtime",
   runtimeProgress: (received: number, total: number) =>

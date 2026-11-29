@@ -44,6 +44,13 @@
       "icons/icon.ico"
     ],
     "createUpdaterArtifacts": false,
+    "linux": {
+      "deb": {
+        "depends": ["xdg-utils"],
+        "recommends": ["pkexec | policykit-1", "gstreamer1.0-plugins-good", "gstreamer1.0-libav"]
+      },
+      "appimage": { "bundleMediaFramework": true }
+    },
     "windows": {
       "webviewInstallMode": { "type": "downloadBootstrapper" },
       "nsis": {

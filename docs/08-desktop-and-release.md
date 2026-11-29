@@ -798,33 +798,41 @@ A shell test reads the capability file and fails if it grants anything outside t
 | `productName` | `Owlbum` |
 | `identifier` | `com.funvill.owlbum` |
 | `mainBinaryName` | `owlbum` |
-| `bundle.targets` | `nsis` on Windows; `deb` and `appimage` on Linux. The installer builds pass `--bundles nsis` on Windows. |
+| `bundle.targets` | `nsis` on Windows; `deb` and `appimage` on Linux. The installer builds pass `--bundles nsis` on Windows and `--bundles deb,appimage` on Linux. |
 | `bundle.category` | `Photography` |
 | `bundle.shortDescription` | The product description |
 | `bundle.licenseFile` | `../LICENSE` (the repository's `LICENSE`) |
 | `bundle.resources` | `LICENSE` only, as `LICENSE.txt`. The generated and downloaded files are added by `tauri.bundle.conf.json`: see below. |
 | `bundle.icon` | The files in `src-tauri/icons/` |
 | `bundle.createUpdaterArtifacts` | `false` (set true by `tauri.release.conf.json`) |
+| `bundle.linux` | The `.deb`'s `depends` and `recommends` and the AppImage's `bundleMediaFramework`: see below. |
 | `plugins.updater.endpoints` | The feed address above |
 | `plugins.updater.pubkey` | The public key (set 2026-11-28) |
 
-**Resources (as built, #66 and #171).** Three files ship at the root of the program's resource folder, which on Windows (NSIS) is the install folder, beside `owlbum.exe`:
+**Resources (as built, #66, #171 and #181).** Three files ship at the root of the program's resource folder, which on Windows (NSIS) is the install folder, beside `owlbum.exe`, and on Linux is `/usr/lib/Owlbum/` in the `.deb` and `usr/lib/Owlbum/` inside the AppImage:
 
 | File in the program | Comes from |
 |---|---|
 | `LICENSE.txt` | The repository's `LICENSE`. |
 | `THIRD-PARTY-NOTICES.txt` | `resources/THIRD-PARTY-NOTICES.txt`, made by `scripts/notices.mjs` (below). |
-| `onnxruntime.dll` | `resources/onnxruntime.dll`, put there by `scripts/fetch-ort.mjs` (below). |
+| `onnxruntime.dll` (Windows), `libonnxruntime.so` (Linux) | `resources/onnxruntime.dll` or `resources/libonnxruntime.so`, put there by `scripts/fetch-ort.mjs` (below). |
 
-`tauri.conf.json` lists only `LICENSE.txt`, which is always there. The notices and the library are listed in `src-tauri/tauri.bundle.conf.json`, because Tauri's build script copies the resources on every `cargo build` and fails when one is missing: a plain build, `tauri dev` and the tests must not need the generated or downloaded files. The installer builds merge it with `--config src-tauri/tauri.bundle.conf.json`. The repository's `resources/` folder holds only generated and downloaded files and is ignored by git. The About box (#61) finds the two text files with `BaseDirectory::Resource`; a build made without the bundle configuration has no notices, so the About box hides Third-party notices. When `LICENSE.txt` is missing too (a development build), Licence opens a copy of the compiled-in licence.
+`tauri.conf.json` lists only `LICENSE.txt`, which is always there. The notices and the library are listed in `src-tauri/tauri.bundle.conf.json`, because Tauri's build script copies the resources on every `cargo build` and fails when one is missing: a plain build, `tauri dev` and the tests must not need the generated or downloaded files. The installer builds merge it with `--config src-tauri/tauri.bundle.conf.json`; the Linux builds use `src-tauri/tauri.bundle.linux.conf.json` instead, the same list with `libonnxruntime.so` (named so that Tauri does not merge it by itself, as it would a `tauri.linux.conf.json`). The repository's `resources/` folder holds only generated and downloaded files and is ignored by git. The About box (#61) finds the two text files with `BaseDirectory::Resource`; a build made without the bundle configuration has no notices, so the About box hides Third-party notices. When `LICENSE.txt` is missing too (a development build), Licence opens a copy of the compiled-in licence.
 
-**Building an installer on this computer.** `./scripts/build-installer.sh` fetches ONNX Runtime, builds the notices with `--strict` (it needs `cargo install cargo-about --locked --features cli`) and runs `tauri build --bundles nsis --config src-tauri/tauri.bundle.conf.json`. The installer lands in `<target>/release/bundle/nsis/`. It has no updater files, so it needs no signing key. `scripts/build-test.sh` builds only the exe; it copies `onnxruntime.dll` beside `owlbum-test.exe`, where tagging finds it.
+**Building an installer on this computer.** `./scripts/build-installer.sh` fetches ONNX Runtime for this platform, builds the notices with `--strict` (it needs `cargo install cargo-about --locked --features cli`) and runs `tauri build --bundles nsis --config src-tauri/tauri.bundle.conf.json` on Windows, or `tauri build --bundles deb,appimage --config src-tauri/tauri.bundle.linux.conf.json` on Linux (which needs the Tauri build packages and `patchelf`). The packages land in `<target>/release/bundle/nsis/`, `deb/` and `appimage/`. It has no updater files, so it needs no signing key. `scripts/build-test.sh` builds only the exe; it copies `onnxruntime.dll` beside `owlbum-test.exe`, where tagging finds it.
 
 ### ONNX Runtime
 
-Tagging loads Microsoft's ONNX Runtime by full path ([Tagging](07-tagging.md), Packaging). The library is never committed. `scripts/fetch-ort.mjs` downloads the NuGet package `Microsoft.ML.OnnxRuntime` 1.31.1 from nuget.org, checks the package's SHA-256 (`6871ccbc97f3d5bdb4095a1dcec33aa78d56f6ed8de5980ef5fa1d9f2e7c679a`), takes out `runtimes/win-x64/native/onnxruntime.dll` and checks its size and SHA-256 (17,253,728 bytes, `cb2fa518b18356617f6f9f460c012501da2819ec7e5c1d80bd8f5de20492db0c`), and writes it to `resources/onnxruntime.dll` with the package's `LICENSE` and `ThirdPartyNotices.txt` beside it (for the notices). Any mismatch fails. A library already there with the right hash is kept, and nothing is downloaded. Linux (`libonnxruntime.so` from the same package) waits for the end of the pause on Linux work.
+Tagging loads Microsoft's ONNX Runtime by full path ([Tagging](07-tagging.md), Packaging). The library is never committed. `scripts/fetch-ort.mjs` downloads the NuGet package `Microsoft.ML.OnnxRuntime` 1.31.1 from nuget.org, checks the package's SHA-256 (`6871ccbc97f3d5bdb4095a1dcec33aa78d56f6ed8de5980ef5fa1d9f2e7c679a`), takes out this platform's library and checks its size and SHA-256, and writes it to `resources/` with the package's `LICENSE` and `ThirdPartyNotices.txt` beside it (for the notices). Any mismatch fails. A library already there with the right hash is kept, and nothing is downloaded. `--platform win-x64` or `--platform linux-x64` picks the library; the default is the computer's own.
 
-At start the shell looks for `onnxruntime.dll` in the resource folder and, when it is there, hands its full path to tagging (`owlbum_core::tagging::onnx::set_library`) and logs it. When it is not (a development build), tagging keeps its other places: the file named by `OWLBUM_ORT_DYLIB`, then the file beside the program.
+| Platform | Entry in the package | Size and SHA-256 | Written to |
+|---|---|---|---|
+| `win-x64` | `runtimes/win-x64/native/onnxruntime.dll` | 17,253,728 bytes, `cb2fa518b18356617f6f9f460c012501da2819ec7e5c1d80bd8f5de20492db0c` | `resources/onnxruntime.dll` |
+| `linux-x64` | `runtimes/linux-x64/native/libonnxruntime.so` | 29,345,384 bytes, `a96f132e5eb5ca04e23a7d2fc1078fb95aa591e8d71d0f237702ece3a1e0f4ea` | `resources/libonnxruntime.so` |
+
+The package's `libonnxruntime_providers_shared.so` is not taken: only the GPU providers, which Owlbum does not use, need it.
+
+At start the shell looks for `onnxruntime.dll` (Windows) or `libonnxruntime.so` (Linux) in the resource folder and, when it is there, hands its full path to tagging (`owlbum_core::tagging::onnx::set_library`) and logs it. When it is not (a development build), tagging keeps its other places: the file named by `OWLBUM_ORT_DYLIB`, then the file beside the program.
 
 **Windows (NSIS).**
 
@@ -844,7 +852,9 @@ At start the shell looks for `onnxruntime.dll` in the resource folder and, when 
 |---|---|
 | Package name | `owlbum`. The command `owlbum` is on the path and `owlbum.desktop` is installed. |
 | `depends` | `libwebkit2gtk-4.1-0`, `libgtk-3-0` (added by Tauri), and `xdg-utils` (opens folders and addresses). |
-| `recommends` | `pkexec` (to install updates), and the codec packages that [Media and scanning](03-media-and-scanning.md) names for video. |
+| `recommends` | `pkexec \| policykit-1` (to install updates; Ubuntu 22.04 has `pkexec` inside `policykit-1`), `gstreamer1.0-plugins-good` and `gstreamer1.0-libav` (video through GStreamer, see [Media and scanning](03-media-and-scanning.md)). |
+| ONNX Runtime | `/usr/lib/Owlbum/libonnxruntime.so`, from the resources. |
+| Updates | As built (#181): a `.deb` install updates with the `.deb` (through `pkexec`) when `latest.json` has a `linux-x86_64-deb` entry: Tauri's bundler writes the package kind into each Linux program, and the updater looks for its own kind's entry before the plain `linux-x86_64` one, which points at the AppImage. Without that entry a `.deb` install would be offered the AppImage. The draft check warns when the entry is missing; confirming it needs a real draft release (open question 6). |
 | Floor | Ubuntu 22.04 and Debian 12, the oldest releases with WebKitGTK 4.1. |
 
 **Linux AppImage.**
@@ -853,7 +863,8 @@ At start the shell looks for `onnxruntime.dll` in the resource folder and, when 
 |---|---|
 | Built on | `ubuntu-22.04`, so it runs on that release and newer. |
 | `bundle.linux.appimage.bundleMediaFramework` | `true`, so video plays without extra system packages. This needs an Ubuntu build host. |
-| Updates | The file replaces itself, so it must sit in a folder the user can write. |
+| ONNX Runtime | `usr/lib/Owlbum/libonnxruntime.so` inside the AppImage, from the resources. |
+| Updates | The file replaces itself, so it must sit in a folder the user can write. The updater feed's `linux-x86_64` entry is the AppImage (Tauri's default). |
 
 ### Icons
 
@@ -918,8 +929,8 @@ It was added at the owner's request during the build (2026-11-26); earlier versi
 |---|---|
 | Trigger | A pushed tag matching `v*`. Nothing else. |
 | Permissions | `contents: write`. |
-| Matrix | `windows-latest` and `ubuntu-22.04`, `fail-fast: false`. As built (#67): a single `windows-latest` job while Linux work is paused; the Ubuntu job returns with it. |
-| Result | A **draft** release named after the tag, holding the three installers, their `.sig` files and `latest.json`. While Linux is paused: the Windows installer, its `.sig` and `latest.json`. |
+| Matrix | `windows-latest` (`--bundles nsis`, `tauri.bundle.conf.json`) and `ubuntu-22.04` (`--bundles deb,appimage`, `tauri.bundle.linux.conf.json`), `fail-fast: false`. As built (#181): `max-parallel: 1`, so the two run one after the other, because each run adds its entries to the draft's `latest.json` by downloading, merging and uploading it, and two at once could lose one's entries. |
+| Result | A **draft** release named after the tag, holding the three installers, their `.sig` files and `latest.json`. |
 
 Steps on each runner:
 
@@ -929,11 +940,11 @@ Steps on each runner:
 4. Install Rust (the version pinned in `rust-toolchain.toml`) and Node (the version in `ui/.nvmrc`). On Ubuntu, install the Tauri build packages (`libwebkit2gtk-4.1-dev`, `build-essential`, `libssl-dev`, `librsvg2-dev`, `patchelf` and the others Tauri lists).
 5. `npm ci` in `ui/`.
 6. Fetch ONNX Runtime (`node scripts/fetch-ort.mjs`), then build the notices (`node scripts/notices.mjs --strict`; `cargo-about` comes from `taiki-e/install-action`).
-7. Run `tauri-apps/tauri-action` with `tagName` set to the tag, `releaseDraft: true`, `includeUpdaterJson: true`, `tauriScript: npm --prefix ui run tauri --` and `args: --bundles nsis --config src-tauri/tauri.bundle.conf.json --config src-tauri/tauri.release.conf.json`. It builds the page and the program, signs the updater artefacts, creates the draft release if it does not exist, and uploads the installers and `latest.json`.
+7. Run `tauri-apps/tauri-action` with `tagName` set to the tag, `releaseDraft: true`, `includeUpdaterJson: true`, `tauriScript: node ui/node_modules/@tauri-apps/cli/tauri.js` and `args: --bundles <bundles> --config <bundle config> --config src-tauri/tauri.release.conf.json`. It builds the page and the program, signs the updater artefacts, creates the draft release if it does not exist, and uploads the installers and `latest.json`.
 
-A final job, after both runners, lists the draft's files and fails if any of the three installers, a `.sig` file or `latest.json` is missing, or if `latest.json` lacks an entry for Windows or Linux. While Linux is paused it checks only the Windows files and the `windows-x86_64` entry.
+A final job, after both runners, lists the draft's files and fails if any of the three installers, a `.sig` file or `latest.json` is missing, or if `latest.json` lacks the `windows-x86_64` entry or a `linux-x86_64` entry pointing at the AppImage. A missing `linux-x86_64-deb` entry is a warning (see Linux `.deb`, Updates). It prints the entries it found.
 
-The workflow first ran for v0.2.0 (2026-11-28). Three fixes were needed on the way, now in the file: cargo-about writes its report with `-o` because steps run under PowerShell; `tauriScript` calls the CLI's `tauri.js` with node because tauri-action rewrites an `npm` script; and the job sets `GITHUB_TOKEN` as well as `GH_TOKEN`, because tauri-action uploads with it. The fourth run built the installer, its signature and `latest.json`, and the draft check passed.
+The workflow first ran for v0.2.0 (2026-11-28). Three fixes were needed on the way, now in the file: cargo-about writes its report with `-o` because steps run under PowerShell; `tauriScript` calls the CLI's `tauri.js` with node because tauri-action rewrites an `npm` script; and the job sets `GITHUB_TOKEN` as well as `GH_TOKEN`, because tauri-action uploads with it. The fourth run built the installer, its signature and `latest.json`, and the draft check passed. The Linux job (#181) keeps all three fixes: the same steps run on both runners, with the Tauri build packages, `patchelf` and GStreamer installed first on Ubuntu. Its first run on GitHub is the next tag.
 
 The workflow never publishes. If a release for the tag is already published, it fails rather than change files that installed copies may be downloading.
 

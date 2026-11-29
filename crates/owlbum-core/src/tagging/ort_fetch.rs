@@ -42,19 +42,33 @@ pub struct Pin {
 /// parts are fetched, so the library is checked by its own hash instead.
 pub const PACKAGE_SHA256: &str = "6871ccbc97f3d5bdb4095a1dcec33aa78d56f6ed8de5980ef5fa1d9f2e7c679a";
 
+/// The texts beside the library, on every platform.
+const TEXTS: &[(&str, &str)] = &[
+    ("LICENSE", "onnxruntime-LICENSE.txt"),
+    ("ThirdPartyNotices.txt", "onnxruntime-ThirdPartyNotices.txt"),
+];
+
 /// ONNX Runtime 1.31.1 for Windows x64, as `scripts/fetch-ort.mjs` pins it
 /// (a test checks the two agree).
-pub const PIN: Pin = Pin {
+pub const WINDOWS_PIN: Pin = Pin {
     version: "1.31.1",
     url: "https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime/1.31.1",
     entry: "runtimes/win-x64/native/onnxruntime.dll",
     library_sha256: "cb2fa518b18356617f6f9f460c012501da2819ec7e5c1d80bd8f5de20492db0c",
     library_bytes: 17_253_728,
-    texts: &[
-        ("LICENSE", "onnxruntime-LICENSE.txt"),
-        ("ThirdPartyNotices.txt", "onnxruntime-ThirdPartyNotices.txt"),
-    ],
+    texts: TEXTS,
 };
+
+/// ONNX Runtime 1.31.1 for Linux x64, from the same package.
+pub const LINUX_PIN: Pin = Pin {
+    entry: "runtimes/linux-x64/native/libonnxruntime.so",
+    library_sha256: "a96f132e5eb5ca04e23a7d2fc1078fb95aa591e8d71d0f237702ece3a1e0f4ea",
+    library_bytes: 29_345_384,
+    ..WINDOWS_PIN
+};
+
+/// The library for this platform, saved as [`LIBRARY_FILE`].
+pub const PIN: Pin = if cfg!(windows) { WINDOWS_PIN } else { LINUX_PIN };
 
 /// The end of a zip: its last record and the longest comment it may have.
 const EOCD_SEARCH: u64 = 22 + 65_535;

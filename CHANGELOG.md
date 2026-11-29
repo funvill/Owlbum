@@ -9,6 +9,17 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Added
+
+- Linux packages: a .deb for Ubuntu and Debian and an AppImage for most
+  other distributions, both with ONNX Runtime for photo tagging, built by
+  the release workflow beside the Windows installer.
+
+### Fixed
+
+- On Linux, the offer to download ONNX Runtime for tagging now fetches the
+  Linux library instead of the Windows one.
+
 ## [0.2.0] - 2026-11-28
 
 The first public release, a beta for Windows 10 and 11. The installer is not code-signed yet, so Windows SmartScreen asks once: choose More info, then Run anyway. Updates after this one install from inside Owlbum and are checked against the project's signature.

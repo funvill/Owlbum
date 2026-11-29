@@ -3,8 +3,8 @@
 # a person reads the draft, tests it and publishes it by hand. It runs no
 # tests; they run in checks.yml and locally before the tag is pushed.
 #
-# Windows only for now: the owner paused Linux work on 2026-11-26. The
-# ubuntu-22.04 job (deb and AppImage) goes back in when that pause ends.
+# Two builds: the Windows installer (NSIS) and the Linux packages (.deb and
+# AppImage, on ubuntu-22.04 so they run there and on newer releases).
 name: Release
 
 on:
@@ -19,10 +19,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  windows:
-    name: Windows installer
-    runs-on: windows-latest
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      # One at a time: each run adds its platforms to the draft's latest.json
+      # (download, merge, upload), and two at once could lose one's entries.
+      max-parallel: 1
+      matrix:
+        include:
+          - name: Windows installer
+            os: windows-latest
+            bundles: nsis
+            config: src-tauri/tauri.bundle.conf.json
+          - name: Linux packages
+            os: ubuntu-22.04
+            bundles: deb,appimage
+            config: src-tauri/tauri.bundle.linux.conf.json
     env:
       TAG: ${{ github.ref_name }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -65,6 +80,17 @@ jobs:
             exit 1
           fi
 
+      # The Tauri build packages (docs/08-desktop-and-release.md, "release.yml"),
+      # patchelf for the AppImage, and GStreamer, whose plug-ins the AppImage
+      # carries (bundleMediaFramework). libunwind-dev is named so apt may
+      # replace the runner's libunwind-14-dev, which otherwise blocks
+      # libgstreamer1.0-dev.
+      - name: System packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev             libayatana-appindicator3-dev libxdo-dev libssl-dev patchelf file             libunwind-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev             gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+
       - uses: actions/setup-node@v5
         with:
           node-version-file: ui/.nvmrc
@@ -84,6 +110,7 @@ jobs:
         run: npm ci
         working-directory: ui
 
+      # onnxruntime.dll on Windows, libonnxruntime.so on Linux.
       - name: ONNX Runtime
         run: node scripts/fetch-ort.mjs
 
@@ -95,7 +122,7 @@ jobs:
           # The CLI script itself: tauri-action rewrites a script that starts
           # with npm (it adds its own "run" and "--"), which broke the 0.2.0 run.
           tauriScript: node ui/node_modules/@tauri-apps/cli/tauri.js
-          args: --bundles nsis --config src-tauri/tauri.bundle.conf.json --config src-tauri/tauri.release.conf.json
+          args: --bundles ${{ matrix.bundles }} --config ${{ matrix.config }} --config src-tauri/tauri.release.conf.json
           tagName: ${{ github.ref_name }}
           releaseName: Owlbum ${{ github.ref_name }}
           releaseBody: See CHANGELOG.md for what changed in this version.
@@ -105,7 +132,7 @@ jobs:
 
   check:
     name: Check the draft
-    needs: [windows]
+    needs: [build]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -118,7 +145,7 @@ jobs:
           version=${TAG#v}
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets > release.json
           missing=0
-          for f in "Owlbum_${version}_x64-setup.exe" "Owlbum_${version}_x64-setup.exe.sig" latest.json; do
+          for f in "Owlbum_${version}_x64-setup.exe" "Owlbum_${version}_x64-setup.exe.sig"             "Owlbum_${version}_amd64.AppImage" "Owlbum_${version}_amd64.AppImage.sig"             "Owlbum_${version}_amd64.deb" "Owlbum_${version}_amd64.deb.sig" latest.json; do
             if ! jq -e --arg f "$f" '.assets[] | select(.name == $f)' release.json > /dev/null; then
               echo "::error::The draft release $TAG has no $f."
               missing=1
@@ -127,5 +154,9 @@ jobs:
           [ "$missing" = 0 ] || exit 1
           [ "$(jq -r .isDraft release.json)" = true ] || { echo "::error::$TAG is not a draft."; exit 1; }
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern latest.json
-          jq -e '.platforms["windows-x86_64"].url and .platforms["windows-x86_64"].signature' latest.json > /dev/null \
-            || { echo "::error::latest.json has no entry for Windows."; exit 1; }
+          jq -e '.platforms["windows-x86_64"].url and .platforms["windows-x86_64"].signature' latest.json > /dev/null             || { echo "::error::latest.json has no entry for Windows."; exit 1; }
+          # Linux updates by default to the AppImage (Tauri's default entry).
+          jq -e '(.platforms["linux-x86_64"].url | endswith(".AppImage")) and .platforms["linux-x86_64"].signature' latest.json > /dev/null             || { echo "::error::latest.json has no linux-x86_64 entry for the AppImage."; exit 1; }
+          # A .deb install updates through its own entry when tauri-action wrote one.
+          jq -e '.platforms["linux-x86_64-deb"].url' latest.json > /dev/null             || echo "::warning::latest.json has no linux-x86_64-deb entry: a .deb install would be offered the AppImage."
+          jq -r '.platforms | keys[]' latest.json

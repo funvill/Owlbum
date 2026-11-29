@@ -246,15 +246,29 @@ fn the_pin_is_the_one_the_installer_script_uses() {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/fetch-ort.mjs"),
     )
     .unwrap();
-    for needle in [
+    let script = script.replace("
+", "
+");
+    let mut needles = vec![
         format!("const VERSION = \"{}\";", PIN.version),
         format!("const PACKAGE_SHA256 = \"{PACKAGE_SHA256}\";"),
-        format!("const ENTRY = \"{}\";", PIN.entry),
-        format!("const LIBRARY_SHA256 = \"{}\";", PIN.library_sha256),
-        format!("const LIBRARY_BYTES = {};", PIN.library_bytes),
-    ] {
+    ];
+    for pin in [WINDOWS_PIN, LINUX_PIN] {
+        assert_eq!(pin.version, PIN.version);
+        let file = pin.entry.rsplit('/').next().unwrap();
+        needles.push(format!(
+            "    file: \"{file}\",
+    entry: \"{}\",
+    sha256: \"{}\",
+    bytes: {},
+",
+            pin.entry, pin.library_sha256, pin.library_bytes
+        ));
+    }
+    for needle in needles {
         assert!(script.contains(&needle), "fetch-ort.mjs lacks {needle}");
     }
+    assert!(PIN.entry.ends_with(&format!("/{LIBRARY_FILE}")));
     assert!(
         script.contains("https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime/${VERSION}")
     );

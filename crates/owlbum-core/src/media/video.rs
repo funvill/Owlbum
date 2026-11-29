@@ -278,7 +278,8 @@ fn system_frame(
 }
 
 /// Where the poster frame is read: a second in, or a tenth of the way
-/// into a shorter video.
+/// into a shorter video. Only Windows reads posters so far (#156).
+#[cfg_attr(not(windows), allow(dead_code))]
 fn seek_ms(duration_ms: u64) -> u64 {
     (duration_ms / 10).min(1000)
 }

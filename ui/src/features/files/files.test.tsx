@@ -269,6 +269,7 @@ describe("the photo menu", () => {
       "Rotate left",
       "Rotate right",
       "Flip horizontally",
+      "Save as…",
       "Copy 3 photos", "Copy 3 paths", "Show in folder", "Star", "Hide", `Move to ${bin()}`]);
   });
 

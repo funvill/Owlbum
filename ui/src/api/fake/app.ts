@@ -33,6 +33,18 @@ export const defaultSettings: Settings = {
   "whats_new.last_seen": null,
   theme: "system",
   language: null,
+  save_copies: {
+    folder: null,
+    mode: "original",
+    edits: true,
+    resize: false,
+    long_edge: 2048,
+    limit: false,
+    max_mb: 20,
+    format: "keep",
+    quality: 90,
+    metadata: "keep",
+  },
 };
 
 /** The ranges the fake checks, like Rust's `setting_out_of_range`. */

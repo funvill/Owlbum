@@ -462,7 +462,7 @@ Every edit is kept in the album database the moment it is made. It survives clos
 | After Done | Finished: Done is the save. The photo is "Edited". There is nothing more to save. | The photo is "Edited · not saved" until **Save**. |
 | **Save** | Not offered. | Writes the edit into the file. The original goes to the Recycle Bin or Trash. |
 | **Save all (N)** | In the top bar while any photo has an edit (#209): writes every edit into its file, after the question. | Saves every photo in the album that has an edit, after the question. |
-| **Save as…** | Offered: writes an edited copy. | Offered. |
+| **Save as…** | Offered: saves copies, edits drawn when asked (see [Save copies](#save-copies)). | Offered. |
 | **Revert to original** | Offered: removes the edit. | Offered: removes the edit that is not saved yet. |
 | Other programs see | The unedited file. | The unedited file until Save, then the edited one. |
 
@@ -570,6 +570,8 @@ While any save runs, every Save, Save all and Save as… control is disabled.
 
 ### Save as…
 
+**Superseded in the menu (owner's feedback, #238).** The photo menu's Save as… now opens the [Save copies](#save-copies) dialog, for one photo or many; an edited copy is "Changed copies" with **Apply my edits** ticked. The command below is kept in Rust, but no control calls it; it is described as built.
+
 `edit_save_as(photo_id)` writes an edited copy and leaves the original and its stored edit as they are. It is offered whenever the photo has an edit, in both modes, and in a view-only album.
 
 | Step | Rule |
@@ -586,6 +588,45 @@ While any save runs, every Save, Save all and Save as… control is disabled.
 | Partly done | "The copy was saved as <file name>, but Owlbum could not read it: <reason>", or "The copy was saved as <file name>, but its star, people, date, place, description and notes could not be copied to it: <reason>". |
 
 The Save as… button's tooltip is "Save the edited photo as a new file; this one stays as it is".
+
+### Save copies
+
+Owner's feedback, #238: "Save as" in the right-click menu, with options for the original, a resized copy (the owner uploads to iNaturalist, whose limit is 20 MB, and the camera makes 32 MB files) and stripping EXIF. The photo menu's **Save as…** opens this dialog for every target (one photo or many, edited or not); it is the only save-as item in the menu, so the owner never has to guess which one shrinks files. It is offered in a view-only album too, since it changes nothing in the album.
+
+**The dialog.** Titled "Save a copy of <name>" for one photo, "Save copies of N photos" for several.
+
+| Part | Rule |
+|---|---|
+| **Folder** | The folder shown (or "No folder chosen"), and **Choose…**, a native folder picker titled "Choose the folder for the copies" that starts in the folder shown. Save is disabled, with the tooltip "Choose a folder for the copies", until one is chosen. A folder that is not there is made. |
+| **What to save** | (•) **Original files, unchanged**: exact copies, byte for byte, videos included. ( ) **Changed copies**: the options below; videos and animated pictures are skipped. |
+| **Apply my edits** | Draws each photo's stored edit (crop, turn, colour). On by default. |
+| **Make them smaller** | The longest side, in pixels (16 to 100,000; 2048 at first). A picture that is already smaller is never enlarged. |
+| **Keep each file under a size** | In MB of a million bytes (1 to 10,000; 20 at first). A JPEG's quality is lowered in steps of 10, to 70 at the least; after that (or for PNG and WebP) the picture is made smaller, by the square root of how far over it is with 5% to spare, until it fits. A photo that cannot fit at 64 px fails. |
+| **Format** | "Same as the photo where possible": JPEG, PNG and WebP stay as they are; the other formats take their Save as format from [Formats](#formats) (RAW and JPEG XL to JPEG; TIFF, BMP and GIF to PNG). "JPEG": every changed copy is a JPEG. |
+| **JPEG quality** | 50 to 100; 90 at first. |
+| **Metadata** | **Keep all**: as an edited file keeps it ([Output](#output)). **Remove location only**: the EXIF block is rebuilt compact without its GPS IFD (so the maker note goes too, and no GPS bytes are left behind), and an XMP packet that names a place (GPS properties, Photoshop City, State or Country, IPTC Location) is left out whole. **Remove all (EXIF, XMP, IPTC)**: no EXIF and no XMP. IPTC (a JPEG's APP13) is never carried into a changed copy. The colour profile is always kept. |
+| Buttons | **Cancel** and **Save** (primary). A number out of its range shows "A whole number from <lo> to <hi>" under its field and disables Save. |
+
+Every choice, the folder included, is remembered in the setting `save_copies` (see [Data](02-data.md)) when Save is pressed, and the dialog opens with it next time.
+
+**Rules.**
+
+- **Never overwrites.** A copy is named after its original; a name that is taken gets " (2)", " (3)" and so on before the extension. The file is created only if no file has the name.
+- **Only what changes is re-encoded.** In "Changed copies", a still with nothing to change (no edit drawn, no Make them smaller, already under the size limit, written in its own format, metadata kept) is copied byte for byte. Everything else is decoded at full size through the [renderer](#rendering), drawn with the edit (or the identity edit), made smaller with Lanczos3 (in 8 bits), and encoded. A changed copy keeps the photo's own extension when it keeps the photo's format, else it takes the written format's default extension.
+- **Dates.** Every copy takes its original's modified time.
+- **The album.** Nothing in the album changes. A copy saved inside the album's folder is found by the watch like any new file.
+- **Missing files.** Photos whose files are gone are left out.
+
+**The job.** `file_save_copies(photo_ids, options)` runs off the main thread, one photo after another, in the order of the targets. `file_copies_progress { done, total, current }` is sent as each photo starts and once at the end. While it runs a line under the top bar (the tagging bar's look) shows "Saving copies: 3 of 12" with a progress bar and **Cancel** (`file_copies_cancel`), which stops the job after the photo being copied; the menu item is disabled meanwhile ("Saving copies"). A second job is refused with "Copies are already being saved." One toast reports the end:
+
+| Outcome | Toast |
+|---|---|
+| All saved | "Saved N copies" ("Saved 1 copy"), with **Show in folder** |
+| Skipped | then ". Skipped K videos or animated pictures" |
+| Some failed | then ". M failed: a, b, c…" (error; up to three names); one failure alone shows its message ("Couldn't save the copy: <reason>") |
+| Cancelled | then ". Cancelled" |
+
+**Show in folder** (`file_copies_reveal`) opens the file manager with the first copy of the last job selected.
 
 ### Revert to original
 
@@ -680,7 +721,7 @@ A right-click on a tile, on the preview, in the viewer or on a photo's marker on
 | [flip]     Flip horizontally           |
 |----------------------------------------|
 | [check]    Save                        |   file mode, and the photo has an edit
-| [download] Save as…                    |   the photo has an edit
+| [download] Save as…                    |   always: saves copies (#238)
 | [check]    Save all (3)                |   file mode, and any photo has an edit
 | [undo]     Revert to original          |   a target has an edit
 |----------------------------------------|
@@ -702,7 +743,7 @@ The key hints come from the one shortcut table (see [Desktop, release and tests]
 | **Edit** | one | The photo cannot be edited (the reason from [Formats](#formats)); it is being saved ("This photo is being saved"); view-only. |
 | **Rotate left**, **Rotate right**, **Flip horizontally** | all | No target can be edited (the reason from Formats); view-only. |
 | **Save** | all targets that have an edit; the label is "Save (N)" when that is more than one | Every such target is copy-only ("<Label> photos can only be saved as a copy"); a save is running ("Saving…"); view-only. Tooltip when enabled: "Save the edit into the photo file (the original goes to the <bin>)". |
-| **Save as…** | one | A save is running. |
+| **Save as…** | all: opens the [Save copies](#save-copies) dialog for them (#238) | Copies are being saved ("Saving copies"). |
 | **Save all (N)** | every photo in the album with an edit | A save is running; view-only. Tooltip when enabled: "Save every edit into its photo file". |
 | **Revert to original** | all targets that have an edit | A save is running; view-only. |
 | **Copy** | one: the picture. Several: the files. | Copying files is not supported on this platform and several are selected: the item stays enabled and copies paths (see [Copy several](#copy-several-photos)). |
@@ -864,6 +905,10 @@ Every command takes photo ids. An unknown id answers `photo_not_found`. A comman
 | `file_trash_ask` | `photo_ids` | `{ ticket, count, message, detail, button }` or null when no file is left | Rust writes the question; the page shows it. |
 | `file_trash` | `ticket` | `{ trashed: [id], failed: [{ id, name, message }], cancelled, revision }` | Only the latest unused ticket moves anything. |
 | `file_reveal` | `photo_id` | nothing | |
+| `file_save_copies` | `photo_ids`, `options` | `{ saved, skipped, failed: [{ id, name, message }], cancelled }` | See [Save copies](#save-copies). `options` is the `save_copies` setting's shape. Errors: `not_a_folder`, `setting_out_of_range`, `internal` while a job runs. |
+| `file_copies_cancel` | | nothing | Stops the running Save copies job after its current photo. |
+| `file_copies_pick_folder` | `start` | the chosen folder, or null | The native folder picker of the Save as… dialog. |
+| `file_copies_reveal` | | nothing | Show in folder for the first copy of the last job. `file_missing` when there is none. |
 | `file_save_frame` | `photo_id`, `at_ms` | `{ name }` | See "Save frame as photo". |
 | `file_copy_image` | `photo_id` | `{ scaled, file }` | `file` when a video's file was copied instead. The picture has the stored edit drawn. |
 | `file_copy_files` | `photo_ids` | `{ copied, dropped, as, with_edits }` | `as` is `files` or `paths`. |
@@ -877,6 +922,7 @@ Every command takes photo ids. An unknown id answers `photo_not_found`. A comman
 | Event | Payload | When |
 |---|---|---|
 | `edit_save_progress` | `{ done, total, current }` | While a save of more than one photo runs: as each photo starts, and once at the end. |
+| `file_copies_progress` | `{ done, total, current }` | While Save copies runs: as each photo starts, and once at the end. |
 | `album_changed` | reason `edit`, `saved` or `trashed` | An edit was stored or removed; a file was saved; photos were moved to the bin. |
 | `app_closing` | `{}` | The window is about to close or the program to quit. Defined in Architecture and Desktop; this part answers it with `app_close_ready`. |
 

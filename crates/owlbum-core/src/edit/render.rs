@@ -282,6 +282,11 @@ pub fn encode(px: &Pixels, format: SaveFormat) -> AppResult<Vec<u8>> {
 const XMP_PREFIX: &[u8] = b"http://ns.adobe.com/xap/1.0/\0";
 
 fn encode_rendered(r: &Rendered<'_>, format: SaveFormat) -> AppResult<Vec<u8>> {
+    encode_at(r, format, JPEG_QUALITY)
+}
+
+/// [`encode_rendered`] with the JPEG quality given.
+fn encode_at(r: &Rendered<'_>, format: SaveFormat, quality: u8) -> AppResult<Vec<u8>> {
     let mut out = Vec::new();
     match format {
         SaveFormat::Jpeg => {
@@ -304,7 +309,7 @@ fn encode_rendered(r: &Rendered<'_>, format: SaveFormat) -> AppResult<Vec<u8>> {
                 u16::try_from(r.width).map_err(|_| failed(text::edit::TOO_WIDE_FOR_JPEG))?,
                 u16::try_from(r.height).map_err(|_| failed(text::edit::TOO_WIDE_FOR_JPEG))?,
             );
-            let mut e = jpeg_encoder::Encoder::new(&mut out, JPEG_QUALITY);
+            let mut e = jpeg_encoder::Encoder::new(&mut out, quality);
             e.set_sampling_factor(jpeg_encoder::SamplingFactor::R_4_4_4);
             if let Some(exif) = r.exif(JPEG_EXIF_MAX) {
                 let mut seg = b"Exif\0\0".to_vec();
@@ -498,13 +503,7 @@ pub fn render_edit(
     target: SaveFormat,
     out_path: &Path,
 ) -> AppResult<(u32, u32)> {
-    let picture = format.handler.source(source).map_err(|e| {
-        if e.code == crate::media::MediaErrorCode::TooLarge {
-            AppError::new(ErrorCode::EditRenderFailed, text::edit::TOO_LARGE)
-        } else {
-            failed(e.message)
-        }
-    })?;
+    let picture = decode(source, format)?;
     let kept = metadata::read(source);
     let rendered = render_source(picture, edit, &kept);
     let size = (rendered.width, rendered.height);
@@ -512,6 +511,130 @@ pub fn render_edit(
     drop(rendered);
     write_through_temp(out_path, &bytes).map_err(failed)?;
     Ok(size)
+}
+
+/// Decodes `source` at full size and its own depth.
+fn decode(source: &Path, format: &MediaFormat) -> AppResult<SourcePixels> {
+    format.handler.source(source).map_err(|e| {
+        if e.code == crate::media::MediaErrorCode::TooLarge {
+            AppError::new(ErrorCode::EditRenderFailed, text::edit::TOO_LARGE)
+        } else {
+            failed(e.message)
+        }
+    })
+}
+
+// ---------------------------------------------------------------------------
+// Copies (docs/06, "Save copies")
+// ---------------------------------------------------------------------------
+
+/// How a copy is written by [`render_copy`].
+pub struct CopySpec<'a> {
+    /// The edit drawn; the identity edit for none.
+    pub edit: &'a PhotoEdit,
+    pub target: SaveFormat,
+    /// The JPEG quality to start from.
+    pub quality: u8,
+    /// The longest side, when the copy is made smaller. Never enlarges.
+    pub long_edge: Option<u32>,
+    /// The most bytes the file may have.
+    pub max_bytes: Option<u64>,
+    /// The metadata written (the original's, without location, or none).
+    pub kept: &'a Kept,
+}
+
+/// A size limit lowers the JPEG quality to this at the least before the
+/// picture is made smaller.
+pub const MIN_COPY_QUALITY: u8 = 70;
+
+/// The most encodes a size limit may take.
+const MAX_FIT_TRIES: usize = 16;
+
+/// A copy is never made smaller than this on its longest side to meet a
+/// size limit.
+const MIN_FIT_SIDE: u32 = 64;
+
+impl Rendered<'_> {
+    /// The picture resized to `w` × `h` with Lanczos3, in 8 bits.
+    fn scaled(&self, w: u32, h: u32) -> Self {
+        let rgba = self.rgba8().into_owned();
+        let px = image::RgbaImage::from_raw(self.width, self.height, rgba)
+            .map(|img| crate::thumbs::make::lanczos(&img, w, h).into_raw());
+        match px {
+            Some(px) => Rendered {
+                width: w,
+                height: h,
+                has_alpha: self.has_alpha,
+                px: Work::U8(px),
+                icc: self.icc.clone(),
+                kept: self.kept,
+                srgb: self.srgb,
+            },
+            // The buffer always has the stated size; keep the picture.
+            None => Rendered {
+                width: self.width,
+                height: self.height,
+                has_alpha: self.has_alpha,
+                px: Work::U8(self.rgba8().into_owned()),
+                icc: self.icc.clone(),
+                kept: self.kept,
+                srgb: self.srgb,
+            },
+        }
+    }
+}
+
+/// Renders a copy of `source` by `spec` and answers the file's bytes
+/// (docs/06, "Save copies"): the edit, then the longest side, then the
+/// encode. With a size limit a JPEG's quality is lowered in steps of 10
+/// down to [`MIN_COPY_QUALITY`]; after that (or for PNG and WebP) the
+/// picture is made smaller until the file fits.
+///
+/// # Errors
+///
+/// `edit_render_failed` when the photo cannot be decoded or encoded, or
+/// cannot be made small enough.
+pub fn render_copy(source: &Path, format: &MediaFormat, spec: &CopySpec<'_>) -> AppResult<Vec<u8>> {
+    let picture = decode(source, format)?;
+    let full = render_source(picture, spec.edit, spec.kept);
+    let base = match spec.long_edge {
+        Some(edge) => {
+            let (w, h) = crate::thumbs::make::fitted(full.width, full.height, edge.max(1));
+            if (w, h) == (full.width, full.height) {
+                full
+            } else {
+                full.scaled(w, h)
+            }
+        }
+        None => full,
+    };
+    let mut quality = spec.quality.clamp(1, 100);
+    let mut smaller: Option<Rendered<'_>> = None;
+    for _ in 0..MAX_FIT_TRIES {
+        let r = smaller.as_ref().unwrap_or(&base);
+        let bytes = encode_at(r, spec.target, quality)?;
+        let Some(max) = spec.max_bytes else {
+            return Ok(bytes);
+        };
+        let len = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+        if len <= max {
+            return Ok(bytes);
+        }
+        if spec.target == SaveFormat::Jpeg && quality > MIN_COPY_QUALITY {
+            quality = quality.saturating_sub(10).max(MIN_COPY_QUALITY);
+            continue;
+        }
+        #[allow(clippy::cast_precision_loss)]
+        let factor = ((max as f64 / len as f64).sqrt() * 0.95).clamp(0.3, 0.95);
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let shrink = |n: u32| ((f64::from(n) * factor).round() as u32).max(1);
+        let (w, h) = (shrink(r.width), shrink(r.height));
+        if w.max(h) < MIN_FIT_SIDE {
+            break;
+        }
+        smaller = Some(base.scaled(w, h));
+    }
+    Err(failed(text::files::COPY_TOO_BIG))
 }
 
 #[cfg(test)]

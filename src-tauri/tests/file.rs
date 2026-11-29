@@ -12,6 +12,7 @@ use common::invoke;
 use image::{Rgb, RgbImage};
 use owlbum_core::album::{Album, OpenOptions};
 use owlbum_core::appdata::AppData;
+use owlbum_core::files::copies::SavedCopies;
 use owlbum_core::files::{CopiedFiles, CopiedImage, CopiedPaths, TrashQuestion, Trashed};
 use owlbum_core::scan::ScanProgress;
 use owlbum_lib::commands::file::{Desktop, DesktopShell};
@@ -317,6 +318,45 @@ fn reveal_names_the_file_and_a_gone_file_is_reported() {
         .call::<()>("file_reveal", json!({ "photo_id": a }))
         .unwrap_err();
     assert_eq!(err["code"], "file_missing");
+}
+
+#[test]
+fn save_copies_copies_the_photos_into_the_folder_and_show_in_folder_names_the_first() {
+    let f = fixture();
+    let root = f.open();
+    let (a, b) = (f.id_of("a.png"), f.id_of("b.png"));
+    let out_dir = f.tmp.path().join("copies");
+    let options = json!({ "folder": out_dir.display().to_string(), "mode": "changed", "resize": true, "long_edge": 16 });
+    let out: SavedCopies = f
+        .call(
+            "file_save_copies",
+            json!({ "photo_ids": [a, b], "options": options }),
+        )
+        .unwrap();
+    assert_eq!(
+        (out.saved, out.skipped, out.failed.len(), out.cancelled),
+        (2, 0, 0, false)
+    );
+    let small = image::open(out_dir.join("a.png")).unwrap();
+    assert_eq!((small.width(), small.height()), (16, 11));
+    assert!(out_dir.join("b.png").exists());
+    assert!(root.join("a.png").exists(), "the original stays");
+
+    f.call::<()>("file_copies_reveal", json!({})).unwrap();
+    assert_eq!(
+        f.fake.revealed.lock().unwrap().clone(),
+        Some(out_dir.join("a.png"))
+    );
+
+    // No folder chosen.
+    let err = f
+        .call::<SavedCopies>(
+            "file_save_copies",
+            json!({ "photo_ids": [a], "options": { "folder": null } }),
+        )
+        .unwrap_err();
+    assert_eq!(err["code"], "not_a_folder");
+    f.call::<()>("file_copies_cancel", json!({})).unwrap();
 }
 
 #[test]

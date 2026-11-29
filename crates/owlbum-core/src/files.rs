@@ -23,6 +23,8 @@ use crate::text;
 use crate::thumbs::lookup::{self, Photo};
 use crate::thumbs::make;
 
+pub mod copies;
+
 /// Copy files, copy paths and dragging act on at most this many photos.
 pub const LIMIT: usize = 500;
 

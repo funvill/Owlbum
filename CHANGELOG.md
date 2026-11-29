@@ -11,6 +11,14 @@ the window's title shows the version that is running.
 
 ### Added
 
+- Save as… in the photo menu now saves copies of the selected photos
+  into a folder you choose: the original files unchanged, or changed
+  copies that can be made smaller (longest side in pixels), kept under a
+  file size such as 20 MB, turned into JPEG, drawn with your edits, and
+  saved without their location or without any metadata (EXIF, XMP,
+  IPTC). Files are never overwritten, a bar shows the progress with
+  Cancel, and the toast at the end offers Show in folder. Your choices
+  are remembered.
 - Linux packages: a .deb for Ubuntu and Debian and an AppImage for most
   other distributions, both with ONNX Runtime for photo tagging, built by
   the release workflow beside the Windows installer.

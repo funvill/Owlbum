@@ -9,12 +9,14 @@ import { BLOCK, copyOnlyLabel, gridBlocks, useGridStore } from "../grid";
 import { turn } from "../edit/turn";
 import { isEditing, notEditable, openEdit } from "../edit/mode";
 import { askSaveAll } from "../edit/SaveAllButton";
-import { beingSaved, refreshEditStatus, revertToOriginal, savable as savableCount, saveAs, saveToFile, saving, useSaveStore } from "../edit/save";
+import { beingSaved, refreshEditStatus, revertToOriginal, savable as savableCount, saveToFile, saving, useSaveStore } from "../edit/save";
 import { useSettingsStore } from "../app/settings";
 import { useViewerStore } from "../viewer/store";
 import { editText } from "../../text/edit";
+import { copiesText } from "../../text/copies";
 import { toggleFlag } from "../organise";
 import { bin, copyPaths, copyPhotos, revealPhoto, trashPhotos } from "./actions";
+import { openSaveCopies, useCopiesStore } from "./SaveCopies";
 import { selectedTargets } from "./targets";
 
 const t = filesText.menu;
@@ -74,8 +76,8 @@ export function PhotoMenu({ at, photoId, onClose }: PhotoMenuProps) {
   const edited = all.filter((id) => rowOf(id)?.edit_plan != null);
   const copyOnly = edited.map((id) => copyOnlyLabel(rowOf(id)?.file_name ?? ""));
   const savable = edited.filter((_, i) => copyOnly[i] === null);
-  const ownEdit = rowOf(photoId)?.edit_plan != null;
   const busyReason = busy ? editText.saving : undefined;
+  const copiesBusy = useCopiesStore((s) => s.running !== null);
   const ownRow = rowOf(photoId);
   const editSaving = useSaveStore((st) => (ownRow === undefined ? null : beingSaved(ownRow, st)));
   const saveBlocked =
@@ -98,18 +100,15 @@ export function PhotoMenu({ at, photoId, onClose }: PhotoMenuProps) {
               },
             ]
           : []),
-        ...(ownEdit
-          ? [
-              {
-                id: "save-as",
-                label: editText.saveAs,
-                icon: "download" as const,
-                tooltip: editText.saveAsTooltip,
-                disabledReason: busyReason,
-                onSelect: () => void saveAs(photoId),
-              },
-            ]
-          : []),
+        // Save as… saves copies of every target into a folder (issue 238).
+        {
+          id: "save-as",
+          label: copiesText.menuItem,
+          icon: "download" as const,
+          tooltip: copiesText.menuTooltip,
+          disabledReason: copiesBusy ? copiesText.barRegion : undefined,
+          onSelect: () => openSaveCopies(all, ownRow?.file_name ?? ""),
+        },
         ...(fileMode && savableCount(editStatus) > 0
           ? [
               {

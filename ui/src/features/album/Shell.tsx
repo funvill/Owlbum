@@ -21,6 +21,7 @@ import { ReadingBar } from "./ReadingBar";
 import { useAlbumStore } from "./session";
 import { useAppKeys } from "./MoreMenu";
 import { TaggingBar } from "./TaggingBar";
+import { CopiesBar } from "../files/SaveCopies";
 import { TopBar } from "./TopBar";
 import "./Shell.css";
 
@@ -70,6 +71,7 @@ export function Shell() {
       <AlbumBanners />
       <ReadingBar />
       <TaggingBar />
+      <CopiesBar />
       <Notices />
       {review && <FilterBar />}
       <main className="ow-shell__body">

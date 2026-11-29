@@ -15,6 +15,11 @@ let asked: number[] = [];
  * `album_changed` itself.
  */
 export const fileHandlers: AreaHandlers<FileCommands> = {
+  file_copies_cancel: () => null,
+  // The picker was cancelled. A test that picks a folder replaces this.
+  file_copies_pick_folder: () => null,
+  file_copies_reveal: () => null,
+  file_save_copies: ({ photo_ids }) => ({ saved: unique(photo_ids).length, skipped: 0, failed: [], cancelled: false }),
   file_copy_files: ({ photo_ids }) => {
     const ids = unique(photo_ids);
     return {

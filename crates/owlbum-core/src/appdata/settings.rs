@@ -19,6 +19,7 @@ use ts_rs::TS;
 
 use crate::appdata::db::sqlite_error;
 use crate::error::AppResult;
+use crate::files::copies::CopyOptions;
 use crate::{AppError, ErrorCode, text};
 
 /// The view used for an album with no saved session.
@@ -192,6 +193,9 @@ pub struct Settings {
     /// follow the system's language when a translation exists
     /// (docs/09-visual-design.md, "Languages").
     pub language: Option<String>,
+    /// The choices of the photo menu's Save as… dialog, the folder
+    /// included (docs/06-editing-and-file-actions.md, "Save copies").
+    pub save_copies: CopyOptions,
 }
 
 impl Default for Settings {
@@ -224,6 +228,7 @@ impl Default for Settings {
             whats_new_last_seen: None,
             theme: Theme::System,
             language: None,
+            save_copies: CopyOptions::default(),
         }
     }
 }
@@ -269,6 +274,10 @@ pub const KEYS: &[(&str, Check)] = &[
     ("theme", |v| one_of(v, &["system", "dark", "light"])),
     ("language", |v| {
         v.is_null() || v.as_str().is_some_and(language_tag)
+    }),
+    ("save_copies", |v| {
+        v.is_object()
+            && serde_json::from_value::<CopyOptions>(v.clone()).is_ok_and(|o| o.in_range())
     }),
 ];
 
@@ -433,8 +442,46 @@ mod tests {
                 "whats_new.last_seen": null,
                 "theme": "system",
                 "language": null,
+                "save_copies": {
+                    "folder": null,
+                    "mode": "original",
+                    "edits": true,
+                    "resize": false,
+                    "long_edge": 2048,
+                    "limit": false,
+                    "max_mb": 20,
+                    "format": "keep",
+                    "quality": 90,
+                    "metadata": "keep",
+                },
             })
         );
+    }
+
+    #[test]
+    fn the_save_copies_choices_are_checked_and_kept() {
+        let c = conn();
+        let s = set(
+            &c,
+            &patch(json!({
+                "save_copies": { "folder": "D:/Out", "mode": "changed", "limit": true, "max_mb": 20, "metadata": "no_location" },
+            })),
+        )
+        .unwrap();
+        assert_eq!(s.save_copies.folder.as_deref(), Some("D:/Out"));
+        assert!(s.save_copies.limit);
+        assert_eq!(
+            s.save_copies.quality, 90,
+            "a missing field takes its default"
+        );
+        for bad in [
+            json!({ "quality": 5 }),
+            json!({ "mode": "sideways" }),
+            json!("D:/Out"),
+        ] {
+            let e = set(&c, &patch(json!({ "save_copies": bad }))).unwrap_err();
+            assert_eq!(e.code, ErrorCode::SettingOutOfRange);
+        }
     }
 
     #[test]

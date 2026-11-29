@@ -166,7 +166,7 @@ describe("the save items of the photo menu", () => {
     expect(labels.some((l) => l?.startsWith("Save all"))).toBe(false);
   });
 
-  it("has no save items for a photo without an edit", async () => {
+  it("has only Save as… (copies) for a photo without an edit", async () => {
     setup("file", {
       edit_status: () => ({ edited: 0, copy_only: 0, waiting: 0, saving: 0 }),
     });
@@ -175,7 +175,7 @@ describe("the save items of the photo menu", () => {
     const labels = await menuLabels();
     expect(
       labels.filter((l) => l?.startsWith("Save") || l === "Revert to original"),
-    ).toEqual([]);
+    ).toEqual(["Save as…"]);
   });
 
   it("saves the targets that have an edit and says how it went", async () => {
@@ -249,26 +249,6 @@ describe("the save items of the photo menu", () => {
     await waitFor(() =>
       expect(callsOf("edit_revert")).toEqual([{ photo_ids: [1, 3] }]),
     );
-  });
-
-  it("Save as… shows the copy's name, and nothing when cancelled", async () => {
-    setup("album", {
-      edit_save_as: () => ({
-        cancelled: false,
-        saved_name: "p1-edited.jpg",
-        in_album: true,
-        photo_id: 9,
-        warning: null,
-        revision: 3,
-      }),
-    });
-    await show(1);
-    fireEvent.contextMenu(tile(0), { clientX: 10, clientY: 10 });
-    fireEvent.click(await screen.findByRole("menuitem", { name: /Save as/ }));
-    await waitFor(() =>
-      expect(toasts()).toContain("Saved a copy as p1-edited.jpg"),
-    );
-    expect(callsOf("edit_save_as")).toEqual([{ photo_id: 1 }]);
   });
 });
 

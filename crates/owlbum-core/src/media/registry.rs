@@ -734,6 +734,8 @@ mod tests {
         "ui/src/features/album/Notices.test.tsx",
         // Save tests name the extension Save as forces as test data.
         "crates/owlbum-core/src/edit/save/tests.rs",
+        // Save copies tests make one file of each format they copy.
+        "crates/owlbum-core/src/files/copies/tests.rs",
     ];
 
     fn known_extensions() -> HashSet<String> {

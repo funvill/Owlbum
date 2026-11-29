@@ -7,6 +7,7 @@
 //! fills with the real ones (`crate::desktop`) and shell tests with fakes.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -14,6 +15,7 @@ use crate::commands::off_main;
 use crate::session::Session;
 use crate::{area, command};
 use owlbum_core::album::{AlbumChanged, ChangeReason};
+use owlbum_core::files::copies::{self, CopiesProgress, CopyOptions, CopySource, SavedCopies};
 use owlbum_core::files::{
     self, Capabilities, CopiedFiles, CopiedImage, CopiedPaths, CopyAs, DragCache, Dragged,
     SavedFrame, Target, TrashQuestion, Trashed,
@@ -27,18 +29,22 @@ use tauri::{AppHandle, Manager, Runtime};
 area! {
     prefix: "file",
     commands: [
+        file_copies_cancel,
+        file_copies_pick_folder,
+        file_copies_reveal,
         file_copy_files,
         file_copy_image,
         file_copy_paths,
         file_copy_text,
         file_prepare_drag,
         file_reveal,
+        file_save_copies,
         file_save_frame,
         file_start_drag,
         file_trash,
         file_trash_ask,
     ],
-    events: [],
+    events: [CopiesProgress],
 }
 
 /// The platform calls of file actions. Each answers a reason for the user
@@ -61,6 +67,11 @@ pub trait Desktop: Send + Sync {
     /// The native Save dialog of Save as… (docs/06, "Save as…"), modal to
     /// the window. It asks before replacing a file. None when cancelled.
     fn save_dialog(&self, _dialog: &owlbum_core::edit::save::SaveAsDialog) -> Option<PathBuf> {
+        None
+    }
+    /// A native folder picker titled `title`, starting in `start` when it
+    /// is a folder. None when cancelled.
+    fn pick_folder(&self, _title: &str, _start: Option<&Path>) -> Option<PathBuf> {
         None
     }
     /// The close question in `file` mode (docs/06, "Closing and
@@ -104,6 +115,16 @@ impl TrashAsked {
             None
         }
     }
+}
+
+/// The Save copies job (docs/06, "Save copies"): whether one runs, its
+/// Cancel, and the first copy of the last job for Show in folder.
+/// Managed as state by `setup`.
+#[derive(Default)]
+pub struct CopiesJob {
+    running: AtomicBool,
+    stop: Arc<AtomicBool>,
+    first: Mutex<Option<PathBuf>>,
 }
 
 /// The one prepared drag, managed as state by `setup`.
@@ -432,6 +453,110 @@ command! {
                 .start_drag(prepared.paths, prepared.icon)
                 .map_err(|r| AppError::new(ErrorCode::DragFailed, text::files::drag_failed(&r)))?;
             Ok(Dragged { dragged, with_edits: prepared.with_edits })
+        })
+        .await
+    }
+}
+
+fn copies_job<R: Runtime>(app: &AppHandle<R>) -> Result<tauri::State<'_, CopiesJob>, AppError> {
+    app.try_state::<CopiesJob>()
+        .ok_or_else(|| AppError::internal(text::files::SAVING_COPIES))
+}
+
+/// Clears the running flag when the job ends, however it ends.
+struct Running<'a>(&'a AtomicBool);
+
+impl Drop for Running<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
+command! {
+    /// Saves copies of the photos `photo_ids` into `options.folder` by the
+    /// Save as… dialog's choices (docs/06, "Save copies"), one after
+    /// another; `file_copies_progress` is sent as each starts and at the
+    /// end. Nothing in the album changes and no file is replaced. Photos
+    /// whose files are gone are left out. Errors: `photo_not_found`,
+    /// `not_a_folder`, `setting_out_of_range`, `internal` when copies are
+    /// already being saved.
+    pub async fn file_save_copies<R: Runtime>(photo_ids: Vec<i64>, options: CopyOptions; app: AppHandle<R>) -> SavedCopies {
+        let scanner = scanner(&app)?;
+        let job = copies_job(&app)?;
+        if job.running.swap(true, Ordering::SeqCst) {
+            return Err(AppError::internal(text::files::COPIES_BUSY));
+        }
+        let guard = Running(&job.running);
+        job.stop.store(false, Ordering::SeqCst);
+        let stop = Arc::clone(&job.stop);
+        let emit_to = app.clone();
+        let out = off_main(text::files::SAVING_COPIES, move || {
+            let open = scanner.open();
+            let targets = files::resolve(open.album, open.overlay, &photo_ids, usize::MAX, &exists)?;
+            let items: Vec<CopySource> = targets
+                .photos
+                .iter()
+                .map(|t| CopySource::of(t, files::stored_edit(open.album, t.photo.id)))
+                .collect();
+            copies::save_copies(&items, &options, &stop, &|p| {
+                let _ = crate::events::emit(&emit_to, &p);
+            })
+        })
+        .await;
+        drop(guard);
+        let out = out?;
+        if out.first.is_some() {
+            *job.first.lock().unwrap_or_else(|p| p.into_inner()) = out.first.clone();
+        }
+        Ok(out)
+    }
+}
+
+command! {
+    /// Stops the running Save copies job after the photo being copied.
+    /// Nothing happens, and no error, when none runs.
+    pub async fn file_copies_cancel<R: Runtime>(; app: AppHandle<R>) -> () {
+        if let Some(job) = app.try_state::<CopiesJob>() {
+            job.stop.store(true, Ordering::SeqCst);
+        }
+        Ok(())
+    }
+}
+
+command! {
+    /// The native folder picker of the Save as… dialog, starting in
+    /// `start` when it is a folder. Answers the chosen folder, or null when
+    /// it was cancelled.
+    pub async fn file_copies_pick_folder<R: Runtime>(start: Option<String>; app: AppHandle<R>) -> Option<String> {
+        let desktop = desktop(&app)?;
+        off_main(text::files::SAVING_COPIES, move || {
+            let start = start.map(PathBuf::from);
+            Ok(desktop
+                .pick_folder(text::files::COPIES_PICK_TITLE, start.as_deref())
+                .map(|p| p.display().to_string()))
+        })
+        .await
+    }
+}
+
+command! {
+    /// Opens the file manager with the first copy of the last Save copies
+    /// job selected: the toast's Show in folder. Errors: `file_missing`
+    /// when there is none or it is gone, `internal`.
+    pub async fn file_copies_reveal<R: Runtime>(; app: AppHandle<R>) -> () {
+        let desktop = desktop(&app)?;
+        let first = copies_job(&app)?
+            .first
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone();
+        off_main(text::files::REVEALING, move || {
+            let path = first
+                .filter(|p| p.exists())
+                .ok_or_else(|| AppError::new(ErrorCode::FileMissing, text::files::COPIES_NOTHING_TO_SHOW))?;
+            desktop
+                .reveal(&path)
+                .map_err(|r| AppError::new(ErrorCode::Internal, text::files::reveal_failed(&r)))
         })
         .await
     }

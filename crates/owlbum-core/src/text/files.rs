@@ -118,3 +118,36 @@ pub fn frame_failed(reason: &str) -> String {
 
 /// What `file_save_frame` was doing, for an unexpected failure.
 pub const SAVING_FRAME: &str = "saving a frame";
+
+// Save copies (docs/06-editing-and-file-actions.md, "Save copies").
+
+/// A copy that cannot be made small enough for the size limit.
+pub const COPY_TOO_BIG: &str = "it could not be made small enough for the size limit";
+
+/// `not_a_folder`: no folder was chosen for the copies.
+pub const COPIES_NO_FOLDER: &str = "Choose a folder for the copies.";
+
+/// `not_a_folder`: the folder for the copies cannot be made or written.
+pub fn copies_folder_failed(reason: &str) -> String {
+    format!("Couldn't use that folder for the copies: {reason}")
+}
+
+/// `internal`: copies are already being saved.
+pub const COPIES_BUSY: &str = "Copies are already being saved.";
+
+/// `setting_out_of_range`: an option of the dialog is outside its range.
+pub const COPIES_BAD_OPTIONS: &str = "One of the choices for the copies is out of range.";
+
+/// A copy that could not be written, for the failure list.
+pub fn copy_failed(reason: &str) -> String {
+    format!("Couldn't save the copy: {reason}")
+}
+
+/// The title of the folder picker for the copies.
+pub const COPIES_PICK_TITLE: &str = "Choose the folder for the copies";
+
+/// `internal`: Show in folder after saving copies found no copy.
+pub const COPIES_NOTHING_TO_SHOW: &str = "There is no saved copy to show.";
+
+/// What `file_save_copies` was doing, for an unexpected failure.
+pub const SAVING_COPIES: &str = "saving copies";

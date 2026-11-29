@@ -164,6 +164,51 @@ impl Kept {
             Exif::Compact(t) => t.write(changes).filter(|b| b.len() <= limit),
         }
     }
+
+    /// The same metadata with the place taken out, for a copy saved with
+    /// "Remove location only" (docs/06, "Save copies"): the EXIF block is
+    /// rebuilt compact without its GPS IFD (so the maker note goes too,
+    /// and no GPS bytes are left behind unlinked), and an XMP packet that
+    /// names a place is left out whole.
+    #[must_use]
+    pub fn without_location(&self) -> Kept {
+        let exif = match &self.exif {
+            Some(Exif::Block(block)) => compact_from(&mut Cursor::new(block)).and_then(|k| k.exif),
+            other => other.clone(),
+        };
+        let exif = exif.map(|e| match e {
+            Exif::Compact(mut tree) => {
+                tree.gps.clear();
+                Exif::Compact(tree)
+            }
+            block @ Exif::Block(_) => block,
+        });
+        Kept {
+            exif,
+            xmp: self.xmp.clone().filter(|x| !names_a_place(x)),
+        }
+    }
+}
+
+/// What an XMP packet uses to say where a photo was taken: GPS
+/// properties, and the place fields of Photoshop and IPTC Core.
+const XMP_PLACE: [&[u8]; 9] = [
+    b"GPS",
+    b"photoshop:City",
+    b"photoshop:State",
+    b"photoshop:Country",
+    b"Iptc4xmpCore:Location",
+    b"Iptc4xmpCore:CountryCode",
+    b"Iptc4xmpExt:LocationCreated",
+    b"Iptc4xmpExt:LocationShown",
+    b"Iptc4xmpExt:Sublocation",
+];
+
+/// True when an XMP packet holds a place.
+fn names_a_place(xmp: &[u8]) -> bool {
+    XMP_PLACE
+        .iter()
+        .any(|m| xmp.windows(m.len()).any(|w| w == *m))
 }
 
 // ---------------------------------------------------------------------------

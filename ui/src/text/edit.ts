@@ -60,8 +60,6 @@ export const editText = {
   save: (n: number) => (n > 1 ? `Save (${n})` : "Save"),
   saveTooltip: (bin: string) =>
     `Save the edit into the photo file (the original goes to the ${bin})`,
-  saveAs: "Save as…",
-  saveAsTooltip: "Save the edited photo as a new file; this one stays as it is",
   saveAll: (n: number) => `Save all (${n})`,
   saveAllTooltip: "Save every edit into its photo file",
   /** The question before Save all (owner's feedback, issue 209). */
@@ -87,7 +85,6 @@ export const editText = {
     k === 1
       ? ". 1 photo can't be saved over its file; use Save as… for it"
       : `. ${k} photos can't be saved over their files; use Save as… for them`,
-  savedCopy: (name: string) => `Saved a copy as ${name}`,
 };
 
 /** A number with its sign: "+2.5", "-3", "0". */

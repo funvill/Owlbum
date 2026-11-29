@@ -51,7 +51,6 @@ export {
   resetSaves,
   revertToOriginal,
   saveAll,
-  saveAs,
   saveToFile,
   savedToast,
   saving,

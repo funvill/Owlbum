@@ -1,0 +1,396 @@
+use std::cell::Cell;
+use std::time::{Duration, SystemTime};
+
+use image::RgbImage;
+use owlbum_fixtures::encode::{self, Meta};
+
+use super::*;
+use crate::edit::metadata::{exif_of, xmp_of};
+use crate::media::exif::{Dir, Exif as Tags};
+use crate::media::format_by_id;
+
+fn camera() -> Meta {
+    Meta {
+        make: Some("Owlcam"),
+        model: Some("Hoot 7"),
+        taken: Some("2024:06:01 10:20:30".into()),
+        gps: Some((48_858_000, 2_294_000)),
+        ..Meta::default()
+    }
+}
+
+/// A picture of noise, which JPEG cannot squeeze much.
+fn noise(w: u32, h: u32) -> RgbImage {
+    let mut seed = 0x2545_f491_u32;
+    RgbImage::from_fn(w, h, |_, _| {
+        let mut next = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            (seed & 0xff) as u8
+        };
+        image::Rgb([next(), next(), next()])
+    })
+}
+
+struct Setup {
+    tmp: tempfile::TempDir,
+}
+
+impl Setup {
+    fn new() -> Self {
+        Self {
+            tmp: tempfile::tempdir().unwrap(),
+        }
+    }
+
+    fn out(&self) -> PathBuf {
+        self.tmp.path().join("out")
+    }
+
+    /// A photo file named `name` with `bytes`, of format `format`.
+    fn photo(&self, name: &str, format: &str, bytes: &[u8]) -> CopySource {
+        let dir = self.tmp.path().join("album");
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(name);
+        fs::write(&path, bytes).unwrap();
+        CopySource {
+            path,
+            name: name.to_owned(),
+            id: 1,
+            kind: MediaKind::Image,
+            format: format_by_id(format),
+            animated: false,
+            edit: None,
+        }
+    }
+
+    fn opts(&self, mode: CopyMode) -> CopyOptions {
+        CopyOptions {
+            folder: Some(self.out().display().to_string()),
+            mode,
+            ..CopyOptions::default()
+        }
+    }
+}
+
+fn run(items: &[CopySource], opts: &CopyOptions) -> SavedCopies {
+    save_copies(items, opts, &AtomicBool::new(false), &|_| {}).unwrap()
+}
+
+fn size_of(bytes: &[u8]) -> (u32, u32) {
+    let img = image::load_from_memory(bytes).unwrap();
+    (img.width(), img.height())
+}
+
+#[test]
+fn original_copies_are_exact_keep_the_modified_time_and_never_overwrite() {
+    let s = Setup::new();
+    let bytes = encode::jpeg(&owlbum_fixtures::picture::quadrants(40, 30), 90, &camera());
+    let item = s.photo("IMG_1.JPG", "jpeg", &bytes);
+    let when = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    fs::File::options()
+        .write(true)
+        .open(&item.path)
+        .unwrap()
+        .set_modified(when)
+        .unwrap();
+    fs::create_dir_all(s.out()).unwrap();
+    fs::write(s.out().join("IMG_1.JPG"), b"already here").unwrap();
+
+    let out = run(&[item.clone(), item], &s.opts(CopyMode::Original));
+
+    assert_eq!(out.saved, 2);
+    assert!(out.failed.is_empty());
+    assert_eq!(
+        fs::read(s.out().join("IMG_1.JPG")).unwrap(),
+        b"already here"
+    );
+    for name in ["IMG_1 (2).JPG", "IMG_1 (3).JPG"] {
+        let copy = s.out().join(name);
+        assert_eq!(fs::read(&copy).unwrap(), bytes, "{name} is exact");
+        assert_eq!(fs::metadata(&copy).unwrap().modified().unwrap(), when);
+    }
+    assert_eq!(out.first, Some(s.out().join("IMG_1 (2).JPG")));
+}
+
+#[test]
+fn remove_all_metadata_leaves_no_exif_or_xmp() {
+    let s = Setup::new();
+    let bytes = encode::jpeg(&owlbum_fixtures::picture::quadrants(40, 30), 90, &camera());
+    assert!(exif_of(&bytes).is_some());
+    let item = s.photo("a.jpg", "jpeg", &bytes);
+    let opts = CopyOptions {
+        metadata: CopyMetadata::None,
+        ..s.opts(CopyMode::Changed)
+    };
+
+    assert_eq!(run(&[item], &opts).saved, 1);
+
+    let copy = fs::read(s.out().join("a.jpg")).unwrap();
+    assert_eq!(exif_of(&copy), None);
+    assert_eq!(xmp_of(&copy), None);
+    assert!(!copy.windows(4).any(|w| w == b"Exif"));
+    assert_eq!(size_of(&copy), (40, 30));
+}
+
+#[test]
+fn remove_location_only_keeps_the_camera_but_not_the_gps() {
+    let s = Setup::new();
+    let bytes = encode::jpeg(&owlbum_fixtures::picture::quadrants(40, 30), 90, &camera());
+    let before = Tags::parse(&exif_of(&bytes).unwrap()).unwrap();
+    assert!(
+        before.get(Dir::Gps, 0x0002).is_some(),
+        "the original has a place"
+    );
+    let item = s.photo("a.jpg", "jpeg", &bytes);
+    let opts = CopyOptions {
+        metadata: CopyMetadata::NoLocation,
+        ..s.opts(CopyMode::Changed)
+    };
+
+    run(&[item], &opts);
+
+    let copy = fs::read(s.out().join("a.jpg")).unwrap();
+    let after = Tags::parse(&exif_of(&copy).unwrap()).unwrap();
+    assert_eq!(after.text(Dir::Main, 0x010f), Some("Owlcam"));
+    assert!(
+        after.tags().iter().all(|(d, _, _)| *d != Dir::Gps),
+        "no GPS tag"
+    );
+}
+
+#[test]
+fn an_xmp_packet_that_names_a_place_is_left_out_with_the_location() {
+    let xmp = b"<x:xmpmeta><rdf:Description exif:GPSLatitude=\"48,51N\"/></x:xmpmeta>".to_vec();
+    let plain = b"<x:xmpmeta><rdf:Description xmp:Rating=\"5\"/></x:xmpmeta>".to_vec();
+    let with = |x: &[u8]| {
+        let tmp = tempfile::tempdir().unwrap();
+        let png = metadata::png_with_xmp(
+            encode::png_rgb(&owlbum_fixtures::picture::quadrants(4, 4)),
+            x,
+        );
+        let file = tmp.path().join("a.png");
+        fs::write(&file, png).unwrap();
+        metadata::read(&file)
+    };
+    assert_eq!(with(&xmp).without_location().xmp, None);
+    assert_eq!(with(&plain).without_location().xmp, Some(plain));
+}
+
+#[test]
+fn a_size_limit_is_met_by_lowering_quality_then_size() {
+    let s = Setup::new();
+    let bytes = encode::jpeg(&noise(600, 400), 98, &Meta::default());
+    let limit = 60_000u64;
+    assert!(bytes.len() as u64 > limit * 3, "the original is well over");
+    let item = s.photo("big.jpg", "jpeg", &bytes);
+    let opts = CopyOptions {
+        limit: true,
+        max_mb: 1,
+        ..s.opts(CopyMode::Changed)
+    };
+    // 1 MB is the smallest choice; test the loop with a smaller limit.
+    let kept = Kept::default();
+    let spec = CopySpec {
+        edit: &PhotoEdit::default(),
+        target: SaveFormat::Jpeg,
+        quality: 90,
+        long_edge: None,
+        max_bytes: Some(limit),
+        kept: &kept,
+    };
+    let small = render::render_copy(&item.path, item.format.unwrap(), &spec).unwrap();
+    assert!(small.len() as u64 <= limit, "{} bytes", small.len());
+    let (w, h) = size_of(&small);
+    assert!(w < 600 && h < 400, "made smaller: {w}x{h}");
+    assert!(
+        (f64::from(w) / f64::from(h) - 1.5).abs() < 0.02,
+        "aspect kept"
+    );
+
+    // A file already under the limit is copied as it is.
+    assert_eq!(run(&[item], &opts).saved, 1);
+    assert_eq!(fs::read(s.out().join("big.jpg")).unwrap(), bytes);
+}
+
+#[test]
+fn make_smaller_sets_the_longest_side_and_never_enlarges() {
+    let s = Setup::new();
+    let big = s.photo(
+        "big.png",
+        "png",
+        &encode::png_rgb(&owlbum_fixtures::picture::quadrants(300, 200)),
+    );
+    let tiny = s.photo(
+        "tiny.png",
+        "png",
+        &encode::png_rgb(&owlbum_fixtures::picture::quadrants(30, 20)),
+    );
+    let opts = CopyOptions {
+        resize: true,
+        long_edge: 150,
+        ..s.opts(CopyMode::Changed)
+    };
+
+    assert_eq!(run(&[big, tiny], &opts).saved, 2);
+
+    assert_eq!(
+        size_of(&fs::read(s.out().join("big.png")).unwrap()),
+        (150, 100)
+    );
+    assert_eq!(
+        size_of(&fs::read(s.out().join("tiny.png")).unwrap()),
+        (30, 20)
+    );
+}
+
+#[test]
+fn edits_are_drawn_when_asked_and_jpeg_changes_the_extension() {
+    let s = Setup::new();
+    let mut item = s.photo(
+        "p.png",
+        "png",
+        &encode::png_rgb(&owlbum_fixtures::picture::quadrants(40, 20)),
+    );
+    item.edit = Some(PhotoEdit {
+        rotate: 90,
+        ..PhotoEdit::default()
+    });
+    let opts = CopyOptions {
+        format: CopyFormat::Jpeg,
+        ..s.opts(CopyMode::Changed)
+    };
+    run(std::slice::from_ref(&item), &opts);
+    assert_eq!(size_of(&fs::read(s.out().join("p.jpg")).unwrap()), (20, 40));
+
+    let opts = CopyOptions {
+        edits: false,
+        ..opts
+    };
+    run(&[item], &opts);
+    assert_eq!(
+        size_of(&fs::read(s.out().join("p (2).jpg")).unwrap()),
+        (40, 20)
+    );
+}
+
+#[test]
+fn a_tiff_changed_copy_is_a_png() {
+    let s = Setup::new();
+    let item = s.photo(
+        "scan.tif",
+        "tiff",
+        &encode::tiff(&owlbum_fixtures::picture::quadrants(20, 10)),
+    );
+    let opts = CopyOptions {
+        metadata: CopyMetadata::None,
+        ..s.opts(CopyMode::Changed)
+    };
+    assert_eq!(run(&[item], &opts).saved, 1);
+    assert_eq!(
+        size_of(&fs::read(s.out().join("scan.png")).unwrap()),
+        (20, 10)
+    );
+}
+
+#[test]
+fn videos_are_copied_only_as_originals() {
+    let s = Setup::new();
+    let mut video = s.photo("clip.mp4", "mp4", b"not really a video");
+    video.kind = MediaKind::Video;
+
+    let out = run(std::slice::from_ref(&video), &s.opts(CopyMode::Changed));
+    assert_eq!((out.saved, out.skipped), (0, 1));
+    assert!(!s.out().join("clip.mp4").exists());
+
+    let out = run(&[video], &s.opts(CopyMode::Original));
+    assert_eq!((out.saved, out.skipped), (1, 0));
+    assert_eq!(
+        fs::read(s.out().join("clip.mp4")).unwrap(),
+        b"not really a video"
+    );
+}
+
+#[test]
+fn a_photo_that_fails_is_reported_and_the_job_goes_on() {
+    let s = Setup::new();
+    let broken = s.photo("broken.jpg", "jpeg", b"not a jpeg");
+    let good = s.photo(
+        "good.png",
+        "png",
+        &encode::png_rgb(&owlbum_fixtures::picture::quadrants(8, 8)),
+    );
+    let opts = CopyOptions {
+        metadata: CopyMetadata::None,
+        ..s.opts(CopyMode::Changed)
+    };
+    let out = run(&[broken, good], &opts);
+    assert_eq!(out.saved, 1);
+    assert_eq!(out.failed.len(), 1);
+    assert_eq!(out.failed[0].name, "broken.jpg");
+    assert!(!s.out().join("broken.jpg").exists(), "no half-written copy");
+}
+
+#[test]
+fn cancel_stops_before_the_next_photo() {
+    let s = Setup::new();
+    let a = s.photo(
+        "a.png",
+        "png",
+        &encode::png_rgb(&owlbum_fixtures::picture::quadrants(8, 8)),
+    );
+    let b = s.photo(
+        "b.png",
+        "png",
+        &encode::png_rgb(&owlbum_fixtures::picture::quadrants(8, 8)),
+    );
+    let stop = AtomicBool::new(false);
+    let seen = Cell::new(0);
+    let out = save_copies(&[a, b], &s.opts(CopyMode::Original), &stop, &|p| {
+        if p.current.is_some() {
+            seen.set(seen.get() + 1);
+            // Cancel pressed while the first photo is being copied.
+            stop.store(true, Ordering::SeqCst);
+        }
+    })
+    .unwrap();
+    assert!(out.cancelled);
+    assert_eq!(out.saved, 1);
+    assert_eq!(seen.get(), 1);
+    assert!(!s.out().join("b.png").exists());
+}
+
+#[test]
+fn no_folder_and_numbers_out_of_range_are_refused() {
+    let s = Setup::new();
+    let item = s.photo(
+        "a.png",
+        "png",
+        &encode::png_rgb(&owlbum_fixtures::picture::quadrants(8, 8)),
+    );
+    let none = CopyOptions::default();
+    let e = save_copies(
+        std::slice::from_ref(&item),
+        &none,
+        &AtomicBool::new(false),
+        &|_| {},
+    )
+    .unwrap_err();
+    assert_eq!(e.code, ErrorCode::NotAFolder);
+    let bad = CopyOptions {
+        quality: 10,
+        ..s.opts(CopyMode::Changed)
+    };
+    let e = save_copies(&[item], &bad, &AtomicBool::new(false), &|_| {}).unwrap_err();
+    assert_eq!(e.code, ErrorCode::SettingOutOfRange);
+}
+
+#[test]
+fn numbered_names_go_before_the_extension() {
+    assert_eq!(numbered("IMG_1", ".JPG", 1), "IMG_1.JPG");
+    assert_eq!(numbered("IMG_1", ".JPG", 3), "IMG_1 (3).JPG");
+    assert_eq!(split_name("archive.tar.gz"), ("archive.tar", ".gz"));
+    assert_eq!(split_name(".hidden"), (".hidden", ""));
+    assert_eq!(split_name("noext"), ("noext", ""));
+}

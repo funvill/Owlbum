@@ -160,20 +160,6 @@ export function saveAll(): Promise<void> {
   return run(null, () => api().invoke("edit_save_all"));
 }
 
-/** Save as…: Rust opens the dialog and writes the copy. */
-export async function saveAs(id: number): Promise<void> {
-  if (saving()) return;
-  try {
-    const out = await api().invoke("edit_save_as", { photo_id: id });
-    if (out.cancelled || out.saved_name === null) return;
-    if (out.warning !== null)
-      showToast({ kind: "error", message: out.warning });
-    else showToast({ kind: "info", message: t.savedCopy(out.saved_name) });
-  } catch (e) {
-    showToast({ kind: "error", message: toAppError(e).message });
-  }
-}
-
 /** Revert to original: removes the edits of `ids`, as one undo step. */
 export async function revertToOriginal(ids: readonly number[]): Promise<void> {
   try {

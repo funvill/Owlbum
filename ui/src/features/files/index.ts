@@ -7,3 +7,4 @@ export { FILE_KEY_IDS, fileKeyHandlers, isFileKey, useFileKeys, type FileKeyId }
 export { PhotoMenu, type PhotoMenuProps } from "./PhotoMenu";
 export { dragTargets, inResultOrder, selectedTargets } from "./targets";
 export { TrashQuestion, askTrash, resetTrashQuestion } from "./TrashQuestion";
+export { CopiesBar, SaveCopiesDialog, openSaveCopies, resetCopies, useCopiesStore } from "./SaveCopies";

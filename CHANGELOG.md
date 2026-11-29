@@ -29,14 +29,13 @@ the window's title shows the version that is running.
   cannot write to, or a .deb on a system without pkexec, says "Cannot
   install" instead; a .deb first says that the system will ask for an
   administrator password, with Continue and Cancel.
+- On Linux, About names the package kind after the version: deb or
+  AppImage.
 
 ### Changed
 
 - On Linux, the shortcut overlay says that dragging photos out to other
   programs works on Windows only for now.
-
-- On Linux, About names the package kind after the version: deb or
-  AppImage.
 
 ### Fixed
 

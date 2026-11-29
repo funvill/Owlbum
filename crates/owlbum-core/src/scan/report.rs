@@ -62,7 +62,7 @@ pub struct ScanReport {
     /// recognised-but-unsupported formats.
     pub unsupported: Vec<UnsupportedCount>,
     /// Sentences about the scan as a whole, such as the missing-GStreamer
-    /// notice (none until video lands).
+    /// notice (Linux, when videos were found but GStreamer was not).
     pub notices: Vec<String>,
 }
 
@@ -145,7 +145,22 @@ pub fn report(walk: Option<&Walk>) -> ScanReport {
         online_only: count(walk.online_only.len()),
         unreadable_names: walk.unreadable_names,
         unsupported,
-        notices: Vec::new(),
+        notices: notices(walk, media::video::frames_available),
+    }
+}
+
+/// Sentences about the walk as a whole: that videos were found but this
+/// computer cannot read their frames (`frames` says whether it can; asked
+/// only when there are videos, as it may start GStreamer).
+fn notices(walk: &Walk, frames: impl FnOnce() -> bool) -> Vec<String> {
+    let videos = walk.files.iter().any(|f| {
+        media::registry::format_of(&f.rel_path)
+            .is_some_and(|m| m.kind == media::registry::MediaKind::Video)
+    });
+    if videos && !frames() {
+        vec![text::scan::NO_GSTREAMER.to_owned()]
+    } else {
+        Vec::new()
     }
 }
 
@@ -294,6 +309,32 @@ mod tests {
             )
         );
         assert_eq!(not_shown_text(&[], &[]), "");
+    }
+
+    fn walk_of(names: &[&str]) -> Walk {
+        Walk {
+            files: names
+                .iter()
+                .map(|n| walk::Listed {
+                    rel_path: (*n).to_owned(),
+                    size: 1,
+                    mtime_ms: 0,
+                })
+                .collect(),
+            ..Walk::default()
+        }
+    }
+
+    #[test]
+    fn videos_without_a_frame_reader_get_the_gstreamer_notice() {
+        let videos = walk_of(&["a.jpg", "trip/clip.mp4"]);
+        assert_eq!(
+            notices(&videos, || false),
+            ["Video previews need GStreamer, which was not found."]
+        );
+        assert!(notices(&videos, || true).is_empty());
+        // No videos: GStreamer is not even asked about.
+        assert!(notices(&walk_of(&["a.jpg"]), || panic!("asked")).is_empty());
     }
 
     #[test]

@@ -139,6 +139,11 @@ fn a_video_is_served_in_byte_ranges() {
     let part = f.get_range(&format!("owlbum://video/{id}"), "bytes=10-19");
     assert_eq!(part.status(), 206);
     assert_eq!(part.body(), &bytes[10..20]);
+    // The page may read the length (the Linux player's fetch).
+    assert_eq!(
+        part.headers()[header::ACCESS_CONTROL_EXPOSE_HEADERS],
+        "Content-Range"
+    );
     assert_eq!(
         part.headers()[header::CONTENT_RANGE],
         format!("bytes 10-19/{len}").as_str()

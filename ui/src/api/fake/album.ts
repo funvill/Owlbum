@@ -51,6 +51,7 @@ export function fakeStatus(folder: string, overrides: Partial<AlbumStatus> = {})
     photos: 0,
     unsupported: { count: 0, labels: [] },
     unreadable: 0,
+    notices: [],
     scan: { phase: "walking", found: 0, done: 0, failed: 0, watching: true, unsupported: 0, skipped: 0 },
     revision: 0,
     ...overrides,

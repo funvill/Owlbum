@@ -50,9 +50,10 @@ export function Notices() {
   const hideNotices = useAlbumStore((s) => s.hideNotices);
   const [open, setOpen] = useState(false);
   if (status === null) return null;
-  const { unsupported, unreadable } = status;
+  const { unsupported, unreadable, notices } = status;
   const shown =
-    (unsupported.count > 0 || unreadable > 0) && hidden !== noticeKey(status);
+    (unsupported.count > 0 || unreadable > 0 || notices.length > 0) &&
+    hidden !== noticeKey(status);
 
   const links: string[] = [];
   if (unsupported.count > 0)
@@ -73,6 +74,12 @@ export function Notices() {
               >
                 {text}
               </button>
+            </span>
+          ))}
+          {notices.map((text, i) => (
+            <span key={text}>
+              {(links.length > 0 || i > 0) && t.noticeSeparator}
+              {text}
             </span>
           ))}
         </Banner>

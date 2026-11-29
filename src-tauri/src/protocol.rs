@@ -55,7 +55,11 @@ pub fn to_http(reply: Reply) -> Response<Vec<u8>> {
         builder = builder.header(header::ACCEPT_RANGES, "bytes");
     }
     if let Some(range) = &reply.content_range {
-        builder = builder.header(header::CONTENT_RANGE, range);
+        // The Linux player reads a video with `fetch`, in parts, and needs
+        // its length (docs/03-media-and-scanning.md, "Video playback").
+        builder = builder
+            .header(header::CONTENT_RANGE, range)
+            .header(header::ACCESS_CONTROL_EXPOSE_HEADERS, "Content-Range");
     }
     builder
         .status(reply.status)

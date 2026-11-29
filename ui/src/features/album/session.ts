@@ -92,7 +92,7 @@ export interface AlbumState {
  * this changes (docs/04-browsing.md, "Notices").
  */
 export function noticeKey(status: AlbumStatus): string {
-  return `${status.unsupported.count}|${status.unsupported.labels.join(",")}|${status.unreadable}`;
+  return `${status.unsupported.count}|${status.unsupported.labels.join(",")}|${status.unreadable}|${status.notices.join("|")}`;
 }
 
 /** The last part of a path: an opened folder's own name, for messages. */

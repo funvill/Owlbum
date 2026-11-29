@@ -54,6 +54,10 @@ windows-sys = { workspace = true, features = [
     "Win32_System_Threading",
 ] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+gstreamer.workspace = true
+gstreamer-app.workspace = true
+
 [dev-dependencies]
 owlbum-fixtures.workspace = true
 tempfile.workspace = true

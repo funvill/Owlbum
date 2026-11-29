@@ -50,6 +50,10 @@ pub struct AlbumStatus {
     pub unsupported: UnsupportedSummary,
     /// Rows in the scope with a scan error.
     pub unreadable: u32,
+    /// Sentences about the last walk as a whole, shown in the notice strip
+    /// as they are, such as the missing-GStreamer one (the scan report's
+    /// `notices`).
+    pub notices: Vec<String>,
     /// The scan's counts. `watching` is false only once the folder is known
     /// not to be watched (a network share, a watch that failed or a folder
     /// that went away), not while the watch is being set up.
@@ -81,6 +85,7 @@ impl AlbumStatus {
                 count: report.unsupported.iter().map(|u| u.count).sum(),
                 labels: report.unsupported.into_iter().map(|u| u.label).collect(),
             },
+            notices: report.notices,
             unreadable: match scanner.scan_errors(0, 0) {
                 Ok(errors) => errors.total,
                 // A view-only album may be of a newer or damaged database

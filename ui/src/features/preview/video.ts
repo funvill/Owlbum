@@ -46,3 +46,49 @@ export function toggleVideo(place: VideoPlace, photoId: number): void {
   }
   playVideo(place, photoId);
 }
+
+/**
+ * True where the webview cannot play a video from the `owlbum://` scheme:
+ * WebKitGTK on Linux (Tauri issue 3725; docs/03-media-and-scanning.md,
+ * "Video playback"). Read from the user agent, which says "X11; Linux"
+ * there and "Windows" in WebView2.
+ */
+export function playsFromBlob(userAgent: string = globalThis.navigator?.userAgent ?? ""): boolean {
+  return /\bLinux\b/.test(userAgent) && !/\bWindows\b/.test(userAgent);
+}
+
+/** The largest video the Linux player reads into memory; a larger one is not played. */
+export const BLOB_MAX = 256 * 1024 * 1024;
+
+/** One part of the file: what the protocol answers at most. */
+const PART = 4 * 1024 * 1024;
+
+/**
+ * Reads the video at `url` in parts of 4 MiB with `fetch` and answers a
+ * `blob:` URL of the whole file, or null when it cannot be read or is
+ * larger than `BLOB_MAX`. The caller revokes the URL.
+ */
+export async function videoBlobUrl(
+  url: string,
+  signal?: AbortSignal,
+  get: typeof fetch = (input, init) => fetch(input, init),
+): Promise<string | null> {
+  const parts: ArrayBuffer[] = [];
+  let type = "";
+  let length = 0;
+  let total = Number.POSITIVE_INFINITY;
+  while (length < total) {
+    const reply = await get(url, { headers: { Range: `bytes=${length}-${length + PART - 1}` }, signal });
+    if (reply.status !== 206) return null;
+    const range = /\/(\d+)$/.exec(reply.headers.get("content-range") ?? "");
+    if (range === null) return null;
+    total = Number(range[1]);
+    if (total > BLOB_MAX) return null;
+    type ||= reply.headers.get("content-type") ?? "";
+    const part = await reply.arrayBuffer();
+    if (part.byteLength === 0) return null;
+    parts.push(part);
+    length += part.byteLength;
+  }
+  return URL.createObjectURL(new Blob(parts, { type }));
+}

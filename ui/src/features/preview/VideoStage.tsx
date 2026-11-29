@@ -2,7 +2,9 @@
 // "Video"): the poster frame with a round play button; a click replaces it
 // with the system's player, which starts with sound, and the frame strip
 // over it ("Video frames"). If the player cannot play the file, the poster
-// comes back with a sentence and Show in folder.
+// comes back with a sentence and Show in folder. On Linux the player
+// plays the file read into a Blob, as WebKitGTK cannot play it from the
+// owlbum: scheme (issue 156).
 
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { videoUrl } from "../../api/media";
@@ -10,7 +12,16 @@ import { Icon } from "../../icons/Icon";
 import { previewText as t } from "../../text/preview";
 import { revealPhoto } from "../files/actions";
 import { FrameStrip } from "./FrameStrip";
-import { setVideoElement, stopVideo, useVideoStore, type VideoPlace, playVideo, videoKey } from "./video";
+import {
+  playsFromBlob,
+  setVideoElement,
+  stopVideo,
+  useVideoStore,
+  type VideoPlace,
+  playVideo,
+  videoBlobUrl,
+  videoKey,
+} from "./video";
 import "./VideoStage.css";
 
 export interface VideoStageProps {
@@ -31,6 +42,31 @@ export function VideoStage({ photoId, place, children }: VideoStageProps) {
     setElement(el);
   }, []);
 
+  // Where the webview cannot play from the scheme, the file is read into a
+  // Blob first; one that cannot be read, or is too large, cannot be played.
+  const [blob, setBlob] = useState<string | null>(null);
+  useEffect(() => {
+    if (!playing || failed || !playsFromBlob()) return;
+    const stop = new AbortController();
+    let url: string | null = null;
+    const cannot = () => {
+      if (stop.signal.aborted) return;
+      setFailed(true);
+      stopVideo();
+    };
+    videoBlobUrl(videoUrl(photoId), stop.signal).then((u) => {
+      if (u === null) return cannot();
+      if (stop.signal.aborted) return URL.revokeObjectURL(u);
+      url = u;
+      setBlob(u);
+    }, cannot);
+    return () => {
+      stop.abort();
+      if (url !== null) URL.revokeObjectURL(url);
+      setBlob(null);
+    };
+  }, [playing, failed, photoId]);
+
   // Moving to another photo or leaving the page lets the player go.
   useEffect(
     () => () => {
@@ -45,7 +81,7 @@ export function VideoStage({ photoId, place, children }: VideoStageProps) {
         <video
           ref={keep}
           className="ow-video__player"
-          src={videoUrl(photoId)}
+          src={playsFromBlob() ? (blob ?? undefined) : videoUrl(photoId)}
           controls
           autoPlay
           onError={() => {

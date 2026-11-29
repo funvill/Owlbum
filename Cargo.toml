@@ -71,6 +71,11 @@ windows-sys = "0.61"
 # already depends on.
 windows-registry = "0.6"
 windows = "0.62"
+# Video poster frames and frames on Linux (docs/03-media-and-scanning.md,
+# "The video handler"): the system's GStreamer, which WebKitGTK already
+# needs. Linux only.
+gstreamer = "0.25"
+gstreamer-app = "0.25"
 # Folder watching (docs/03-media-and-scanning.md, "Folder watching").
 # Without macOS FSEvents: Owlbum ships for Windows and Linux.
 notify = { version = "9", default-features = false }

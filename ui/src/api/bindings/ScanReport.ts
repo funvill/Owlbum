@@ -44,6 +44,6 @@ unreadable_names: number,
 unsupported: Array<UnsupportedCount>, 
 /**
  * Sentences about the scan as a whole, such as the missing-GStreamer
- * notice (none until video lands).
+ * notice (Linux, when videos were found but GStreamer was not).
  */
 notices: Array<string>, };

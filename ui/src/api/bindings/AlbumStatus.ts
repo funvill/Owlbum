@@ -55,6 +55,12 @@ photos: number, unsupported: UnsupportedSummary,
  */
 unreadable: number, 
 /**
+ * Sentences about the last walk as a whole, shown in the notice strip
+ * as they are, such as the missing-GStreamer one (the scan report's
+ * `notices`).
+ */
+notices: Array<string>, 
+/**
  * The scan's counts. `watching` is false only once the folder is known
  * not to be watched (a network share, a watch that failed or a folder
  * that went away), not while the watch is being set up.

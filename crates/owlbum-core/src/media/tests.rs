@@ -953,8 +953,51 @@ fn a_poster_is_the_system_frame_or_unsupported() {
             assert!(px.width <= 32 && px.height <= 16, "{px:?}");
             assert_eq!((px.full_width, px.full_height), (32, 16));
         }
-        Err(e) => assert_eq!(e.code, MediaErrorCode::Unsupported),
+        Err(e) => {
+            // GStreamer's base and good plug-ins read Motion JPEG in MP4,
+            // so on Linux a missing poster means GStreamer is missing.
+            #[cfg(target_os = "linux")]
+            assert!(!video::frames_available(), "{e:?}");
+            assert_eq!(e.code, MediaErrorCode::Unsupported);
+        }
     }
+}
+
+/// A poster turned by the video's rotation (Linux, read with GStreamer;
+/// skipped when GStreamer is not there).
+#[cfg(target_os = "linux")]
+#[test]
+fn a_rotated_poster_is_upright_on_linux() {
+    if !video::frames_available() {
+        eprintln!("GStreamer was not found: skipped");
+        return;
+    }
+    let dir = TempDir::new().unwrap();
+    let path = write(&dir, "turned.mov", &mjpeg_mp4(true));
+    let px = handler_for(&path).handler.preview(&path, 512).unwrap();
+    assert_eq!((px.width, px.height), (16, 32));
+    assert_eq!((px.full_width, px.full_height), (16, 32));
+}
+
+/// A file GStreamer cannot decode is a `decode` error for that file, not
+/// a crash or a hang.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_frame_gstreamer_cannot_decode_is_a_decode_error() {
+    if !video::frames_available() {
+        eprintln!("GStreamer was not found: skipped");
+        return;
+    }
+    let dir = TempDir::new().unwrap();
+    // The container is whole, but every frame is noise.
+    let frames: Vec<Vec<u8>> = (0..4).map(|_| vec![0x5a; 300]).collect();
+    let path = write(
+        &dir,
+        "noise.mp4",
+        &owlbum_fixtures::mp4::mjpeg(&frames, 32, 16, 250, false),
+    );
+    let e = video::frame_at(&path, 300, 64, false).unwrap_err();
+    assert_eq!(e.code, MediaErrorCode::Decode);
 }
 
 /// An MP4 of four 32 × 16 frames, 250 ms each: red, green, blue, white.
@@ -990,10 +1033,14 @@ fn a_frame_is_read_at_a_time_or_unsupported() {
                 }
                 // No system codec for it here (Linux, or a Windows
                 // without Media Foundation).
-                Err(e) => assert!(
-                    matches!(e.code, MediaErrorCode::Unsupported | MediaErrorCode::Decode),
-                    "{e:?}"
-                ),
+                Err(e) => {
+                    #[cfg(target_os = "linux")]
+                    assert!(!video::frames_available(), "{at_ms} ms: {e:?}");
+                    assert!(
+                        matches!(e.code, MediaErrorCode::Unsupported | MediaErrorCode::Decode),
+                        "{e:?}"
+                    );
+                }
             }
         }
     }

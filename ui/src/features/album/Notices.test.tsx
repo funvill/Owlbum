@@ -86,6 +86,13 @@ describe("the notices", () => {
     expect(screen.queryByText(/could not be read/)).toBeNull();
   });
 
+  it("show the scan's own sentences as text, after the links", () => {
+    const gst = "Video previews need GStreamer, which was not found.";
+    setup(status({ notices: [gst] }));
+    expect(banner()).toHaveTextContent(gst);
+    expect(screen.queryByRole("button", { name: gst })).toBeNull();
+  });
+
   it("hide with the x until the numbers change", async () => {
     setup(
       status({ unsupported: { count: 3, labels: ["HEIC"] }, unreadable: 0 }),

@@ -7,8 +7,10 @@
 //! displayed size, the rotation and the codec names, so the facts need no
 //! system codec and work the same on every system. The poster frame is
 //! the operating system's: on Windows the shell's thumbnail for the file
-//! ([`shell`]). Where the system has none, `preview` answers
-//! `unsupported`, and the scanner keeps the row with no thumbnail.
+//! ([`shell`]) or a frame read with Media Foundation ([`mf`]), on Linux a
+//! frame read with GStreamer ([`gst`]). Where the system has none,
+//! `preview` answers `unsupported`, and the scanner keeps the row with no
+//! thumbnail.
 
 use std::fs::File;
 use std::io::{BufReader, Read, Seek, SeekFrom};
@@ -231,10 +233,34 @@ fn poster(file: &Path, side: u32, info: &VideoInfo) -> Option<Pixels> {
     })
 }
 
-/// No poster frames on this system yet (GStreamer is a follow-up).
-#[cfg(not(windows))]
+/// The poster frame: one frame read through GStreamer at
+/// `min(1000 ms, duration / 10)`, turned upright.
+#[cfg(target_os = "linux")]
+fn poster(file: &Path, side: u32, info: &VideoInfo) -> Option<Pixels> {
+    let px = gst::frame(file, seek_ms(info.duration_ms), false)?;
+    upright_frame(px, info, side)
+}
+
+/// No poster frames on this system.
+#[cfg(not(any(windows, target_os = "linux")))]
 fn poster(_file: &Path, _side: u32, _info: &VideoInfo) -> Option<Pixels> {
     None
+}
+
+/// False when this computer cannot read video frames at all: on Linux,
+/// GStreamer or one of the plug-ins the frame pipeline needs was not
+/// found, and the scan report says so (docs/03-media-and-scanning.md,
+/// "The video handler"). Always true elsewhere, where a missing codec is
+/// a matter of each file.
+pub fn frames_available() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        gst::available()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        true
+    }
 }
 
 /// One frame of a video, upright, at most `side` on its longest side
@@ -242,7 +268,7 @@ fn poster(_file: &Path, _side: u32, _info: &VideoInfo) -> Option<Pixels> {
 /// key frame at or before `at_ms` (`exact` false, quick), Save frame for
 /// the frame on screen at `at_ms` (`exact` true). A time past the end
 /// reads the last part of the video. Through the system's codecs only
-/// (Media Foundation on Windows); `unsupported` elsewhere.
+/// (Media Foundation on Windows, GStreamer on Linux).
 pub fn frame_at(file: &Path, at_ms: u64, side: u32, exact: bool) -> Result<Pixels, MediaError> {
     let info = probe(file)?;
     let at_ms = if info.duration_ms > 0 {
@@ -266,7 +292,23 @@ fn system_frame(
         .ok_or_else(|| decode_error(file))
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+fn system_frame(
+    file: &Path,
+    at_ms: u64,
+    side: u32,
+    exact: bool,
+    info: &VideoInfo,
+) -> Result<Pixels, MediaError> {
+    if !gst::available() {
+        return Err(MediaError::unsupported(text::media::NO_POSTER));
+    }
+    gst::frame(file, at_ms, exact)
+        .and_then(|px| upright_frame(px, info, side))
+        .ok_or_else(|| decode_error(file))
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 fn system_frame(
     _file: &Path,
     _at_ms: u64,
@@ -278,8 +320,7 @@ fn system_frame(
 }
 
 /// Where the poster frame is read: a second in, or a tenth of the way
-/// into a shorter video. Only Windows reads posters so far (#156).
-#[cfg_attr(not(windows), allow(dead_code))]
+/// into a shorter video.
 fn seek_ms(duration_ms: u64) -> u64 {
     (duration_ms / 10).min(1000)
 }
@@ -287,7 +328,7 @@ fn seek_ms(duration_ms: u64) -> u64 {
 /// A decoded frame as the poster: cut to the stored size (decoders pad
 /// to whole blocks), turned by the video's rotation and made at most
 /// `side` on its longest side.
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
 fn upright_frame(px: Pixels, info: &VideoInfo, side: u32) -> Option<Pixels> {
     use image::imageops;
     let img = image::RgbaImage::from_raw(px.width, px.height, px.rgba)?;
@@ -1002,6 +1043,161 @@ mod mf {
                 has_alpha: false,
             })
         }
+    }
+}
+
+/// One frame of a video read with the system's GStreamer (Linux):
+/// `uridecodebin ! videoconvert ! appsink` (RGBA), prerolled paused and
+/// seeked. GStreamer is found at run time: the library itself comes with
+/// WebKitGTK, which Owlbum's window needs, so what can be missing is a
+/// plug-in. [`available`] checks for the three the pipeline is made of; a
+/// missing decoder for one file's codec fails that file only.
+#[cfg(target_os = "linux")]
+mod gst {
+    use std::path::Path;
+    use std::sync::OnceLock;
+
+    use gstreamer as gst;
+    use gstreamer::prelude::*;
+    use gstreamer_app::AppSink;
+
+    use crate::media::Pixels;
+
+    /// How long one state change, seek or frame may take before the file
+    /// is given up on.
+    const WAIT: gst::ClockTime = gst::ClockTime::from_seconds(20);
+
+    /// The elements the pipeline is made of.
+    const ELEMENTS: [&str; 3] = ["uridecodebin", "videoconvert", "appsink"];
+
+    /// True when GStreamer starts and has every element the pipeline
+    /// needs. Checked once.
+    pub fn available() -> bool {
+        static AVAILABLE: OnceLock<bool> = OnceLock::new();
+        *AVAILABLE.get_or_init(|| {
+            gst::init().is_ok()
+                && ELEMENTS
+                    .iter()
+                    .all(|name| gst::ElementFactory::find(name).is_some())
+        })
+    }
+
+    /// The pipeline, set back to `Null` when dropped so its threads stop.
+    struct Running(gst::Pipeline);
+
+    impl Drop for Running {
+        fn drop(&mut self) {
+            let _ = self.0.set_state(gst::State::Null);
+        }
+    }
+
+    /// Waits for the pipeline to settle after a state change or a seek:
+    /// true on `AsyncDone`, false on an error or when it takes too long.
+    fn settled(pipeline: &gst::Pipeline) -> bool {
+        let Some(bus) = pipeline.bus() else {
+            return false;
+        };
+        bus.timed_pop_filtered(
+            WAIT,
+            &[gst::MessageType::AsyncDone, gst::MessageType::Error],
+        )
+        .is_some_and(|m| m.type_() == gst::MessageType::AsyncDone)
+    }
+
+    /// The first frame after seeking to `at_ms` (the key frame at or
+    /// before it), or with `exact` the frame showing at `at_ms`, of the
+    /// first video stream, as stored (the caller turns it), RGBA.
+    pub fn frame(file: &Path, at_ms: u64, exact: bool) -> Option<Pixels> {
+        if !available() {
+            return None;
+        }
+        let uri = gst::glib::filename_to_uri(file, None).ok()?;
+        let source = gst::ElementFactory::make("uridecodebin")
+            .property("uri", uri.as_str())
+            .build()
+            .ok()?;
+        let convert = gst::ElementFactory::make("videoconvert").build().ok()?;
+        let sink = AppSink::builder()
+            .caps(
+                &gst::Caps::builder("video/x-raw")
+                    .field("format", "RGBA")
+                    .build(),
+            )
+            .max_buffers(1)
+            .sync(false)
+            .build();
+        let pipeline = gst::Pipeline::new();
+        let running = Running(pipeline.clone());
+        pipeline
+            .add_many([&source, &convert, sink.upcast_ref()])
+            .ok()?;
+        convert.link(&sink).ok()?;
+        // The decoder's pads appear as the file is read: the first video
+        // one is linked; sound and any other video stream are left out.
+        let convert_in = convert.static_pad("sink")?;
+        source.connect_pad_added(move |_, pad| {
+            let is_video = pad
+                .current_caps()
+                .and_then(|c| c.structure(0).map(|s| s.name().starts_with("video/")))
+                .unwrap_or(false);
+            if is_video && !convert_in.is_linked() {
+                let _ = pad.link(&convert_in);
+            }
+        });
+        pipeline.set_state(gst::State::Paused).ok()?;
+        if !settled(&pipeline) {
+            return None;
+        }
+        if at_ms > 0 {
+            let how = if exact {
+                gst::SeekFlags::ACCURATE
+            } else {
+                gst::SeekFlags::KEY_UNIT | gst::SeekFlags::SNAP_BEFORE
+            };
+            // A stream that cannot seek shows its first frame.
+            if pipeline
+                .seek_simple(
+                    gst::SeekFlags::FLUSH | how,
+                    gst::ClockTime::from_mseconds(at_ms),
+                )
+                .is_ok()
+                && !settled(&pipeline)
+            {
+                return None;
+            }
+        }
+        let sample = sink.try_pull_preroll(WAIT)?;
+        let size = sample.caps()?.structure(0)?;
+        let w = u32::try_from(size.get::<i32>("width").ok()?).ok()?;
+        let h = u32::try_from(size.get::<i32>("height").ok()?).ok()?;
+        if w == 0 || h == 0 {
+            return None;
+        }
+        let map = sample.buffer()?.map_readable().ok()?;
+        let bytes = map.as_slice();
+        let row = w as usize * 4;
+        // Rows may be padded: each takes an equal share of the buffer.
+        let stride = bytes.len() / h as usize;
+        if stride < row {
+            return None;
+        }
+        let mut rgba = Vec::with_capacity(row * h as usize);
+        for line in bytes.chunks(stride).take(h as usize) {
+            rgba.extend_from_slice(&line[..row]);
+        }
+        drop(map);
+        drop(running);
+        for p in rgba.as_chunks_mut::<4>().0 {
+            p[3] = 255;
+        }
+        Some(Pixels {
+            width: w,
+            height: h,
+            full_width: w,
+            full_height: h,
+            rgba,
+            has_alpha: false,
+        })
     }
 }
 

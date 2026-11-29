@@ -14,6 +14,12 @@ the window's title shows the version that is running.
 - Linux packages: a .deb for Ubuntu and Debian and an AppImage for most
   other distributions, both with ONNX Runtime for photo tagging, built by
   the release workflow beside the Windows installer.
+- On Linux, videos get poster frames, the frame strip and Save frame,
+  read with the system's GStreamer. Without GStreamer's plug-ins the
+  album's notices say "Video previews need GStreamer, which was not
+  found." and videos keep their placeholder tiles.
+- On Linux, videos play inside Owlbum (up to 256 MB each; a larger one
+  offers Show in folder).
 
 ### Fixed
 

@@ -726,15 +726,15 @@ The rules are in [Architecture](01-architecture.md). This section gives their ex
 `app.security.csp` in `tauri.conf.json`, on one line:
 
 ```text
-default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' owlbum: http://owlbum.localhost data: blob: https://tile.openstreetmap.org; media-src owlbum: http://owlbum.localhost; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; frame-src 'none'; worker-src 'self' blob:; base-uri 'self'; form-action 'none'
+default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' owlbum: http://owlbum.localhost data: blob: https://tile.openstreetmap.org; media-src owlbum: http://owlbum.localhost blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost owlbum:; object-src 'none'; frame-src 'none'; worker-src 'self' blob:; base-uri 'self'; form-action 'none'
 ```
 
 | Directive | Why |
 |---|---|
 | `img-src … owlbum: http://owlbum.localhost` | Thumbnails and full-size pictures. A custom scheme is addressed as `owlbum://…` on Linux and as `http://owlbum.localhost/…` on Windows, so both forms are listed. |
 | `img-src … https://tile.openstreetmap.org` | Map tiles. The only remote host in the policy. |
-| `media-src` | Video through `owlbum://video/…`, in both forms of the scheme, and nothing else. `blob:` would be added here only if the Linux playback fallback that builds a `Blob` is adopted (see [Media and scanning](03-media-and-scanning.md#video-playback)). |
-| `connect-src … ipc: http://ipc.localhost` | Tauri's command channel, in its Linux and Windows forms. Nothing else can be fetched. |
+| `media-src` | Video through `owlbum://video/…`, in both forms of the scheme, and `blob:` for the Linux player, which WebKitGTK cannot play from a custom scheme (Tauri issue 3725): the page reads the video with `fetch` and plays it as a `Blob` (#156, see [Media and scanning](03-media-and-scanning.md#video-playback)). |
+| `connect-src … ipc: http://ipc.localhost owlbum:` | Tauri's command channel, in its Linux and Windows forms, and `owlbum:` for that Linux player's `fetch`. Nothing else can be fetched. |
 | `style-src … 'unsafe-inline'` | Leaflet and the grid set styles on elements. Scripts get no such exception. |
 | `object-src`, `frame-src`, `form-action` | Nothing embeds, frames or posts. |
 

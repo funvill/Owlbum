@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Owlbum: look through your photos on your own computer</title>
-<meta name="description" content="Owlbum is a free photo browser for Windows that keeps everything on your computer. Star and hide, find photos by what is in them, make simple edits.">
+<meta name="description" content="Owlbum is a free photo browser for Windows and Linux that keeps everything on your computer. Star and hide, find photos by what is in them, make simple edits.">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="stylesheet" href="style.css">
@@ -81,14 +81,15 @@
   <section id="download" class="band" aria-labelledby="download-heading">
     <div class="wrap narrow">
       <h2 id="download-heading">Download</h2>
-      <p>The newest version is <strong>Owlbum 0.2.0 (beta)</strong>, the first public release.</p>
+      <p>The newest version is <strong>Owlbum 0.2.1 (beta)</strong>, the first with Linux packages.</p>
       <div class="buttons">
         <a class="button" href="https://github.com/funvill/Owlbum/releases/latest">Download for Windows</a>
+        <a class="button" href="https://github.com/funvill/Owlbum/releases/latest">Download for Linux</a>
       </div>
-      <p>The button opens the latest release on GitHub. Download <code>Owlbum_…_x64-setup.exe</code> there and run it; it installs for your Windows user, with no administrator rights needed.</p>
+      <p>Both buttons open the latest release on GitHub. On Windows, download <code>Owlbum_…_x64-setup.exe</code> and run it; it installs for your Windows user, with no administrator rights needed. On Linux, download <code>Owlbum_…_amd64.deb</code> for Ubuntu and Debian, or <code>Owlbum_…_amd64.AppImage</code> for most other distributions (make it executable, then run it).</p>
       <p><strong>Windows</strong> 10 or 11.</p>
       <p class="notice"><strong>About the "Windows protected your PC" warning.</strong> The installer is not code-signed yet, so the first time you run it Windows SmartScreen shows a blue box saying the publisher is unknown. To install: choose <strong>More info</strong>, then <strong>Run anyway</strong>. Only do this for an installer you downloaded from Owlbum's <a href="https://github.com/funvill/Owlbum/releases/latest">GitHub releases page</a>. Updates after that are checked by Owlbum itself: each one must carry the project's signature, or it is refused.</p>
-      <p><strong>Linux</strong>: not yet. A Linux build (for Ubuntu 22.04, Debian 12 or newer) follows the Windows one; follow the <a href="https://github.com/funvill/Owlbum">GitHub repository</a> to hear when.</p>
+      <p><strong>Linux</strong>: 64-bit, Ubuntu 22.04, Debian 12 or newer. Video previews use the system's GStreamer; for H.264 and HEVC videos install <code>gstreamer1.0-libav</code> (the .deb recommends it). Dragging photos out to other programs works on Windows only for now.</p>
     </div>
   </section>
 

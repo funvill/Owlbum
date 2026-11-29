@@ -277,7 +277,9 @@ try {
 
   await check("T hides and shows the thumbnails", async () => {
     // The details panel keeps a few tiles of its own (a stack's photos).
-    const shown = () => s.run(() => document.querySelector('button[aria-label="Thumbnails"]').classList.contains("ow-icon-button--on"));
+    // The panel buttons became one three-mode button (issue 228), so the
+    // photos region itself is looked for.
+    const shown = () => is(".ow-review__photos");
     const tiles = () => s.run(() => document.querySelectorAll(".ow-grid .ow-tile, .ow-tile").length);
     const all = await tiles();
     expect(await shown(), "the thumbnails are not shown to begin with");

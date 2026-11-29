@@ -177,3 +177,34 @@ fn backfill_gives_existing_photos_their_word_once() {
     assert_eq!(backfill(&f.album).unwrap(), 0);
     assert!(labels(&f.album).is_empty());
 }
+
+#[test]
+fn refresh_changes_only_the_colour_word() {
+    let f = fixture();
+    let blue = analyse(&solid([30, 80, 210]), None).to_json();
+    let id: i64 = f
+        .album
+        .write_photos(move |tx, touched| {
+            tx.execute(
+                "INSERT INTO photos (rel_path, rel_dir, file_name, size, mtime_ms, file_key, thumb_key,
+                                     kind, format, width, height, scan_version, analysis)
+                 VALUES ('a.jpg', '', 'a.jpg', 1, 1, 'fk', 'tk', 'image', 'jpeg', 4, 3, 1, ?1)",
+                [blue],
+            )
+            .unwrap();
+            let id = tx.last_insert_rowid();
+            // A stale colour word and a model's keyword.
+            tx.execute_batch(&format!(
+                "INSERT INTO photo_labels VALUES ('keyword', 'red', {id}), ('keyword', 'sky', {id});"
+            ))
+            .unwrap();
+            refresh(tx, id)?;
+            touched.photo(id);
+            Ok(id)
+        })
+        .unwrap();
+    let mut got: Vec<String> = labels(&f.album).into_iter().map(|(l, _)| l).collect();
+    got.sort();
+    assert_eq!(got, ["blue", "sky"]);
+    assert!(labels(&f.album).iter().all(|(_, p)| *p == id));
+}

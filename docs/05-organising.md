@@ -338,7 +338,7 @@ Owner's feedback on 0.2.0 (#236): "if the image is mostly blue, add blue to the 
 | otherwise | pink |
 
 - When at least 6 of the 9 cells (two thirds of the picture) share a name, that name is the photo's **colour keyword**; otherwise it has none.
-- It is stored as a `keyword` row of `photo_labels`, so search (the `keywords` column of `search`) and the keyword filter find it. `relabel` adds it whenever a photo's labels are rewritten, and the scan relabels a photo when it writes its facts or its analysis.
+- It is stored as a `keyword` row of `photo_labels`, so search (the `keywords` column of `search`) and the keyword filter find it. `relabel` adds it whenever a photo's labels are rewritten from its tags; when the scan writes a photo's facts or analysis it changes only the colour word (adds the new one, and removes another colour word unless the photo's model keywords hold it too).
 - The details panel shows it first among the keyword chips (`PhotoTags.colour`), also with tagging off.
 - Albums analysed before it: the first scan after the update works the keywords out from the stored `colour_grid` of every analysed photo, without decoding anything, and records `colour_keywords` in `meta` so it runs once. A photo whose analysis has no `colour_grid` gets its keyword when it is next analysed.
 

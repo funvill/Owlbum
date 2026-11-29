@@ -120,6 +120,25 @@ pub fn label(tx: &Transaction<'_>, id: i64) -> AppResult<()> {
     Ok(())
 }
 
+/// Brings photo `id`'s colour keyword in line with its analysis, touching
+/// no other label (the scan calls it when it writes facts or an analysis):
+/// adds the current word, and takes away any other colour word that its
+/// newest keywords from a model do not also hold. The caller reindexes.
+pub fn refresh(tx: &Transaction<'_>, id: i64) -> AppResult<()> {
+    let failed = sqlite_error(text::album::WRITING_DATABASE);
+    let word = word_in(tx, id)?;
+    for other in WORDS.iter().filter(|w| Some(**w) != word) {
+        tx.execute(
+            "DELETE FROM photo_labels WHERE kind = 'keyword' AND label = ?1 AND photo_id = ?2
+               AND NOT EXISTS (SELECT 1 FROM tags WHERE photo_id = ?2 AND part = 'keywords'
+                                 AND status = 'done' AND instr(keywords, '\"' || ?1 || '\"') > 0)",
+            params![other, id],
+        )
+        .map_err(&failed)?;
+    }
+    label(tx, id)
+}
+
 /// The `meta` key set once an album's colour keywords were worked out from
 /// the analyses it already held.
 const DONE_KEY: &str = "colour_keywords";

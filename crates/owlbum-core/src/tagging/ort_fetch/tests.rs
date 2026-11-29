@@ -67,7 +67,8 @@ fn package() -> Vec<u8> {
     zip(&[
         ("[Content_Types].xml", b"<Types/>", false),
         ("LICENSE", b"MIT licence text", false),
-        ("runtimes/win-x64/native/onnxruntime.dll", LIBRARY, true),
+        // The library under this platform's name, as the real pin asks.
+        (PIN.entry, LIBRARY, true),
         ("ThirdPartyNotices.txt", b"notices", true),
     ])
 }

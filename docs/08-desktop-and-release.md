@@ -906,7 +906,7 @@ There are three workflows. `checks.yml` runs the tests on every push to `main` a
 |---|---|
 | Trigger | A push to `main`, any pull request, and a manual run. |
 | Permissions | `contents: read`. |
-| Runner | `windows-latest`. A Linux job (`ubuntu-22.04`, with the Tauri build packages) returns when the pause on Linux work ends; the owner paused it on 2026-11-26. |
+| Runner | Two jobs: `windows-latest`, and `ubuntu-22.04` with the Tauri build packages and GStreamer's development packages. The Linux job was left out while the owner paused Linux work (2026-11-26) and returned when it resumed (2026-11-28). |
 | Steps | Check out; Node from `ui/.nvmrc`; the Rust toolchain pinned in `rust-toolchain.toml`; a cache of Cargo's downloads and build directory; `./scripts/check.sh` in bash. |
 | Time limit | 60 minutes. A newer push to the same branch cancels the older run. |
 
@@ -1046,7 +1046,7 @@ An issue is done when all of these are true:
 
 Versions follow `major.minor.patch` and start at `0.1.0`. The version is not bumped on every commit. It is bumped by each test build (`scripts/build-test.sh`, the last number) and when a release is made.
 
-1. Run `scripts/check.sh` on Windows and in WSL. Run the smoke test on both (when it exists; see The layers). While Linux work is paused, Windows only.
+1. Run `scripts/check.sh` on Windows and in WSL. Run the smoke test on both (see The layers).
 2. Set the new version in the root `Cargo.toml` and run `cargo check` so `Cargo.lock` follows.
 3. Rename `CHANGELOG.md`'s `Unreleased` section to the version and its date; What's new shows it.
 4. Commit as `chore: version <version>`.

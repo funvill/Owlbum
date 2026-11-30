@@ -34,6 +34,9 @@ export const organiseText = {
     examples: ["star:yes", "shape:portrait", "from:2024-06-01", "has:people", "tag:lake"],
     /** The box's tooltip in a narrow window, where the hint row is hidden. */
     tooltip: "Try star:yes shape:portrait from:2024-06-01 has:people tag:lake",
+    /** After the examples: opens the search help page in the browser (issue 269). */
+    more: "More…",
+    moreTip: "Every search word, with examples, on Owlbum's website",
   },
   /** The filtered row (docs/05-organising.md, "The filtered row"). */
   filtered: {

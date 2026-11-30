@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { api } from "../../api";
+import { api, toAppError } from "../../api";
 import type { Filter } from "../../api/bindings/Filter";
 import type { ParsedBox } from "../../api/bindings/ParsedBox";
-import { SearchBox, Tooltip, useNarrowWindow } from "../../controls";
+import { SearchBox, showToast, Tooltip, useNarrowWindow } from "../../controls";
 import { organiseText as t } from "../../text/organise";
 import { useGridStore } from "../grid";
 import "./QueryBox.css";
@@ -26,6 +26,13 @@ function merged(filter: Filter, parsed: ParsedBox): Filter {
   return out;
 }
 
+/** Opens the search help page in the user's browser; a failure raises a toast. */
+function openSearchHelp(): void {
+  void api()
+    .invoke("app_open_search_help")
+    .catch((e: unknown) => showToast({ kind: "error", message: toAppError(e).message }));
+}
+
 /** True when the box's last word is finished: it ends with a space outside quotes. */
 function endsWord(text: string): boolean {
   return text.endsWith(" ") && (text.match(/"/g)?.length ?? 0) % 2 === 0;
@@ -39,6 +46,10 @@ function endsWord(text: string): boolean {
  * word is read too. A `key:value` word Rust takes leaves the box and joins
  * the filter at once; the rest is the search text, which re-runs the query
  * 200 ms after it last changed. The page holds no table of keys.
+ *
+ * The hint line ends with "More…", which opens the search help page on
+ * Owlbum's website in the user's browser (`app_open_search_help`; the
+ * address is Rust's, issue 269).
  *
  * In a window under 1100 px the hint row is hidden (an error still shows
  * there) and the examples become the box's tooltip
@@ -157,6 +168,11 @@ export function QueryBox() {
                   {word}
                 </span>
               ))}
+              <Tooltip text={t.search.moreTip}>
+                <button type="button" className="ow-query-box__more" onClick={openSearchHelp}>
+                  {t.search.more}
+                </button>
+              </Tooltip>
             </>
           ))}
       </span>

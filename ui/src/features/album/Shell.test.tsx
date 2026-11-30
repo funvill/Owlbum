@@ -746,7 +746,7 @@ describe("the More menu, the keys and the top bar's gear (docs/08-desktop-and-re
     // With no album, the album's own commands are off.
     expect(within(menu).getByRole("menuitem", { name: moreText.closeFolder })).toHaveAttribute("aria-disabled", "true");
     expect(within(menu).getByRole("menuitem", { name: moreText.tidy })).toHaveAttribute("aria-disabled", "true");
-    for (const name of [moreText.fullScreen, moreText.dataFolder, moreText.whatsNew, moreText.update.check, moreText.feedback, moreText.about, moreText.quit])
+    for (const name of [moreText.fullScreen, moreText.dataFolder, moreText.whatsNew, moreText.manual, moreText.update.check, moreText.feedback, moreText.about, moreText.quit])
       expect(within(menu).getByRole("menuitem", { name })).toBeInTheDocument();
     for (const name of [moreText.thumbnails, moreText.details, moreText.thumbnailsBottom])
       expect(within(menu).getByRole("menuitemcheckbox", { name })).toBeInTheDocument();
@@ -766,8 +766,9 @@ describe("the More menu, the keys and the top bar's gear (docs/08-desktop-and-re
     await choose(moreText.fullScreen);
     await choose(moreText.dataFolder);
     await choose(moreText.update.check);
+    await choose(moreText.manual);
     await choose(moreText.quit);
-    for (const command of ["app_full_screen", "app_open_data_folder", "app_update_choose", "app_quit"])
+    for (const command of ["app_full_screen", "app_open_data_folder", "app_update_choose", "app_open_manual", "app_quit"])
       expect(fake.calls.some((c) => c.command === command), command).toBe(true);
     await choose(moreText.thumbnails, "menuitemcheckbox");
     await waitFor(() => expect(useSettingsStore.getState().settings?.["panel.grid_shown"]).toBe(false));

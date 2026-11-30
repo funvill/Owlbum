@@ -29,6 +29,11 @@ the window's title shows the version that is running.
   section by its header, or right-click the header for **Move up**,
   **Move down** and **Reset order** (Alt+Up and Alt+Down also move a
   focused header). The order is kept in your settings.
+- Owlbum's website has a user manual, a search help page that lists
+  every search word with examples, and a changelog page. **More >
+  Manual** opens the manual in your browser, and a **More…** link at the
+  end of the search examples under the search box opens the search help
+  page.
 
 ### Changed
 

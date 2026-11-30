@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search help: Owlbum</title>
+<meta name="description" content="Every word you can type in Owlbum's search box, with examples: star, shape, hidden, from, to, folder, has, is, tag, object, person, kind, no and format. And how text search and search by meaning work.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top__inner">
+    <a class="brand" href="index.html" aria-label="Owlbum, the main page">
+      <img src="img/owlbum-icon-128.png" width="36" height="36" alt="">
+      <span class="brand__word">Owlbum</span>
+    </a>
+    <nav aria-label="Pages">
+      <a href="index.html">Home</a>
+      <a href="manual.html">Manual</a>
+      <a href="search.html" aria-current="page">Search help</a>
+      <a href="changelog.html">Changelog</a>
+      <a href="index.html#download">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="page-head" aria-labelledby="page-heading">
+    <div class="wrap narrow">
+      <h1 id="page-heading">Search help</h1>
+      <p class="lead">The search box at the top of Owlbum finds photos by the words about them. It also takes filter words such as <code>star:yes</code>, which turn into filters as you type.</p>
+      <ul class="plain toc">
+        <li><a href="#text-search">Searching for words</a></li>
+        <li><a href="#words">Filter words</a>: <a href="#word-star">star</a>, <a href="#word-shape">shape</a>, <a href="#word-hidden">hidden</a>, <a href="#word-from">from and to</a>, <a href="#word-folder">folder</a>, <a href="#word-has">has</a>, <a href="#word-is">is</a>, <a href="#word-tag">tag</a>, <a href="#word-object">object</a>, <a href="#word-person">person</a>, <a href="#word-kind">kind</a>, <a href="#word-no">no</a>, <a href="#word-format">format</a></li>
+        <li><a href="#mistakes">When a word is not understood</a></li>
+        <li><a href="#meaning">Search by meaning</a></li>
+      </ul>
+      <p>The <a href="manual.html#search">manual's search section</a> and its <a href="manual.html#filters">filters section</a> say where these sit in the window.</p>
+    </div>
+  </section>
+
+  <section id="text-search" class="band" aria-labelledby="text-search-heading">
+    <div class="wrap narrow">
+      <h2 id="text-search-heading">Searching for words</h2>
+      <p>Type one or more words. Owlbum shows the photos where every word is found in one of these:</p>
+      <ul class="plain">
+        <li>the file's name,</li>
+        <li>the description and notes you typed in the details panel,</li>
+        <li>the names of the people on the photo,</li>
+        <li>the place you typed,</li>
+        <li>and, with <a href="manual.html#photo-tagging">photo tagging</a> on, the description, keywords and objects Owlbum found in the photo.</li>
+      </ul>
+      <p>The words may be found in different places: <code>ann lake</code> finds a photo of Ann whose keywords include lake.</p>
+      <table>
+        <thead><tr><th scope="col">Rule</th><th scope="col">Example</th></tr></thead>
+        <tbody>
+          <tr><td>Each word matches the start of a word.</td><td><code>lak</code> finds "lake" and "Lakeside". <code>ake</code> does not find "lake".</td></tr>
+          <tr><td>Capitals and accents do not matter.</td><td><code>jose</code> finds "José".</td></tr>
+          <tr><td>Words in double quotes are found together, in that order.</td><td><code>"day 2"</code> finds "Day 2 at the lake" but not "2nd day".</td></tr>
+          <tr><td>Punctuation splits words.</td><td><code>IMG_1234</code> finds the file IMG_1234.jpg, as the words "img" and "1234" together.</td></tr>
+          <tr><td>Search needs at least two letters or digits.</td><td>A single letter on its own is ignored.</td></tr>
+          <tr><td>There are no search operators.</td><td>AND, OR, NOT, <code>*</code> and brackets are searched as ordinary text.</td></tr>
+        </tbody>
+      </table>
+      <p>A search is one more filter. It never shows hidden photos unless the filter shows them, and the photos are shown in the order you chose, not by how well they match. While a search is on, a chip "Photos with '…'" sits first in the filter row; its × clears the search.</p>
+    </div>
+  </section>
+
+  <section id="words" class="band" aria-labelledby="words-heading">
+    <div class="wrap narrow">
+      <h2 id="words-heading">Filter words</h2>
+      <p>A filter word is a key, a colon and a value, with no spaces: <code>star:yes</code>. When you finish the word with a space, or press <kbd>Enter</kbd>, it leaves the box and becomes a chip in the filter row, just as if you had chosen it in the filter panel. Click the chip's × to take it off again.</p>
+      <p>Keys and fixed values may be typed in capitals or not. Put a value with a space in double quotes: <code>folder:"day 2"</code>. You can mix filter words and search words: <code>star:yes lake shape:portrait</code> makes two chips and leaves <code>lake</code> in the box as the search.</p>
+      <p>A word whose key is not one of these, such as <code>a:b</code> or an address with <code>http:</code>, is searched as ordinary text.</p>
+      <table>
+        <thead><tr><th scope="col">Word</th><th scope="col">Values</th><th scope="col">Shows</th></tr></thead>
+        <tbody>
+          <tr><td><a href="#word-star"><code>star:</code></a></td><td><code>yes</code>, <code>no</code></td><td>Starred photos, or photos without a star.</td></tr>
+          <tr><td><a href="#word-shape"><code>shape:</code></a></td><td><code>portrait</code>, <code>landscape</code></td><td>Tall or wide photos.</td></tr>
+          <tr><td><a href="#word-hidden"><code>hidden:</code></a></td><td><code>show</code>, <code>only</code></td><td>Hidden photos with the rest, or hidden photos alone.</td></tr>
+          <tr><td><a href="#word-from"><code>from:</code> <code>to:</code></a></td><td>a day, <code>YYYY-MM-DD</code></td><td>Photos taken from or up to that day.</td></tr>
+          <tr><td><a href="#word-folder"><code>folder:</code></a></td><td><code>top</code>, or a folder's path</td><td>Photos in one folder.</td></tr>
+          <tr><td><a href="#word-has"><code>has:</code></a></td><td><code>location</code>, <code>people</code></td><td>Photos with a location, or with people named.</td></tr>
+          <tr><td><a href="#word-is"><code>is:</code></a></td><td><code>lowquality</code>, <code>duplicate</code></td><td>Low quality photos, or near-duplicates.</td></tr>
+          <tr><td><a href="#word-tag"><code>tag:</code></a></td><td>any word</td><td>Photos with that keyword.</td></tr>
+          <tr><td><a href="#word-object"><code>object:</code></a></td><td>any word</td><td>Photos with that object found in them.</td></tr>
+          <tr><td><a href="#word-person"><code>person:</code></a></td><td>a person's name</td><td>Photos of that person.</td></tr>
+          <tr><td><a href="#word-kind"><code>kind:</code></a></td><td><code>still</code>, <code>animated</code>, <code>raw</code>, <code>video</code></td><td>Only that kind of file.</td></tr>
+          <tr><td><a href="#word-no"><code>no:</code></a></td><td>the same as <code>kind:</code></td><td>Everything but that kind of file.</td></tr>
+          <tr><td><a href="#word-format"><code>format:</code></a></td><td>a file format or extension</td><td>Only files of that format.</td></tr>
+        </tbody>
+      </table>
+
+      <h3 id="word-star"><code>star:</code></h3>
+      <p><code>star:yes</code> shows only starred photos; its chip reads "Starred". <code>star:no</code> shows only photos without a star.</p>
+
+      <h3 id="word-shape"><code>shape:</code></h3>
+      <p><code>shape:portrait</code> shows photos taller than they are wide, and <code>shape:landscape</code> photos wider than they are tall. The shape is the one you see, after any turn.</p>
+
+      <h3 id="word-hidden"><code>hidden:</code></h3>
+      <p>Hidden photos are normally left out. <code>hidden:show</code> shows them with the others, and <code>hidden:only</code> shows nothing but hidden photos, which is the quickest way to find one to unhide.</p>
+
+      <h3 id="word-from"><code>from:</code> and <code>to:</code></h3>
+      <p>A day written as year, month and day: <code>from:2024-06-01</code> shows photos taken on or after 1 June 2024, and <code>to:2024-06-30</code> photos taken on or before 30 June. Typed together they make one chip, "2024-06-01 → 2024-06-30". The day must be a real one (<code>from:2024-02-30</code> is not), and the start may not be after the end.</p>
+
+      <h3 id="word-folder"><code>folder:</code></h3>
+      <p>Shows the photos in one folder of the folder you opened. Type the folder's path from the folder you opened, with <code>/</code> between folder names: <code>folder:2024/june</code>, or <code>folder:"day 2"</code> when the name has a space. Capitals do not matter. <code>folder:top</code> means the folder you opened itself. A name that matches no folder is not taken, so the filter never shows an empty grid.</p>
+
+      <h3 id="word-has"><code>has:</code></h3>
+      <p><code>has:location</code> shows photos that have a location: a place you typed, or else the camera's GPS position. <code>has:people</code> shows photos with at least one person named in the details panel.</p>
+
+      <h3 id="word-is"><code>is:</code></h3>
+      <p><code>is:lowquality</code> shows photos Owlbum found blurred, too dark, too bright or small (under about 1.5 megapixels); its chip reads "Low quality". <code>is:duplicate</code> shows photos that look nearly the same as another photo in the folder; its chip reads "Near-duplicates".</p>
+
+      <h3 id="word-tag"><code>tag:</code></h3>
+      <p>Shows photos with that keyword: <code>tag:lake</code>, or <code>tag:"human face"</code>. Keywords come from <a href="manual.html#photo-tagging">photo tagging</a>. Capitals do not matter. Several <code>tag:</code> words add up: a photo must have every one.</p>
+
+      <h3 id="word-object"><code>object:</code></h3>
+      <p>Shows photos with that object found in them: <code>object:boat</code>. Objects also come from photo tagging. <code>tag:lake object:boat</code> needs both.</p>
+
+      <h3 id="word-person"><code>person:</code></h3>
+      <p>Shows photos of a person you named in the details panel: <code>person:ann</code>, or <code>person:"Ann Lee"</code>. The name must be one already in the folder; capitals do not matter, and the chip shows the name as you first typed it.</p>
+
+      <h3 id="word-kind"><code>kind:</code></h3>
+      <p>Shows only one kind of file: <code>kind:still</code> (ordinary pictures), <code>kind:animated</code> (GIF and WebP pictures with more than one frame), <code>kind:raw</code> (camera RAW files) or <code>kind:video</code>. <code>stills</code> and <code>videos</code> work too. Several <code>kind:</code> words in one go add up: <code>kind:still kind:raw</code> shows both.</p>
+
+      <h3 id="word-no"><code>no:</code></h3>
+      <p>Leaves one kind out: <code>no:video</code> shows everything but videos, and its chip reads "No videos". It takes the same values as <code>kind:</code>. You cannot leave out every kind.</p>
+
+      <h3 id="word-format"><code>format:</code></h3>
+      <p>Shows only files of one format. Type the format's name or one of its file extensions, with or without the dot: <code>format:png</code>, <code>format:.jpg</code>, <code>format:jpeg</code>, <code>format:"jpeg xl"</code>, <code>format:nef</code>, <code>format:mp4</code>. Several <code>format:</code> words add up. The formats are listed under "What it opens" on the <a href="index.html#download">download section</a>.</p>
+    </div>
+  </section>
+
+  <section id="mistakes" class="band" aria-labelledby="mistakes-heading">
+    <div class="wrap narrow">
+      <h2 id="mistakes-heading">When a word is not understood</h2>
+      <p>If the key is known but the value is not, the word stays in the box and the line under the box says what it expected, for example:</p>
+      <p><code>"star:maybe" isn't a filter: try star:yes or star:no</code></p>
+      <p>Correct the word, or press <kbd>Enter</kbd> to search for it as ordinary words. While you are still typing a filter word, such as <code>shape:por</code>, it is left out of the search until you finish it.</p>
+      <table>
+        <thead><tr><th scope="col">Typed</th><th scope="col">Result</th></tr></thead>
+        <tbody>
+          <tr><td><code>star:yes lake shape:Portrait</code> then <kbd>Enter</kbd></td><td>Chips "Starred" and "Portrait"; photos with words starting "lake".</td></tr>
+          <tr><td><code>has:people</code> and a space</td><td>Chip "Has people"; the box is empty.</td></tr>
+          <tr><td><code>from:2024-06-01 to:2024-06-30</code> and a space</td><td>One chip "2024-06-01 → 2024-06-30".</td></tr>
+          <tr><td><code>no:video format:png</code> and a space</td><td>Chips "No videos" and "PNG".</td></tr>
+          <tr><td><code>folder:nowhere</code> and a space</td><td>No chip; the line under the box says there is no folder named nowhere.</td></tr>
+          <tr><td><code>star:yes star:no</code></td><td>The later word wins: "Not starred".</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="meaning" class="band" aria-labelledby="meaning-heading">
+    <div class="wrap narrow">
+      <h2 id="meaning-heading">Search by meaning</h2>
+      <p>With <a href="manual.html#photo-tagging">photo tagging</a> turned on, Owlbum also looks for photos whose picture is close in meaning to what you typed, even when none of the words appear in their details. A search for <code>dog on a beach</code> can find such a photo when nothing about it was typed.</p>
+      <p>These photos come after the ones that match the words, under the note "Also matching by meaning", best match first. When no photo matches the words, the grid starts with "No photos match the words. Also matching by meaning:". They obey every other filter you have set, and are never folded into stacks.</p>
+      <p>It needs at least three letters of search words (filter words do not count), and works in the grid, not in the timeline or on the map. It shows at most 200 photos, in order of how close they are, whatever the sort.</p>
+      <p>Search by meaning runs on your computer, using the keywords model you chose in Settings, Photo tagging. It finds only photos that model has already looked at; the tagging bar shows how far it has got.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot__inner">
+    <span class="links-row"><a href="index.html">Home</a> <a href="manual.html">Manual</a> <a href="search.html">Search help</a> <a href="changelog.html">Changelog</a> <a href="https://github.com/funvill/Owlbum">Owlbum on GitHub</a></span>
+    <span>Copyright © 2026 Owlbum contributors</span>
+  </div>
+</footer>
+</body>
+</html>

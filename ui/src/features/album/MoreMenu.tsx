@@ -19,7 +19,13 @@ const DEV_BUILD = import.meta.env.DEV;
 
 /** Runs a command of the shell; a failure raises a toast. */
 function shell(
-  command: "app_open_data_folder" | "app_developer_tools" | "app_update_choose" | "app_open_feedback" | "app_quit",
+  command:
+    | "app_open_data_folder"
+    | "app_developer_tools"
+    | "app_update_choose"
+    | "app_open_feedback"
+    | "app_open_manual"
+    | "app_quit",
 ): void {
   void api()
     .invoke(command)
@@ -99,7 +105,7 @@ export function updateItem(u: UpdateState): { label: string; busy: boolean } {
  * "The More menu"; owner's feedback, issue 197). It holds what the menu bar
  * and the Tidy button did: the folder commands (with Open recent, the last
  * ten folders: issue 263), Tidy, the panels, full
- * screen, the data folder, help and Quit. Each item shows its key.
+ * screen, the data folder, help (with Manual: issue 269) and Quit. Each item shows its key.
  */
 export function MoreMenu() {
   const status = useAlbumStore((s) => s.status);
@@ -166,6 +172,7 @@ export function MoreMenu() {
     "separator",
     { id: "shortcuts", label: t.shortcuts, icon: "keyboard", shortcut: key("app.shortcuts"), onSelect: toggleShortcuts },
     { id: "whats_new", label: t.whatsNew, onSelect: () => void openWhatsNew() },
+    { id: "manual", label: t.manual, onSelect: () => shell("app_open_manual") },
     {
       id: "update",
       label: item.label,

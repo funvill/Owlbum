@@ -445,9 +445,9 @@ The search box sits at the left of the top bar and fills its free width, in line
 | Part | Behaviour |
 |---|---|
 | **Search box** | Placeholder "Search names, people, places, notes and keywords". Accessible name "Search photos". It grows to fill the space the top bar has (`flex: 1 1 auto`), never under 200 px (owner's feedback on 0.2.2, #263; it stopped at 460 px before). |
-| Hint line | Under the box, announced politely. Normally "Try" followed by the examples `star:yes`, `shape:portrait`, `from:2024-06-01`, `has:people`, `tag:lake`, drawn as the small boxed words [Visual design](09-visual-design.md#typography) defines (no monospace font is bundled). When a query word is bad it shows the error in `--error` instead. |
+| Hint line | Under the box, announced politely. Normally "Try" followed by the examples `star:yes`, `shape:portrait`, `from:2024-06-01`, `has:people`, `tag:lake`, drawn as the small boxed words [Visual design](09-visual-design.md#typography) defines (no monospace font is bundled), and then **More…**, a link-styled button (tooltip "Every search word, with examples, on Owlbum's website") that calls `app_open_search_help`: Rust opens the search help page, `https://funvill.github.io/Owlbum/search.html` (`SEARCH_HELP_URL`), in the user's browser (#269). The page holds no address. When a query word is bad it shows the error in `--error` instead. |
 
-In a narrow window it gives up room in the order [Visual design](09-visual-design.md#the-bars) sets: the box shrinks, then (under 1100 px) the hint line is hidden and its examples become the box's tooltip. A bad query word's error still shows in the hint line while it is hidden.
+In a narrow window it gives up room in the order [Visual design](09-visual-design.md#the-bars) sets: the box shrinks, then (under 1100 px) the hint line is hidden and its examples become the box's tooltip. A bad query word's error still shows in the hint line while it is hidden. **More…** is hidden with the hint line; the manual (More > Manual) links to the search help page.
 
 ### The filtered row
 

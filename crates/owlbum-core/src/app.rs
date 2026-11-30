@@ -149,6 +149,17 @@ pub const FEEDBACK_URL: &str = "https://github.com/funvill/Owlbum/issues";
 /// @funvill" line links to it (docs/08-desktop-and-release.md, "About box").
 pub const AUTHOR_URL: &str = "https://blog.abluestar.com/";
 
+/// The user manual on the project's website: More > Manual opens it
+/// (docs/08-desktop-and-release.md, "The More menu"; the page is
+/// `site/manual.html`).
+pub const MANUAL_URL: &str = "https://funvill.github.io/Owlbum/manual.html";
+
+/// The search help page on the project's website: every query word with
+/// examples. The search box's hint line ends with a "More…" link to it
+/// (docs/05-organising.md, "The search box"; the page is
+/// `site/search.html`).
+pub const SEARCH_HELP_URL: &str = "https://funvill.github.io/Owlbum/search.html";
+
 /// The `LICENSE` file, compiled in: the About box's Licence opens a copy
 /// when the program's resources lack one.
 pub const LICENCE: &str = include_str!("../../../LICENSE");
@@ -280,6 +291,11 @@ mod tests {
         assert_eq!(a.package, "dev");
         assert_eq!(FEEDBACK_URL, "https://github.com/funvill/Owlbum/issues");
         assert_eq!(AUTHOR_URL, "https://blog.abluestar.com/");
+        assert_eq!(MANUAL_URL, "https://funvill.github.io/Owlbum/manual.html");
+        assert_eq!(
+            SEARCH_HELP_URL,
+            "https://funvill.github.io/Owlbum/search.html"
+        );
     }
 
     #[test]

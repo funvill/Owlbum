@@ -208,7 +208,7 @@ One writer per album means writes never collide inside the program, and "databas
 
 ## Network rules
 
-Owlbum makes six kinds of network request. Map tiles, model downloads and the runtime download are off until the user asks for them; the update check is on by default and can be turned off; feedback and the About box's links open the user's own browser.
+Owlbum makes seven kinds of network request. Map tiles, model downloads and the runtime download are off until the user asks for them; the update check is on by default and can be turned off; feedback, the About box's links and the help pages open the user's own browser.
 
 | Use | Made by | Host | Turned on by |
 |---|---|---|---|
@@ -218,6 +218,7 @@ Owlbum makes six kinds of network request. Map tiles, model downloads and the ru
 | Update check | Rust (the updater) | `github.com` and its release-asset hosts | On by default, once a day; can be turned off in Settings (Updates). The first start says so. |
 | Feedback | The user's own browser | `github.com` | Choosing More > Give feedback (F2). |
 | The About box's links | The user's own browser | `github.com` (the repository) and `blog.abluestar.com` (the author's blog, `AUTHOR_URL`) | Choosing the repository link or "@funvill" in the About box (#263). |
+| The help pages | The user's own browser | `funvill.github.io`, the project's website (`https://funvill.github.io/Owlbum/manual.html`, `MANUAL_URL`, and `https://funvill.github.io/Owlbum/search.html`, `SEARCH_HELP_URL`), which GitHub redirects to `blog.abluestar.com/Owlbum/` | Choosing More > Manual, or "More…" at the end of the search box's hint line (#269). |
 
 The webview is restricted by policy:
 

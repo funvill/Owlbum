@@ -270,6 +270,16 @@ describe("FilterBar", () => {
     expect(await seriousFindings(container)).toEqual([]);
   });
 
+  it("ends the hint line with More…, which opens the search help page (issue 269)", async () => {
+    render(<Bars />);
+    const more = screen.getByRole("button", { name: "More…" });
+    await userEvent.click(more);
+    await vi.waitFor(() => expect(fake.calls.some((c) => c.command === "app_open_search_help")).toBe(true));
+    // The page sends no address: Rust holds it.
+    const call = fake.calls.find((c) => c.command === "app_open_search_help")!;
+    expect(JSON.stringify(call.args ?? {})).not.toContain("http");
+  });
+
   it("turns query words into chips and the rest into search text", async () => {
     await grid().start();
     render(<Bars />);

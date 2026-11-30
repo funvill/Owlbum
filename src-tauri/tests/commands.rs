@@ -105,12 +105,16 @@ fn feedback_and_the_repository_open_fixed_addresses_in_the_browser() {
     invoke(&window, "app_open_feedback", serde_json::json!({})).expect("feedback opens");
     invoke(&window, "app_open_repository", serde_json::json!({})).expect("the repository opens");
     invoke(&window, "app_open_author", serde_json::json!({})).expect("the author's blog opens");
+    invoke(&window, "app_open_manual", serde_json::json!({})).expect("the manual opens");
+    invoke(&window, "app_open_search_help", serde_json::json!({})).expect("search help opens");
     assert_eq!(
         *opened.lock().unwrap(),
         [
             "https://github.com/funvill/Owlbum/issues",
             "https://github.com/funvill/Owlbum",
-            "https://blog.abluestar.com/"
+            "https://blog.abluestar.com/",
+            "https://funvill.github.io/Owlbum/manual.html",
+            "https://funvill.github.io/Owlbum/search.html"
         ]
     );
 }

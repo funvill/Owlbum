@@ -235,6 +235,8 @@ export const moreText = {
   dataFolder: "Open the data folder",
   shortcuts: "Keyboard shortcuts",
   whatsNew: "What's new",
+  /** Opens the user manual on Owlbum's website in the browser (issue 269). */
+  manual: "Manual",
   feedback: "Give feedback",
   about: "About Owlbum",
   reload: "Reload",

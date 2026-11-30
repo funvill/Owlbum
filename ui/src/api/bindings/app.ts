@@ -40,10 +40,12 @@ export type AppCommands = {
   app_open_feedback: { args: Record<string, never>; result: null };
   app_open_licence: { args: Record<string, never>; result: null };
   app_open_log_folder: { args: Record<string, never>; result: null };
+  app_open_manual: { args: Record<string, never>; result: null };
   app_open_notices: { args: Record<string, never>; result: null };
   app_open_release_notes: { args: Record<string, never>; result: null };
   app_open_release_page: { args: Record<string, never>; result: null };
   app_open_repository: { args: Record<string, never>; result: null };
+  app_open_search_help: { args: Record<string, never>; result: null };
   app_pick_folder: { args: Record<string, never>; result: string | null };
   app_quit: { args: Record<string, never>; result: null };
   app_recent_list: { args: Record<string, never>; result: Array<Recent> };

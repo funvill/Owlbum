@@ -152,6 +152,7 @@ export const appHandlers: AreaHandlers<AppCommands> = {
   // Opening the browser does nothing here; tests read the calls.
   app_open_feedback: () => null,
   app_open_author: () => null,
+  app_open_manual: () => null,
   app_open_data_folder: () => null,
   app_full_screen: () => null,
   app_developer_tools: () => null,
@@ -159,6 +160,7 @@ export const appHandlers: AreaHandlers<AppCommands> = {
   app_open_repository: () => null,
   app_open_licence: () => null,
   app_open_notices: () => null,
+  app_open_search_help: () => null,
   app_open_log_folder: () => null,
   app_open_release_page: () => null,
   app_open_release_notes: () => null,

@@ -3,7 +3,8 @@
 #
 # 1. Raises the last number of the workspace version (0.1.1 -> 0.1.2).
 # 2. Turns CHANGELOG.md's "Unreleased" section into that version's section
-#    and opens a new, empty "Unreleased" above it.
+#    and opens a new, empty "Unreleased" above it, and writes the
+#    website's changelog page from it (scripts/site-changelog.mjs).
 # 3. Commits both (no tag: tags are for real releases, made by a person) and
 #    pushes main, so the next build on any computer takes the next number.
 # 4. Builds the release exe (no installer) and copies it to the test folder,
@@ -63,7 +64,8 @@ EOF
 
 sed -i "0,/^version = \"$old\"$/s//version = \"$new\"/" Cargo.toml
 cargo update --workspace --offline -q
-git add Cargo.toml Cargo.lock CHANGELOG.md
+node scripts/site-changelog.mjs
+git add Cargo.toml Cargo.lock CHANGELOG.md site/changelog.html
 git -c user.name="SWS-Chipkin" -c user.email="sws-dev@chipkin.com" commit -q -F - <<EOF
 Build $new
 

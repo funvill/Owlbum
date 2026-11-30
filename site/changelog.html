@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Changelog: Owlbum</title>
+<meta name="description" content="What changed in each version of Owlbum, the photo browser for the folders you already have.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- Generated from CHANGELOG.md by scripts/site-changelog.mjs. Do not edit by hand. -->
+<header class="top">
+  <div class="wrap top__inner">
+    <a class="brand" href="index.html" aria-label="Owlbum, the main page">
+      <img src="img/owlbum-icon-128.png" width="36" height="36" alt="">
+      <span class="brand__word">Owlbum</span>
+    </a>
+    <nav aria-label="Pages">
+      <a href="index.html">Home</a>
+      <a href="manual.html">Manual</a>
+      <a href="search.html">Search help</a>
+      <a href="changelog.html" aria-current="page">Changelog</a>
+      <a href="index.html#download">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="page-head" aria-labelledby="page-heading">
+    <div class="wrap narrow">
+      <h1 id="page-heading">Changelog</h1>
+      <p class="lead">What changed in each version of Owlbum, newest first. Versions below 1.0.0 are test builds.</p>
+      <ul class="plain toc">
+      <li><a href="#v0-2-2">0.2.2</a> <span class="muted">2026-11-29</span></li>
+      <li><a href="#v0-2-1">0.2.1</a> <span class="muted">2026-11-28</span></li>
+      <li><a href="#v0-2-0">0.2.0</a> <span class="muted">2026-11-28</span></li>
+      <li><a href="#v0-1-7">0.1.7</a> <span class="muted">2026-11-28</span></li>
+      <li><a href="#v0-1-6">0.1.6</a> <span class="muted">2026-11-27</span></li>
+      <li><a href="#v0-1-5">0.1.5</a> <span class="muted">2026-11-27</span></li>
+      <li><a href="#v0-1-4">0.1.4</a> <span class="muted">2026-11-27</span></li>
+      <li><a href="#v0-1-3">0.1.3</a> <span class="muted">2026-11-27</span></li>
+      <li><a href="#v0-1-2">0.1.2</a> <span class="muted">2026-11-27</span></li>
+      <li><a href="#v0-1-1">0.1.1</a> <span class="muted">2026-11-27</span></li>
+      <li><a href="#v0-1-0">0.1.0</a> <span class="muted">2026-11-26</span></li>
+      </ul>
+    </div>
+  </section>
+
+<section id="v0-2-2" class="band" aria-labelledby="v0-2-2-heading">
+  <div class="wrap narrow">
+    <h2 id="v0-2-2-heading"><a href="https://github.com/funvill/Owlbum/tree/6b54429">0.2.2</a> <span class="muted">2026-11-29</span></h2>
+    <h3>Added</h3>
+    <ul class="plain">
+      <li>The photo menu has a <strong>Filter</strong> item with a submenu of ways to show only photos like the one you right-clicked: the same day or month, the same folder, with a location, the same kind or file format, the same shape, starred or not, and, in their own submenus, each person, keyword and object on it. A choice adds to the filter you already have, and its chip takes it off again.</li>
+      <li>Edit mode has new sliders. <strong>Light</strong>: Exposure, Contrast, Highlights, Shadows, Whites, Blacks and Brightness. <strong>Colour</strong>: Warmth, Tint and Saturation, and a <strong>Colour / B&amp;W / Sepia</strong> choice. Tiles, the preview, the viewer, the map and saved files all show them the same way. Edits made before keep their look and are not drawn again.</li>
+      <li>Edit mode has a <strong>Levels and curve</strong> section below the Light sliders, folded until you open it. <strong>Levels</strong> shows the photo's histogram with black point, midtones and white point handles. <strong>Curve</strong> is a tone curve: click the line to add a point, drag it, and double-click or press Delete to remove it. Both work from the keyboard and each has its own Reset.</li>
+      <li>Edit presets. Edit mode has a <strong>Presets</strong> row at the top: Warm, Cool, Punchy, Soft, Vivid, Matte, B&amp;W, B&amp;W high contrast and Sepia, each shown on a small copy of the photo, then your own. A click sets the light and colour; the crop and turn stay. <strong>Save as preset…</strong> keeps the current light and colour under a name, for every album on this computer, and your presets can be renamed and deleted. The photo menu has <strong>Apply preset</strong>, which gives the selected photos a preset in one step that Ctrl+Z takes back.</li>
+    </ul>
+    <h3>Changed</h3>
+    <ul class="plain">
+      <li>Esc on the review screen first sends a zoomed-in or zoomed-out preview back to fit, as it already did in the full-screen viewer; the next Esc selects only the current photo, as before.</li>
+      <li>An album edited with this build and opened in 0.2.1 shows its edits without exposure, highlights, shadows, whites, blacks, tint or black-and-white, and saving there writes them that way.</li>
+      <li>Edit mode's <strong>Auto</strong> is better. It stretches the photo's darkest and lightest tones towards black and white (Whites and Blacks), brightens an underexposed photo (Exposure), lifts or tames the middle tones (the levels gamma), and balances the colour from the middle tones (Warmth and Tint), so a grey stays grey. A flat or foggy photo is stretched only gently. Auto sets these sliders and leaves black-and-white, sepia and the crop as they were.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="v0-2-1" class="band" aria-labelledby="v0-2-1-heading">
+  <div class="wrap narrow">
+    <h2 id="v0-2-1-heading"><a href="https://github.com/funvill/Owlbum/tree/460f83e">0.2.1</a> <span class="muted">2026-11-28</span></h2>
+    <h3>Added</h3>
+    <ul class="plain">
+      <li>Save as… in the photo menu now saves copies of the selected photos into a folder you choose: the original files unchanged, or changed copies that can be made smaller (longest side in pixels), kept under a file size such as 20 MB, turned into JPEG, drawn with your edits, and saved without their location or without any metadata (EXIF, XMP, IPTC). Files are never overwritten, a bar shows the progress with Cancel, and the toast at the end offers Show in folder. Your choices are remembered.</li>
+      <li>Settings &gt; Photo tagging has a third part, Species: search Hugging Face for an image-classification model (for example a bird species classifier), see which results Owlbum can run and why the others cannot, then add and download one. Its species names become keywords that search and the keyword filter find, and show as a Species row in "What's in it". Each added model is pinned to the version you chose and checked before it runs.</li>
+      <li>The Species part can also use a CLIP model such as BioCLIP (search for "bioclip"), which names birds and insects from a list of about 31,000 species built into Owlbum: every bird species, and every insect species that has a common name. Its first start reads the whole list once and can take half an hour or more; closing the album stops it and the next start goes on from there. Photos with no bird or insect get no species.</li>
+      <li>Linux packages: a .deb for Ubuntu and Debian and an AppImage for most other distributions, both with ONNX Runtime for photo tagging, built by the release workflow beside the Windows installer.</li>
+      <li>On Linux, videos get poster frames, the frame strip and Save frame, read with the system's GStreamer. Without GStreamer's plug-ins the album's notices say "Video previews need GStreamer, which was not found." and videos keep their placeholder tiles.</li>
+      <li>On Linux, videos play inside Owlbum (up to 256 MB each; a larger one offers Show in folder).</li>
+      <li>On Linux, Ctrl+C with several photos selected now copies the files, so they paste into GNOME Files, Nemo, Dolphin and other programs that take files; before, only their paths were copied.</li>
+      <li>On Linux, the packages offer Owlbum in the file manager's "Open with" list for pictures, camera RAW files and videos.</li>
+      <li>On Linux, updates check before closing: an AppImage in a folder Owlbum cannot write to, or a .deb on a system without pkexec, says "Cannot install" instead; a .deb first says that the system will ask for an administrator password, with Continue and Cancel.</li>
+      <li>On Linux, About names the package kind after the version: deb or AppImage.</li>
+      <li>The delete question has a "Don't ask me again" box; once ticked, Delete moves photos to the Recycle Bin or Trash straight away. Settings &gt; General &gt; "Ask before moving photos to the Recycle Bin" turns the question back on.</li>
+      <li>A photo whose picture is mostly one colour gets that colour as a keyword ("blue", "green", "black"…), with no tagging model needed. It shows among the photo's keywords, search finds it, and clicking it filters the grid. Albums already scanned get theirs at the next scan.</li>
+      <li>Thumbnails of photos with a place (GPS or a set place) show a small pin.</li>
+    </ul>
+    <h3>Changed</h3>
+    <ul class="plain">
+      <li>On Linux, the shortcut overlay says that dragging photos out to other programs works on Windows only for now.</li>
+      <li>The first-start notice about update checks has "Turn on" and "Turn off" buttons instead of a close ×.</li>
+      <li>Starred thumbnails show a gold star instead of a brown one.</li>
+      <li>The photo score looks at more: how sharp the sharpest part of the photo is (a bird sharp on a soft background no longer counts as blurry), contrast, grain in smooth areas and how vivid the colours are. Size is now a smooth scale against the album's own range of sizes, so photos from one camera no longer all get the same points and a small crop scores below zero. The best shot of a burst gets 5 points. The score card explains each line. The next scan reads every photo again to measure the new lines; until then the card says so.</li>
+    </ul>
+    <h3>Removed</h3>
+    <ul class="plain">
+      <li>The old one-photo "Save as" command that no menu used any more (Save as… saves copies).</li>
+    </ul>
+    <h3>Fixed</h3>
+    <ul class="plain">
+      <li>On Linux under Wayland, the window no longer grows a little every time Owlbum starts.</li>
+      <li>On Linux, the offer to download ONNX Runtime for tagging now fetches the Linux library instead of the Windows one.</li>
+      <li>"Save all (1)" no longer stays after Save all when an edited photo's format can only be saved as a copy (such as RAW): Save all counts only the photos it can write, and its message names the ones to save with Save as….</li>
+    </ul>
+  </div>
+</section>
+
+<section id="v0-2-0" class="band" aria-labelledby="v0-2-0-heading">
+  <div class="wrap narrow">
+    <h2 id="v0-2-0-heading"><a href="https://github.com/funvill/Owlbum/releases/tag/v0.2.0">0.2.0</a> <span class="muted">2026-11-28</span></h2>
+    <p>The first public release, a beta for Windows 10 and 11. The installer is not code-signed yet, so Windows SmartScreen asks once: choose More info, then Run anyway. Updates after this one install from inside Owlbum and are checked against the project's signature.</p>
+    <h3>Added</h3>
+    <ul class="plain">
+      <li>F11 now steps through three states: the window full screen, then a slideshow, then the window back as it was. Esc leaves full screen or the slideshow at once.</li>
+      <li>A slideshow of the photos as shown (filters, sort and stacks as in the grid), one at a time with edits applied and a small caption that fades. Space pauses, Left and Right step. A video shows its poster. Settings &gt; View sets how long each photo shows (5 seconds to start with).</li>
+      <li>You can zoom out below fit, down to a quarter of the fitted size, with the mouse wheel or the viewer's minus key; the photo stays centred and the mini map is hidden. Double-click or Esc goes back to fit.</li>
+      <li>The tagging bar shows how long is left after the count, for example "Tagging 12 of 220 (estimate: 15 min)".</li>
+      <li>A playing video shows a strip of frames along its bottom, in the preview and the full-screen viewer. Click a frame to jump there. "Save frame as photo" saves the frame on screen as a new JPEG next to the video, named after it and the time (such as <code>clip_00-01-23.jpg</code>); it never replaces a file, and the new photo appears in the album.</li>
+      <li>When ONNX Runtime, the library that runs the tagging models, is missing, the tagging bar offers to download it (about 6.4 MB from Microsoft's NuGet package, the same version the installer bundles) instead of only saying the runtime would not start. Nothing is downloaded until you choose Download; the library is checked before it is used.</li>
+    </ul>
+    <h3>Changed</h3>
+    <ul class="plain">
+      <li>The update notice has "Turn off" and a close button instead of OK. Closing it keeps the daily check on, and the notice does not come back.</li>
+      <li>The top bar's buttons line up with the top of the search box.</li>
+      <li>The scan message says "Scanning the folder…" for a new album and "Rescanning the folder…" when an album is checked again, instead of "Looking for photos…".</li>
+      <li>The thumbnails button is now at the preview's top left and has three modes: each click moves the thumbnails from the left, to the bottom, to hidden, and back to the left. Its icon shows the mode now. T still hides and shows them.</li>
+      <li>The Filters button has moved from the top bar into the filter row, in this order: "Showing X of Y", Filters, Clear filters, then the chips. "Clear filter" is now "Clear filters".</li>
+      <li>While editing, the "Original" caption of Before is at the top centre.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="v0-1-7" class="band" aria-labelledby="v0-1-7-heading">
+  <div class="wrap narrow">
+    <h2 id="v0-1-7-heading"><a href="https://github.com/funvill/Owlbum/tree/f0e5ed1">0.1.7</a> <span class="muted">2026-11-28</span></h2>
+    <h3>Added</h3>
+    <ul class="plain">
+      <li>The Windows installer offers "Open pictures with Owlbum" as a checkbox on its first page, unticked unless you tick it. Uninstalling Owlbum removes its "Open with" entries for pictures.</li>
+      <li>While an update downloads, Owlbum's taskbar button shows the progress.</li>
+      <li>If an update could not be installed, Owlbum says "Install failed" with the reason when it starts again, instead of only writing it to the log.</li>
+      <li>HEIC, HEIF and AVIF photos show like any other photo on Windows when the free Microsoft Store extensions are installed (HEIF Image Extensions, plus HEVC Video Extensions from Device Manufacturer for HEIC or AV1 Video Extension for AVIF). Owlbum checks for them when it starts; without them the Files not shown list says which extensions to install.</li>
+      <li>CMYK JPEG pictures (from print work) are converted through their CMYK colour profile, so their colours are right instead of approximate. CMYK JPEG XL pictures open instead of failing.</li>
+      <li>About lists the ONNX Runtime version once photo tagging has loaded it, and the log names the version at the first model load.</li>
+      <li>A light theme. Settings &gt; View &gt; Theme chooses Same as Windows (the default, which follows Windows' light or dark setting), Dark or Light; the window's title bar and background follow too.</li>
+      <li>Owlbum can now be translated: Settings &gt; View &gt; Language chooses the language (Same as Windows by default), and numbers, dates and month names follow it. Only English exists so far; docs/translating.md says how a translator adds a language.</li>
+    </ul>
+    <h3>Changed</h3>
+    <ul class="plain">
+      <li>Checking for updates when the update server has a problem now says the check failed, instead of saying Owlbum is up to date.</li>
+      <li>Moving photos to the Recycle Bin or Trash now asks in Owlbum's own dialog, where Cancel is the default button: Enter and Esc both keep the photos.</li>
+      <li>In a window narrower than 1100 px the thumbnail-size slider drops from the grid icon instead of taking room in the top bar.</li>
+      <li>The window's web view keeps its own data inside Owlbum's data folder (the <code>webview</code> folder) rather than in a separate folder.</li>
+    </ul>
+    <h3>Fixed</h3>
+    <ul class="plain">
+      <li>An album that holds Owlbum's own data folder (when the data folder is moved inside an album for testing) no longer shows its own thumbnails as photos, or keeps looking for photos while it makes them.</li>
+      <li>With the thumbnails along the bottom, the strip is a filmstrip again: one row of tiles (two when the strip is tall enough at the tile size) that scrolls sideways, and it never grows past two rows or half the window, so the preview keeps most of the room. A double-click on its splitter sets it to one row. Timeline dates show as small separators between the groups.</li>
+      <li>The map keeps its photo markers when the thumbnails move between the left and the bottom (they used to vanish until the next search).</li>
+      <li>The update notice and the About box no longer send you to the Help menu, which is gone; the setting is in Settings.</li>
+      <li>Edit (the E key, the photo menu and the preview's Edit) is turned off for a photo while it is being saved, with "This photo is being saved".</li>
+      <li>The Low quality filter and <code>is:lowquality</code> found nothing: blurry, dark, bright and small photos are now flagged as described.</li>
+    </ul>
+    <h3>Removed</h3>
+    <ul class="plain">
+      <li>The unused country search left over from the details panel.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="v0-1-6" class="band" aria-labelledby="v0-1-6-heading">
+  <div class="wrap narrow">
+    <h2 id="v0-1-6-heading"><a href="https://github.com/funvill/Owlbum/tree/9c97718">0.1.6</a> <span class="muted">2026-11-27</span></h2>
+    <h3>Added</h3>
+    <ul class="plain">
+      <li>In a view-only album, a key that would change something (star, hide, score, edit, delete, undo) now says "This album is view-only." instead of doing nothing silently. It says so at most once every 4 seconds.</li>
+      <li>The About box says that Owlbum includes software from other projects, each under its own licence, and points to Third-party notices.</li>
+      <li>A More menu (the ⋯ button beside the Settings gear) holds what the menu bar did: Open folder, Close folder, Rescan, Tidy, the panel choices, Full screen, Open the data folder, Keyboard shortcuts, What's new, Check for updates, Give feedback, About and Quit. Every key still works.</li>
+      <li>An active search shows as a chip, "Photos with 'lake'", beside the filter chips. Its × clears the search and keeps the filters.</li>
+      <li>Pointing at the tagging bar says what it is doing, which models it uses, how far it has got and about how long is left, or why it is paused or stopped. Screen readers read the same words.</li>
+      <li>Dragging a side panel or the bottom strip well past its smallest size hides it. A hidden panel has a small button at the edge of the photo where it was, to bring it back at its old size.</li>
+      <li>The map has a Full screen button: the map fills the window, and Esc or the button again puts it back. The place picker's map has one too.</li>
+      <li>The date and time in the details panel has a calendar button that opens a date and time picker; typing still works.</li>
+      <li>Save all is in the top bar whenever any photo has an edit, whichever "When I edit a photo" choice is set. It asks first, because it overwrites the photo files, with a "Don't ask again, always overwrite" box; Settings can turn the question back on.</li>
+    </ul>
+    <h3>Changed</h3>
+    <ul class="plain">
+      <li>The Filters button sits beside the search box, and Stack similar is now in the Filters panel. The photo count, "Showing X of Y" and Clear filter sit just below the search box. The Owlbum name by the search box is gone.</li>
+      <li>There is no menu bar and no Tidy button any more: both moved into the More menu. Check automatically for updates is in Settings.</li>
+      <li>The details panel's Place section has only the Place name box; the Coordinates and Country are shown as labels, and Pick on map sets the place. The country search and the Latitude and Longitude boxes are gone.</li>
+      <li>Description and Notes are one box, Notes. A description you typed before is kept: opening the album moves it into the notes once, above what the notes held. The description the tagging model writes is apart and stays.</li>
+      <li>Keywords and objects share one row of chips in What's in it.</li>
+      <li>Long EXIF names are cut short with "…" (the full name shows on pointing) and never run over their values.</li>
+    </ul>
+    <h3>Fixed</h3>
+    <ul class="plain">
+      <li>Pressing T or I now shows or hides the thumbnails or the details panel once; before, the menu bar answered the key too and undid it.</li>
+      <li>Resizing the thumbnails no longer makes them shake: the grid keeps room for its scrollbar, so a width settles.</li>
+      <li>Quitting no longer leaves Owlbum running in the background when closing the album gets stuck: it exits after 5 seconds, and the log says so.</li>
+      <li>The window is the theme's dark colour while it loads, with no white flash before the page draws.</li>
+      <li>The same message is no longer shown twice at once: a repeat replaces the one on screen and starts its time again.</li>
+      <li>T and I hide and show the thumbnails and the details panel again; one press used to act twice and change nothing.</li>
+      <li>Clear filter after a search or filter that matched nothing brings the thumbnails back at once; before, the grid stayed empty until the window was resized.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="v0-1-5" class="band" aria-labelledby="v0-1-5-heading">
+  <div class="wrap narrow">
+    <h2 id="v0-1-5-heading"><a href="https://github.com/funvill/Owlbum/tree/b5d6009">0.1.5</a> <span class="muted">2026-11-27</span></h2>
+    <h3>Added</h3>
+    <ul class="plain">
+      <li>Owlbum can be the program that opens your pictures: Settings &gt; Open pictures with Owlbum offers it for every kind of picture it shows, then opens Windows' Default apps, where you choose Owlbum. Turning it off removes it again. No administrator rights are needed.</li>
+      <li>Opening a picture with Owlbum (double-click in File Explorer, or a picture on the command line) opens its folder with that picture selected and shown. With Owlbum already running, the picture goes to its window.</li>
+      <li>The thumbnails and the details panel can each be hidden and shown again: with the buttons at the preview's top right, with T and I, or from the View menu. Owlbum remembers the choice.</li>
+      <li>The thumbnails can sit in a strip along the bottom, under the preview, that scrolls sideways (View &gt; Thumbnails at the bottom, or Settings &gt; View). Drag the line above the strip to make it taller or shorter.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="v0-1-4" class="band" aria-labelledby="v0-1-4-heading">
+  <div class="wrap narrow">
+    <h2 id="v0-1-4-heading"><a href="https://github.com/funvill/Owlbum/tree/609a21a">0.1.4</a> <span class="muted">2026-11-27</span></h2>
+    <h3>Added</h3>
+    <ul class="plain">
+      <li>Show on map: beside Pick on map in the details panel, for a photo with a place. It switches to the map with the photo's marker in the middle.</li>
+      <li>The photo menu opens with a right-click in the full-screen viewer and on a photo's marker on the map.</li>
+      <li>Photos can be dragged out of the preview into other programs, as from a tile, while the preview is not zoomed in.</li>
+      <li>Videos the system shell has no thumbnail for get their poster frame from Windows' own video decoders (Media Foundation), a second into the video.</li>
+      <li>The details of MKV and WebM videos name their video and audio codecs.</li>
+    </ul>
+    <h3>Changed</h3>
+    <ul class="plain">
+      <li>The window title names the open folder after the version, for example "Owlbum 0.1.3 - C:/Photos/Trip"; the folder is no longer shown in the top bar.</li>
+      <li>The search box moved into the top bar, at its left, in line with Open folder and Close folder.</li>
+      <li>Sort moved beside the Grid / Timeline / Map switch, shown while the grid is the view, the way Day / Month sit there for the timeline.</li>
+      <li>The details panel's Copy button moved into the Photo section, under the photo score. Its buttons have icons as well as words, including Regenerate and the date's "Use the camera's date".</li>
+      <li>Copy (Ctrl+C) of one photo copies the picture with its edit applied, as Owlbum shows it.</li>
+      <li>A key that does something on the review screen closes the photo menu and then does it, instead of being ignored while the menu is open.</li>
+      <li>Large albums open about twice as fast (under a second to the first screen at 100,000 photos), and sorting by score, most interesting or colour with stacks on is several times quicker.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="v0-1-3" class="band" aria-labelledby="v0-1-3-heading">
+  <div class="wrap narrow">
+    <h2 id="v0-1-3-heading"><a href="https://github.com/funvill/Owlbum/tree/6ffea27">0.1.3</a> <span class="muted">2026-11-27</span></h2>
+    <h3>Added</h3>
+    <ul class="plain">
+      <li>Search by meaning: when a keywords model is chosen, searching for words of 3 letters or more also finds photos whose picture is close to what you typed, even when no word matches. They follow the word matches on a fresh row under "Also matching by meaning", best match first, at most 200, and respect the other filters. Copies of one picture show once.</li>
+      <li>After an update, Owlbum shows what changed since the version you last ran. Help &gt; What's new shows this version's notes at any time.</li>
+      <li>Updates: Help &gt; Check for updates, Check now in Settings and the About box look for a new version on GitHub. A new version can be downloaded and installed from Owlbum, which closes and starts again. The daily check starts only after you answer the notice on the first start, and can be turned off. Until the project's release signing is set up, Owlbum says it cannot update itself.</li>
+      <li>The About box has a Licence button.</li>
+      <li>If Owlbum fails badly it shows a message, with Copy details, Open the log folder and Restart, instead of vanishing. Errors in the window are written to Owlbum's log.</li>
+      <li>F6 and Shift+F6 move the keyboard focus between the top bar, the filter bar, the grid, the preview and the details panel, and back to where it was in each.</li>
+      <li>Settings &gt; Photo tagging: choose Off or a model for descriptions and for keywords, download a model from Hugging Face after a yes, follow its progress, cancel it, and remove a model you no longer want.</li>
+      <li>A tagging bar under the top bar while photos are being tagged, with Pause and Resume, the count of photos that could not be tagged and Try failed photos again, and a clear line when tagging stopped or a model is not working.</li>
+      <li>"What's in it" in the details panel: the description of the photo, its keywords and the objects in it. Click a keyword or object to show only photos with it; click again to stop. Regenerate asks the model for a new description.</li>
+      <li>The photos you are looking at are tagged first.</li>
+      <li>A Windows installer (Owlbum_&lt;version&gt;_x64-setup.exe) that installs for the current user without an administrator prompt, fetches WebView2 from Microsoft if Windows 10 lacks it, and carries the licence, the third-party notices and ONNX Runtime, so photo tagging works in an installed Owlbum.</li>
+    </ul>
+    <h3>Changed</h3>
+    <ul class="plain">
+      <li>The app window is locked down: it loads nothing from the internet except map tiles (after you say yes), never leaves its own page or opens new windows, and the page can only call Owlbum's own commands. Links such as the project page still open in your browser.</li>
+    </ul>
+    <h3>Fixed</h3>
+    <ul class="plain">
+      <li>Closing Owlbum stops photo tagging and any model download first, and does not wait forever for a model that hangs.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="v0-1-2" class="band" aria-labelledby="v0-1-2-heading">
+  <div class="wrap narrow">
+    <h2 id="v0-1-2-heading"><a href="https://github.com/funvill/Owlbum/tree/308f9d2">0.1.2</a> <span class="muted">2026-11-27</span></h2>
+    <h3>Added</h3>
+    <ul class="plain">
+      <li>Pick on map, in the Place section of the photo info: a map with the album's other located photos, where a click sets where the photo was taken (or the whole selection's place). Ctrl+Z undoes it. Map tiles still load only after you say yes.</li>
+      <li>F1 or Help &gt; About Owlbum shows the About box, with the owl logo, the version, where Owlbum keeps its data and a link to the project on GitHub.</li>
+      <li>F2 or Help &gt; Give feedback on GitHub opens the project's issues page in your browser.</li>
+      <li>A menu bar: File (Open folder, Close folder, Rescan, Open the data folder, Quit), View (Full screen) and Help (Keyboard shortcuts, Check automatically, What's new). Ctrl+O opens a folder, Ctrl+W closes it and goes back to the start screen, Ctrl+Q quits and F11 makes the window full screen.</li>
+      <li>Settings, from the gear at the right of the top bar: reopen the last album, the thumbnail cache's size, limit and Clear cache, whether edits stay in the album or are saved into the photo file, loading maps from the internet, and checking for updates.</li>
+      <li>Filter by media type: tick off Stills, Animated, RAW or Videos in the new Type group of the filter panel (for example, no videos), or pick file formats to show only those (for example, only PNGs). Each has its count, shows as a chip, and can be typed in the search box as kind:video, no:video or format:png.</li>
+      <li>The details panel has a Copy button that copies everything it shows as plain text, a Path row with the file's full path and a button to copy it, and an EXIF section listing every tag in the file.</li>
+      <li>Press ? for a list of every keyboard shortcut, with the keys for where you are first. It has a button that opens Settings.</li>
+      <li>Starting Owlbum again, or opening a folder with it, brings the running window to the front and opens that folder there.</li>
+    </ul>
+    <h3>Changed</h3>
+    <ul class="plain">
+      <li>New program icon: a gold owl on a dark tile.</li>
+      <li>The window opens where it was last closed, at the same size, maximised if it was. It starts at 1440 by 900 and cannot be made smaller than 960 by 600.</li>
+      <li>Quit from the menu finishes edits and saves, and asks about unsaved edits, just as closing the window does.</li>
+      <li>The search box is now at the left of the filter bar, with Sort, Stack similar, Filters and the count at the right. Sort shows only in the grid; the timeline and the map no longer show it.</li>
+      <li>After Up or Down the photo shows only the change, such as +1, and quick taps in one direction add up (+5), rather than the new total.</li>
+      <li>The star, hide and score marks that flash over a photo are now 40% of the photo's shown size, so they are much easier to see.</li>
+      <li>In the photo score's pop-up each label sits at the top of its row, and a total below zero is shown in red.</li>
+    </ul>
+    <h3>Removed</h3>
+    <ul class="plain">
+      <li>The file name at the top of the details panel and its Close details button. Ctrl+D still clears the selection.</li>
+    </ul>
+    <h3>Fixed</h3>
+    <ul class="plain">
+      <li>A right-click on the preview showed two menus on top of each other: Owlbum's photo menu and the window's own. Only the photo menu shows now.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="v0-1-1" class="band" aria-labelledby="v0-1-1-heading">
+  <div class="wrap narrow">
+    <h2 id="v0-1-1-heading"><a href="https://github.com/funvill/Owlbum/tree/485f1a7">0.1.1</a> <span class="muted">2026-11-27</span></h2>
+    <h3>Added</h3>
+    <ul class="plain">
+      <li>The photo menu (right-click or the menu key): Show in folder, Copy path, Rotate left and right, Flip, Edit, Save, Save as, Save all and Revert to original.</li>
+      <li>Delete moves photos to the Recycle Bin, after asking. A drive without a Recycle Bin refuses, so nothing is ever deleted outright.</li>
+      <li>Ctrl+C copies one photo as a picture or several as files. Photos can be dragged out of the grid into Explorer and other programs.</li>
+      <li>Edit mode (E): crop, straighten, rotate, flip, light and colour, and Auto. Hold <code>\</code> or press Before to see the original. Edits show on tiles, in the preview, the viewer, the map and the zoom mini map.</li>
+      <li><code>[</code> and <code>]</code> rotate the selected photos without opening edit mode.</li>
+      <li>Saving edits: Save, Save as, Save all with progress, and Revert. Saved files keep the original's EXIF, XMP and colour profile, and PNG keeps 16-bit colour. An interrupted save is finished or undone the next time the album opens, and the original goes to the Recycle Bin.</li>
+      <li>Closing the window while a photo is being edited asks first, instead of losing the edit.</li>
+      <li>Animated GIF and WebP play in the preview and the viewer.</li>
+      <li>Camera RAW files, using the camera's own preview when it is big enough.</li>
+      <li>Video files: length, size, date and place, a thumbnail from Windows, and playback through the system's codecs.</li>
+      <li>A notice for files Owlbum cannot show yet (HEIC, AVIF) or could not read, with a list that can be copied.</li>
+      <li>The review screen's panels can be resized by dragging, and keep their widths.</li>
+      <li>The timeline has a month rail for jumping between months.</li>
+      <li>The window title shows Owlbum's version. This changelog.</li>
+    </ul>
+    <h3>Changed</h3>
+    <ul class="plain">
+      <li>In a narrow window the search box shrinks first, then the hint line hides, so the filter bar still fits.</li>
+      <li>Opening or folding a stack keeps the grid where it was. A selected photo that gets folded is replaced by the stack's top photo.</li>
+      <li>The map adds its markers a slice at a time, so 100,000 photos no longer hold the window up.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="v0-1-0" class="band" aria-labelledby="v0-1-0-heading">
+  <div class="wrap narrow">
+    <h2 id="v0-1-0-heading"><a href="https://github.com/funvill/Owlbum/tree/7060f13">0.1.0</a> <span class="muted">2026-11-26</span></h2>
+    <p>The first test build: milestones 0 (foundation), 1 (browse) and 2 (organise).</p>
+    <h3>Added</h3>
+    <ul class="plain">
+      <li>Open a folder as an album; it is scanned into <code>.owlbum/owlbum.sqlite</code> and watched for changes. Recent albums on the start screen.</li>
+      <li>The grid, selection, preview with zoom, full-screen viewer and details panel, with typed info (description, notes, people, date, place).</li>
+      <li>Star, hide, photo score, sorting, bursts and stacks, filters, query words, text search, undo, and Tidy.</li>
+      <li>Timeline and map views, and reopening where you were.</li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot__inner">
+    <span class="links-row"><a href="index.html">Home</a> <a href="manual.html">Manual</a> <a href="search.html">Search help</a> <a href="changelog.html">Changelog</a> <a href="https://github.com/funvill/Owlbum">Owlbum on GitHub</a></span>
+    <span>Copyright © 2026 Owlbum contributors</span>
+  </div>
+</footer>
+</body>
+</html>

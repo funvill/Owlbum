@@ -37,6 +37,7 @@ Feedback on a test build is handled as [AGENTS.md](../AGENTS.md) says: one `Feed
   - Run the repository-wide guard test too: `cargo test -p owlbum-core --lib registry::tests`. It fails on any file outside the media registry that holds two or more media extensions, test data included; such a file goes in `GUARD_ALLOW` with a reason.
   - When a change alters a shape other code relies on (a command's reply, a struct's fields, a settings key), grep `src-tauri/tests` and `ui/src` for its other users and run those tests as well.
   - After touching any CSS, run `npx vitest run src/styles` (the style rules: tokens only, never `outline: none`).
+  - `site/changelog.html` is generated from the released sections of `CHANGELOG.md`. Editing Unreleased needs nothing; after changing a released section (or a version heading), run `node scripts/site-changelog.mjs` and commit the page, or `check-site.mjs` fails the gate.
 - Temporary folders must be empty after every test, or `check.sh` fails on leftovers:
   - A shell test fixture in `src-tauri/tests/` closes its album in `Drop` (`album_close`) before its temporary folder goes.
   - A fixture struct that holds an album and its temporary folder lists the album first, since fields drop in declaration order.

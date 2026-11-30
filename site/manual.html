@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual: Owlbum</title>
+<meta name="description" content="How to use Owlbum: opening a folder, starring and hiding, the photo score, filters and search, editing, saving copies, the map and timeline, the viewer, photo tagging, settings and keys.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top__inner">
+    <a class="brand" href="index.html" aria-label="Owlbum, the main page">
+      <img src="img/owlbum-icon-128.png" width="36" height="36" alt="">
+      <span class="brand__word">Owlbum</span>
+    </a>
+    <nav aria-label="Pages">
+      <a href="index.html">Home</a>
+      <a href="manual.html" aria-current="page">Manual</a>
+      <a href="search.html">Search help</a>
+      <a href="changelog.html">Changelog</a>
+      <a href="index.html#download">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="page-head" aria-labelledby="page-heading">
+    <div class="wrap narrow">
+      <h1 id="page-heading">Owlbum manual</h1>
+      <p class="lead">How to use Owlbum to go through a folder of photos: star the keepers, find photos, edit them and save copies. Owlbum's More menu opens this page with <strong>Manual</strong>.</p>
+      <nav aria-labelledby="contents-heading">
+        <h2 id="contents-heading" class="toc__heading">Contents</h2>
+        <ol class="plain toc">
+          <li><a href="#getting-started">Getting started</a></li>
+          <li><a href="#review-screen">The review screen</a></li>
+          <li><a href="#star-and-hide">Star and hide</a></li>
+          <li><a href="#photo-score">Photo score</a></li>
+          <li><a href="#filters">Filters</a></li>
+          <li><a href="#search">Search</a></li>
+          <li><a href="#stacks">Stacks</a></li>
+          <li><a href="#editing">Editing</a></li>
+          <li><a href="#apply-preset">Apply a preset to several photos</a></li>
+          <li><a href="#saving-copies">Saving copies and other file actions</a></li>
+          <li><a href="#map-and-timeline">Map and timeline</a></li>
+          <li><a href="#viewer">Full-screen viewer</a></li>
+          <li><a href="#photo-tagging">Photo tagging</a></li>
+          <li><a href="#settings">Settings and the More menu</a></li>
+          <li><a href="#keys">Keys</a></li>
+          <li><a href="#data">Where your data is kept</a></li>
+          <li><a href="#privacy">Privacy</a></li>
+        </ol>
+      </nav>
+    </div>
+  </section>
+
+  <section id="getting-started" class="band" aria-labelledby="getting-started-heading">
+    <div class="wrap narrow">
+      <h2 id="getting-started-heading">Getting started</h2>
+      <p>Download the installer for your system from the <a href="index.html#download">download section</a> and run it. Owlbum works on folders you already have. It does not import or copy your photos.</p>
+      <h3 id="getting-started-start">The start screen</h3>
+      <p>When no folder is open, Owlbum shows the start screen. Click <strong>Open folder</strong> and choose a folder of photos. Under it, <strong>Recent folders</strong> lists the folders you opened before; click one to open it again. A folder that cannot be found, for example on a drive that is not plugged in, is greyed out with the note "Not found — is the drive connected?". The small <strong>x</strong> beside an entry removes it from the list and touches nothing else.</p>
+      <h3 id="getting-started-opening">Opening a folder</h3>
+      <p>There are several ways to open a folder:</p>
+      <ul class="plain">
+        <li>Click <strong>Open</strong> in the top bar, or choose <strong>More</strong> (the <strong>⋯</strong> button) &gt; <strong>Open folder…</strong>, or press <kbd>Ctrl</kbd>+<kbd>O</kbd>.</li>
+        <li>Choose <strong>More</strong> &gt; <strong>Open recent</strong>, which lists the last ten folders you opened.</li>
+        <li>Drag a folder from the file manager onto the Owlbum window.</li>
+        <li>Open a picture with Owlbum from the file manager. Its folder opens with that picture shown. On Windows, <strong>Settings</strong> &gt; <strong>General</strong> &gt; <strong>Open pictures with Owlbum</strong> offers Owlbum in "Open with"; you then choose it in Windows' Default apps.</li>
+      </ul>
+      <p>An album is a folder with all its subfolders. If you open a folder inside a folder you opened before, Owlbum shows only the photos under the folder you chose, and a <strong>Show whole album</strong> link in the top bar opens the whole album. The window's title shows the folder that is open.</p>
+      <h3 id="getting-started-first-read">The first read</h3>
+      <p>The first time you open a folder, Owlbum reads every photo in it. A bar under the top bar shows the progress, for example "Reading photos 120 / 400 · about 2 minutes left". Photos appear as soon as they are read, so you can start looking straight away. Each photo's score appears once Owlbum has looked at its picture; until then its tile shows "–". Files Owlbum cannot show are counted in a note under the bar; click the note to see the list.</p>
+      <p>Owlbum keeps what it learns, and everything you add, in a folder named <code>.owlbum</code> inside the folder you opened. On Windows that folder is hidden. Opening the folder again later is quick, because the photos are already known. Owlbum also watches the folder and picks up photos you add or remove.</p>
+      <h3 id="getting-started-view-only">View-only folders</h3>
+      <p>Sometimes a folder opens view-only, with a banner that says why: the folder cannot be written to, the album is open on another computer, or it was last used by a newer Owlbum. You can still browse, filter, search, copy and use the map and viewer. Stars, notes, edits and tagging are off until the reason goes away. When the album is open on another computer, <strong>Try again</strong> in the banner opens it again once it is closed there.</p>
+      <h3 id="getting-started-closing">Closing and reopening</h3>
+      <p>Choose <strong>More</strong> &gt; <strong>Close folder</strong>, or press <kbd>Ctrl</kbd>+<kbd>W</kbd>, to go back to the start screen. There is nothing to save: every change is kept as you make it.</p>
+      <p>When you start Owlbum again, it reopens the last folder where you left it: the same view, sort, filter, search and photo. To start on the start screen instead, clear <strong>Reopen the last album at start</strong> in <strong>Settings</strong> &gt; <strong>General</strong>.</p>
+    </div>
+  </section>
+
+  <section id="review-screen" class="band" aria-labelledby="review-screen-heading">
+    <div class="wrap narrow">
+      <h2 id="review-screen-heading">The review screen</h2>
+      <p>Once a folder is open, the window shows the review screen. From the top: the top bar, the filter bar, and then three panels side by side: the thumbnails at the left, the preview in the middle, and the details panel at the right.</p>
+      <h3 id="review-screen-top-bar">The top bar</h3>
+      <p>The search box fills the left of the top bar, with a line of example searches under it (see <a href="#search">Search</a>). At the right are the <strong>Thumbnail size</strong> slider, <strong>Open</strong> for another folder, <strong>More</strong> (<strong>⋯</strong>) for the menu, and the gear button for <strong>Settings</strong>. Under the top bar, the filter bar shows how many photos there are and holds the <strong>Filters</strong> button (see <a href="#filters">Filters</a>).</p>
+      <h3 id="review-screen-thumbnails">Thumbnails</h3>
+      <p>At the top of the thumbnail panel, choose <strong>Grid</strong>, <strong>Timeline</strong> or <strong>Map</strong> to see the photos in a different way (see <a href="#map-and-timeline">Map and timeline</a>). In the grid, the <strong>Sort</strong> list sits beside this switch.</p>
+      <p>Each tile shows the photo and a few small marks:</p>
+      <ul class="plain">
+        <li>In the bottom-right corner, the photo score, and to its left a gold star when the photo is starred. Point at a tile to see an outline star you can click to star it.</li>
+        <li>In the bottom-left corner, the length of a video with a play triangle, or "GIF" or "WebP" for an animated picture.</li>
+        <li>In the top-left corner, an icon for a hidden photo, a dot for a photo with an edit, and a pin for a photo with a place.</li>
+        <li>In the top-right corner, "×3" and so on when the tile is a stack of similar shots (see <a href="#stacks">Stacks</a>).</li>
+      </ul>
+      <p>Drag the <strong>Thumbnail size</strong> slider in the top bar to make the tiles bigger or smaller.</p>
+      <h3 id="review-screen-preview">The preview</h3>
+      <p>The preview shows the current photo as large as it fits, with its path and badges such as <strong>Starred</strong> or <strong>Edited</strong> under it. Turn the mouse wheel to zoom in and out at the pointer, and drag to move around a zoomed photo. While you are zoomed in, a small map of the whole photo sits in the top-right corner, with the part you see outlined; click or drag on it to move there. Double-click, or press <kbd>Esc</kbd>, to go back to the whole photo. Double-click a photo that fits to open the <a href="#viewer">full-screen viewer</a>.</p>
+      <h3 id="review-screen-details">The details panel</h3>
+      <p>The details panel shows facts about the current photo in sections you can fold: <strong>Photo</strong>, <strong>What's in it</strong>, <strong>Camera</strong>, <strong>Histogram</strong>, <strong>Place</strong>, <strong>People</strong>, <strong>Date and time</strong>, <strong>Notes</strong> and <strong>EXIF</strong>. At the top is the photo score card, with a gold star beside the score when the photo is starred (see <a href="#photo-score">Photo score</a>).</p>
+      <p>You can type into some sections, and each change is kept when you leave the box:</p>
+      <ul class="plain">
+        <li><strong>Notes</strong>: any text you like. Search finds it.</li>
+        <li><strong>People</strong>: type a name and press <kbd>Enter</kbd>. Names already used in the album are suggested.</li>
+        <li><strong>Date and time</strong>: type a date, or pick one with the calendar button. <strong>Use the camera's date</strong> puts the camera's date back.</li>
+        <li><strong>Place</strong>: <strong>Pick on map</strong> sets where the photo was taken, for all the selected photos at once. Then you can type a <strong>Place name</strong>. <strong>Show on map</strong> switches to the map with this photo in the middle.</li>
+      </ul>
+      <p>The text in the panel cannot be selected. Instead, point at a row and click its small copy button to copy that one value. The <strong>Path</strong> row has its own <strong>Copy path</strong> button.</p>
+      <h3 id="review-screen-selection">Selecting photos</h3>
+      <p>Click a tile to make it the current photo. <kbd>Ctrl</kbd>+click adds a photo to the selection or takes it out, and <kbd>Shift</kbd>+click selects every photo between the last one you clicked and this one. <kbd>Left</kbd> and <kbd>Right</kbd> step through the photos, <kbd>Shift</kbd>+<kbd>Left</kbd> and <kbd>Shift</kbd>+<kbd>Right</kbd> extend the selection, and <kbd>Home</kbd> and <kbd>End</kbd> go to the first and last. <kbd>Ctrl</kbd>+<kbd>A</kbd> selects every photo shown, <kbd>Ctrl</kbd>+<kbd>D</kbd> selects none, and <kbd>Esc</kbd> keeps only the current photo. The preview and details always show the current photo; star, hide and the other actions apply to the whole selection.</p>
+      <h3 id="review-screen-panels">Arranging the panels</h3>
+      <p>Drag the thin bars between the panels to make them wider or narrower; double-click a bar for its usual width. Dragging a bar well past the narrowest width hides that panel. Press <kbd>T</kbd> to hide or show the thumbnails and <kbd>I</kbd> for the details panel, or use <strong>More</strong> &gt; <strong>Thumbnails</strong> and <strong>More</strong> &gt; <strong>Details panel</strong>. While a panel is hidden, a small arrow button on the edge of the preview brings it back.</p>
+      <p>To put the thumbnails in a strip along the bottom, under the preview, tick <strong>More</strong> &gt; <strong>Thumbnails at the bottom</strong>, or choose it in <strong>Settings</strong> &gt; <strong>Appearance</strong>. The <strong>Thumbnails</strong> button at the top left of the preview goes from the left, to the bottom, to hidden, and back. Owlbum remembers these choices for every album.</p>
+    </div>
+  </section>
+
+  <section id="star-and-hide" class="band" aria-labelledby="star-and-hide-heading">
+    <div class="wrap narrow">
+      <h2 id="star-and-hide-heading">Star and hide</h2>
+      <p>Press <kbd>F</kbd> to star a photo, and press it again to take the star off. <kbd>S</kbd> does the same. You can also click the star on a tile, or choose <strong>Star</strong> in the menu you get by right-clicking a photo. A starred photo shows a gold star on its tile and scores 50 points higher.</p>
+      <p>Press <kbd>H</kbd> to hide a photo. Hiding never touches the file: the photo is only left out of the grid, the timeline, the map, the viewer and every count, so you can concentrate on the rest. Press <kbd>H</kbd> again on a hidden photo to show it again. A hidden photo scores 50 points lower.</p>
+      <p>Both keys work in the grid, the timeline, the map, the preview and the full-screen viewer, and a large star or eye shows briefly over the photo to confirm the change. With several photos selected, the key changes all of them the same way: if the current photo was not starred, they all become starred. In the viewer, the keys change only the photo you are looking at.</p>
+      <p>When a photo you hide leaves the grid, the next photo takes its place as the current photo, so you can go on pressing keys.</p>
+      <h3 id="star-and-hide-hidden">Seeing hidden photos</h3>
+      <p>Open <strong>Filters</strong> and set <strong>Hidden</strong> to <strong>Show</strong> to see hidden photos in place, dimmed and marked with an icon, or to <strong>Only</strong> to see nothing else. You can also type <code>hidden:show</code> or <code>hidden:only</code> in the search box. Remove the chip in the filter bar to leave them out again.</p>
+      <h3 id="star-and-hide-undo">Undo</h3>
+      <p>Press <kbd>Ctrl</kbd>+<kbd>Z</kbd> to take back the last change. Undo covers stars, hiding, score nudges, edits, rotating, presets, and what you typed in the details panel: people, notes, the date and the place. Each press takes back one step, up to 100 steps. A toast says what was undone. There is no redo, and the list of steps is forgotten when you close the folder or quit.</p>
+      <p>Some things cannot be undone with <kbd>Ctrl</kbd>+<kbd>Z</kbd>:</p>
+      <ul class="plain">
+        <li>moving photos to the Recycle Bin or Trash (take them back out of the bin; see <a href="#saving-copies">Saving copies</a>);</li>
+        <li>saving an edit into its file, and saving copies;</li>
+        <li>photo tagging results;</li>
+        <li>Tidy;</li>
+        <li>changes to what is shown, such as the sort, filters, the view or the selection.</li>
+      </ul>
+      <h3 id="star-and-hide-tidy">Tidy</h3>
+      <p>When photo files are deleted or moved away outside Owlbum, Owlbum still remembers their stars, notes, people and tags, in case they come back. <strong>More</strong> &gt; <strong>Tidy…</strong> lists these photos by folder, with what each would lose, and <strong>Remove</strong> forgets the ones you tick. Photos with typed information, and folders that are gone altogether, are not ticked at first, because a drive that is not plugged in looks the same as deleted photos. Tidy never touches a photo file, and it cannot be undone.</p>
+    </div>
+  </section>
+
+  <section id="photo-score" class="band" aria-labelledby="photo-score-heading">
+    <div class="wrap narrow">
+      <h2 id="photo-score-heading">Photo score</h2>
+      <p>Owlbum gives every photo a score, a whole number shown in the corner of its tile. It helps you find the strongest photos in a large folder. A plain photo usually scores between 30 and 90. A photo shows "–" until Owlbum has read its picture.</p>
+      <p>The score adds up points for things Owlbum can measure in the picture:</p>
+      <ul class="plain">
+        <li>focus, of the whole frame and of its sharpest part, compared with the rest of the album;</li>
+        <li>exposure, and a penalty when much of the photo is blown to white or crushed to black;</li>
+        <li>contrast, noise, colour variety and saturation;</li>
+        <li>composition, when the subject sits near a third of the frame;</li>
+        <li>size in megapixels, compared both with common cameras and with the rest of the album;</li>
+        <li>people you have named on the photo;</li>
+        <li>in a burst of similar shots, a bonus for the best one and a penalty for the others.</li>
+      </ul>
+      <p>Your own choices count most: a star adds 50 points and hiding takes 50 away. The score is worked out over the whole album, so it does not change when you filter.</p>
+      <h3 id="photo-score-card">The score card</h3>
+      <p>The score card at the top of the details panel shows the current photo's score, with a gold star beside it when the photo is starred. Point at the card to see "What made this score": one line per part, with a short reason such as "well exposed" or "the best shot of its burst" and the points it added or took away.</p>
+      <h3 id="photo-score-nudge">Nudging the score</h3>
+      <p>If you disagree with a score, press <kbd>Up</kbd> to add one point or <kbd>Down</kbd> to take one away. A small "+1" or "−1" shows over the preview, and quick presses add up. The keys work on the whole selection, never move it, and each press can be undone with <kbd>Ctrl</kbd>+<kbd>Z</kbd>.</p>
+      <h3 id="photo-score-sorting">Sorting by score</h3>
+      <p>In the grid, set <strong>Sort</strong> to <strong>Photo score</strong> to see the highest scores first. Photos that have not been read yet come last.</p>
+    </div>
+  </section>
+
+  <section id="filters" class="band" aria-labelledby="filters-heading">
+    <div class="wrap narrow">
+      <h2 id="filters-heading">Filters</h2>
+      <p>Filters narrow the photos you see. The filter bar under the top bar shows how many photos there are, for example "2,140 photos", and the <strong>Filters</strong> button. Hidden photos are not counted unless a filter shows them.</p>
+      <h3 id="filters-panel">The filter panel</h3>
+      <p>Click <strong>Filters</strong> to open the panel. Its first line is <strong>Stack similar</strong> (see <a href="#stacks">Stacks</a>). Below it the filters are in groups:</p>
+      <ul class="plain">
+        <li><strong>Photo</strong>: <strong>Stars</strong> (Starred or Not starred), <strong>Shape</strong> (Portrait or Landscape) and <strong>Hidden</strong> (Leave out, Show or Only).</li>
+        <li><strong>Type</strong>: which kinds to show (<strong>Stills</strong>, <strong>Animated</strong>, <strong>RAW</strong>, <strong>Videos</strong>), and <strong>Only these formats</strong>, a box for each file format in the folder.</li>
+        <li><strong>When</strong>: <strong>From</strong> and <strong>To</strong> dates.</li>
+        <li><strong>Where</strong>: <strong>Folder</strong>, when the photos are in more than one folder, and <strong>Has location</strong>.</li>
+        <li><strong>Content</strong>: <strong>Has people</strong>, and the people, keywords and objects you are filtering by.</li>
+        <li><strong>Quality</strong>: <strong>Low quality</strong> and <strong>Near-duplicates</strong>.</li>
+      </ul>
+      <p>The number beside each option says how many photos you would see if you chose it, with your other filters kept. An option that would show nothing is greyed but can still be chosen. The panel stays open while you change several filters; press <kbd>Esc</kbd> or click outside it to close it. A photo is shown only when it passes every filter that is on.</p>
+      <h3 id="filters-chips">Chips and Clear filters</h3>
+      <p>While a filter or a search is on, the filter bar reads "Showing 312 of 2,140" and shows a chip for each filter, such as "Starred" or "Photos with 'lake'". Click the <strong>×</strong> on a chip to take that filter off. <strong>Clear filters</strong> takes them all off and empties the search box. If nothing matches, the grid says "No photos match the filter" with a <strong>Clear filter</strong> link.</p>
+      <h3 id="filters-from-a-photo">Filter from a photo</h3>
+      <p>Right-click a photo and choose <strong>Filter</strong> to show only photos like it. The submenu offers what fits that photo: the same day, the same month, the same folder, <strong>Has a location</strong>, the same kind or file format, the same shape, starred or not, and, in their own submenus, each person, keyword and object on it. A choice is added to the filters you already have, and its chip takes it off again.</p>
+      <h3 id="filters-sorting">Sorting</h3>
+      <p>In the grid, the <strong>Sort</strong> list beside the view switch sets the order: <strong>Date taken</strong> (the default, oldest first), <strong>Photo score</strong>, <strong>Most interesting</strong>, <strong>Main colour</strong> or <strong>File name</strong>. Photos with the same value are in file name order, with numbers in names compared as numbers, so <code>IMG_9</code> comes before <code>IMG_10</code>. The timeline is always in date order.</p>
+      <p>Your filters, search and sort are kept for each folder and come back when you open it again.</p>
+    </div>
+  </section>
+
+  <section id="search" class="band" aria-labelledby="search-heading">
+    <div class="wrap narrow">
+      <h2 id="search-heading">Search</h2>
+      <p>The search box fills the left of the top bar. Type into it and the photos narrow as you type. Under the box, a hint line shows "Try" with a few examples you can type, such as <code>star:yes</code> and <code>tag:lake</code>, and ends with a <strong>More…</strong> link that opens the <a href="search.html">search help page</a> in your browser. A search shows as a chip in the filter bar; click its <strong>×</strong> to clear it.</p>
+      <p>A search works in three ways at once.</p>
+      <h3 id="search-words">Query words</h3>
+      <p>A word with a colon sets a filter. Type <code>star:yes</code>, <code>shape:portrait</code>, <code>from:2024-06-01</code>, <code>has:people</code> or <code>person:Ann</code>, followed by a space, and the word leaves the box and becomes a chip, the same as choosing that filter in the panel. If a word is not understood, the hint line turns red and says what you could type instead. The <a href="search.html#words">list of query words</a> gives every word and its values.</p>
+      <h3 id="search-text">Text search</h3>
+      <p>Any other words search the photos' file names, notes, people, place names, keywords, objects and the descriptions written by photo tagging. A photo must match every word, but the words can be found in different places. Each word also finds longer words that start with it, so <code>lak</code> finds "lake" and "Lakeside". Capitals and accents do not matter. Put words in double quotes to find them together in that order. See <a href="search.html#text-search">text search</a> for the details.</p>
+      <h3 id="search-meaning">Search by meaning</h3>
+      <p>When photo tagging has its keywords model turned on, Owlbum also finds photos whose picture matches what you typed, even when no word does. Type at least three letters, such as <code>sunset over water</code>. In the grid, these photos come after the word matches, under the note "Also matching by meaning", best match first. Search by meaning needs the <strong>Keywords and search by meaning</strong> part of photo tagging (see <a href="#photo-tagging">Photo tagging</a>) and finds only photos the model has already looked at. See <a href="search.html#meaning">search by meaning</a> for more.</p>
+    </div>
+  </section>
+
+  <section id="stacks" class="band" aria-labelledby="stacks-heading">
+    <div class="wrap narrow">
+      <h2 id="stacks-heading">Stacks</h2>
+      <p>When you take several shots of the same thing in a row, Owlbum notices that they look almost the same. Such a group is a burst. Two copies of the same file count as a burst too. Owlbum folds each burst into one tile, called a stack, so the grid is not filled with near-identical shots.</p>
+      <p>A stack's tile shows one photo, its face, and a count such as "×4" in the top-right corner. The face is a starred member if there is one, otherwise the member Owlbum judges best. Click the count to open the stack: the other shots follow the face, each with an outline that shows they belong together. Click the count again to fold it.</p>
+      <p>Clicking a folded stack selects its face, and star, hide and the other actions change only the face. To star or hide another shot, open the stack first. <kbd>Ctrl</kbd>+<kbd>A</kbd> selects the tiles you see, so the folded shots are left out. When Owlbum needs to show a shot that is folded away, for example after you pick it on the map, it opens its stack for you.</p>
+      <p>Stacks follow your filters: a stack holds only shots that pass them, and a burst with only one shot left shows as a plain tile. The counts in the filter bar always count every photo, so folding never changes them. Stacks show in the grid and the timeline; the map shows every photo on its own.</p>
+      <p>To turn stacks off, open <strong>Filters</strong> and clear <strong>Stack similar</strong>. Owlbum remembers the choice. To see only photos that belong to a burst, tick <strong>Near-duplicates</strong> in the filter panel, or type <code>is:duplicate</code> in the search box.</p>
+    </div>
+  </section>
+
+  <section id="map-and-timeline" class="band" aria-labelledby="map-and-timeline-heading">
+    <div class="wrap narrow">
+      <h2 id="map-and-timeline-heading">Map and timeline</h2>
+      <p>The switch at the top of the thumbnail panel shows the photos as a <strong>Grid</strong>, a <strong>Timeline</strong> or a <strong>Map</strong>. The preview and the details panel stay as they are, and your filters, search and selection carry across.</p>
+      <h3 id="map-and-timeline-timeline">Timeline</h3>
+      <p>The timeline shows the photos in date order under a heading for each day or month, such as "Tuesday 14 July 2026 · 37 photos". Choose <strong>Day</strong> or <strong>Month</strong> beside the view switch; until you choose, Owlbum uses months when the photos span more than about three months. Photos with no date come last, under "No date". The date used is the camera's, or the one you typed in the details panel.</p>
+      <p>Click a heading to select every photo under it; <kbd>Ctrl</kbd>+click adds them to the selection. Down the right edge, a narrow column lists the years and months; click one to jump to it. The month you are looking at is highlighted.</p>
+      <h3 id="map-and-timeline-map">Map</h3>
+      <p>The map shows each photo that has a location as a small round picture at the place it was taken. The location comes from the camera's GPS, or from a place you set with <strong>Pick on map</strong> in the details panel. Photos close together join into a numbered circle; click it to zoom in. A note above the map says how many photos have no location.</p>
+      <p>Click a photo on the map to make it the current photo, or <kbd>Ctrl</kbd>+click to add it to the selection. Right-click opens the photo menu. The current photo's marker has a coloured border, and the map moves to it when you step with <kbd>Left</kbd> and <kbd>Right</kbd>. <kbd>Enter</kbd> opens the viewer.</p>
+      <h3 id="map-and-timeline-loading">Loading maps</h3>
+      <p>The map pictures come from OpenStreetMap over the internet, so Owlbum asks first. The first time you open the map, click <strong>Load maps</strong> to load them, or <strong>Not now</strong> to keep the map offline. Without them the markers sit on a plain background and everything else still works. Your photos and their locations are never sent. Change your answer later with the <strong>Map: online</strong> or <strong>Map: offline</strong> button on the map, or in <strong>Settings</strong> &gt; <strong>Maps</strong>.</p>
+      <h3 id="map-and-timeline-show-on-map">Show on map</h3>
+      <p>When a photo has a location, the <strong>Place</strong> section of the details panel has a <strong>Show on map</strong> button. It switches to the map with that photo's marker in the middle.</p>
+      <p>To make the map bigger, click the <strong>Full screen</strong> button in its bottom-right corner. The map then covers the whole window. Click <strong>Leave full screen</strong>, or press <kbd>Esc</kbd>, to put it back.</p>
+    </div>
+  </section>
+
+  <section id="viewer" class="band" aria-labelledby="viewer-heading">
+    <div class="wrap narrow">
+      <h2 id="viewer-heading">Full-screen viewer</h2>
+      <p>The viewer shows one photo at a time over the whole window. Press <kbd>Enter</kbd> or <kbd>Space</kbd>, or double-click a tile or the preview, to open it on the current photo. It steps through the same photos, in the same order, as the grid or timeline. At the top it shows the file name, its place in the list ("12 / 340") and a short reminder of the keys; this bar fades when you leave the mouse still.</p>
+      <h3 id="viewer-keys">Keys in the viewer</h3>
+      <table>
+        <thead>
+          <tr><th>Key</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><kbd>Left</kbd>, <kbd>Right</kbd></td><td>Previous or next photo</td></tr>
+          <tr><td><kbd>Home</kbd>, <kbd>End</kbd></td><td>First or last photo</td></tr>
+          <tr><td><kbd>F</kbd> or <kbd>S</kbd></td><td>Star or unstar the photo</td></tr>
+          <tr><td><kbd>H</kbd></td><td>Hide or unhide the photo</td></tr>
+          <tr><td><kbd>Up</kbd>, <kbd>Down</kbd></td><td>Nudge the photo score up or down one</td></tr>
+          <tr><td><kbd>I</kbd></td><td>Show or hide a small details panel</td></tr>
+          <tr><td><kbd>+</kbd>, <kbd>-</kbd>, <kbd>0</kbd></td><td>Zoom in, zoom out, back to the whole photo</td></tr>
+          <tr><td><kbd>[</kbd>, <kbd>]</kbd></td><td>Rotate left or right</td></tr>
+          <tr><td><kbd>\</kbd> (hold)</td><td>Show the original of an edited photo</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>Copy the photo</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Undo</td></tr>
+          <tr><td><kbd>Esc</kbd> or <kbd>Enter</kbd></td><td>Close the viewer</td></tr>
+        </tbody>
+      </table>
+      <p>The mouse wheel zooms and dragging moves around, as in the preview, with the same small map in the corner. <kbd>Esc</kbd> first goes back to the whole photo, and a second <kbd>Esc</kbd> closes. Double-click a photo that fits to see it at actual size. When you close the viewer, the last photo you saw is the current photo in the grid. The <kbd>Delete</kbd> key does nothing in the viewer, so a stray press cannot remove a photo.</p>
+      <h3 id="viewer-video">Videos</h3>
+      <p>A video shows a still picture from it with a round play button. Click it, or press <kbd>Space</kbd> in the viewer, to play it with sound, using the usual player controls; <kbd>Space</kbd> also pauses. A video never starts by itself, and moving to another photo stops it.</p>
+      <p>While a video plays, a strip of ten frames lies over its bottom edge when you point at it. Click a frame to jump to that moment. <strong>Save frame as photo</strong>, the button at the right of the strip, saves the frame on screen as a new JPEG beside the video, named after the video and the time, for example <code>clip_00-01-23.jpg</code>. It never replaces a file, and the new photo appears in the album a moment later.</p>
+      <h3 id="viewer-slideshow">Full screen and the slideshow</h3>
+      <p><kbd>F11</kbd> goes through three steps. The first press makes the window fill the screen. The second starts a slideshow of the photos you see, beginning with the current photo, with any edits shown. The third ends the slideshow and puts the window back as it was. <kbd>Esc</kbd> at any step goes straight back to the window. <strong>More</strong> &gt; <strong>Full screen</strong> fills the screen without the slideshow step.</p>
+      <p>In the slideshow, press <kbd>Space</kbd> to pause or go on, and <kbd>Left</kbd> or <kbd>Right</kbd> to step. After the last photo it starts again from the first. Each photo shows for five seconds; change this in <strong>Settings</strong> &gt; <strong>Appearance</strong>. A video shows its still picture and does not play. When the slideshow ends, the last photo shown becomes the current photo.</p>
+    </div>
+  </section>
+
+  <section id="editing" class="band" aria-labelledby="editing-heading">
+    <div class="wrap narrow">
+      <h2 id="editing-heading">Editing</h2>
+      <p>Edit mode changes one photo at a time: its crop, turn, light and colour. Press <kbd>E</kbd>, click <strong>Edit</strong> in the line under the preview, or right-click the photo and choose <strong>Edit</strong>. Still photos and RAW files can be edited; videos and animated pictures cannot.</p>
+
+      <h3 id="editing-layout">The edit panel</h3>
+      <p>The photo keeps the whole preview, and the edit controls take the place of the thumbnails. With the thumbnails at the left, the controls are a column that scrolls down. With the thumbnails along the bottom, the groups of controls sit side by side in a taller strip that scrolls across. If you had hidden the thumbnails, the panel shows for editing and hides again afterwards. <strong>Done</strong> or <strong>Cancel</strong> brings the thumbnails back.</p>
+
+      <h3 id="editing-presets">Presets</h3>
+      <p>The <strong>Presets</strong> row at the top of the panel shows each preset on a small copy of your photo: Warm, Cool, Punchy, Soft, Vivid, Matte, B&amp;W, B&amp;W high contrast and Sepia, then your own. Click one to set the light and colour; your crop and turn stay as they are, and the sliders move to match.</p>
+      <p>To keep a look of your own, set the sliders and choose <strong>Save as preset…</strong>, then give it a name. Your presets work in every folder you open on this computer. Each has a small menu with <strong>Rename…</strong> and <strong>Delete</strong>. To give several photos a preset at once, see <a href="#apply-preset">Apply a preset to several photos</a>.</p>
+
+      <h3 id="editing-crop">Crop, straighten, turn and flip</h3>
+      <p>Drag a corner or side of the crop box to resize it, or drag inside it to move it. <strong>Aspect ratio</strong> offers Free, Original, Square, 4:5, 3:2 and 16:9, and the swap button beside it changes a ratio between portrait and landscape. <strong>Rotate left</strong> and <strong>Rotate right</strong> turn the photo a quarter turn (<kbd>[</kbd> and <kbd>]</kbd>), <strong>Flip horizontally</strong> mirrors it, and the <strong>Straighten</strong> slider tilts it up to 45 degrees either way.</p>
+      <p>You do not need edit mode to turn a photo. In the grid, the timeline, the map or the preview, <kbd>[</kbd> and <kbd>]</kbd> turn every selected photo; in the viewer they turn the photo shown. The photo menu also has <strong>Flip horizontally</strong>. Any crop or colour change is kept, and one <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes the whole turn back.</p>
+
+      <h3 id="editing-light">Light and colour</h3>
+      <p>The <strong>Light</strong> sliders are Exposure, Contrast, Highlights, Shadows, Whites, Blacks and Brightness. The <strong>Colour</strong> sliders are Warmth, Tint and Saturation, followed by a choice of <strong>Colour</strong>, <strong>B&amp;W</strong> or <strong>Sepia</strong>. Double-click a slider to put it back to 0, or use the arrow keys while it has focus.</p>
+
+      <h3 id="editing-levels">Levels and curve</h3>
+      <p><strong>Levels and curve</strong> sits below the Light sliders and is folded until you open it. <strong>Levels</strong> shows the photo's histogram with three handles under it: Black point, Midtones and White point. <strong>Curve</strong> is a tone curve: click the line to add a point, drag it to move it, and double-click a point or press <kbd>Delete</kbd> to remove it. Both work from the keyboard too, and each has its own reset button.</p>
+
+      <h3 id="editing-auto">Auto and Reset</h3>
+      <p><strong>Auto</strong> sets the light and colour from the photo. It stretches the tones, brightens a dark photo and balances the colour so a grey stays grey. Auto leaves black and white, sepia and the crop as they were, and you can move any slider afterwards. <strong>Reset</strong> takes every change off, the crop included, and starts again from the photo as it is.</p>
+
+      <h3 id="editing-compare">Comparing with the original</h3>
+      <p>Hold <kbd>\</kbd>, or press and hold <strong>Before</strong>, to see the photo with no edit at all, captioned "Original". Let go to see your edit again. It also works in the preview and the viewer.</p>
+      <p><strong>Show original</strong> keeps the original in view while you work. The preview shows the original and the edited photo together: side by side when the preview is wider than it is tall, and one above the other when it is taller. It stays on until you press it again or finish editing.</p>
+
+      <h3 id="editing-save">Finishing and saving</h3>
+      <p><strong>Done</strong> keeps the edit and leaves edit mode; <strong>Cancel</strong> leaves it with the photo as it was before you started. Choosing another photo, closing the folder or quitting keeps the edit as Done would. In edit mode <kbd>Enter</kbd> is Done and <kbd>Esc</kbd> is Cancel; the browsing keys, <kbd>Ctrl</kbd>+<kbd>Z</kbd> included, wait until you leave (see <a href="#keys-edit">Keys</a>). After Done, one <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes the edit back.</p>
+      <p>Every edit is kept in the album, in the folder's <code>.owlbum</code> folder, and shows everywhere in Owlbum; edited tiles have a small dot. Other programs still see the original file. In Settings &gt; Editing, <strong>Keep the edit in the album</strong> is the usual choice: Done is the save, and the file is never touched. With <strong>Save edits into the photo file</strong>, an edited photo shows "Edited · not saved" until you choose <strong>Save</strong> in the photo menu.</p>
+      <p>Saving into the file moves the original to the Recycle Bin (Trash on Linux) first, so you can get it back from there. Only JPEG and PNG files can be saved over; other formats, RAW included, can only be saved as a copy with <a href="#saving-copies">Save as…</a>. While any photo has an edit, the top bar shows <strong>Save all (N)</strong>, which writes every edit into its file after asking. Tick <strong>Don't ask again, always overwrite</strong> to skip the question; Settings &gt; Editing turns it back on.</p>
+      <p><strong>Revert to original</strong> in the photo menu removes the edit and shows the photo as it is in the file. It cannot bring back a file that was saved over; that original is in the Recycle Bin or Trash.</p>
+    </div>
+  </section>
+
+  <section id="apply-preset" class="band" aria-labelledby="apply-preset-heading">
+    <div class="wrap narrow">
+      <h2 id="apply-preset-heading">Apply a preset to several photos</h2>
+      <p>Select the photos, right-click one of them and choose <strong>Apply preset</strong>. A submenu lists the built-in presets, then your own. Choosing one gives every selected photo that preset's light and colour. Each photo's crop and turn are kept. Videos and animated pictures are skipped, and a short message says how many. One <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes the whole change back.</p>
+      <p>If you right-click a photo that is not selected, it becomes the selection first. If it is already selected, the menu acts on all the selected photos that are shown. Other items that work on the whole selection:</p>
+      <ul class="plain">
+        <li><strong>Star</strong> or <strong>Unstar</strong>, and <strong>Hide</strong> or <strong>Unhide</strong> (see <a href="#star-and-hide">Star and hide</a>).</li>
+        <li><strong>Rotate left</strong>, <strong>Rotate right</strong> and <strong>Flip horizontally</strong>.</li>
+        <li><strong>Save as…</strong>, to save copies of them in a folder (see <a href="#saving-copies">Saving copies</a>).</li>
+        <li><strong>Revert to original</strong>, for the selected photos that have an edit.</li>
+        <li><strong>Copy</strong> and <strong>Copy path</strong>, and <strong>Move to Recycle Bin</strong> (<strong>Move to Trash</strong> on Linux).</li>
+      </ul>
+      <p><strong>Edit</strong>, <strong>Show in folder</strong> and <strong>Filter</strong> act on the photo you right-clicked only. Filter offers ways to show only photos like that one; see <a href="#filters">Filters</a>.</p>
+    </div>
+  </section>
+
+  <section id="saving-copies" class="band" aria-labelledby="saving-copies-heading">
+    <div class="wrap narrow">
+      <h2 id="saving-copies-heading">Saving copies and other file actions</h2>
+      <p>Owlbum never changes or deletes a photo file unless you ask it to. These are the ways to get photos out of it, and the one way to remove them.</p>
+
+      <h3 id="saving-copies-dialog">Save as…</h3>
+      <p>Select one or more photos, right-click and choose <strong>Save as…</strong>. The dialog saves copies into a folder you choose with <strong>Choose…</strong>. The originals and the album are not changed, and it works in a view-only folder too.</p>
+      <ul class="plain">
+        <li><strong>Original files, unchanged</strong> makes exact copies of the files, videos included.</li>
+        <li><strong>Changed copies</strong> lets you set the rest. Videos and animated pictures are skipped.</li>
+        <li><strong>Apply my edits</strong> draws each photo's crop, turn and colour changes into the copy.</li>
+        <li><strong>Make them smaller</strong> sets the longest side in pixels. A smaller picture is never enlarged.</li>
+        <li><strong>Keep each file under a size</strong> sets the largest file size in MB, for a site with an upload limit. Owlbum lowers the JPEG quality, then makes the picture smaller, until it fits.</li>
+        <li><strong>Format</strong> is either <strong>Same as the photo where possible</strong> or <strong>JPEG</strong>, with a <strong>JPEG quality</strong> from 50 to 100.</li>
+        <li><strong>Metadata</strong> is <strong>Keep all</strong>, <strong>Remove location only</strong>, or <strong>Remove all (EXIF, XMP, IPTC)</strong>.</li>
+      </ul>
+      <p>A copy never replaces a file: if the name is taken, " (2)" is added. A bar under the top bar shows the progress, with <strong>Cancel</strong>, and the message at the end has <strong>Show in folder</strong>. Your choices are remembered for next time.</p>
+
+      <h3 id="saving-copies-files">Copy, show and remove</h3>
+      <ul class="plain">
+        <li><strong>Copy</strong> (<kbd>Ctrl</kbd>+<kbd>C</kbd>) with one photo selected puts the picture on the clipboard as you see it, edits included, ready to paste into a chat, a document or an image editor. A very large picture is made smaller to fit.</li>
+        <li>With several photos selected, <strong>Copy</strong> puts the files on the clipboard, so they paste into a file manager or a chat program. These are the original files, without edits kept in the album.</li>
+        <li><strong>Copy path</strong> copies the full path of each selected photo, one per line.</li>
+        <li><strong>Show in folder</strong> opens the file manager with the photo's file selected.</li>
+        <li><strong>Move to Recycle Bin</strong> (<strong>Move to Trash</strong> on Linux), or <kbd>Delete</kbd>, moves the selected photos to the bin after asking. It never erases a file, and a drive with no bin refuses rather than deleting for good. The key does nothing in the full-screen viewer, so a stray press removes nothing there. Tick <strong>Don't ask me again</strong> to skip the question; Settings &gt; Editing turns it back on.</li>
+      </ul>
+      <p><kbd>Ctrl</kbd>+<kbd>Z</kbd> does not undo a move to the bin; restore the file from the bin instead. Owlbum remembers its star, notes and edit, and finds it again at the next scan.</p>
+
+      <h3 id="saving-copies-drag">Dragging photos out</h3>
+      <p>Drag a tile, or the preview while it is not zoomed in, into another program: a file manager, an email or a layout program. If the photo is selected, all the selected photos go with it. The other program receives the original files, without edits kept in the album; use Save as… for an edited copy. Dragging works on Windows only for now.</p>
+    </div>
+  </section>
+
+  <section id="photo-tagging" class="band" aria-labelledby="photo-tagging-heading">
+    <div class="wrap narrow">
+      <h2 id="photo-tagging-heading">Photo tagging</h2>
+      <p>Owlbum can look at each photo and write down what is in it: a sentence describing it, keywords, and the objects it sees, with counts such as "person ×2". This is optional and off until you choose models in Settings &gt; Photo tagging. The models run on your computer; your photos are never sent anywhere.</p>
+
+      <h3 id="photo-tagging-models">Choosing models</h3>
+      <p>In Settings &gt; Photo tagging, the first two parts each offer <strong>Off</strong>, a smaller model and a larger one:</p>
+      <table>
+        <thead>
+          <tr><th>Part</th><th>Smaller</th><th>Larger</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Descriptions and objects</td><td>Florence-2 base, 277 MB, about 6 s a photo</td><td>Florence-2 large, 832 MB, about 20 s a photo</td></tr>
+          <tr><td>Keywords and search by meaning</td><td>CLIP base, 156 MB, less than a second a photo</td><td>CLIP large, 434 MB, less than a second a photo</td></tr>
+        </tbody>
+      </table>
+      <p>The smaller pair is about 430 MB together. Click <strong>Download</strong> beside a model and confirm; it is downloaded once from Hugging Face and kept for every folder. Then choose it. <strong>Remove</strong> deletes a model's files. The times are for a typical desktop computer; an older one is slower.</p>
+
+      <h3 id="photo-tagging-results">Where the results show</h3>
+      <p>Once a model is chosen, Owlbum works through the open folder in the background while you browse. The details panel's <strong>What's in it</strong> section shows the description, then the keywords and objects as chips. Click a chip to show only photos with that keyword or object, and click it again to stop. <strong>Regenerate</strong> under the description asks for a new sentence for that photo; each press can give different words. The results are kept with the folder, so they show on another computer even where tagging is off.</p>
+      <p>A photo that is mostly one colour also gets that colour as a keyword, such as "blue", without any model.</p>
+
+      <h3 id="photo-tagging-bar">The tagging bar</h3>
+      <p>While tagging runs, a line under the top bar shows the progress, such as "Tagging 12 of 220 (estimate: 15 min)", with <strong>Pause</strong> and <strong>Resume</strong>. Point at it to see which models are working. Photos that could not be tagged can be tried again from the bar.</p>
+      <p>The models need ONNX Runtime, a library from Microsoft that the installer includes. If it is missing, the bar offers to download it (about 6.4 MB on Windows, 11 MB on Linux, from Microsoft's NuGet site). Nothing is downloaded until you choose <strong>Download</strong>.</p>
+
+      <h3 id="photo-tagging-custom">Species and other models</h3>
+      <p>A third part, <strong>Species</strong>, names the bird, insect or plant in a photo with a model you find yourself. Type a word such as "bird" in the search under it, and Owlbum searches Hugging Face for models it can run, saying why it cannot use the others. <strong>Add</strong> downloads the one you pick. Species names become keywords, and show as a Species row in What's in it.</p>
+
+      <h3 id="photo-tagging-meaning">Search by meaning</h3>
+      <p>With a keywords model chosen, the search box also finds photos by what you mean, even when no word matches: "dog on a beach" finds such photos without any of those words being written down. See <a href="#search">Search</a> and the <a href="search.html#meaning">search help</a>. Photos the model has not looked at yet cannot be found this way.</p>
+    </div>
+  </section>
+
+  <section id="settings" class="band" aria-labelledby="settings-heading">
+    <div class="wrap narrow">
+      <h2 id="settings-heading">Settings and the More menu</h2>
+      <p>The gear button in the top bar opens Settings. Every change takes effect at once; there is no Save button. Nothing in Settings changes your photos or the album, so it all works in a view-only folder.</p>
+
+      <h3 id="settings-tabs">Settings</h3>
+      <p>The settings are grouped in tabs down the left. Settings opens at the tab you used last, and the arrow keys move between the tabs. In a narrow window the tabs sit in a row at the top.</p>
+      <table>
+        <thead>
+          <tr><th>Tab</th><th>What it holds</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>General</td><td>Reopen the last album at start. Open pictures with Owlbum (Windows), which offers Owlbum in Windows' Default apps. The thumbnail cache: how much it uses, its limit in GB (20 to start with), and <strong>Clear cache</strong>. Clearing loses nothing; thumbnails are made again as you browse.</td></tr>
+          <tr><td>Editing</td><td>When I edit a photo: <strong>Keep the edit in the album</strong> or <strong>Save edits into the photo file</strong> (see <a href="#editing-save">Finishing and saving</a>). Ask before Save all overwrites the photo files. Ask before moving photos to the Recycle Bin (Trash on Linux).</td></tr>
+          <tr><td>Appearance</td><td>Theme: Same as Windows, Dark or Light. Language, shown from the next start. Thumbnails: At the left, or Along the bottom, under the preview. How long each photo shows in the slideshow.</td></tr>
+          <tr><td>Maps</td><td>Load maps from the internet. The map pictures come from OpenStreetMap.</td></tr>
+          <tr><td>Photo tagging</td><td>The models for descriptions, keywords and species, with their downloads (see <a href="#photo-tagging">Photo tagging</a>).</td></tr>
+          <tr><td>Updates</td><td>Check for a new version once a day, the version you have and when it last checked, and <strong>Check now</strong>.</td></tr>
+        </tbody>
+      </table>
+
+      <h3 id="settings-more-menu">The More menu</h3>
+      <p>The <strong>More</strong> button beside the gear opens a menu of everything else. Each item shows its key, where it has one.</p>
+      <table>
+        <thead>
+          <tr><th>Item</th><th>Key</th><th>What it does</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Open folder…</td><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Opens a folder of photos.</td></tr>
+          <tr><td>Open recent</td><td></td><td>The last ten folders you opened. One that is not there now is greyed out.</td></tr>
+          <tr><td>Close folder</td><td><kbd>Ctrl</kbd>+<kbd>W</kbd></td><td>Closes the folder and goes back to the start screen.</td></tr>
+          <tr><td>Rescan</td><td></td><td>Looks through the folder again for new, changed and removed files.</td></tr>
+          <tr><td>Tidy…</td><td></td><td>Lists photos whose files are gone, so Owlbum can forget them for good.</td></tr>
+          <tr><td>Thumbnails</td><td><kbd>T</kbd></td><td>Shows or hides the thumbnails.</td></tr>
+          <tr><td>Details panel</td><td><kbd>I</kbd></td><td>Shows or hides the details panel.</td></tr>
+          <tr><td>Thumbnails at the bottom</td><td></td><td>Moves the thumbnails between the left and the bottom.</td></tr>
+          <tr><td>Full screen</td><td><kbd>F11</kbd></td><td>Makes the window fill the screen, or puts it back. The key goes on to a slideshow, then back.</td></tr>
+          <tr><td>Open the data folder</td><td></td><td>Opens Owlbum's data folder in the file manager (see <a href="#data">Where your data is kept</a>).</td></tr>
+          <tr><td>Keyboard shortcuts</td><td><kbd>?</kbd></td><td>Shows the list of keys.</td></tr>
+          <tr><td>What's new</td><td></td><td>Shows what changed in this version.</td></tr>
+          <tr><td>Manual</td><td></td><td>Opens this manual in your browser.</td></tr>
+          <tr><td>Check for updates…</td><td></td><td>Checks for a new version. Once one is found it reads Download update, then Install update.</td></tr>
+          <tr><td>Give feedback</td><td><kbd>F2</kbd></td><td>Opens the project's issues page on GitHub in your browser, where you can report a problem or ask for a feature. Nothing about your computer is sent.</td></tr>
+          <tr><td>About Owlbum</td><td><kbd>F1</kbd></td><td>The version, the licence and links to the source code.</td></tr>
+          <tr><td>Quit</td><td><kbd>Ctrl</kbd>+<kbd>Q</kbd></td><td>Closes Owlbum.</td></tr>
+        </tbody>
+      </table>
+
+      <h3 id="settings-updates">Updates</h3>
+      <p>Owlbum checks GitHub for a new version once a day. On the first start it says so and asks you to choose <strong>Turn on</strong> or <strong>Turn off</strong>; you can change your answer in Settings &gt; Updates. Nothing about you or your photos is sent. <strong>Check for updates…</strong> in the More menu, and <strong>Check now</strong> in Settings, check at any time.</p>
+      <p>When a new version is found, Owlbum offers <strong>Download</strong>, <strong>Release notes</strong> and <strong>Later</strong>. The download is checked against the project's signature before it is used. When it is ready, <strong>Restart now</strong> closes Owlbum, installs the update and starts it again; on Windows this needs no administrator rights, and a Linux .deb asks for your password.</p>
+    </div>
+  </section>
+
+  <section id="keys" class="band" aria-labelledby="keys-heading">
+    <div class="wrap narrow">
+      <h2 id="keys-heading">Keys</h2>
+      <p>Press <kbd>?</kbd> in Owlbum to see the list of keys, with the ones for the place you are in first. Keys cannot be changed in this version. A key held for its action, such as <kbd>\</kbd>, works only while you hold it. The keys listed here do nothing while a dialog is open. While you type in a field, only the keys under Everywhere still work, apart from <kbd>?</kbd>.</p>
+
+      <h3 id="keys-everywhere">Everywhere</h3>
+      <table>
+        <thead>
+          <tr><th>Key</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><kbd>?</kbd></td><td>Keyboard shortcuts</td></tr>
+          <tr><td><kbd>F1</kbd></td><td>About Owlbum</td></tr>
+          <tr><td><kbd>F2</kbd></td><td>Give feedback</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Open folder</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>W</kbd></td><td>Close folder</td></tr>
+          <tr><td><kbd>F11</kbd></td><td>Full screen, then slideshow, then back</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>Q</kbd></td><td>Quit</td></tr>
+          <tr><td><kbd>F6</kbd>, <kbd>Shift</kbd>+<kbd>F6</kbd></td><td>Move to the next or previous part of the window</td></tr>
+        </tbody>
+      </table>
+
+      <h3 id="keys-browsing">Grid, preview, timeline and map</h3>
+      <table>
+        <thead>
+          <tr><th>Key</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><kbd>←</kbd>, <kbd>→</kbd></td><td>Previous or next photo</td></tr>
+          <tr><td><kbd>Shift</kbd>+<kbd>←</kbd>, <kbd>Shift</kbd>+<kbd>→</kbd></td><td>Extend the selection</td></tr>
+          <tr><td><kbd>Home</kbd>, <kbd>End</kbd></td><td>First or last photo</td></tr>
+          <tr><td><kbd>Enter</kbd> or <kbd>Space</kbd></td><td>Open the viewer</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>Close the menu, reset the preview's zoom, or select only the current photo</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>Select all</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>Select nothing</td></tr>
+          <tr><td><kbd>F</kbd> or <kbd>S</kbd></td><td>Star or unstar</td></tr>
+          <tr><td><kbd>H</kbd></td><td>Hide or unhide</td></tr>
+          <tr><td><kbd>↑</kbd>, <kbd>↓</kbd></td><td>Photo score up or down</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Undo</td></tr>
+          <tr><td><kbd>E</kbd></td><td>Edit the photo</td></tr>
+          <tr><td><kbd>[</kbd>, <kbd>]</kbd></td><td>Rotate anticlockwise or clockwise</td></tr>
+          <tr><td><kbd>\</kbd> (hold)</td><td>Show the original</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>Copy the photo, or the files when several are selected</td></tr>
+          <tr><td><kbd>Delete</kbd></td><td>Move to the Recycle Bin or Trash</td></tr>
+          <tr><td><kbd>T</kbd></td><td>Show or hide the thumbnails</td></tr>
+          <tr><td><kbd>I</kbd></td><td>Show or hide the details panel</td></tr>
+        </tbody>
+      </table>
+      <p>The timeline and the map have no keys of their own: the arrow keys, <kbd>Home</kbd> and <kbd>End</kbd> step through their photos in order, and the other keys work as in the grid.</p>
+
+      <h3 id="keys-viewer">Viewer and slideshow</h3>
+      <table>
+        <thead>
+          <tr><th>Key</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><kbd>←</kbd>, <kbd>→</kbd></td><td>Previous or next photo</td></tr>
+          <tr><td><kbd>Home</kbd>, <kbd>End</kbd></td><td>First or last photo</td></tr>
+          <tr><td><kbd>Enter</kbd></td><td>Close the viewer</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>Back to fit, or close the viewer</td></tr>
+          <tr><td><kbd>Space</kbd></td><td>Play or pause a video</td></tr>
+          <tr><td><kbd>+</kbd> or <kbd>=</kbd>, <kbd>-</kbd></td><td>Zoom in or out</td></tr>
+          <tr><td><kbd>0</kbd></td><td>Back to fit</td></tr>
+          <tr><td><kbd>I</kbd></td><td>Show or hide details</td></tr>
+          <tr><td><kbd>F</kbd> or <kbd>S</kbd>, <kbd>H</kbd></td><td>Star or unstar, hide or unhide</td></tr>
+          <tr><td><kbd>↑</kbd>, <kbd>↓</kbd></td><td>Photo score up or down</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Undo</td></tr>
+          <tr><td><kbd>[</kbd>, <kbd>]</kbd></td><td>Rotate anticlockwise or clockwise</td></tr>
+          <tr><td><kbd>\</kbd> (hold)</td><td>Show the original</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>Copy the photo</td></tr>
+        </tbody>
+      </table>
+      <p><kbd>Delete</kbd> does nothing in the viewer, so a stray press removes nothing; the photo menu's item still works there. In the slideshow, <kbd>Space</kbd> pauses or resumes, <kbd>←</kbd> and <kbd>→</kbd> step, and <kbd>Esc</kbd> ends the slideshow and leaves full screen.</p>
+
+      <h3 id="keys-edit">Edit mode</h3>
+      <table>
+        <thead>
+          <tr><th>Key</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><kbd>Enter</kbd></td><td>Done</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>Cancel</td></tr>
+          <tr><td><kbd>[</kbd>, <kbd>]</kbd></td><td>Rotate anticlockwise or clockwise</td></tr>
+          <tr><td><kbd>\</kbd> (hold)</td><td>Show the original</td></tr>
+        </tbody>
+      </table>
+      <p>In the curve, <kbd>←</kbd> and <kbd>→</kbd> pick a point, <kbd>Shift</kbd> with the arrow keys moves it, <kbd>↑</kbd> and <kbd>↓</kbd> move it up and down, <kbd>Insert</kbd> adds one and <kbd>Delete</kbd> removes it.</p>
+    </div>
+  </section>
+
+  <section id="data" class="band" aria-labelledby="data-heading">
+    <div class="wrap narrow">
+      <h2 id="data-heading">Where your data is kept</h2>
+      <p>Owlbum keeps two kinds of data: what belongs to a folder of photos, and what belongs to your computer.</p>
+
+      <h3 id="data-album">In the photo folder</h3>
+      <p>The first time you open a folder, Owlbum makes a <code>.owlbum</code> folder inside it (hidden on Windows). It holds the album: stars, hidden photos, notes, people, edits, and the descriptions and keywords from photo tagging. It goes with the folder, so if you move the folder, copy it to another drive or open it from another computer, everything comes along. Opening a folder inside an album opens that album, showing only the photos under the folder you chose.</p>
+      <p>Once a day, the first time the folder is opened, Owlbum copies the album to <code>.owlbum/backup</code> and keeps the newest three copies. If the album is ever damaged, Owlbum offers to restore the newest good copy, or to open the folder view-only.</p>
+
+      <h3 id="data-app">Owlbum's data folder</h3>
+      <p>Everything else is in Owlbum's data folder: <code>%LOCALAPPDATA%\OwlbumData</code> on Windows, <code>~/.local/share/owlbum</code> on Linux. Choose <strong>Open the data folder</strong> in the More menu to see it. It holds:</p>
+      <ul class="plain">
+        <li>your settings, your presets and the list of recent folders;</li>
+        <li>the thumbnail cache, 20 GB at most to start with (change the limit, or clear it, in Settings &gt; General);</li>
+        <li>downloaded tagging models, and ONNX Runtime if you downloaded it;</li>
+        <li>the log, <code>owlbum.log</code>, and the one before it. The log holds folder and file paths, but never descriptions, notes, names, keywords, search text or locations, and it never leaves the computer unless you send it.</li>
+      </ul>
+
+      <h3 id="data-view-only">View-only folders</h3>
+      <p>A folder opens view-only when Owlbum cannot write to it, when it is open on another computer, when it was made by a newer Owlbum, when the album is damaged, or when you chose to open it that way. A bar above the photos says why. You can look, search, filter, use the map, copy, drag out and Save as…, but not star, hide, edit, tag or move photos to the bin. If another computer seems to have had the folder open a long time ago, Owlbum asks whether to open it anyway.</p>
+
+      <h3 id="data-uninstall">Uninstalling</h3>
+      <p>To uninstall, use Windows' Installed apps or your package manager. Your settings, models and thumbnail cache stay in the data folder, and the <code>.owlbum</code> folders inside your photo folders keep your stars and edits. Delete them yourself if you want those gone too. Your photo files are never touched.</p>
+    </div>
+  </section>
+
+  <section id="privacy" class="band" aria-labelledby="privacy-heading">
+    <div class="wrap narrow">
+      <h2 id="privacy-heading">Privacy</h2>
+      <p>Owlbum has no account and sends no usage data. Your photos, their locations, descriptions and notes stay on your computer. Owlbum uses the network only for these, and each one is either something you ask for or something you can turn off:</p>
+      <ul class="plain">
+        <li>Map pictures from OpenStreetMap, only after you choose <strong>Load maps</strong> on the Map tab or tick it in Settings &gt; Maps. OpenStreetMap then sees roughly which area you are looking at; your photos and their locations are never sent.</li>
+        <li>Hugging Face, to download a tagging model when you choose Download in Settings, or when you search for a species model there.</li>
+        <li>Microsoft's NuGet site, to download ONNX Runtime when it is missing and you choose Download on the tagging bar.</li>
+        <li>GitHub, to check for a new version once a day. You can turn this off in Settings &gt; Updates. An update is downloaded only when you choose to.</li>
+      </ul>
+      <p>Some items open a page in your own web browser, which then works as it always does: <strong>Give feedback</strong> and the About box's links go to GitHub, the About box's @funvill goes to the author's blog, and <strong>Manual</strong> and the search help link open pages on the project's website, funvill.github.io/Owlbum.</p>
+      <p>The Windows installer may download Microsoft's WebView2 if your computer does not have it.</p>
+      <p>Owlbum is open source under the MIT licence. You can read the code at <a href="https://github.com/funvill/Owlbum">github.com/funvill/Owlbum</a>.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot__inner">
+    <span class="links-row"><a href="index.html">Home</a> <a href="manual.html">Manual</a> <a href="search.html">Search help</a> <a href="changelog.html">Changelog</a> <a href="https://github.com/funvill/Owlbum">Owlbum on GitHub</a></span>
+    <span>Copyright © 2026 Owlbum contributors</span>
+  </div>
+</footer>
+</body>
+</html>

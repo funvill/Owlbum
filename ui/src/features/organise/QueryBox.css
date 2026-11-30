@@ -33,6 +33,23 @@
   display: none;
 }
 
+/* "More…" after the examples: a link-styled button that opens the search
+   help page in the browser (issue 269). It never shrinks out of sight. */
+.ow-query-box__more {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.ow-query-box__more:hover {
+  color: var(--text);
+}
+
 /* A query-word example: a small boxed word (docs/09-visual-design.md). */
 .ow-query-box__word {
   padding: 0 var(--space-1);

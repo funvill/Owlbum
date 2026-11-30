@@ -94,6 +94,7 @@ h2 { font-size: 28px; font-weight: 600; margin: 0 0 24px; }
 .top nav { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; }
 .top nav a { color: var(--muted); text-decoration: none; font-weight: 500; }
 .top nav a:hover { color: var(--text); }
+.top nav a[aria-current="page"] { color: var(--text); }
 
 h3 { font-size: 19px; font-weight: 600; margin: 0 0 8px; }
 .narrow h3 { margin-top: 32px; }
@@ -162,6 +163,32 @@ code { overflow-wrap: anywhere; font-size: 0.9em; background: var(--panel-2); pa
 
 .links-row { display: flex; gap: 12px 24px; flex-wrap: wrap; }
 
+/* The manual, search help and changelog pages: a heading, a short lead
+   and a list of the page's sections, then one band per section. A section
+   that a link opens starts below the sticky header. */
+.page-head { padding: 48px 0 32px; }
+.page-head h1 { font-size: 38px; }
+[id] { scroll-margin-top: 76px; }
+.toc__heading { font-size: 19px; margin: 0 0 8px; }
+.toc { margin: 0 0 16px; }
+.band h3 { margin-top: 28px; }
+
+table {
+  width: 100%;
+  max-width: 760px;
+  margin: 16px 0 24px;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+th, td {
+  padding: 8px 12px 8px 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line-soft);
+}
+th { color: var(--muted); font-weight: 600; }
+td:first-child { white-space: nowrap; }
+
 /* Footer */
 .foot { border-top: 1px solid var(--line); background: var(--stage); color: var(--muted); }
 .foot__inner {
@@ -180,4 +207,6 @@ code { overflow-wrap: anywhere; font-size: 0.9em; background: var(--panel-2); pa
   .lead { font-size: 18px; }
   .band { padding: 48px 0; }
   .top nav { gap: 14px; font-size: 15px; }
+  .page-head h1 { font-size: 32px; }
+  td:first-child { white-space: normal; }
 }

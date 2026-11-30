@@ -43,10 +43,12 @@ area! {
         app_open_data_folder,
         app_open_licence,
         app_open_log_folder,
+        app_open_manual,
         app_open_notices,
         app_open_release_notes,
         app_open_release_page,
         app_open_repository,
+        app_open_search_help,
         app_pick_folder,
         app_quit,
         app_recent_list,
@@ -427,6 +429,23 @@ command! {
     /// The About box's "@funvill": the author's blog in the user's browser.
     pub fn app_open_author<R: Runtime>(; app: AppHandle<R>) -> () {
         open_fixed(&app, app::AUTHOR_URL)
+    }
+}
+
+command! {
+    /// More > Manual: the user manual on the project's website, in the
+    /// user's browser (docs/08-desktop-and-release.md, "The More menu").
+    pub fn app_open_manual<R: Runtime>(; app: AppHandle<R>) -> () {
+        open_fixed(&app, app::MANUAL_URL)
+    }
+}
+
+command! {
+    /// The search box's "More…": the search help page on the project's
+    /// website, every query word with examples (docs/05-organising.md,
+    /// "The search box").
+    pub fn app_open_search_help<R: Runtime>(; app: AppHandle<R>) -> () {
+        open_fixed(&app, app::SEARCH_HELP_URL)
     }
 }
 

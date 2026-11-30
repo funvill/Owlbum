@@ -226,17 +226,34 @@ On Windows the folder is deliberately not `%LOCALAPPDATA%\Owlbum`, because a per
 
 ```text
 <app data>/
-  app.sqlite               settings, recent albums, session, thumbnail index
+  README.md                what each file and folder here is, and whether it is safe to delete
+  app.sqlite               settings, presets, recent albums, session, thumbnail index
+  app.damaged-<time>.sqlite  a damaged app.sqlite set aside (see below)
   thumbs/<aa>/<thumb_key>_s.jpg, _m.jpg     thumbnails, fanned out by the key's first two characters
   full/<thumb_key>.jpg     full-size upright copies made for zooming
   renders/                 edited files waiting to be moved into place; swept after an hour,
                            except a file named by a save record in an album's meta table
   models/<model id>/…      downloaded tagging models, their .part files and a verified.json marker
   models/custom.json       the custom models added from Hugging Face, with their pins
+  runtime/                 the downloaded ONNX Runtime (docs/07, "Downloading the runtime")
   webview/                 the webview's own data
   logs/owlbum.log          and owlbum.previous.log; rotated at 2,000,000 bytes when first opened in a run
   update-install-failed.txt  only after an update failed to install: its reason, read and deleted at the next start
+  LICENSE.txt              development builds only: the licence, written when the About box's Licence is opened
 ```
+
+`README.md` is written by every start when it is missing (owner's feedback on 0.2.3, #278), from `text::appdata::README`. It says, in plain words, what each entry is and whether it is safe to delete. A README the user changed is left alone; one that cannot be written is logged and never stops the start. What it says:
+
+| Entry | Safe to delete? |
+|---|---|
+| `app.sqlite` | No: settings, presets and the recent list are lost. |
+| `app.damaged-*.sqlite` | Yes. |
+| `thumbs/`, `full/` | Yes: made again on demand, as **Clear cache** does. |
+| `renders/` | Only while Owlbum is closed: an interrupted save may still need its file. |
+| `models/` | Yes: downloaded again. Deleting `models/custom.json` loses the list of models the user added. |
+| `runtime/` | Yes: downloaded again. |
+| `webview/` | Yes, while Owlbum is closed. |
+| `logs/`, `update-install-failed.txt`, `LICENSE.txt`, `README.md` | Yes. |
 
 `app.sqlite` also marks the folder as Owlbum's app data: the walker skips any folder that holds it, so an app data folder placed inside an album is never scanned (#215).
 

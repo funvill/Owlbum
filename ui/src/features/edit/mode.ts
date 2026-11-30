@@ -64,6 +64,10 @@ export interface EditModeState {
   plan: EditPlan | null;
   /** Show original (issue 265): the stage shows the original beside the edit, until turned off or edit mode ends. */
   compare: boolean;
+  /** The edit as it was when edit mode opened, to tell whether the draft has changes (issue 278). */
+  opened: PhotoEdit;
+  /** Whether "Discard your changes to this photo?" is open (issue 278). */
+  asking: boolean;
 }
 
 const closed: EditModeState = {
@@ -74,6 +78,8 @@ const closed: EditModeState = {
   swapped: false,
   plan: null,
   compare: false,
+  opened: IDENTITY,
+  asking: false,
 };
 
 export const useEditStore = create<EditModeState>(() => closed);
@@ -96,12 +102,60 @@ export function notEditable(row: Pick<Row, "kind" | "duration_ms">): string | nu
   return row.duration_ms !== null ? t.animated : null;
 }
 
+/** Within this, two numbers of an edit are the same (docs/06, "Identity and equality"). */
+const TOLERANCE = 1e-4;
+
+/** Every number of an edit, in one order. */
+function editNumbers(e: PhotoEdit): number[] {
+  const { colour: c, tone: n } = e;
+  return [
+    e.straighten,
+    e.crop.x,
+    e.crop.y,
+    e.crop.w,
+    e.crop.h,
+    c.brightness,
+    c.contrast,
+    c.saturation,
+    c.warmth,
+    c.tint,
+    n.exposure,
+    n.highlights,
+    n.shadows,
+    n.whites,
+    n.blacks,
+    n.levels.black,
+    n.levels.white,
+    n.levels.gamma,
+    ...n.curve.flat(),
+  ];
+}
+
+/**
+ * Whether two edits are the same, as Rust's `same_edit` (docs/06, "Identity
+ * and equality"): the quarter turns, the flip, mono and the number of curve
+ * points are equal and every number is within 1e-4.
+ */
+export function sameEdit(a: PhotoEdit, b: PhotoEdit): boolean {
+  if (a.rotate !== b.rotate || a.flip !== b.flip || a.colour.mono !== b.colour.mono) return false;
+  if (a.tone.curve.length !== b.tone.curve.length) return false;
+  const x = editNumbers(a);
+  const y = editNumbers(b);
+  return x.every((v, i) => Math.abs(v - y[i]) <= TOLERANCE);
+}
+
+/** Whether the draft differs from the edit as it was when edit mode opened. */
+export const isDirty = (s: EditModeState): boolean => s.photoId !== null && !sameEdit(s.draft, s.opened);
+
 /** Whether edit mode is open (on any photo). */
 export const isEditing = () => useEditStore.getState().photoId !== null;
 
 let unfollow: (() => void) | null = null;
+/** What to do once the user answered Discard (issue 278). */
+let afterLeave: (() => void) | null = null;
 
 function close(): void {
+  afterLeave = null;
   unfollow?.();
   unfollow = null;
   setEditing(false);
@@ -132,7 +186,8 @@ export async function openEdit(id: number): Promise<void> {
   }
   if (useGridStore.getState().current?.id !== id || isEditing()) return;
   setEditing(true);
-  useEditStore.setState({ ...closed, photoId: id, thumbKey: row.thumb_key, draft: stored ?? IDENTITY }, true);
+  const edit = stored ?? IDENTITY;
+  useEditStore.setState({ ...closed, photoId: id, thumbKey: row.thumb_key, draft: edit, opened: edit }, true);
   // Selecting another photo, or the photo leaving the result, ends edit mode as Done.
   unfollow = useGridStore.subscribe((g) => {
     if (g.current?.id !== id) void finishEdit("done", { leaving: true });
@@ -171,6 +226,41 @@ export function finishEdit(how: "done" | "cancel", { leaving = false } = {}): Pr
   })();
   finishing = job;
   return job;
+}
+
+/**
+ * Leaving edit mode by Esc, Cancel or the thumbnails' button (owner's
+ * feedback, issue 278; docs/06, "Ending edit mode"). With no changes since
+ * edit mode opened it ends at once and `then` runs. With changes it asks
+ * "Discard your changes to this photo?" first: Discard ends it as Cancel
+ * and runs `then`; Keep editing leaves everything as it was.
+ */
+export function leaveEdit(then?: () => void): void {
+  const s = useEditStore.getState();
+  if (s.photoId === null) {
+    then?.();
+    return;
+  }
+  if (!isDirty(s)) {
+    void finishEdit("cancel");
+    then?.();
+    return;
+  }
+  afterLeave = then ?? null;
+  useEditStore.setState({ asking: true });
+}
+
+/** The question's Discard: edit mode ends without the changes. */
+export function discardChanges(): void {
+  const then = afterLeave;
+  void finishEdit("cancel");
+  then?.();
+}
+
+/** The question's Keep editing (or Esc): edit mode stays as it was. */
+export function keepEditing(): void {
+  afterLeave = null;
+  useEditStore.setState({ asking: false });
 }
 
 // Plans: at most one call in flight; a change meanwhile asks again for the newest draft.

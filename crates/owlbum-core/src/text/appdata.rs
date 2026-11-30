@@ -57,3 +57,36 @@ pub const APP_DESCRIPTION: &str = "Look through folders of photos and star the b
 /// What was being done, for an `internal` error while making Owlbum the
 /// program that opens pictures, or no longer.
 pub const ASSOCIATING: &str = "changing which program opens pictures";
+
+/// The name of the note that explains the app data folder.
+pub const README_FILE: &str = "README.md";
+
+/// The note written into the app data folder when it is missing
+/// (docs/02-data.md, "The app data folder"). Plain words for someone who
+/// found the folder and wonders what may be deleted.
+pub const README: &str = "\
+# Owlbum's app data folder
+
+This folder holds Owlbum's settings and its cache. Your photos, stars,
+tags and notes are not kept here: they live in each album folder, in its
+`.owlbum` folder. Deleting this whole folder loses your settings and
+presets, but nothing about any photo.
+
+Close Owlbum before you delete anything here.
+
+| What | What it is | Safe to delete? |
+|---|---|---|
+| `app.sqlite` | Your settings, your edit presets, the recent albums, where you were in each album, and the list of cached thumbnails. | No. Deleting it resets your settings and loses your presets and the recent list. |
+| `app.damaged-*.sqlite` | An old copy of `app.sqlite` that could not be read and was set aside. | Yes. |
+| `thumbs/` | Thumbnails. | Yes. They are made again as you browse, the same as **Clear cache** in Settings. |
+| `full/` | Full-size copies made for zooming. | Yes. They are made again when needed. |
+| `renders/` | Edited photos on their way to being saved. | Only while Owlbum is closed. A save that was cut short may still need its file here; Owlbum clears old ones itself. |
+| `models/` | Downloaded tagging models. | Yes. They are downloaded again when you tag. |
+| `models/custom.json` | The list of models you added yourself. | Yes, but you lose that list and have to add them again. |
+| `runtime/` | The downloaded program that runs the tagging models. | Yes. It is downloaded again when you tag. |
+| `webview/` | The window's own browser data. | Yes, while Owlbum is closed. It is made again. |
+| `logs/` | Log files, for reporting problems. | Yes. |
+| `update-install-failed.txt` | Why the last update failed to install. Owlbum reads and deletes it at the next start. | Yes. |
+| `LICENSE.txt` | A copy of the licence, written by a development build. | Yes. |
+| `README.md` | This note. | Yes. It is written again at the next start. |
+";

@@ -30,6 +30,16 @@ export async function toggleGrid(): Promise<void> {
   await useSettingsStore.getState().update({ "panel.grid_shown": !shown });
 }
 
+/**
+ * The three-mode button while editing, once edit mode has ended (issue
+ * 278): shown thumbnails come back where they were; hidden ones take the
+ * button's usual next mode, Left.
+ */
+export async function showThumbnails(): Promise<void> {
+  const shown = useSettingsStore.getState().settings?.["panel.grid_shown"] ?? true;
+  if (!shown) await setGridPlace("left");
+}
+
 /** Shows the details panel when hidden, hides it when shown. */
 export async function toggleDetails(): Promise<void> {
   const shown = useSettingsStore.getState().settings?.["panel.details_shown"] ?? true;

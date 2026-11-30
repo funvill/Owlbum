@@ -96,6 +96,11 @@ export const editText = {
   cancel: "Cancel",
   done: "Done",
   keepFailed: (reason: string) => `Couldn't keep the edit: ${reason}`,
+  /** The question before leaving edit mode with changes (owner's feedback, issue 278). */
+  discardAskTitle: "Discard your changes to this photo?",
+  discardAskText: "The photo stays as it was when you started editing.",
+  discardAskKeep: "Keep editing",
+  discardAskDiscard: "Discard",
 
   /** Saving (docs/06, "Saving" and "The photo menu"). */
   save: (n: number) => (n > 1 ? `Save (${n})` : "Save"),

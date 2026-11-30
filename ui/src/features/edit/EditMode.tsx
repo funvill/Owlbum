@@ -29,6 +29,7 @@ import { previewText } from "../../text/preview";
 import { beforeButtonHandlers, holdBefore, useBeforeStore } from "./before";
 import { ASPECTS, HANDLES, aspectRatio, canSwap, resizeCrop, type Handle } from "./crop";
 import { drawPlan } from "./drawing";
+import { DiscardQuestion } from "./DiscardQuestion";
 import { EditedImage } from "./EditedImage";
 import { PresetsSection } from "./PresetsSection";
 import { ToneControls } from "./ToneControls";
@@ -36,6 +37,7 @@ import {
   autoColour,
   chooseAspect,
   finishEdit,
+  leaveEdit,
   resetDraft,
   setColour,
   setCrop,
@@ -65,7 +67,7 @@ function useEditKeys(): void {
       e.preventDefault();
       if (!match.act) return;
       if (match.id === "edit.done") void finishEdit("done");
-      else if (match.id === "edit.cancel") void finishEdit("cancel");
+      else if (match.id === "edit.cancel") leaveEdit();
       else if (match.id === "edit.rotate_left") void transformDraft("rotate_left");
       else if (match.id === "edit.rotate_right") void transformDraft("rotate_right");
       else if (match.id === "edit.before") holdBefore();
@@ -111,6 +113,7 @@ export function EditMode() {
   return (
     <div className="ow-edit" role="region" aria-label={t.region}>
       <EditStage stageRef={stageRef} />
+      <DiscardQuestion />
     </div>
   );
 }
@@ -399,7 +402,7 @@ function EditToolbar() {
           {t.reset}
         </Button>
         <Tooltip text={primaryKey("edit.cancel") === "Escape" ? "Esc" : primaryKey("edit.cancel")}>
-          <Button size="sm" onClick={() => void finishEdit("cancel")}>
+          <Button size="sm" onClick={() => leaveEdit()}>
             {t.cancel}
           </Button>
         </Tooltip>

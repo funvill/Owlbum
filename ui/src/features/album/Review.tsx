@@ -4,7 +4,7 @@ import type { PhotoAt } from "../../api/bindings/PhotoAt";
 import { albumText } from "../../text/album";
 import { DetailsPanel, useDetail, type CurrentPhoto } from "../details";
 import { PhotoMenu, pressPhoto, useFileKeys } from "../files";
-import { EditPanel, useEditStore, useReviewEdit, useRotateKeys } from "../edit";
+import { EditPanel, leaveEdit, useEditStore, useReviewEdit, useRotateKeys } from "../edit";
 import { BrowseGrid, selectById, useGridStore } from "../grid";
 import { MapView } from "../map";
 import { toggleStack, toggleTileStar, useFlagKeys } from "../organise";
@@ -30,7 +30,7 @@ import {
   stripHeight,
   type InRow,
 } from "./columns";
-import { cycleGrid, gridMode, toggleDetails, toggleGrid, usePanelKeys, usePanels, type Panels } from "./panels";
+import { cycleGrid, gridMode, showThumbnails, toggleDetails, toggleGrid, usePanelKeys, usePanels, type Panels } from "./panels";
 import { Splitter } from "./Splitter";
 
 type Width = "panel.grid_width" | "panel.details_width" | "panel.strip_height";
@@ -135,23 +135,23 @@ const MODE_ICONS = { left: "panel-left", bottom: "panel-bottom", hidden: "eye-of
  * The panel buttons (docs/04-browsing.md, "Hiding and moving the panels").
  * At the preview's top left, the thumbnails' three-mode button: Left, then
  * Bottom, then Hidden, its icon and name the mode now (owner's feedback on
- * 0.1.7, issue 228). At the top right, the details panel's button, pressed
- * while the panel shows.
+ * 0.1.7, issue 228). While editing it stays (owner's feedback on 0.2.3,
+ * issue 278) and means "show the thumbnails": it leaves edit mode, asking
+ * first when there are changes, and shows hidden thumbnails at the left.
+ * At the top right, the details panel's button, pressed while the panel
+ * shows.
  */
 function PanelButtons({ panels, editing }: { panels: Panels; editing: boolean }) {
   const mode = gridMode(panels);
   return (
     <>
-      {/* While editing the edit panel holds the thumbnails' place (issue 264). */}
-      {!editing && (
-        <div className="ow-review__panels ow-review__panels--left" role="toolbar" aria-label={albumText.thumbnailsPanels}>
-          <IconButton
-            icon={MODE_ICONS[mode]}
-            label={albumText.thumbnailsMode[mode]}
-            onClick={() => void cycleGrid()}
-          />
-        </div>
-      )}
+      <div className="ow-review__panels ow-review__panels--left" role="toolbar" aria-label={albumText.thumbnailsPanels}>
+        <IconButton
+          icon={MODE_ICONS[mode]}
+          label={editing ? albumText.thumbnailsLeaveEdit : albumText.thumbnailsMode[mode]}
+          onClick={editing ? () => leaveEdit(() => void showThumbnails()) : () => void cycleGrid()}
+        />
+      </div>
       <div className="ow-review__panels" role="toolbar" aria-label={albumText.panels}>
         <IconButton
           icon="details"

@@ -61,6 +61,7 @@ impl AppData {
                 .with_details(serde_json::json!({ "cause": e.to_string() }))
         })?;
         let opened = db::open(dir, clock::now_ms())?;
+        write_readme(dir);
         Ok(Self {
             inner: Arc::new(Inner {
                 dir: dir.to_owned(),
@@ -142,6 +143,19 @@ impl AppData {
     }
 }
 
+/// Writes `README.md`, the note that says what each file and folder is
+/// and whether it may be deleted, when it is missing. A note that cannot
+/// be written is logged and never stops the start.
+fn write_readme(dir: &Path) {
+    let path = dir.join(text::appdata::README_FILE);
+    if path.is_file() {
+        return;
+    }
+    if let Err(e) = std::fs::write(&path, text::appdata::README) {
+        tracing::warn!(target: "app", "writing {}: {e}", path.display());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -161,6 +175,47 @@ mod tests {
         assert!(dir.join("app.sqlite").is_file());
         assert!(data.set_aside().is_none());
         assert_eq!(data.webview_dir(), dir.join("webview"));
+        assert_eq!(data.settings().unwrap(), Settings::default());
+    }
+
+    #[test]
+    fn opening_writes_the_readme_when_it_is_missing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let readme = tmp.path().join("README.md");
+        drop(AppData::open(tmp.path()).unwrap());
+        let written = std::fs::read_to_string(&readme).unwrap();
+        for name in [
+            "app.sqlite",
+            "app.damaged-",
+            "thumbs/",
+            "full/",
+            "renders/",
+            "models/",
+            "custom.json",
+            "runtime/",
+            "webview/",
+            "logs/",
+            "update-install-failed.txt",
+            "LICENSE.txt",
+        ] {
+            assert!(written.contains(name), "{name} is described");
+        }
+
+        // A note the user changed is kept; a deleted one comes back.
+        std::fs::write(&readme, "mine").unwrap();
+        drop(AppData::open(tmp.path()).unwrap());
+        assert_eq!(std::fs::read_to_string(&readme).unwrap(), "mine");
+        std::fs::remove_file(&readme).unwrap();
+        drop(AppData::open(tmp.path()).unwrap());
+        assert!(readme.is_file());
+    }
+
+    #[test]
+    fn a_readme_that_cannot_be_written_does_not_stop_the_start() {
+        let tmp = tempfile::tempdir().unwrap();
+        // A folder where the note goes: the write fails.
+        std::fs::create_dir(tmp.path().join("README.md")).unwrap();
+        let data = AppData::open(tmp.path()).unwrap();
         assert_eq!(data.settings().unwrap(), Settings::default());
     }
 

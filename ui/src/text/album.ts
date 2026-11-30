@@ -58,6 +58,8 @@ export const albumText = {
   /** The thumbnails' three-mode button names the mode it shows now (issue 228). */
   thumbnailsMode: { left: "Thumbnails: left", bottom: "Thumbnails: bottom", hidden: "Thumbnails: hidden" },
   thumbnailsPanels: "Thumbnails panel",
+  /** The three-mode button while editing (issue 278). */
+  thumbnailsLeaveEdit: "Leave edit mode and show the thumbnails",
   details: "Details panel",
   showThumbnails: "Show thumbnails",
   showDetails: "Show details panel",

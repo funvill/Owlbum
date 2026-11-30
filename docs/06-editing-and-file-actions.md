@@ -447,7 +447,8 @@ The edit stage fills the preview pane, over the caption. The edit panel (the too
 - **Thumbnails at the left:** a column that scrolls down, as wide as the thumbnail column but at least 360 px so the aspect control and the sliders fit (never past the column's maximum, so the preview keeps its 300). The groups run down it in the order below; the last row (Auto to Done) stays in sight at the bottom.
 - **Thumbnails along the bottom:** a strip, with the groups side by side scrolling across; a group taller than the strip scrolls down on its own. While editing the strip is 300 px tall (less when the preview would be left under 200 px); the stored `panel.strip_height` is not changed, so the strip returns to its own height after. The last group (Auto to Done) stays in sight at the right end.
 - **Thumbnails hidden:** the panel shows for editing, at the place the thumbnails would take, and hides again when editing ends. No setting is written.
-- The panel has no splitter, and the thumbnails' three-mode button and the "Show thumbnails" edge button are not shown while editing.
+- The panel has no splitter, and the "Show thumbnails" edge button is not shown while editing.
+- The thumbnails' three-mode button stays at the preview's top left (owner's feedback on 0.2.3, #278). While editing its name is "Leave edit mode and show the thumbnails" and it leaves edit mode as Esc does: at once with no changes, after "Discard your changes to this photo?" with changes (see [Ending edit mode](#ending-edit-mode)). Once edit mode has ended, shown thumbnails come back where they were, and hidden ones take the button's next mode, Left.
 
 ```text
 +---------------------------+--+-----------------------------------------------+--+-----------+
@@ -527,7 +528,7 @@ Thumbnails along the bottom: the stage and the details over the strip.
 | **Show original** (a toggle, pressed while on; tooltip "Show the original beside the edited photo") | Shows the original beside the edited photo on the stage (#265). See [Before and after](#before-and-after). |
 | **Before** | Press and hold to see the original. See [Before and after](#before-and-after). |
 | **Reset** | Returns the draft to identity, Free, not swapped. This clears tone and colour too. |
-| **Cancel** (tooltip "Esc") | Leaves edit mode. The stored edit is as it was before editing began. |
+| **Cancel** (tooltip "Esc") | Leaves edit mode, asking first when the draft has changes (see [Ending edit mode](#ending-edit-mode)). The stored edit is as it was before editing began. |
 | **Done** (primary, tooltip "Enter") | Leaves edit mode and stores the draft. |
 
 A mouse click on a toolbar button does not leave focus on it, so Enter afterwards means Done and does not press the button again.
@@ -562,7 +563,7 @@ Keys are ignored with Ctrl, Alt or Meta held, and while typing in a text field. 
 
 | Key | Action |
 |---|---|
-| Esc | Cancel |
+| Esc | Cancel: with changes, asks "Discard your changes to this photo?" first (see [Ending edit mode](#ending-edit-mode)). |
 | Enter | Done, unless a button has keyboard focus (that button is pressed). Auto-repeat is ignored. |
 | `[` | Rotate left. Auto-repeat is ignored. |
 | `]` | Rotate right. Auto-repeat is ignored. |
@@ -572,6 +573,17 @@ Keys are ignored with Ctrl, Alt or Meta held, and while typing in a text field. 
 All other review keys do nothing in edit mode.
 
 ### Ending edit mode
+
+**Cancel** (the button or Esc) and the thumbnails' three-mode button leave edit mode without storing the draft (owner's feedback on 0.2.3, #278). The page keeps the edit as it was when edit mode opened, and the draft has changes when it is not `same_edit` as that edit (the page has its own copy of [Identity and equality](#identity-and-equality)'s rule, with the same 1e-4 tolerance; a change put back by hand counts as none). With no changes edit mode ends at once. With changes a small dialog asks first:
+
+| Part | Text |
+|---|---|
+| Title | "Discard your changes to this photo?" |
+| Text | "The photo stays as it was when you started editing." |
+| **Keep editing** | Primary, and has focus. Closes the dialog; edit mode and the draft stay as they were. Esc, the x and a click on the backdrop do the same. |
+| **Discard** | Ends edit mode as Cancel: nothing is written. Then the thumbnails' button, if that is what asked, does its part. |
+
+While the dialog is open, edit mode's own keys do nothing. The other ways out below never ask, since they keep the draft.
 
 **Done** calls `edit_set(photo_id, draft)`. If the draft is the same as the stored edit, nothing is written. Otherwise the draft becomes the stored edit (NULL when it is identity), and one undo step labelled "edit" is recorded, holding the edit as it was.
 

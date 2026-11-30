@@ -18,7 +18,7 @@ import { resetFlags } from "../organise";
 import { resetImageCache, type Load } from "../preview";
 import { openViewer, resetViewer, useViewerStore } from "../viewer/store";
 import { useBeforeStore } from "./before";
-import { IDENTITY, isEditing, resetEditMode, useEditStore } from "./mode";
+import { IDENTITY, isEditing, resetEditMode, sameEdit, useEditStore } from "./mode";
 import { resetTurns } from "./turn";
 
 class FakeResizeObserver {
@@ -280,12 +280,41 @@ describe("Ending edit mode", () => {
     await waitFor(() => expect(isEditing()).toBe(false));
   });
 
-  it("Esc cancels and sends nothing", async () => {
+  it("Esc with no changes cancels at once and sends nothing", async () => {
+    await edit(1);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(isEditing()).toBe(false);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(sets()).toHaveLength(0);
+  });
+
+  it("Esc with changes asks first; Keep editing keeps the draft, Discard sends nothing (issue 278)", async () => {
     await edit(1);
     fireEvent.change(slider("Contrast"), { target: { value: "40" } });
     fireEvent.keyDown(document.body, { key: "Escape" });
+    const ask = await screen.findByRole("dialog", { name: "Discard your changes to this photo?" });
+    // Keep editing is the safe answer and has focus; Enter in the question is not Done.
+    const keep = within(ask).getByRole("button", { name: "Keep editing" });
+    await waitFor(() => expect(keep).toHaveFocus());
+    fireEvent.click(keep);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(isEditing()).toBe(true);
+    expect(useEditStore.getState().draft.colour.contrast).toBe(40);
+    // Cancel asks too; Discard ends edit mode without storing anything.
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    const again = await screen.findByRole("dialog", { name: "Discard your changes to this photo?" });
+    fireEvent.click(within(again).getByRole("button", { name: "Discard" }));
     expect(isEditing()).toBe(false);
     expect(sets()).toHaveLength(0);
+  });
+
+  it("changes put back by hand count as none (issue 278)", async () => {
+    await edit(1);
+    fireEvent.change(slider("Contrast"), { target: { value: "40" } });
+    fireEvent.change(slider("Contrast"), { target: { value: "0" } });
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(isEditing()).toBe(false);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("selecting another photo stores the draft", async () => {
@@ -338,9 +367,9 @@ describe("The edit panel in the thumbnail panel's place (issue 264)", () => {
     expect(photosPanel().style.width).toBe("360px");
     // The grid is still in the page under the panel, so the selection and its keys keep working.
     expect(photosPanel().querySelectorAll('[role="gridcell"]').length).toBeGreaterThan(0);
-    // Its splitter and the thumbnails' mode button go while editing.
+    // Its splitter goes while editing; the thumbnails' mode button stays (issue 278).
     expect(screen.queryByRole("separator", { name: "Resize thumbnail column" })).toBeNull();
-    expect(screen.queryByRole("toolbar", { name: "Thumbnails panel" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Leave edit mode and show the thumbnails" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     await waitFor(() => expect(isEditing()).toBe(false));
     expect(tools()).toBeNull();
@@ -375,6 +404,36 @@ describe("The edit panel in the thumbnail panel's place (issue 264)", () => {
     expect(screen.getByRole("button", { name: "Show thumbnails" })).toBeInTheDocument();
     expect(useSettingsStore.getState().settings?.["panel.grid_shown"]).toBe(false);
     expect(calls("app_settings_set")).toHaveLength(0);
+  });
+
+  it("the thumbnails' button leaves edit mode, asking first when there are changes (issue 278)", async () => {
+    useSettingsStore.setState({ settings: { ...defaultSettings } });
+    await edit(1);
+    const leave = () => screen.getByRole("button", { name: "Leave edit mode and show the thumbnails" });
+    fireEvent.click(leave());
+    expect(isEditing()).toBe(false);
+    expect(screen.getByRole("button", { name: "Thumbnails: left" })).toBeInTheDocument();
+    expect(calls("app_settings_set")).toHaveLength(0);
+
+    fireEvent.keyDown(document.body, { key: "e" });
+    await screen.findByRole("region", { name: "Edit photo" });
+    await waitFor(() => expect(useEditStore.getState().plan).not.toBeNull());
+    fireEvent.change(slider("Contrast"), { target: { value: "40" } });
+    fireEvent.click(leave());
+    const ask = await screen.findByRole("dialog", { name: "Discard your changes to this photo?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Discard" }));
+    expect(isEditing()).toBe(false);
+    expect(sets()).toHaveLength(0);
+  });
+
+  it("the thumbnails' button shows hidden thumbnails at the left once edit mode ends (issue 278)", async () => {
+    useSettingsStore.setState({ settings: { ...defaultSettings, "panel.grid_shown": false } });
+    await edit(1);
+    fireEvent.click(screen.getByRole("button", { name: "Leave edit mode and show the thumbnails" }));
+    expect(isEditing()).toBe(false);
+    await waitFor(() =>
+      expect(calls("app_settings_set")).toEqual([{ patch: { "panel.grid_place": "left", "panel.grid_shown": true } }]),
+    );
   });
 
   it("covers the map too", async () => {
@@ -478,5 +537,21 @@ describe("Before and after", () => {
     expect(useBeforeStore.getState().held).toBe(true);
     fireEvent.pointerUp(button, {});
     expect(useBeforeStore.getState().held).toBe(false);
+  });
+});
+
+describe("sameEdit (docs/06, Identity and equality)", () => {
+  it("is within 1e-4 on every number, and exact on the turns, flip, mono and curve length", () => {
+    const crop = { ...IDENTITY.crop, w: 0.5 };
+    expect(sameEdit(IDENTITY, { ...IDENTITY, straighten: 0.00005 })).toBe(true);
+    expect(sameEdit(IDENTITY, { ...IDENTITY, straighten: 0.001 })).toBe(false);
+    expect(sameEdit(IDENTITY, { ...IDENTITY, crop })).toBe(false);
+    expect(sameEdit(IDENTITY, { ...IDENTITY, rotate: 90 })).toBe(false);
+    expect(sameEdit(IDENTITY, { ...IDENTITY, flip: true })).toBe(false);
+    expect(sameEdit(IDENTITY, { ...IDENTITY, colour: { ...IDENTITY.colour, mono: "sepia" } })).toBe(false);
+    expect(sameEdit(IDENTITY, { ...IDENTITY, tone: { ...IDENTITY.tone, curve: [[0.5, 0.5]] } })).toBe(false);
+    const curved = { ...IDENTITY, tone: { ...IDENTITY.tone, curve: [[0.5, 0.5]] as [number, number][] } };
+    expect(sameEdit(curved, { ...IDENTITY, tone: { ...IDENTITY.tone, curve: [[0.5, 0.50001]] } })).toBe(true);
+    expect(sameEdit(curved, { ...IDENTITY, tone: { ...IDENTITY.tone, curve: [[0.5, 0.6]] } })).toBe(false);
   });
 });

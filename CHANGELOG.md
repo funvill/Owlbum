@@ -9,6 +9,21 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Added
+
+- Owlbum's app data folder has a `README.md` that says what each file and
+  folder in it is, and whether it is safe to delete. Owlbum writes it
+  again at the next start if it is missing.
+
+### Changed
+
+- Leaving edit mode with Esc or Cancel after changing the photo now asks
+  "Discard your changes to this photo?" first, with **Keep editing** and
+  **Discard**. With no changes it still leaves at once.
+- The thumbnails' button at the preview's top left stays while editing.
+  Pressing it leaves edit mode (asking first if there are changes) and
+  shows the thumbnails.
+
 ## [0.2.3] - 2026-11-30
 
 ### Added

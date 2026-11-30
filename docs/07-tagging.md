@@ -947,10 +947,10 @@ The Photo tagging tab of the Settings dialog (the dialog and its tabs are in [De
 | Pause | A switch (`role=switch`) named "Pause {name}"; on means paused. It calls `tagging_tagger_pause`. |
 | Menu | A button named "More for {name}" with **Rename**, **Move up**, **Move down** and **Remove**. Move up is disabled on the first row ("It is already first.") and Move down on the last. |
 
-- **Rename** puts a text field (60 characters at most) in place of the name, focused with its text selected, with **Save** and **Cancel**. Enter saves through `tagging_tagger_update` (the same tagger with the new name); Esc cancels without closing Settings. A refusal (a name in use, a search word such as "tag", a colon or quotation mark) shows under the field, which stays open.
+- **Rename** puts a text field (60 characters at most) in place of the name, focused with its text selected, with **Save** and **Cancel**. Enter saves through `tagging_tagger_update` (the same tagger with the new name); Esc cancels without closing Settings. A refusal (a name in use, a search word such as "tag", a colon or quotation mark) shows under the field, which stays open. When renaming ends, the row's menu button has the focus.
 - **Move up / Move down** call `tagging_tagger_move` with the index above or below.
-- **Remove** opens a strip "Remove the tagger {name}? The results it already wrote stay in your albums." with **Cancel** (focused) and **Remove**, which calls `tagging_tagger_remove`. Add tagger… then has the focus.
-- Every change takes the reply (the whole `TaggerList`) as the truth. An error shows in the error line.
+- **Remove** opens a strip "Remove the tagger {name}? The results it already wrote stay in your albums." with **Cancel** (focused) and **Remove**, which calls `tagging_tagger_remove`. Add tagger… then has the focus; after Cancel the row's menu button has it.
+- Every change takes the reply (the whole `TaggerList`) as the truth, and reads `tagging_models()` again, since a change clears the not-working set. An error shows in the error line.
 
 **Add tagger…** opens a panel in place of the button, in two steps:
 
@@ -979,11 +979,11 @@ A template's name that is taken gets " 2", " 3"… ("Keywords 2"). The fields:
 | Threshold | Match words and Classify: a number above 0 and at most 1; empty is the model's default. |
 | Most labels to keep | Match words and Classify: a whole number from 1 to 100; empty is the default. |
 
-**Add tagger** checks what the page can (a name, not one in the list ignoring case, a model, the numbers), then calls `tagging_tagger_add`; Owlbum makes every check of Taggers again, including the search words. A refusal that names a field in `details.field` shows under it; any other error shows in the panel. On success the panel closes, the new tagger is last in the list, and Add tagger… has the focus. **Back** returns to the templates.
+**Add tagger** checks what the page can (a name, not one in the list ignoring case, a model, the numbers), then calls `tagging_tagger_add`; Owlbum makes every check of Taggers again, including the search words. A refusal that names a field in `details.field` shows under it, and the first field with a problem gets the focus; any other error shows in the panel. On success the panel closes, the new tagger is last in the list, and Add tagger… has the focus. **Back** returns to the templates.
 
 **Search by meaning uses** is a drop-down of the taggers that can serve it (Match words on a model with `makes_vectors`), after "The first tagger that can" (with "(now {name})" when that is the one in use). Choosing calls `tagging_tagger_meaning` (null for the first). With no such tagger, a line reads "Search by meaning needs a Match words tagger with a CLIP model, such as one made from the Keywords template."
 
-**Models on this computer** lists every model whose state is not `absent`: the label in bold, "{bytes} · {licence} · Used by {names}" or "Not used by any tagger", and the model actions with **Remove** (named "Remove the model {label}"). Remove opens a strip "Remove {label}? Its files are deleted, and the taggers that use it ({names}) are removed. Results already in albums stay." (without the taggers part when none uses it) with **Cancel** focused, then calls `tagging_remove`.
+**Models on this computer** lists every model whose state is not `absent`, and the model downloading (so a download no tagger uses yet, such as one started from the Hugging Face search, can be followed and cancelled): the label in bold, "{bytes} · {licence} · Used by {names}" or "Not used by any tagger", and the model actions with **Remove** (named "Remove the model {label}"). Remove opens a strip "Remove {label}? Its files are deleted, and the taggers that use it ({names}) are removed. Results already in albums stay." (without the taggers part when none uses it) with **Cancel** focused, then calls `tagging_remove`; after Cancel the model's Remove has the focus again.
 
 | Piece | Rule |
 |---|---|

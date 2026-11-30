@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setApi } from "../../api";
@@ -6,6 +6,7 @@ import type { ModelInfo } from "../../api/bindings/ModelInfo";
 import type { ModelsState } from "../../api/bindings/ModelsState";
 import type { TaggerDraft } from "../../api/bindings/TaggerDraft";
 import { appError, createFakeApi, type FakeApi } from "../../api/fake";
+import { Dialog } from "../../controls";
 import { createTaggingFake, fakeCustomModel, fakeModelsState } from "../../api/fake/tagging";
 import { seriousFindings } from "../../test/axe";
 import { taggingSettingsText as t } from "../../text/app";
@@ -246,6 +247,7 @@ describe("Settings → Photo tagging: the list of taggers", () => {
     await user.clear(field);
     await user.type(field, "Words{Enter}");
     await waitFor(() => expect(names()).toEqual(["Description", "Words"]));
+    await waitFor(() => expect(row("Words").getByRole("button", { name: t.menu("Words") })).toHaveFocus());
     expect(calls(fake, "tagging_tagger_update").at(-1)).toEqual({ id: "keywords", tagger: { ...KEYWORDS, name: "Words" } });
   });
 
@@ -257,7 +259,26 @@ describe("Settings → Photo tagging: the list of taggers", () => {
     const field = screen.getByRole("textbox", { name: t.renameLabel("Keywords") });
     await user.type(field, "x{Escape}");
     expect(screen.queryByRole("textbox", { name: t.renameLabel("Keywords") })).toBeNull();
+    await waitFor(() => expect(row("Keywords").getByRole("button", { name: t.menu("Keywords") })).toHaveFocus());
     expect(calls(fake, "tagging_tagger_update")).toEqual([]);
+  });
+
+  it("Esc in the rename field does not close the Settings dialog", async () => {
+    const user = userEvent.setup();
+    const tagging = createTaggingFake();
+    tagging.tagging_tagger_add({ tagger: KEYWORDS });
+    setApi(createFakeApi({ ...tagging, tagging_models: () => ({ ...fakeModelsState(), taggers: tagging.tagging_taggers({}) as ModelsState["taggers"] }) }));
+    const close = vi.fn();
+    render(
+      <Dialog open title="Settings" onClose={close}>
+        <TaggingSettings />
+      </Dialog>,
+    );
+    await taggerList();
+    await user.click(within(await openMenu(user, "Keywords")).getByRole("menuitem", { name: t.rename }));
+    await user.type(screen.getByRole("textbox", { name: t.renameLabel("Keywords") }), "{Escape}");
+    expect(screen.queryByRole("textbox", { name: t.renameLabel("Keywords") })).toBeNull();
+    expect(close).not.toHaveBeenCalled();
   });
 
   it("asks before removing a tagger, with Cancel focused, then gives Add tagger the focus", async () => {
@@ -269,6 +290,7 @@ describe("Settings → Photo tagging: the list of taggers", () => {
     await waitFor(() => expect(within(strip).getByRole("button", { name: t.cancel })).toHaveFocus());
     await user.click(within(strip).getByRole("button", { name: t.cancel }));
     expect(calls(fake, "tagging_tagger_remove")).toEqual([]);
+    await waitFor(() => expect(row("Keywords").getByRole("button", { name: t.menu("Keywords") })).toHaveFocus());
     await user.click(within(await openMenu(user, "Keywords")).getByRole("menuitem", { name: t.removeTagger }));
     await user.click(
       within(screen.getByRole("group", { name: t.confirmRemoveTagger("Keywords") })).getByRole("button", { name: t.removeTagger }),
@@ -305,6 +327,12 @@ describe("Settings → Photo tagging: the list of taggers", () => {
     await taggerList();
     expect(modelRow("CLIP base").getByText(/Used by Keywords/)).toBeInTheDocument();
     expect(modelRow("Florence-2 large").getByText(new RegExp(t.models.unused))).toBeInTheDocument();
+    const remove = modelRow("CLIP base").getByRole("button", { name: t.models.removeLabel("CLIP base") });
+    await user.click(remove);
+    const asked = screen.getByRole("group", { name: t.models.confirm("CLIP base", "Keywords") });
+    await user.click(within(asked).getByRole("button", { name: t.cancel }));
+    await waitFor(() => expect(modelRow("CLIP base").getByRole("button", { name: t.models.removeLabel("CLIP base") })).toHaveFocus());
+    expect(calls(fake, "tagging_remove")).toEqual([]);
     await user.click(modelRow("CLIP base").getByRole("button", { name: t.models.removeLabel("CLIP base") }));
     const strip = screen.getByRole("group", { name: t.models.confirm("CLIP base", "Keywords") });
     await waitFor(() => expect(within(strip).getByRole("button", { name: t.cancel })).toHaveFocus());
@@ -362,6 +390,7 @@ describe("Settings → Photo tagging: Add tagger…", () => {
     await user.clear(name);
     await user.click(screen.getByRole("button", { name: w.submit }));
     expect(name).toHaveAccessibleDescription(w.needsName);
+    await waitFor(() => expect(name).toHaveFocus());
     expect(calls(fake, "tagging_tagger_add")).toEqual([]);
     await user.type(name, "Object");
     await user.click(screen.getByRole("button", { name: w.submit }));
@@ -461,6 +490,10 @@ describe("Settings → Photo tagging: Species from Hugging Face (issue 239)", ()
     await waitFor(() => expect(calls(fake, "tagging_download")).toEqual([{ model: custom.id }]));
     expect(await within(list).findByText(w.added)).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("combobox", { name: t.add.model })).toHaveValue(custom.id));
+    // Its download shows, and can be cancelled, before any tagger uses it.
+    act(() => fake.emit("download_progress", { model: custom.id, received: 10, total: 100, error: null, finished: false }));
+    expect(modelRow(BIRD).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "10");
+    expect(modelRow(BIRD).getByRole("button", { name: t.cancel })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: t.add.submit }));
     expect(calls(fake, "tagging_tagger_add")).toEqual([{ tagger: draft("Species", "classify", custom.id) }]);
     await waitFor(() => expect(names()).toEqual(["Species"]));

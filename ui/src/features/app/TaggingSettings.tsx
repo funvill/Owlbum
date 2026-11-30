@@ -31,6 +31,9 @@ export function TaggingSettings() {
   const [adding, setAdding] = useState(false);
   const addButton = useRef<HTMLDivElement>(null);
   const focusAdd = useRef(false);
+  /** A model whose Remove strip was cancelled: its Remove button gets the focus back. */
+  const focusRemove = useRef<string | null>(null);
+  const modelsBox = useRef<HTMLElement>(null);
 
   const read = () =>
     api()
@@ -71,6 +74,11 @@ export function TaggingSettings() {
       focusAdd.current = false;
       addButton.current?.querySelector("button")?.focus();
     }
+    if (focusRemove.current !== null && state !== null) {
+      const label = t.models.removeLabel(focusRemove.current);
+      focusRemove.current = null;
+      [...(modelsBox.current?.querySelectorAll<HTMLElement>("button") ?? [])].find((b) => b.getAttribute("aria-label") === label)?.focus();
+    }
   });
 
   if (state === null) {
@@ -104,6 +112,8 @@ export function TaggingSettings() {
     setActionError(null);
     try {
       showList(await run());
+      // A change to the list clears the not-working set; read it again.
+      void read();
       return null;
     } catch (e) {
       const message = toAppError(e).message;
@@ -139,7 +149,8 @@ export function TaggingSettings() {
 
   const taggers = state.taggers.taggers;
   const error = actionError ?? state.error;
-  const onDisk = state.models.filter((m) => m.state !== "absent");
+  // A model downloading shows here too, so a download no tagger uses yet can be followed and cancelled.
+  const onDisk = state.models.filter((m) => m.state !== "absent" || state.downloading?.model === m.id);
   return (
     <div className="ow-tagging-settings">
       <p className="ow-settings__note">{t.intro}</p>
@@ -199,7 +210,7 @@ export function TaggingSettings() {
       </section>
       <MeaningChoice state={state} onChange={(id) => void change(() => api().invoke("tagging_tagger_meaning", { id }))} />
       {onDisk.length > 0 && (
-        <section className="ow-tagging-settings__part" aria-labelledby="ow-tagging-models-title">
+        <section ref={modelsBox} className="ow-tagging-settings__part" aria-labelledby="ow-tagging-models-title">
           <h4 id="ow-tagging-models-title" className="ow-settings__subheading">
             {t.models.title}
           </h4>
@@ -254,7 +265,10 @@ export function TaggingSettings() {
           )}
           confirm={t.remove}
           danger
-          onCancel={() => setRemoving(null)}
+          onCancel={() => {
+            focusRemove.current = removing.label;
+            setRemoving(null);
+          }}
           onConfirm={() => {
             const m = removing;
             setRemoving(null);

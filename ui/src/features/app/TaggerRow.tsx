@@ -32,6 +32,9 @@ export function TaggerRow({ tagger, index, state, onAsk, onCancelDownload, onPau
   const [renameError, setRenameError] = useState<string | undefined>(undefined);
   const [removing, setRemoving] = useState(false);
   const renameForm = useRef<HTMLFormElement>(null);
+  const item = useRef<HTMLLIElement>(null);
+  /** Set when renaming or the Remove strip ends without the row going: its menu button gets the focus back. */
+  const back = useRef(false);
   const editing = renaming !== null;
   useEffect(() => {
     if (!editing) return;
@@ -39,6 +42,15 @@ export function TaggerRow({ tagger, index, state, onAsk, onCancelDownload, onPau
     input?.focus();
     input?.select();
   }, [editing]);
+  useEffect(() => {
+    if (!back.current || editing || removing) return;
+    back.current = false;
+    item.current?.querySelector<HTMLElement>("[aria-haspopup=menu]")?.focus();
+  });
+  const stopRenaming = () => {
+    back.current = true;
+    setRenaming(null);
+  };
   const model = state.models.find((m) => m.id === tagger.model_id);
   const count = state.taggers.taggers.length;
   const notWorking = state.not_working.includes(tagger.id);
@@ -47,12 +59,12 @@ export function TaggerRow({ tagger, index, state, onAsk, onCancelDownload, onPau
     if (renaming === null) return;
     const name = renaming.trim();
     if (name === tagger.name) {
-      setRenaming(null);
+      stopRenaming();
       return;
     }
     const refused = await onRename(name);
     if (refused === null) {
-      setRenaming(null);
+      stopRenaming();
       setRenameError(undefined);
     } else setRenameError(refused);
   };
@@ -88,7 +100,7 @@ export function TaggerRow({ tagger, index, state, onAsk, onCancelDownload, onPau
   ].filter((s): s is string => s !== null);
 
   return (
-    <li className="ow-tagger" aria-labelledby={`${id}-name`}>
+    <li ref={item} className="ow-tagger" aria-labelledby={`${id}-name`}>
       <div className="ow-tagging-settings__row">
         <div className="ow-check__text ow-tagger__text">
           {renaming === null ? (
@@ -109,7 +121,7 @@ export function TaggerRow({ tagger, index, state, onAsk, onCancelDownload, onPau
               onKeyDown={(e) => {
                 if (e.key === "Escape") {
                   e.stopPropagation();
-                  setRenaming(null);
+                  stopRenaming();
                 }
               }}
             >
@@ -124,7 +136,7 @@ export function TaggerRow({ tagger, index, state, onAsk, onCancelDownload, onPau
               <Button size="sm" type="submit">
                 {t.save}
               </Button>
-              <Button size="sm" onClick={() => setRenaming(null)}>
+              <Button size="sm" onClick={stopRenaming}>
                 {t.cancel}
               </Button>
             </form>
@@ -162,7 +174,10 @@ export function TaggerRow({ tagger, index, state, onAsk, onCancelDownload, onPau
           question={t.confirmRemoveTagger(tagger.name)}
           confirm={t.removeTagger}
           danger
-          onCancel={() => setRemoving(false)}
+          onCancel={() => {
+            back.current = true;
+            setRemoving(false);
+          }}
           onConfirm={() => {
             setRemoving(false);
             onRemove();

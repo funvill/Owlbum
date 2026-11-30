@@ -61,6 +61,12 @@ export function AddTagger({ state, onAddModel, onAdded, onClose }: AddTaggerProp
   const [finding, setFinding] = useState(false);
   const [saving, setSaving] = useState(false);
   const step = form === null ? "template" : "details";
+  /** Counts refused saves: after each, the first field with a problem gets the focus. */
+  const [refusals, setRefusals] = useState(0);
+
+  useEffect(() => {
+    if (refusals > 0) box.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+  }, [refusals]);
 
   // Each step starts at its first control.
   useEffect(() => {
@@ -86,7 +92,7 @@ export function AddTagger({ state, onAddModel, onAdded, onClose }: AddTaggerProp
     setProblems(found);
     setGeneral(null);
     if (Object.keys(found).length > 0) {
-      box.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+      setRefusals((n) => n + 1);
       return;
     }
     setSaving(true);
@@ -103,6 +109,7 @@ export function AddTagger({ state, onAddModel, onAdded, onClose }: AddTaggerProp
       if (field !== null && field !== "method") setProblems({ [field]: err.message });
       else setGeneral(err.message);
       setSaving(false);
+      setRefusals((n) => n + 1);
     }
   };
 

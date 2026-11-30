@@ -364,7 +364,7 @@ export interface DateEditorProps {
   saver: InfoSaver;
   /**
    * The editor is done. `refocus` is true when it closed from inside
-   * (Enter, Esc, the picker or the link), so focus goes back to the pen
+   * (Enter, Esc or the link), so focus goes back to the pen
    * button; false when focus left it.
    */
   onClose(refocus: boolean): void;
@@ -374,8 +374,9 @@ export interface DateEditorProps {
  * The Taken row's date and time editor (owner's feedback on 0.2.3, issue
  * 278; it was the Date and time section's box before). A text box that
  * follows the date rules, and beside it the calendar button that opens the
- * browser's date and time picker (issue 208). Enter, a picked date or focus
- * leaving the editor saves and closes it; a value that breaks the rules
+ * browser's date and time picker (issue 208). A picked date is saved at
+ * once and the editor stays, so a time can be picked too; Enter or focus
+ * leaving the editor saves and closes it. A value that breaks the rules
  * shows its error and keeps it open. Esc puts the value back and closes.
  * Only shown in an album that can be changed.
  */
@@ -440,6 +441,9 @@ export function DateEditor({ detail, saver, onClose }: DateEditorProps) {
       className="ow-typed__date-editor"
       onBlur={(e) => {
         if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
+        // Focus that went nowhere in the page (another window, the
+        // browser's picker popup) is not leaving the editor.
+        if (e.relatedTarget === null && !document.hasFocus()) return;
         finish(false);
       }}
       onKeyDown={(e) => {
@@ -480,7 +484,7 @@ export function DateEditor({ detail, saver, onClose }: DateEditorProps) {
             const text = e.target.value.replace("T", " ");
             if (text === "") return;
             setDraft(text);
-            finish(true, text);
+            commit(false, text);
           }}
         />
         <IconButton

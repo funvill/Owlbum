@@ -294,7 +294,7 @@ describe("typed fields", () => {
     expect(screen.getByRole("button", { name: "Pick the date and time" })).toBeInTheDocument();
     fireEvent.change(picker, { target: { value: "2021-05-05T08:00" } });
     await waitFor(() => expect(patches(fake).map((p) => p.patch)).toEqual([{ date_override: "2021-05-05T08:00:00" }]));
-    expect(screen.queryByRole("textbox", { name: "Date and time taken" })).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Date and time taken" })).toHaveValue("2021-05-05 08:00");
   });
 
   it("disables every field in a view-only album", async () => {

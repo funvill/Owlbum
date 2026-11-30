@@ -9,7 +9,7 @@
 
 import { create } from "zustand";
 import { api, toAppError } from "../../api";
-import type { Colour } from "../../api/bindings/Colour";
+import type { AutoLight } from "../../api/bindings/AutoLight";
 import type { CropRect } from "../../api/bindings/CropRect";
 import type { EditPlan } from "../../api/bindings/EditPlan";
 import type { Levels } from "../../api/bindings/Levels";
@@ -294,17 +294,20 @@ export function resetDraft(): void {
 }
 
 /**
- * Auto: brightness, contrast, saturation and warmth from `edit_auto`; the
- * rest of the draft, tint and mono included, is kept.
+ * Auto: every light and colour field from `edit_auto` except mono and the
+ * curve (issue 254); the geometry, mono and the curve of the draft are kept.
  */
 export async function autoColour(): Promise<void> {
   const id = useEditStore.getState().photoId;
   if (id === null) return;
   try {
-    const auto: Colour = await api().invoke("edit_auto", { photo_id: id });
+    const auto: AutoLight = await api().invoke("edit_auto", { photo_id: id });
     if (useEditStore.getState().photoId !== id) return;
-    const { brightness, contrast, saturation, warmth } = auto;
-    change({ colour: { ...useEditStore.getState().draft.colour, brightness, contrast, saturation, warmth } });
+    const { colour, tone } = useEditStore.getState().draft;
+    change({
+      colour: { ...auto.colour, mono: colour.mono },
+      tone: { ...auto.tone, curve: tone.curve },
+    });
   } catch {
     showToast({ kind: "error", message: t.autoFailed });
   }

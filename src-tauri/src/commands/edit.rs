@@ -11,9 +11,10 @@ use crate::{area, command};
 use owlbum_core::album::{AlbumChanged, ChangeReason};
 use owlbum_core::appdata::AppData;
 use owlbum_core::appdata::settings::EditTarget;
+use owlbum_core::edit::auto::{self, AutoLight};
 use owlbum_core::edit::save::{self, EditStatus, SaveEnv, SaveProgress, SavedEdits};
 use owlbum_core::edit::store::{self, EditSet, Reverted, Turned};
-use owlbum_core::edit::{Colour, EditInput, EditPlan, PhotoEdit, TurnOp, auto, plan};
+use owlbum_core::edit::{EditInput, EditPlan, PhotoEdit, TurnOp, plan};
 use owlbum_core::files;
 use owlbum_core::scan::{Request, Scanner};
 use owlbum_core::thumbs::{Thumbs, lookup};
@@ -146,10 +147,11 @@ command! {
 
 command! {
     /// Auto's light and colour for photo `photo_id`, from its medium
-    /// thumbnail (made first when missing); saturation is always 0. Edit
-    /// mode's Auto button keeps the rest of its draft. Errors:
-    /// `photo_not_found`, `internal` when no thumbnail can be made.
-    pub async fn edit_auto<R: Runtime>(photo_id: i64; app: AppHandle<R>) -> Colour {
+    /// thumbnail (made first when missing). Edit mode's Auto button takes
+    /// every field except mono and the curve and keeps the rest of its
+    /// draft. Errors: `photo_not_found`, `internal` when no thumbnail can
+    /// be made.
+    pub async fn edit_auto<R: Runtime>(photo_id: i64; app: AppHandle<R>) -> AutoLight {
         let scanner = app.state::<Session>().queries()?.0;
         let thumbs = app
             .try_state::<Thumbs>()

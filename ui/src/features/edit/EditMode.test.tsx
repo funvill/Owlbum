@@ -169,26 +169,31 @@ describe("The toolbar", () => {
     expect(useEditStore.getState().draft.colour.brightness).toBe(0);
   });
 
-  it("Auto fills the four colour sliders and keeps the rest of the draft", async () => {
+  it("Auto fills the light and colour sliders and keeps the geometry", async () => {
     await edit(1);
     fireEvent.change(slider("Straighten"), { target: { value: "-3" } });
+    fireEvent.change(slider("Brightness"), { target: { value: "30" } });
     fireEvent.click(screen.getByRole("button", { name: "Auto" }));
-    await waitFor(() => expect(slider("Brightness").value).toBe("12"));
-    expect(useEditStore.getState().draft.colour).toEqual({ brightness: 12, contrast: 8, saturation: 0, warmth: -5, tint: 0, mono: "off" });
-    expect(useEditStore.getState().draft.straighten).toBe(-3);
-    expect(screen.getByText("-5")).toBeInTheDocument();
+    await waitFor(() => expect(slider("Exposure").value).toBe("12"));
+    const draft = useEditStore.getState().draft;
+    expect(draft.colour).toEqual({ brightness: 0, contrast: 0, saturation: 0, warmth: -5, tint: 3, mono: "off" });
+    expect(draft.tone).toMatchObject({ exposure: 12, shadows: 8, whites: 10, blacks: -6, highlights: 0 });
+    expect(draft.straighten).toBe(-3);
+    expect(slider("Brightness").value).toBe("0");
+    expect(slider("Tint").value).toBe("3");
   });
 
-  it("Auto keeps tint, mono and the tone", async () => {
+  it("Auto keeps mono and the curve", async () => {
     await edit(1);
-    fireEvent.change(slider("Tint"), { target: { value: "15" } });
-    fireEvent.change(slider("Exposure"), { target: { value: "-20" } });
     fireEvent.click(screen.getByRole("radio", { name: "Sepia" }));
+    act(() =>
+      useEditStore.setState((s) => ({ draft: { ...s.draft, tone: { ...s.draft.tone, curve: [[0.25, 0.4]] } } })),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Auto" }));
-    await waitFor(() => expect(slider("Brightness").value).toBe("12"));
+    await waitFor(() => expect(slider("Exposure").value).toBe("12"));
     const draft = useEditStore.getState().draft;
-    expect(draft.colour).toMatchObject({ brightness: 12, tint: 15, mono: "sepia" });
-    expect(draft.tone.exposure).toBe(-20);
+    expect(draft.colour).toMatchObject({ warmth: -5, tint: 3, mono: "sepia" });
+    expect(draft.tone.curve).toEqual([[0.25, 0.4]]);
   });
 
   it("the light and colour sliders set the tone and colour steps", async () => {

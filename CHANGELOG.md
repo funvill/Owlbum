@@ -37,6 +37,13 @@ the window's title shows the version that is running.
 - An album edited with this build and opened in 0.2.1 shows its edits
   without exposure, highlights, shadows, whites, blacks, tint or
   black-and-white, and saving there writes them that way.
+- Edit mode's **Auto** is better. It stretches the photo's darkest and
+  lightest tones towards black and white (Whites and Blacks), brightens
+  an underexposed photo (Exposure), lifts or tames the middle tones
+  (the levels gamma), and balances the colour from the middle tones
+  (Warmth and Tint), so a grey stays grey. A flat or foggy photo is
+  stretched only gently. Auto sets these sliders and leaves
+  black-and-white, sepia and the crop as they were.
 
 ## [0.2.1] - 2026-11-28
 

@@ -1,10 +1,11 @@
 //! The edit model, rendering and saving (`edit_`;
 //! docs/06-editing-and-file-actions.md).
 //!
-//! - [`auto`]: Auto's statistics, measured on the medium thumbnail.
+//! - [`auto`]: `auto_light`, from statistics measured on the medium
+//!   thumbnail.
 //! - [`model`]: `PhotoEdit`, parsing, the stored form, identity, keys, and
 //!   the quarter turns and flip.
-//! - [`plan`]: `edit_plan`, `colour_matrix`, `auto_colour`, and the drawing
+//! - [`plan`]: `edit_plan`, `tone_table`, `colour_matrix`, and the drawing
 //!   rules the page's `EditedImage` follows.
 //! - [`metadata`]: the EXIF and XMP an edited file keeps from its original.
 //! - [`reference`]: `preview_reference`, the drawing rules in Rust, for

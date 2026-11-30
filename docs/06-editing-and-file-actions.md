@@ -279,22 +279,63 @@ m0 m1 m2 0 o0   m3 m4 m5 0 o1   m6 m7 m8 0 o2   0 0 0 1 0
 
 ### Auto
 
-`auto_colour(stats)` sets brightness, contrast, saturation and warmth from the photo's own statistics (tint, mono and the tone step are left as they are; Auto's use of them is issue 254). The statistics are the mean and standard deviation of each of R, G and B, in levels from 0 to 255, measured on the photo's medium thumbnail (sRGB, the whole upright photo, with no edit applied). If the thumbnail is missing it is made first. The whole photo is used, not the crop, so Auto gives the same answer before and after cropping.
+`auto_light(stats)` sets the light and colour from the photo's own statistics (issue 254). It returns `AutoLight { colour, tone }`: exposure, the levels gamma, whites, blacks, warmth and tint, with everything else (brightness, contrast, saturation, shadows, highlights, levels black and white) at its default. Edit mode takes **every field except mono and the curve**, which it keeps, together with the geometry. So pressing Auto twice gives the same draft, and Auto replaces earlier slider moves rather than adding to them.
+
+**The statistics** (`AutoStats`) are measured in **one pass** over the photo's medium thumbnail (sRGB, the whole upright photo, with no edit applied; made first when missing). The whole photo is used, not the crop, so Auto gives the same answer before and after cropping. The pass fills a 256-bin histogram of luminance (`0.2126 R + 0.7152 G + 0.0722 B`) that also sums R, G and B in each bin. From it, all from 0 to 1:
+
+- `low`, `median`, `high`: the 0.5 %, 50 % and 99.5 % points of luminance.
+- `mid`: the mean R, G and B of the **middle tones**, the pixels from the 5 % point to the 95 % point, so a sky or a black frame does not decide the white balance.
 
 ```text
-auto_colour({ mean: [r, g, b], stdev: [sr, sg, sb] }):
-    a value that is not finite counts as 0; a negative stdev counts as 0
-    mean_l = 0.2126·r  + 0.7152·g  + 0.0722·b
-    spread = 0.2126·sr + 0.7152·sg + 0.0722·sb
-    limit(v) = round(clamp(v, −60, 60))
+auto_light({ low, median, high, mid: [r, g, b] }):
+    a value that is not finite counts as 0; every value is clamped to [0, 1]
+    every slider value is limited to ±60; exposure, whites and blacks are
+    rounded towards 0 (so they never stretch past the exact value)
 
-    brightness = limit( (118 − mean_l) / 1.02 )                  // 1.02 = 0.4 × 255 / 100 levels per step
-    contrast   = limit( (55 / max(spread, 1) − 1) × 100 )
-    warmth     = 0 when r + b < 1, else limit( (b − r) / (0.15 × (r + b)) × 100 )
-    saturation = 0
+    when high − low ≥ 0.02 (otherwise the photo is flat: the tone stays at its default)
+        // Exposure: only brightens, the median towards 0.46, never the 99.5 % point past 1
+        gain     = clamp(0.46 / max(median, 0.01), 1, 1 / high)
+        exposure = 50 × log2(gain)                       → g = 2^(exposure / 50)
+
+        with_gamma(γ):                                  // the tone for a levels gamma γ
+            L = min(g × low, 1)^(1/γ),  H = min(g × high, 1)^(1/γ)
+            // Whites and blacks: v' = lo + s·v stretches the ends towards 0 and 1
+            s  = max(1, min( 1 / max(H − L, 0.02),  1.3,  1.15 / (1 − L),  1.15 / H ))
+            lo = the middle of [−s·L, 1 − s·H], clamped to
+                 [max(−s·L, −0.15, 0.85 − s), min(1 − s·H, 0.15, 1.15 − s)]
+            blacks = 400 × lo,   whites = 400 × (lo + s − 1),   levels gamma = γ
+
+        // Gamma: only when the median is still more than 0.05 from 0.46
+        γ = 1, unless |tone_value(with_gamma(1), median) − 0.46| > 0.05:
+            then the γ in [0.5, 2] that puts tone_value(with_gamma(γ), median) at 0.46
+            (30 halvings of the range; the median rises with γ), rounded to 0.01
+        tone = with_gamma(γ)
+
+    // Warmth, then tint: grey world on the middle tones as the tone step leaves them
+    [R, G, B] = mid, each through tone_value(tone, ·)
+    warmth = 0 when R + B < 0.01, else 100 × (B − R) / (0.15 × (R + B))
+    target = (R × (1 + 0.15·w) + B × (1 − 0.15·w)) / 2      // w = warmth / 100
+    tint   = 0 when G < 0.01,     else 100 × (1 − target / G) / 0.15
 ```
 
-Auto aims the overall brightness at level 118 and the spread at 55, and evens out red and blue. No slider moves further than ±60, so Auto stays gentle and can be adjusted afterwards. A black photo, a white photo and a flat photo all give finite values within the limits.
+Why these rules:
+
+- **Whites and Blacks, not Levels**, for the ends. Their sliders are on the toolbar, so the owner sees and can change what Auto did. At ±60 they move each end by at most 0.15 of the range, so the stretch is at most 1.3×. A foggy or flat photo is not blown up into noise.
+- **Exposure only brightens.** Exposure and the whites and blacks stretch are both straight lines. A darkening exposure would simply be stretched back out, so a bright photo is darkened by the gamma instead. Brightening stops when the 99.5 % point reaches 1, so no more than the brightest 0.5 % can clip.
+- **The levels gamma moves the median** when it is still clearly off, more than 0.05 from middle grey after the exposure and the stretch. It keeps 0 and 1 where they are, and it is strong enough for a dark photo with a lamp or a patch of sky in it. There, exposure cannot rise without clipping the highlights, and Shadows at +60 would lift the middle tones by less than 0.09. It shows on the Levels control (issue 253), where it can be changed.
+- **White balance comes last.** It is measured on the middle tones as the chosen tone leaves them, so a neutral grey stays grey whatever the tone did.
+
+| Check | Result |
+|---|---|
+| A dark ramp, luminance 5 to 110 | Exposure +52, whites +53, blacks −19, gamma 1. The median goes from 0.22 to 0.49; the ends go from 0.02 and 0.43 to 0.01 and 0.99. |
+| The same with 2 % white (a lamp) | Exposure 0 (the lamp is at 1), blacks −60, gamma 2. The median goes from 0.24 to 0.41; the lamp stays at 1. |
+| A bright ramp, 150 to 255 | Exposure 0, blacks −60, gamma 0.5. The median and the black end both move down towards their targets. |
+| A low-contrast ramp, 80 to 170 | Whites +60 and blacks −60, the most Auto stretches (1.3×). The ends go from 0.31 and 0.67 to 0.26 and 0.72. |
+| A blue cast, channels × [0.92, 1, 1.1] | Warmth +60, tint −2. The middle tones' red, green and blue go from 0.43, 0.47 and 0.52 to 0.48, 0.49 and 0.50. |
+| A full ramp, 0 to 255 | Whites +1 and blacks −1; everything else 0. |
+| All black, all white, one flat grey | Everything at its default. |
+| An empty picture, or not-finite statistics | Finite values within the limits. |
+| Every result | Brightness, contrast, saturation, shadows and highlights 0; levels black 0 and white 1, gamma from 0.5 to 2; mono off; no curve. |
 
 ## One implementation, two consumers
 
@@ -310,7 +351,7 @@ The page does not contain the model. It asks Rust for an **edit plan** and appli
 | Owned by Rust | Owned by the page |
 |---|---|
 | Parsing, clamping, identity and equality | The draft edit while edit mode is open |
-| `straighten_scale`, `edit_plan`, `tone_table`, `colour_matrix`, `auto_colour` | Pointer geometry for the crop box: `resize_crop` and `fit_crop_to_aspect` |
+| `straighten_scale`, `edit_plan`, `tone_table`, `colour_matrix`, `auto_light` | Pointer geometry for the crop box: `resize_crop` and `fit_crop_to_aspect` |
 | `rotate_left`, `rotate_right`, `flip` | Multiplying plan numbers by a fit factor |
 | Rendering | Slider positions and the aspect choice |
 
@@ -468,7 +509,7 @@ Edit mode edits one photo inside the preview pane. It opens with the E key, the 
 | **Curve** | A 200 px square over a faint histogram, with a dashed diagonal and quarter grid lines in `--line` and the curve in `--accent`. The line is drawn with the same monotone cubic as Rust's `curve_value`, for display only. The editor always holds both ends, (0, y) and (1, y); the straight line is stored as an empty curve. A press anywhere that is not a point adds a point on the line at that x (at most 16 points, ends included, and not within 0.01 of a neighbour in x) and picks it up to drag. A dragged point stays at least 0.01 from its neighbours in x and within 0 to 1 in y; the ends move only up and down. A double-click on a point removes it (never an end); the point is the one the last press hit, since the box captures the pointer. **Reset curve** puts back the straight line. The points are sent as they are; Rust clamps and smooths. |
 | Curve from the keyboard | The points are sliders with one tab stop (roving `tabIndex`; the selected point has it). Left and Right pick the previous or next point; Shift+Left and Shift+Right move it by 0.01 in x; Up and Down (with or without Shift) move it by 0.01 in y; Insert adds a point on the line halfway to the next point (from the white end, halfway to the one before) and picks it; Delete or Backspace removes it (not the ends), and the point before it is picked. Each point's `aria-valuetext` is "input 50, output 70" (0 to 100), and a hidden text with `aria-live` off names the selected point and its values. These keys do not reach edit mode's own keys. |
 | Any slider | A double-click resets it to 0. Its tooltip is "Double-click to reset". Arrow keys move it by one step while it has focus. |
-| **Auto** (tooltip "Set light and colour from the photo") | Calls `edit_auto` and sets Brightness, Contrast, Saturation and Warmth. The other parts of the draft, tint, mono and tone included, are kept. A failure shows "Couldn't work out Auto for this photo." and changes nothing. |
+| **Auto** (tooltip "Set light and colour from the photo") | Calls `edit_auto` and sets every light and colour field it returns ([Auto](#auto)). Mono, the curve and the geometry of the draft are kept. A failure shows "Couldn't work out Auto for this photo." and changes nothing. |
 | **Before** | Press and hold to see the original. See [Before and after](#before-and-after). |
 | **Reset** | Returns the draft to identity, Free, not swapped. This clears tone and colour too. |
 | **Cancel** (tooltip "Esc") | Leaves edit mode. The stored edit is as it was before editing began. |
@@ -980,7 +1021,7 @@ Every command takes photo ids. An unknown id answers `photo_not_found`. A comman
 |---|---|---|---|
 | `edit_plan` | `photo_id, edit, whole` | `EditPlan` | Pure. `edit_invalid` for a bad edit. |
 | `edit_transform` | `edit, op` | `PhotoEdit` | `op` is `rotate_left`, `rotate_right` or `flip`. Pure; used by edit mode's buttons. |
-| `edit_auto` | `photo_id` | `Colour` | Reads the medium thumbnail. |
+| `edit_auto` | `photo_id` | `AutoLight` | Reads the medium thumbnail. |
 | `edit_set` | `photo_id, edit or null` | `{ changed, plan, revision }` | Done. Identity stores NULL. Records an undo step. `plan` is the plan of the stored edit now (null for none); the grid's re-run on `album_changed` brings the new `Row`. |
 | `edit_turn` | `photo_ids, op` | `{ changed, skipped, revision }` | One transaction, one undo step. |
 | `edit_revert` | `photo_ids` | `{ changed, revision }` | One transaction, one undo step. |
@@ -1056,7 +1097,7 @@ Error codes this part adds to `AppError`:
 | Geometry | `straighten_scale` is 1 at 0° and matches hand-worked values at 10° and 45° for 3:2 and 1:1; `edit_plan` for a 3000 × 2000 photo at each quarter turn; the crop clamps at the frame edge; the output is never 0 wide. |
 | Turning | `rotate_left` four times, `rotate_right` four times and `flip` twice are the identity operation; `rotate_right(rotate_left(e)) = e`; a crop in the top-left stays on the same part of the picture after each operation (checked by rendering). |
 | Colour | The five rows of the check table; `colour_matrix` of all zeros is exactly identity; the SVG values have 20 numbers with the alpha row `0 0 0 1 0`. |
-| Auto | A dark photo gives brightness above 0; a flat photo gives contrast above 0; a blue cast gives warmth above 0; a balanced photo (mean 118, spread 55, equal channels) gives all 0; all-black and all-white give finite values within ±60; saturation is always 0. |
+| Auto | `AutoStats` from one pass: the 0.5 %, 50 % and 99.5 % points and the middle tones' means, which ignore the darkest and lightest 5 %. A dark, a bright, a low-contrast and a blue-cast picture each come out closer to the targets, measured through `edit_plan`'s tone table and colour matrix. A neutral full-range picture barely changes. Black, white and flat pictures give the default. An empty picture and not-finite statistics give finite values within ±60. A dark picture with a lamp is lifted by the gamma. Brightness, contrast, saturation, shadows, highlights, levels black and white, mono and the curve are never set. |
 | Agreement | The three tests in [The test that pins agreement](#the-test-that-pins-agreement). |
 
 **Pixel-level render tests** run on generated fixtures, never on personal photos:
@@ -1099,7 +1140,7 @@ Error codes this part adds to `AppError`:
 |---|---|
 | `EditedImage` | The shared plan fixtures give the exact width, height, transform and filter values, for contain and cover. The filter element has `color-interpolation-filters="sRGB"`. |
 | Crop geometry | `resize_crop` for every handle, free and fixed ratio; the 0.05 minimum; the box never leaves the frame. `fit_crop_to_aspect` for each preset, and swapped. |
-| Edit mode | Dragging a slider asks for a plan with at most one call in flight; double-click resets a slider; Auto fills the four sliders from the fake's reply; Reset gives identity; Enter is Done after a mouse click on Rotate; Esc cancels and sends nothing; selecting another photo sends `edit_set` with the draft. |
+| Edit mode | Dragging a slider asks for a plan with at most one call in flight; double-click resets a slider; Auto fills the light and colour sliders from the fake's reply and keeps mono, the curve and the geometry; Reset gives identity; Enter is Done after a mouse click on Rotate; Esc cancels and sends nothing; selecting another photo sends `edit_set` with the draft. |
 | Before/after | Holding `\` draws the plain picture with the caption "Original"; releasing restores the edit; a window blur restores it; the draft is unchanged. |
 | Rotate keys | `]` with three photos selected calls `edit_turn` once with three ids; in a text field it types a bracket. |
 | Markers | The dot and badge follow `edit_target`; the viewer draws through `EditedImage`. |

@@ -1,7 +1,7 @@
 //! Geometry, tone and colour: `edit_plan`, `tone_table`, `colour_matrix`,
-//! `apply_light`, `auto_colour`, and the drawing rules the page's
-//! `EditedImage` follows (docs/06-editing-and-file-actions.md, "Geometry",
-//! "Tone", "Colour", "Auto", "How the page draws a plan").
+//! `apply_light`, and the drawing rules the page's `EditedImage` follows
+//! (docs/06-editing-and-file-actions.md, "Geometry", "Tone", "Colour",
+//! "How the page draws a plan").
 //!
 //! Every number that turns an edit into pixels is computed here. The page
 //! draws with the plan Rust gives it; the renderer follows the same plan.
@@ -263,7 +263,7 @@ pub fn apply_table(table: &[f64], v: f64) -> f64 {
 }
 
 /// Rec. 709 luma weights.
-const LUMA: [f64; 3] = [0.2126, 0.7152, 0.0722];
+pub(crate) const LUMA: [f64; 3] = [0.2126, 0.7152, 0.0722];
 
 fn tidy(v: f64) -> f64 {
     if v.abs() < 1e-12 { 0.0 } else { v }
@@ -351,39 +351,6 @@ fn apply_matrix(cm: &ColourMatrix, rgb: [f64; 3]) -> [f64; 3] {
         *o = v.clamp(0.0, 1.0);
     }
     out
-}
-
-/// A photo's statistics for Auto: the mean and standard deviation of R,
-/// G and B in levels from 0 to 255.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
-pub struct ColourStats {
-    pub mean: [f64; 3],
-    pub stdev: [f64; 3],
-}
-
-/// Sets the four sliders from the photo's own statistics, each within ±60;
-/// saturation is always 0.
-pub fn auto_colour(stats: &ColourStats) -> Colour {
-    let ok = |v: f64| if v.is_finite() { v } else { 0.0 };
-    let [r, g, b] = stats.mean.map(ok);
-    let [sr, sg, sb] = stats.stdev.map(|v| ok(v).max(0.0));
-    let mean_l = LUMA[0] * r + LUMA[1] * g + LUMA[2] * b;
-    let spread = LUMA[0] * sr + LUMA[1] * sg + LUMA[2] * sb;
-    let limit = |v: f64| {
-        let r = v.clamp(-60.0, 60.0).round();
-        if r == 0.0 { 0.0 } else { r }
-    };
-    Colour {
-        brightness: limit((118.0 - mean_l) / 1.02),
-        contrast: limit((55.0 / spread.max(1.0) - 1.0) * 100.0),
-        saturation: 0.0,
-        warmth: if r + b < 1.0 {
-            0.0
-        } else {
-            limit((b - r) / (0.15 * (r + b)) * 100.0)
-        },
-        ..Colour::NONE
-    }
 }
 
 /// How a box is filled.
@@ -751,36 +718,6 @@ mod tests {
         });
         let px = apply_matrix(&warm_bw, [0.2, 0.5, 0.7]);
         assert!(close(px[0], px[1]) && close(px[1], px[2]));
-    }
-
-    #[test]
-    fn auto_colour_rules() {
-        let stats = |m: f64, s: f64| ColourStats {
-            mean: [m; 3],
-            stdev: [s; 3],
-        };
-        assert!(auto_colour(&stats(40.0, 55.0)).brightness > 0.0, "dark");
-        assert!(auto_colour(&stats(118.0, 10.0)).contrast > 0.0, "flat");
-        let blue = ColourStats {
-            mean: [100.0, 118.0, 140.0],
-            stdev: [55.0; 3],
-        };
-        assert!(auto_colour(&blue).warmth > 0.0, "a blue cast warms");
-        assert_eq!(auto_colour(&stats(118.0, 55.0)), Colour::NONE, "balanced");
-        for c in [
-            auto_colour(&stats(0.0, 0.0)),
-            auto_colour(&stats(255.0, 0.0)),
-        ] {
-            for v in c.values() {
-                assert!(v.is_finite() && v.abs() <= 60.0, "{c:?}");
-            }
-            assert_eq!(c.saturation, 0.0);
-        }
-        let nan = ColourStats {
-            mean: [f64::NAN; 3],
-            stdev: [-1.0; 3],
-        };
-        assert!(auto_colour(&nan).values().iter().all(|v| v.is_finite()));
     }
 
     #[test]

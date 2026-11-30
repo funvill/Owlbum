@@ -1697,7 +1697,7 @@ fn the_old_part_settings_become_the_default_taggers_once() {
 }
 
 /// Puts an album back the way version 2 kept it: `tags.part`, and
-/// `photo_labels` with no tagger.
+/// `photo_labels` with no tagger, and no EXIF overrides table (version 3).
 const TO_VERSION_2: &str = "
 CREATE TABLE tags_v2 (
   photo_id    INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
@@ -1724,6 +1724,7 @@ CREATE TABLE photo_labels_v2 (
 INSERT OR IGNORE INTO photo_labels_v2 SELECT kind, label, photo_id FROM photo_labels;
 DROP TABLE photo_labels;
 ALTER TABLE photo_labels_v2 RENAME TO photo_labels;
+DROP TABLE photo_exif_overrides;
 PRAGMA user_version = 2;
 ";
 

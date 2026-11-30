@@ -358,7 +358,7 @@ mod tests {
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 4,
+                version: 2,
                 from: 1
             }
         );

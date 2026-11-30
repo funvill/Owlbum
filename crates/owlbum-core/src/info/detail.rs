@@ -68,9 +68,9 @@ pub struct PhotoDetail {
     /// The stored edit itself, where edit mode starts
     /// (docs/06-editing-and-file-actions.md, "Edit mode"); null for none.
     pub edit: Option<crate::edit::PhotoEdit>,
-    /// What tagging found (docs/07-tagging.md, "\"What's in it\" in the
-    /// details panel"). Filled by the shell, which knows this computer's
-    /// choice of models; null where it does not.
+    /// What tagging found, one entry per tagger section (docs/07-tagging.md,
+    /// "A section for each tagger"). Filled by the shell, which knows this
+    /// computer's tagger list; null where it does not.
     pub tags: Option<crate::tagging::tags::PhotoTags>,
 }
 

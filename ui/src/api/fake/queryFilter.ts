@@ -113,8 +113,15 @@ function fails(p: FakePhoto, filter: Filter, text: Set<number> | null): number {
   if (filter.has_people) fail(HAS_PEOPLE, hasPeople(p));
   const names = (p.people ?? []).map((n) => n.toLowerCase());
   const people = (filter.people ?? []).every((n) => names.includes(n.trim().toLowerCase()));
+  // A fake photo's labels carry no tagger, so a <tagger name>:value tag
+  // matches a keyword or an object.
   const tags = (filter.tags ?? []).every((t) =>
-    (t.kind === "keyword" ? (p.keywords ?? []) : (p.objects ?? []))
+    (t.tagger !== undefined
+      ? [...(p.keywords ?? []), ...(p.objects ?? [])]
+      : t.kind === "keyword"
+        ? (p.keywords ?? [])
+        : (p.objects ?? [])
+    )
       .map((l) => l.toLowerCase())
       .includes(t.value.trim().toLowerCase()),
   );
@@ -214,7 +221,11 @@ export function chips(filter: Filter, scope: string): Chip[] {
   if (filter.has_location) chip("has_location", "Has location", (f) => delete f.has_location);
   if (filter.has_people) chip("has_people", "Has people", (f) => delete f.has_people);
   (filter.people ?? []).forEach((name, i) => chip(`person:${name}`, name, (f) => f.people?.splice(i, 1)));
-  (filter.tags ?? []).forEach((t, i) => chip(`tag:${t.kind}:${t.value}`, t.value, (f) => f.tags?.splice(i, 1)));
+  (filter.tags ?? []).forEach((t, i) =>
+    t.tagger !== undefined
+      ? chip(`tag:tagger:${t.tagger.id}:${t.value}`, `${t.tagger.name}: ${t.value}`, (f) => f.tags?.splice(i, 1))
+      : chip(`tag:${t.kind}:${t.value}`, t.value, (f) => f.tags?.splice(i, 1)),
+  );
   if (filter.low_quality) chip("low_quality", "Low quality", (f) => delete f.low_quality);
   if (filter.near_duplicates) chip("near_duplicates", "Near-duplicates", (f) => delete f.near_duplicates);
   if (filter.kinds !== undefined) chip("kinds", kindsText(filter.kinds), (f) => delete f.kinds);

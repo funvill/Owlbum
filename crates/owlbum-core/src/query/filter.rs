@@ -128,15 +128,78 @@ pub(super) fn content(album: &Album, filter: &Filter) -> AppResult<Content> {
         let mut label = conn
             .prepare_cached("SELECT photo_id FROM photo_labels WHERE kind = ?1 AND label = ?2")
             .map_err(&failed)?;
-        for TagFilter { kind, value } in tags {
+        for TagFilter {
+            kind,
+            value,
+            tagger,
+        } in tags
+        {
+            let value = value.trim().to_lowercase();
+            if let Some(tagger) = tagger {
+                keep(tagger_ids(conn, &tagger.id, &value).map_err(&failed)?);
+                continue;
+            }
             let kind = match kind {
                 TagKind::Keyword => "keyword",
                 TagKind::Object => "object",
             };
-            keep(ids(&mut label, (kind, value.trim().to_lowercase())).map_err(&failed)?);
+            keep(ids(&mut label, (kind, value)).map_err(&failed)?);
         }
         Ok(all)
     })
+}
+
+/// The photos one tagger gave `value` (lower case): one of its labels in
+/// `photo_labels`, of any kind, or the same words, in order, in the
+/// description of one of its done rows (issue 285).
+fn tagger_ids(
+    conn: &rusqlite::Connection,
+    tagger: &str,
+    value: &str,
+) -> rusqlite::Result<HashSet<u32>> {
+    let mut found = ids(
+        &mut conn.prepare_cached(
+            "SELECT DISTINCT photo_id FROM photo_labels WHERE tagger = ?1 AND label = ?2",
+        )?,
+        (tagger, value),
+    )?;
+    let want = text_words(value);
+    if want.is_empty() {
+        return Ok(found);
+    }
+    let mut st = conn.prepare_cached(
+        "SELECT photo_id, description FROM tags
+          WHERE tagger = ?1 AND status = 'done' AND description LIKE ?2",
+    )?;
+    // A word holds only letters and digits, so it needs no LIKE escapes.
+    // LIKE folds the case of ASCII letters only, so a word with others is
+    // checked in Rust alone.
+    let like = if want[0].is_ascii() {
+        format!("%{}%", want[0])
+    } else {
+        "%".to_owned()
+    };
+    let rows = st.query_map((tagger, like), |r| {
+        Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+    })?;
+    for row in rows {
+        let (id, description) = row?;
+        let lower = description.to_lowercase();
+        let words = text_words(&lower);
+        if words.windows(want.len()).any(|w| w == want.as_slice())
+            && let Ok(id) = u32::try_from(id)
+        {
+            found.insert(id);
+        }
+    }
+    Ok(found)
+}
+
+/// The words of a text: runs of letters and digits.
+fn text_words(text: &str) -> Vec<&str> {
+    text.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect()
 }
 
 fn ids(
@@ -579,15 +642,18 @@ pub(super) fn chips(filter: &Filter, top: &str) -> Vec<Chip> {
             TagKind::Keyword => "keyword",
             TagKind::Object => "object",
         };
-        chip(
-            format!("tag:{kind}:{}", tag.value),
-            tag.value.clone(),
-            &|f| {
-                if let Some(t) = f.tags.as_mut() {
-                    t.remove(i);
-                }
-            },
-        );
+        let (id, text) = match &tag.tagger {
+            Some(t) => (
+                format!("tag:tagger:{}:{}", t.id, tag.value),
+                t::tagger(&t.name, &tag.value),
+            ),
+            None => (format!("tag:{kind}:{}", tag.value), tag.value.clone()),
+        };
+        chip(id, text, &|f| {
+            if let Some(t) = f.tags.as_mut() {
+                t.remove(i);
+            }
+        });
     }
     if low_quality.is_some() {
         chip("low_quality".into(), t::LOW_QUALITY.into(), &|f| {

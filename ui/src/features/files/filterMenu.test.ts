@@ -103,28 +103,44 @@ describe("the Filter submenu's rows", () => {
     expect(captured([kind({ kind: "raw" })], "filter-kind")).toEqual({ kinds: ["raw"] });
   });
 
-  it("offers keywords and objects in their own submenus, matching ignoring case", () => {
-    const tags: PhotoTags = {
-      state: "done",
+  it("offers each tagger's labels under its name, matching ignoring case (issue 285)", () => {
+    const section = (id: string, name: string, labels: string[], objects: string[]) => ({
+      id,
+      name,
+      state: "done" as const,
       description: null,
       written_by: null,
-      keywords: ["Lake", "boat"],
-      colour: null,
-      objects: [{ label: "dog", count: 1 }],
-      species: [],
+      labels,
+      objects: objects.map((label) => ({ label, count: 1 })),
       error: null,
       can_regenerate: false,
       waiting_for: null,
+    });
+    const tags: PhotoTags = {
+      state: "done",
+      colour: null,
+      taggers: [section("describe", "Description", [], ["dog"]), section("t-1", "Birds", ["Lake", "boat"], [])],
     };
     const entries = filterEntries(detail({ tags }), { tags: [{ kind: "keyword", value: "lake" }] }, apply, label);
-    const keywords = rows(byId(entries, "filter-keywords").submenu!);
-    expect(keywords.map((k) => k.label)).toEqual(["Lake", "boat"]);
-    expect(keywords[0]!.disabledReason).toBe("Already filtered this way");
-    expect(captured(entries, "filter-object-0")).toEqual({
+    expect(byId(entries, "filter-tagger-0").label).toBe("Description");
+    const birds = byId(entries, "filter-tagger-1");
+    expect(birds.label).toBe("Birds");
+    const labels = rows(birds.submenu!);
+    expect(labels.map((k) => k.label)).toEqual(["Lake", "boat"]);
+    expect(labels[0]!.disabledReason).toBe("Already filtered this way");
+    expect(captured(entries, "filter-tagger-0-0")).toEqual({
       tags: [
         { kind: "keyword", value: "lake" },
         { kind: "object", value: "dog" },
       ],
     });
+    // A <tagger name>:value filter is another filter.
+    const scoped = filterEntries(
+      detail({ tags }),
+      { tags: [{ kind: "keyword", value: "lake", tagger: { id: "t-1", name: "Birds" } }] },
+      apply,
+      label,
+    );
+    expect(rows(byId(scoped, "filter-tagger-1").submenu!)[0]!.disabledReason).toBeUndefined();
   });
 });

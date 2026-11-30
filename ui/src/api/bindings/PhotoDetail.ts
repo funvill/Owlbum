@@ -67,8 +67,8 @@ edit_plan: EditPlan | null,
  */
 edit: PhotoEdit | null, 
 /**
- * What tagging found (docs/07-tagging.md, "\"What's in it\" in the
- * details panel"). Filled by the shell, which knows this computer's
- * choice of models; null where it does not.
+ * What tagging found, one entry per tagger section (docs/07-tagging.md,
+ * "A section for each tagger"). Filled by the shell, which knows this
+ * computer's tagger list; null where it does not.
  */
 tags: PhotoTags | null, };

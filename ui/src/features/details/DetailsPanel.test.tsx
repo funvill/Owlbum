@@ -482,7 +482,7 @@ describe("DetailsPanel", () => {
       expect(headers().slice(0, 2)).toEqual(["Camera", "Photo"]);
       expect(section("Photo")).toHaveFocus();
       expect(within(panel()).getByText(/^Photo moved to 2 of/)).toHaveAttribute("role", "status");
-      await waitFor(() => expect(saved(fake).at(-1)).toEqual(["camera", "photo", "whatsinit", "histogram", "place", "people", "notes", "exif"]));
+      await waitFor(() => expect(saved(fake).at(-1)).toEqual(["camera", "photo", "histogram", "place", "people", "notes", "exif"]));
 
       await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
       expect(headers()[0]).toBe("Photo");
@@ -492,6 +492,57 @@ describe("DetailsPanel", () => {
       await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
       expect(saved(fake)).toHaveLength(count);
       expect(section("Photo")).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("gives each tagger with results a section titled with its name, at the end, movable like the rest (issue 285)", async () => {
+      const tagger = (id: string, name: string, labels: string[]) => ({
+        id,
+        name,
+        state: "done" as const,
+        description: null,
+        written_by: null,
+        labels,
+        objects: [],
+        error: null,
+        can_regenerate: false,
+        waiting_for: null,
+      });
+      const { fake } = setup(
+        { id: 1 },
+        {
+          photo_detail: ({ id }) =>
+            fakeDetail(id, {
+              tags: {
+                state: "done",
+                colour: "blue",
+                taggers: [tagger("keywords", "Keywords", ["lake"]), tagger("t-1", "Bird ID", ["heron"])],
+              },
+            }),
+        },
+      );
+      await screen.findByText("Taken");
+      expect(headers().slice(-2)).toEqual(["Keywords", "Bird ID"]);
+      expect(within(panel()).getByRole("button", { name: "heron" })).toBeInTheDocument();
+      // The colour keyword is a chip in the Photo section.
+      expect(within(panel()).getByText("Colour")).toBeInTheDocument();
+      expect(within(panel()).getByRole("button", { name: "blue" })).toHaveAttribute("aria-pressed", "false");
+      section("Bird ID").focus();
+      await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
+      expect(headers().slice(-2)).toEqual(["Bird ID", "Keywords"]);
+      expect(section("Bird ID")).toHaveFocus();
+      await waitFor(() =>
+        expect(saved(fake).at(-1)).toEqual([
+          "photo",
+          "camera",
+          "histogram",
+          "place",
+          "people",
+          "notes",
+          "exif",
+          "tagger:t-1",
+          "tagger:keywords",
+        ]),
+      );
     });
 
     it("moves past a section the photo does not show, saving every section", async () => {
@@ -504,7 +555,7 @@ describe("DetailsPanel", () => {
       await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
       expect(headers().indexOf("Camera")).toBe(headers().indexOf("Place") + 1);
       await waitFor(() =>
-        expect(saved(fake).at(-1)).toEqual(["photo", "whatsinit", "place", "camera", "histogram", "people", "notes", "exif"]),
+        expect(saved(fake).at(-1)).toEqual(["photo", "place", "camera", "histogram", "people", "notes", "exif"]),
       );
     });
 

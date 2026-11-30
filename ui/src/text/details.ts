@@ -14,7 +14,6 @@ export const detailsText = {
   // Section titles, by id
   sections: {
     photo: "Photo",
-    whatsinit: "What's in it",
     camera: "Camera",
     histogram: "Histogram",
     place: "Place",
@@ -131,13 +130,17 @@ export const detailsText = {
   nameNeedsPlace: "Add a latitude and longitude for this place, or clear the name.",
 };
 
-export type SectionId = keyof typeof detailsText.sections;
+/** A section that is always there, by its id. */
+export type FixedSectionId = keyof typeof detailsText.sections;
+/**
+ * A section's id: a fixed section, or a tagger's, `tagger:{id}`, titled
+ * with the tagger's name (issue 285).
+ */
+export type SectionId = FixedSectionId | `tagger:${string}`;
 
-/** "What's in it" (docs/07-tagging.md, "\"What's in it\" in the details panel"). */
-export const whatsInItText = {
-  off: "Tagging is off.",
-  settings: "Settings",
-  notWorking: "Not working: a chosen model is damaged or would not load. See Settings.",
+/** A tagger's section (docs/07-tagging.md, "A section for each tagger"). */
+export const taggerSectionText = {
+  notWorking: "Not working: its model is damaged or would not load. See Settings.",
   notLookedAt: "Not looked at yet",
   waitingFor: (label: string) => `Waiting for ${label}`,
   couldNotLook: "Couldn't look at this photo",
@@ -147,10 +150,10 @@ export const whatsInItText = {
   regenerating: "Writing a new description…",
   regenerateLabel: "Regenerate the description",
   regenerateTooltip: (label: string) => `Ask ${label} to describe this photo again`,
-  tags: "Keywords and objects",
   /** The name the description's copy button and toast use. */
   description: "Description",
-  species: "Species",
+  /** The Photo section's row of the colour keyword. */
+  colour: "Colour",
   filterOn: "Show only photos with this",
   filterOff: "Stop filtering by this",
   count: (label: string, count: number) => (count > 1 ? `${label} ×${count}` : label),

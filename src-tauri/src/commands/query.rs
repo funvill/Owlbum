@@ -3,10 +3,11 @@
 use crate::session::Session;
 use crate::{area, command};
 use owlbum_core::query::{
-    Arg, Facets, Filter, Keep, Located, MapPoints, ParsedBox, Query, QueryResult, Row, parse_box,
+    Arg, Facets, Filter, Keep, Located, MapPoints, ParsedBox, Query, QueryResult, Row, TaggerRef,
+    parse_box,
 };
 use owlbum_core::{AppError, text};
-use tauri::State;
+use tauri::{AppHandle, Runtime, State};
 
 area! {
     prefix: "query",
@@ -37,12 +38,24 @@ command! {
     /// answers what the box should hold and the search text. `enter` is
     /// true when Enter was pressed, so the unfinished last word is read
     /// too. `filter` is the filter the page holds, for the order of `from`
-    /// and `to` and for tags and people already in it. `no_album` when no
-    /// album is open.
-    pub async fn query_parse(text: String, enter: bool, filter: Option<Arg<Filter>>; session: State<'_, Session>) -> ParsedBox {
+    /// and `to` and for tags and people already in it. A `<tagger name>:`
+    /// word names one of this computer's taggers, or one whose results the
+    /// album holds. `no_album` when no album is open.
+    pub async fn query_parse<R: Runtime>(text: String, enter: bool, filter: Option<Arg<Filter>>; app: AppHandle<R>, session: State<'_, Session>) -> ParsedBox {
         let filter = filter.map(Arg::get).transpose()?.unwrap_or_default();
         let (scanner, _) = session.queries()?;
-        blocking(move || parse_box(scanner.album(), &text, enter, &filter)).await
+        let tagging = super::tagging::tagging(&app);
+        blocking(move || {
+            // This computer's taggers, for `<tagger name>:value` (issue 285).
+            let taggers: Vec<TaggerRef> = tagging
+                .map(|t| t.tagger_list())
+                .unwrap_or_default()
+                .into_iter()
+                .map(|t| TaggerRef { id: t.id, name: t.name })
+                .collect();
+            parse_box(scanner.album(), &text, enter, &filter, &taggers)
+        })
+        .await
     }
 }
 

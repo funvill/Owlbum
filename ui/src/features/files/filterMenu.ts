@@ -11,7 +11,7 @@ import { filesText } from "../../text/files";
 
 const t = filesText.menu.filter;
 
-/** At most this many keyword or object rows; the rest are left out. */
+/** At most this many rows under one tagger; the rest are left out. */
 const MOST_LABELS = 12;
 
 const DAY = /^\d{4}-\d{2}-\d{2}/;
@@ -103,18 +103,28 @@ export function filterEntries(
     row(`filter-person-${i}`, name, { ...filter, people: people.includes(name) ? people : [...people, name] }),
   );
   const tags = filter.tags ?? [];
-  const tagRows = (kind: "keyword" | "object", labels: string[]) =>
-    labels.slice(0, MOST_LABELS).map((value, i) => {
-      const has = tags.some((tag) => tag.kind === kind && tag.value.toLowerCase() === value.toLowerCase());
-      return row(`filter-${kind}-${i}`, value, { ...filter, tags: has ? tags : [...tags, { kind, value }] });
-    });
-  const keywords = tagRows("keyword", detail.tags?.keywords ?? []);
-  const objects = tagRows("object", (detail.tags?.objects ?? []).map((o) => o.label));
-  for (const item of [
-    sub("filter-people", t.people, personRows, "person"),
-    sub("filter-keywords", t.keywords, keywords, "sparkle"),
-    sub("filter-objects", t.objects, objects),
-  ]) {
+  const tagRow = (id: string, kind: "keyword" | "object", value: string) => {
+    const has = tags.some(
+      (tag) => tag.tagger === undefined && tag.kind === kind && tag.value.toLowerCase() === value.toLowerCase(),
+    );
+    return row(id, value, { ...filter, tags: has ? tags : [...tags, { kind, value }] });
+  };
+  // Each tagger's labels under its name (issue 285); a row filters by the
+  // label across every tagger, as the chips in its section do.
+  const taggerMenus = (detail.tags?.taggers ?? []).map((tagger, i) =>
+    sub(
+      `filter-tagger-${i}`,
+      tagger.name,
+      [
+        ...tagger.labels.map((value) => ({ kind: "keyword" as const, value })),
+        ...tagger.objects.map((o) => ({ kind: "object" as const, value: o.label })),
+      ]
+        .slice(0, MOST_LABELS)
+        .map((l, j) => tagRow(`filter-tagger-${i}-${j}`, l.kind, l.value)),
+      "sparkle",
+    ),
+  );
+  for (const item of [sub("filter-people", t.people, personRows, "person"), ...taggerMenus]) {
     if (item !== null) content.push(item);
   }
   if (content.length > 0) groups.push(content);

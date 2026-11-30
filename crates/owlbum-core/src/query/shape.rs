@@ -149,13 +149,28 @@ pub enum TagKind {
     Object,
 }
 
-/// One keyword or object a photo must have.
+/// One keyword or object a photo must have, or, with `tagger`, a word
+/// one tagger gave it (`<tagger name>:value`, issue 285).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 pub struct TagFilter {
-    /// Keyword or object.
+    /// Keyword or object. Not used when `tagger` is set.
     pub kind: TagKind,
     /// The label as typed.
     pub value: String,
+    /// The tagger a `<tagger name>:value` word named: the value must then
+    /// be one of that tagger's labels (a keyword or an object), or words of
+    /// its description. Absent: any tagger.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub tagger: Option<TaggerRef>,
+}
+
+/// A tagger as a tag filter names it: its id, which the album's rows carry,
+/// and the name the chip shows.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+pub struct TaggerRef {
+    pub id: String,
+    pub name: String,
 }
 
 /// The filters (docs/05-organising.md, "The list of filters"). A filter

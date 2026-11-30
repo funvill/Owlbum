@@ -143,7 +143,8 @@ pub struct Settings {
     /// The details sections in the order the panel shows them (owner's
     /// feedback on 0.2.2, issue 266). Always every id of [`SECTION_IDS`],
     /// each once: reading drops unknown ids and repeats and adds the
-    /// missing ones at the end, in the default order.
+    /// missing ones at the end, in the default order. A tagger's section,
+    /// `tagger:{id}` (issue 285), is kept where it was put.
     #[serde(rename = "sections.order")]
     pub sections_order: Vec<String>,
     /// The view for an album with no saved session.
@@ -300,7 +301,6 @@ pub const KEYS: &[(&str, Check)] = &[
 /// `ui/src/features/details/sections.ts`.
 pub const SECTION_IDS: &[&str] = &[
     "photo",
-    "whatsinit",
     "camera",
     "histogram",
     "place",
@@ -312,16 +312,36 @@ pub const SECTION_IDS: &[&str] = &[
 /// The key of the section order: read through [`clean_section_order`].
 const SECTION_ORDER: &str = "sections.order";
 
+/// The prefix of a tagger's section id, `tagger:{id}` (issue 285).
+pub const TAGGER_SECTION: &str = "tagger:";
+
+/// The most tagger sections an order keeps.
+const MOST_TAGGER_SECTIONS: usize = 200;
+
+/// Whether `id` is a section id: one of [`SECTION_IDS`], or `tagger:` and
+/// a tagger id (1 to 64 ASCII letters, digits, `-` and `_`).
+fn section_id(id: &str) -> bool {
+    SECTION_IDS.contains(&id)
+        || id.strip_prefix(TAGGER_SECTION).is_some_and(|t| {
+            (1..=64).contains(&t.len())
+                && t.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        })
+}
+
 /// A section order the owner can save: section ids only, each at most
 /// once. Missing ids are allowed; reading adds them.
 fn section_order(v: &Value) -> bool {
     let Some(list) = v.as_array() else {
         return false;
     };
+    if list.len() > SECTION_IDS.len() + MOST_TAGGER_SECTIONS {
+        return false;
+    }
     let mut seen = Vec::with_capacity(list.len());
     list.iter().all(|id| {
         id.as_str().is_some_and(|id| {
-            let fresh = SECTION_IDS.contains(&id) && !seen.contains(&id);
+            let fresh = section_id(id) && !seen.contains(&id);
             seen.push(id);
             fresh
         })
@@ -334,10 +354,18 @@ fn section_order(v: &Value) -> bool {
 /// list reads as the default order.
 fn clean_section_order(v: &Value) -> Value {
     let mut order: Vec<&str> = Vec::with_capacity(SECTION_IDS.len());
+    let mut taggers = 0;
     for id in v.as_array().into_iter().flatten().filter_map(Value::as_str) {
-        if SECTION_IDS.contains(&id) && !order.contains(&id) {
-            order.push(id);
+        if !section_id(id) || order.contains(&id) {
+            continue;
         }
+        if !SECTION_IDS.contains(&id) {
+            if taggers == MOST_TAGGER_SECTIONS {
+                continue;
+            }
+            taggers += 1;
+        }
+        order.push(id);
     }
     for id in SECTION_IDS {
         if !order.contains(id) {
@@ -517,7 +545,7 @@ mod tests {
                 "panel.grid_place": "left",
                 "panel.strip_height": 200,
                 "sections": {},
-                "sections.order": ["photo", "whatsinit", "camera", "histogram", "place", "people", "notes", "exif"],
+                "sections.order": ["photo", "camera", "histogram", "place", "people", "notes", "exif"],
                 "view": "grid",
                 "timeline_unit": null,
                 "stack_similar": true,
@@ -794,7 +822,6 @@ mod tests {
                 "notes",
                 "histogram",
                 "photo",
-                "whatsinit",
                 "camera",
                 "place",
                 "people",
@@ -815,6 +842,16 @@ mod tests {
         let s = get(&c).unwrap();
         assert_eq!(&s.sections_order[..3], ["exif", "notes", "photo"]);
         assert_eq!(s.sections_order.len(), SECTION_IDS.len());
+        // "What's in it" went with issue 285: the taggers' sections took
+        // its place.
+        c.execute(
+            "UPDATE settings SET value = ?1 WHERE key = 'sections.order'",
+            [r#"["whatsinit", "notes"]"#],
+        )
+        .unwrap();
+        let s = get(&c).unwrap();
+        assert_eq!(s.sections_order[0], "notes");
+        assert!(!s.sections_order.iter().any(|id| id == "whatsinit"));
         c.execute(
             "UPDATE settings SET value = '\"photo\"' WHERE key = 'sections.order'",
             [],
@@ -840,6 +877,33 @@ mod tests {
         assert_eq!(&s.sections_order[..2], ["notes", "photo"]);
         assert!(!s.sections_order.iter().any(|id| id == "date"));
         assert_eq!(s.sections_order.len(), SECTION_IDS.len());
+    }
+
+    #[test]
+    fn tagger_sections_are_kept_where_they_were_put() {
+        let c = conn();
+        let s = set(
+            &c,
+            &patch(
+                json!({ "sections.order": ["tagger:species", "photo", "tagger:t-0123456789ab"] }),
+            ),
+        )
+        .unwrap();
+        assert_eq!(
+            &s.sections_order[..3],
+            ["tagger:species", "photo", "tagger:t-0123456789ab"]
+        );
+        assert_eq!(s.sections_order.len(), SECTION_IDS.len() + 2);
+        assert_eq!(get(&c).unwrap(), s);
+        for bad in [
+            json!(["tagger:"]),
+            json!(["tagger:a b"]),
+            json!(["tagger:x", "tagger:x"]),
+            json!(["tag:x"]),
+        ] {
+            let e = set(&c, &patch(json!({ "sections.order": bad }))).unwrap_err();
+            assert_eq!(e.code, ErrorCode::SettingOutOfRange, "{bad}");
+        }
     }
 
     #[test]

@@ -201,8 +201,8 @@ export function FilterPanel({ filter, facets, onChange, stack, onStack }: Filter
             ))}
             {tags.map((tag, i) => (
               <FilterChip
-                key={`tag:${tag.kind}:${tag.value}`}
-                text={tag.value}
+                key={tag.tagger === undefined ? `tag:${tag.kind}:${tag.value}` : `tag:tagger:${tag.tagger.id}:${tag.value}`}
+                text={tag.tagger === undefined ? tag.value : t.taggerTag(tag.tagger.name, tag.value)}
                 onRemove={() => set({ tags: tags.filter((_, j) => j !== i) })}
               />
             ))}

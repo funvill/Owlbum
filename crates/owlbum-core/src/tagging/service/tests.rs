@@ -870,6 +870,14 @@ fn the_runtime_that_will_not_start_stops_every_part() {
 
 // ------------------------------------------------------- what's in it --
 
+/// The section of tagger `id`.
+fn section<'a>(t: &'a tags::PhotoTags, id: &str) -> &'a tags::TaggerTags {
+    t.taggers
+        .iter()
+        .find(|s| s.id == id)
+        .unwrap_or_else(|| panic!("no section {id}: {t:?}"))
+}
+
 #[test]
 fn photo_tags_follow_the_states_table() {
     use crate::tagging::tags::TagsState;
@@ -882,23 +890,38 @@ fn photo_tags_follow_the_states_table() {
     fx.choose(Some(D), Some(K));
     let t = tags(&fx, id);
     assert_eq!(t.state, TagsState::Waiting);
-    assert_eq!(t.waiting_for.as_deref(), Some("Fake describer small"));
-    assert_eq!(t.description, None);
+    // Each tagger that runs has a section while it waits, in list order.
+    let ids: Vec<&str> = t.taggers.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, [tagger::DESCRIBE_ID, tagger::KEYWORDS_ID]);
+    let d = section(&t, tagger::DESCRIBE_ID);
+    assert_eq!(d.state, TagsState::Waiting);
+    assert_eq!(d.name, "Description");
+    assert_eq!(d.waiting_for.as_deref(), Some("Fake describer small"));
+    assert_eq!(d.description, None);
     fx.tagging.runtime().pause(false);
     fx.finished();
     let t = tags(&fx, id);
     assert_eq!(t.state, TagsState::Done);
-    assert_eq!(t.description.as_deref(), Some("A picture of lake dog."));
-    assert_eq!(t.written_by.as_deref(), Some("Fake describer small"));
-    assert_eq!(t.keywords, ["lake", "dog"]);
-    assert_eq!(t.objects[0].label, "lake");
-    assert_eq!(t.objects[0].count, 2);
-    assert!(t.can_regenerate);
-    assert_eq!(t.waiting_for, None);
+    let d = section(&t, tagger::DESCRIBE_ID);
+    assert_eq!(d.state, TagsState::Done);
+    assert_eq!(d.description.as_deref(), Some("A picture of lake dog."));
+    assert_eq!(d.written_by.as_deref(), Some("Fake describer small"));
+    assert_eq!(d.objects[0].label, "lake");
+    assert_eq!(d.objects[0].count, 2);
+    assert!(d.can_regenerate);
+    assert_eq!(d.waiting_for, None);
+    let k = section(&t, tagger::KEYWORDS_ID);
+    assert_eq!(k.name, "Keywords");
+    assert_eq!(k.labels, ["lake", "dog"]);
+    assert!(!k.can_regenerate);
     let failed = tags(&fx, fx.id("fail-cat.jpg"));
     assert_eq!(failed.state, TagsState::Failed);
     assert_eq!(
-        failed.error.as_deref(),
+        failed
+            .taggers
+            .iter()
+            .find(|s| s.state == TagsState::Failed)
+            .and_then(|s| s.error.as_deref()),
         Some("The fake model refused this picture.")
     );
 
@@ -907,15 +930,19 @@ fn photo_tags_follow_the_states_table() {
     fx.choose(Some("fake-describe-large"), Some(K));
     let t = tags(&fx, id);
     assert_eq!(t.state, TagsState::Waiting);
-    assert_eq!(t.waiting_for.as_deref(), Some("Fake describer large"));
-    assert_eq!(t.description.as_deref(), Some("A picture of lake dog."));
-    assert!(!t.can_regenerate, "the shown row is not the active model's");
+    let d = section(&t, tagger::DESCRIBE_ID);
+    assert_eq!(d.waiting_for.as_deref(), Some("Fake describer large"));
+    assert_eq!(d.description.as_deref(), Some("A picture of lake dog."));
+    assert!(!d.can_regenerate, "the shown row is not the active model's");
 
-    // Off, with rows from before: done.
+    // Off, with rows from before: done, each tagger's results still shown.
     set_parts(&fx.tagging, None, None).unwrap();
     let t = tags(&fx, id);
     assert_eq!(t.state, TagsState::Done);
-    assert!(!t.can_regenerate);
+    let d = section(&t, tagger::DESCRIBE_ID);
+    assert_eq!(d.description.as_deref(), Some("A picture of lake dog."));
+    assert!(!d.can_regenerate);
+    assert_eq!(section(&t, tagger::KEYWORDS_ID).labels, ["lake", "dog"]);
 }
 
 #[test]
@@ -932,7 +959,10 @@ fn regenerate_replaces_only_the_sentence_for_the_photo_and_its_copies() {
     // It works while paused.
     fx.tagging.runtime().pause(true);
     let t = fx.tagging.regenerate(fx.album(), id, None).unwrap();
-    assert_eq!(t.description.as_deref(), Some("Another look at lake (1)."));
+    assert_eq!(
+        section(&t, tagger::DESCRIBE_ID).description.as_deref(),
+        Some("Another look at lake (1).")
+    );
     let d = fx.row("lake.jpg", D).unwrap();
     assert_eq!(d.description.as_deref(), Some("Another look at lake (1)."));
     assert_eq!(d.objects[0].label, "lake", "objects are kept");
@@ -947,7 +977,10 @@ fn regenerate_replaces_only_the_sentence_for_the_photo_and_its_copies() {
     );
     assert_eq!(fx.row("other.jpg", D).unwrap(), before_other);
     let t = fx.tagging.regenerate(fx.album(), id, None).unwrap();
-    assert_eq!(t.description.as_deref(), Some("Another look at lake (2)."));
+    assert_eq!(
+        section(&t, tagger::DESCRIBE_ID).description.as_deref(),
+        Some("Another look at lake (2).")
+    );
     assert!(
         fx.events
             .named("album_changed")
@@ -984,7 +1017,9 @@ fn regenerate_tries_once_more_after_a_lost_model_and_words_its_errors() {
     fx.control.set_lost(1);
     let t = fx.tagging.regenerate(fx.album(), lake, None).unwrap();
     assert!(
-        t.description
+        section(&t, tagger::DESCRIBE_ID)
+            .description
+            .as_deref()
             .unwrap()
             .starts_with("Another look at lost lake")
     );
@@ -1018,7 +1053,8 @@ fn regenerate_in_a_view_only_album_is_refused() {
     let album = Album::open(&fx.root, &options).unwrap();
     let e = fx.tagging.regenerate(&album, id, None).unwrap_err();
     assert_eq!(e.code, ErrorCode::ViewOnly);
-    assert!(!fx.tagging.photo_tags(&album, id).unwrap().can_regenerate);
+    let t = fx.tagging.photo_tags(&album, id).unwrap();
+    assert!(t.taggers.iter().all(|s| !s.can_regenerate));
 }
 
 #[test]
@@ -1419,7 +1455,12 @@ fn a_custom_model_fills_the_species_part_and_its_species_are_keywords() {
     assert!(keywords.contains(&"robin".to_owned()), "{keywords:?}");
     assert!(keywords.contains(&"owl".to_owned()), "{keywords:?}");
     let tags = fx.tagging.photo_tags(fx.album(), id).unwrap();
-    assert_eq!(tags.species, ["robin", "owl"]);
+    let species: Vec<&tags::TaggerTags> = tags
+        .taggers
+        .iter()
+        .filter(|s| s.labels == ["robin", "owl"])
+        .collect();
+    assert_eq!(species.len(), 1, "{tags:?}");
     assert_eq!(tags.state, tags::TagsState::Done);
     // Remove: the files, the entry and the tagger go; the results stay.
     fx.tagging.remove(&e.id).unwrap();
@@ -1569,7 +1610,7 @@ fn two_taggers_share_one_model_and_own_words_are_matched() {
     want.sort();
     assert_eq!(rows, want);
     let tags = fx.tagging.photo_tags(fx.album(), id).unwrap();
-    assert_eq!(tags.keywords, ["lake", "dog"]);
+    assert_eq!(section(&tags, tagger::KEYWORDS_ID).labels, ["lake", "dog"]);
 
     // Renaming needs no album rewrite; removing keeps the results.
     let list = fx
@@ -1756,13 +1797,14 @@ fn an_album_and_settings_of_version_2_keep_their_results_with_no_new_run() {
                 .unwrap())
         })
         .unwrap();
-    assert_eq!(version, 4, "version 2 runs through 3 to 4");
+    assert_eq!(version, 5, "version 2 runs through 3 and 4 to 5");
     let id = fx.id("lake dog.jpg");
     let t = fx.tagging.photo_tags(fx.album(), id).unwrap();
     assert_eq!(t.state, tags::TagsState::Done);
-    assert_eq!(t.description.as_deref(), Some("A picture of lake dog."));
-    assert_eq!(t.keywords, ["lake", "dog"]);
-    assert!(t.can_regenerate);
+    let d = section(&t, tagger::DESCRIBE_ID);
+    assert_eq!(d.description.as_deref(), Some("A picture of lake dog."));
+    assert!(d.can_regenerate);
+    assert_eq!(section(&t, tagger::KEYWORDS_ID).labels, ["lake", "dog"]);
     let labels: Vec<(String, String, String)> = fx
         .album()
         .db()

@@ -9,7 +9,8 @@
 // (issue 266). Taken is changed in place with the pen button on its row;
 // the Date and time section that held the box was taken out (owner's
 // feedback on 0.2.3, issue 278). EXIF values change in place the same way
-// (issue 280, ExifFacts.tsx).
+// (issue 280, ExifFacts.tsx). Each tagger with something to show has a
+// section of its own, titled with its name (issue 285, TaggerSection.tsx).
 //
 // The panel holds no current photo of its own. The page's one current
 // photo (the grid's, settled by every `query_run`) is passed in, so the
@@ -29,7 +30,7 @@ import {
 import type { PhotoDetail } from "../../api/bindings/PhotoDetail";
 import { Button, IconButton, Menu, Pill, Tooltip, type MenuEntry } from "../../controls";
 import { Icon } from "../../icons";
-import { detailsText as t, type SectionId } from "../../text/details";
+import { detailsText as t, taggerSectionText, type SectionId } from "../../text/details";
 import { useAlbumStore, viewOnlyReason } from "../album";
 import { copyPaths } from "../files/actions";
 import { showOnMap } from "../map/focus";
@@ -47,13 +48,16 @@ import {
   moveBy,
   SECTION_IDS,
   sectionShown,
+  sectionTagger,
+  sectionTitle,
   useSections,
+  withTaggers,
   type Sections,
 } from "./sections";
 import { CameraDateLink, DateEditor, LocationField, NotesFields, PeopleField, useInfoSaver } from "./typed";
 import type { InfoSaver } from "./typed/save";
 import { useDetail, type DetailState } from "./useDetail";
-import { WhatsInIt } from "./WhatsInIt";
+import { TagChip, TaggerSection, useShownTags } from "./TaggerSection";
 import "./DetailsPanel.css";
 
 /** The current photo, as the panel is given it. */
@@ -127,12 +131,14 @@ interface SectionMoves {
 
 function Section({
   id,
+  title,
   open,
   onToggle,
   moves,
   children,
 }: {
   id: SectionId;
+  title: string;
   open: boolean;
   onToggle(): void;
   moves: SectionMoves;
@@ -205,7 +211,7 @@ function Section({
           {...moves.drag.handlers}
         >
           <Icon name={open ? "chevron-down" : "chevron-right"} size="sm" />
-          {t.sections[id]}
+          {title}
         </button>
       </h3>
       {open && (
@@ -215,7 +221,7 @@ function Section({
       )}
       {menu !== null && (
         <Menu
-          label={t.sectionMenu(t.sections[id])}
+          label={t.sectionMenu(title)}
           at={menu.at}
           entries={entries}
           onClose={() => setMenu(null)}
@@ -315,11 +321,19 @@ function PhotoFacts({
   disabledReason: string | null;
   saver: InfoSaver;
 }) {
+  // The colour keyword comes from the scan, not a tagger, so it is shown
+  // here, with tagging off too (owner's feedback on 0.2.0, issue 236), as
+  // a chip that filters.
+  const colour = useShownTags(detail)?.colour ?? null;
+  const rows: FactRow[] = [...factRows(detail), { label: t.path, value: detail.abs_path }];
+  if (colour !== null) rows.push({ label: taggerSectionText.colour, value: colour });
   return (
-    <Rows rows={[...factRows(detail), { label: t.path, value: detail.abs_path }]}>
+    <Rows rows={rows}>
       {(row) =>
         row.label === t.taken ? (
           <TakenValue row={row} detail={detail} disabledReason={disabledReason} saver={saver} />
+        ) : row.label === taggerSectionText.colour ? (
+          <TagChip kind="keyword" label={row.value} text={row.value} />
         ) : row.label === t.path ? (
           <span className="ow-details__path">
             <span className="ow-details__path-text ow-selectable">{row.value}</span>
@@ -387,11 +401,11 @@ function SectionBody({
   saver: InfoSaver;
 }) {
   const typed = { detail, disabledReason, saver };
+  const tagger = sectionTagger(id);
+  if (tagger !== null) return <TaggerSection detail={detail} tagger={tagger} disabledReason={disabledReason} />;
   switch (id) {
     case "photo":
       return <PhotoFacts {...typed} />;
-    case "whatsinit":
-      return <WhatsInIt detail={detail} disabledReason={disabledReason} />;
     case "camera":
       return <CameraFacts detail={detail} />;
     case "histogram":
@@ -441,21 +455,27 @@ function SectionList({
   const dragged = useRef(false);
   const refocus = useRef<SectionId | null>(null);
   const [said, setSaid] = useState("");
-  const shown = sections.order.filter((id) => sectionShown(id, detail));
+  // The photo's tagger sections the order lacks go at the end (issue 285).
+  const order = withTaggers(sections.order, detail);
+  const shown = order.filter((id) => sectionShown(id, detail));
+  const header = (id: SectionId) =>
+    [...(list.current?.querySelectorAll<HTMLElement>("[data-section]") ?? [])]
+      .find((b) => b.dataset.section === id)
+      ?.querySelector<HTMLElement>(".ow-details__toggle");
 
   // A moved header keeps focus: moving a node can blur it.
   useLayoutEffect(() => {
     const id = refocus.current;
     if (id === null) return;
     refocus.current = null;
-    list.current?.querySelector<HTMLElement>(`[data-section="${id}"] .ow-details__toggle`)?.focus();
+    header(id)?.focus();
   }, [sections.order]);
 
-  const save = (id: SectionId, order: SectionId[]) => {
-    const now = order.filter((o) => sectionShown(o, detail));
+  const save = (id: SectionId, next: SectionId[]) => {
+    const now = next.filter((o) => sectionShown(o, detail));
     refocus.current = id;
-    sections.setOrder(order);
-    setSaid(t.movedTo(t.sections[id], now.indexOf(id) + 1, now.length));
+    sections.setOrder(next);
+    setSaid(t.movedTo(sectionTitle(id, detail), now.indexOf(id) + 1, now.length));
   };
 
   const slotAt = (y: number) => {
@@ -474,17 +494,17 @@ function SectionList({
     const slot = drag?.moving === true && !dropChangesNothing(shown, drag.id, drag.slot) ? drag.slot : null;
     return {
       move: (step) => {
-        const next = moveBy(sections.order, shown, id, step);
+        const next = moveBy(order, shown, id, step);
         if (next === null) return false;
         save(id, next);
         return true;
       },
-      canMove: (step) => moveBy(sections.order, shown, id, step) !== null,
+      canMove: (step) => moveBy(order, shown, id, step) !== null,
       reset: () => {
         refocus.current = id;
         sections.setOrder([...SECTION_IDS]);
       },
-      isDefault: isDefaultOrder(sections.order),
+      isDefault: isDefaultOrder(order),
       dropLine: slot === at ? "before" : slot === shown.length && at === shown.length - 1 ? "after" : null,
       dragging: drag?.moving === true && drag.id === id,
       drag: {
@@ -512,7 +532,7 @@ function SectionList({
             if (!drag.moving) return;
             dragged.current = true;
             const end = slotAt(e.clientY);
-            if (!dropChangesNothing(shown, drag.id, end)) save(drag.id, dropAt(sections.order, shown, drag.id, end));
+            if (!dropChangesNothing(shown, drag.id, end)) save(drag.id, dropAt(order, shown, drag.id, end));
           },
           onPointerCancel: () => {
             dragged.current = false;
@@ -537,7 +557,14 @@ function SectionList({
   return (
     <div ref={list} className={`ow-details__sections${drag?.moving === true ? " ow-details__sections--dragging" : ""}`}>
       {shown.map((id) => (
-        <Section key={id} id={id} open={sections.isOpen(id)} onToggle={() => sections.toggle(id)} moves={movesFor(id)}>
+        <Section
+          key={id}
+          id={id}
+          title={sectionTitle(id, detail)}
+          open={sections.isOpen(id)}
+          onToggle={() => sections.toggle(id)}
+          moves={movesFor(id)}
+        >
           {children(id)}
         </Section>
       ))}

@@ -1,26 +1,25 @@
 //! What the details panel shows of one photo's tags (docs/07-tagging.md,
-//! "\"What's in it\" in the details panel"): the `PhotoTags` shape and how
-//! Rust fills it from the photo's `tags` rows and this computer's tagger
-//! list. The shape keeps the three groups of earlier versions; the page's
-//! tagger-by-tagger view is issue 285.
+//! "A section for each tagger"): the `PhotoTags` shape and how Rust fills
+//! it from the photo's `tags` rows and this computer's tagger list. Each
+//! tagger with something to show gets its own section (issue 285).
 
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::catalogue::{Catalogue, Method};
+use super::catalogue::Catalogue;
 use super::results::{KeywordScore, ObjectCount};
 use super::store::{self, Status, TagRow};
-use super::tagger::{self, Tagger, WordList};
+use super::tagger::Tagger;
 use crate::album::sqlite_error;
 use crate::error::AppResult;
 use crate::text;
 
-/// Where a photo is with tagging.
+/// Where a photo, or one tagger's work on it, is with tagging.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum TagsState {
-    /// No tagger, and no done row.
+    /// No tagger, and no done row (for the photo as a whole only).
     Off,
     /// A tagger has no row for the photo yet.
     Waiting,
@@ -33,80 +32,84 @@ pub enum TagsState {
 /// sent to the page.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct PhotoTags {
+    /// The photo as a whole: off, waiting while any tagger has no row,
+    /// failed while any tagger's row is failed, else done.
+    pub state: TagsState,
+    /// The photo's colour keyword ("blue"), from its analysis rather than a
+    /// model, so it is there with tagging off (owner's feedback on 0.2.0,
+    /// issue 236); null when no colour covers most of the picture. The
+    /// Photo section shows it.
+    pub colour: Option<String>,
+    /// One entry per tagger section: this computer's taggers in list order,
+    /// then the taggers whose results the album holds but this computer
+    /// does not have.
+    pub taggers: Vec<TaggerTags>,
+}
+
+/// One tagger's section of the details panel.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct TaggerTags {
+    /// The tagger's id: the section's id is `tagger:{id}`.
+    pub id: String,
+    /// This computer's name for the tagger, or, for a tagger it does not
+    /// have, the name stored with the results.
+    pub name: String,
+    /// Waiting (no row of its chosen model yet), failed (that row is
+    /// failed) or done.
     pub state: TagsState,
     pub description: Option<String>,
     /// The label of the model that wrote the description.
     pub written_by: Option<String>,
-    /// Labels only, at most 12, best first, lower case: those of every
-    /// Match words tagger but a species list's.
-    pub keywords: Vec<String>,
-    /// The photo's colour keyword ("blue"), from its analysis rather than a
-    /// model, so it is there with tagging off (owner's feedback on 0.2.0,
-    /// issue 236); null when no colour covers most of the picture.
-    pub colour: Option<String>,
+    /// Its labels (keywords, species, classes), best first, lower case.
+    pub labels: Vec<String>,
     pub objects: Vec<ObjectCount>,
-    /// Species from the first Classify tagger or species-list tagger, best
-    /// first, lower case (docs/07-tagging.md, "Custom models").
-    pub species: Vec<String>,
-    /// The first failed row's message, when the state is failed.
+    /// The failed row's message, when the state is failed.
     pub error: Option<String>,
+    /// The description can be written again: the tagger is an active
+    /// Describe tagger, the row shown is its model's and done, and the
+    /// album is not view-only.
     pub can_regenerate: bool,
-    /// The model label of the first tagger with no row yet, while waiting
-    /// ("Waiting for {label}").
+    /// The label of the tagger's model while it has no row yet ("Waiting
+    /// for {label}").
     pub waiting_for: Option<String>,
 }
 
 /// What [`photo_tags`] needs to know about this computer.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct TagsContext<'a> {
     pub catalogue: Catalogue,
     /// The tagger list, in order (the settings).
     pub taggers: &'a [Tagger],
-    /// The active describe tagger and its model: chosen, installed and
+    /// The active Describe taggers and their models: chosen, installed and
     /// working.
-    pub active_describe: Option<(&'a str, &'a str)>,
+    pub active_describe: Vec<(String, String)>,
     pub view_only: bool,
 }
 
-/// Which field of `PhotoTags` a tagger's rows fill.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Shows {
-    Describe,
-    Keywords,
-    Species,
+/// Whether a section would show anything of a done row.
+fn has_content(r: &TagRow) -> bool {
+    r.description.is_some() || !r.objects.is_empty() || !r.keywords.is_empty()
 }
 
-/// What a tagger's rows fill: by its method for a tagger of the list; by
-/// what the row holds for a tagger this computer does not have (its id
-/// `species` for the species part of earlier versions).
-fn shows(t: Option<&Tagger>, row: &TagRow, catalogue: &Catalogue) -> Shows {
-    if let Some(t) = t {
-        let model = t.model_id.as_deref().and_then(|m| catalogue.get(m));
-        return match t.method {
-            Method::Describe => Shows::Describe,
-            Method::Classify => Shows::Species,
-            Method::MatchWords
-                if model.and_then(|m| tagger::words_for(t.options.words, m))
-                    == Some(WordList::Species) =>
-            {
-                Shows::Species
-            }
-            _ => Shows::Keywords,
-        };
+/// A row's labels, best score first, lower case, each once.
+fn labels(keywords: &[KeywordScore]) -> Vec<String> {
+    let mut sorted: Vec<&KeywordScore> = keywords.iter().collect();
+    sorted.sort_by(|a, b| b.score.total_cmp(&a.score));
+    let mut out: Vec<String> = Vec::new();
+    for k in sorted {
+        let l = k.label.to_lowercase();
+        if !out.contains(&l) {
+            out.push(l);
+        }
     }
-    if row.description.is_some() || !row.objects.is_empty() {
-        Shows::Describe
-    } else if row.tagger == tagger::SPECIES_ID {
-        Shows::Species
-    } else {
-        Shows::Keywords
-    }
+    out
 }
 
 /// Fills `PhotoTags` for one photo by the table under "How Rust fills it".
-/// Each tagger shows its row for its chosen model, or else its newest done
-/// row of any model; the taggers of the list come first, in order, then
-/// those this computer does not have.
+/// A tagger of the list that runs shows its row for its chosen model, or
+/// else its newest done row of any model; any other tagger shows its
+/// newest done row. A tagger that runs has a section while it waits or
+/// failed; otherwise a section needs something to show.
 pub fn photo_tags(conn: &Connection, id: i64, cx: &TagsContext<'_>) -> AppResult<PhotoTags> {
     let label = |model: &str| {
         cx.catalogue
@@ -114,11 +117,7 @@ pub fn photo_tags(conn: &Connection, id: i64, cx: &TagsContext<'_>) -> AppResult
             .map_or_else(|| model.to_owned(), |m| m.label.to_owned())
     };
     let rows = store::rows(conn, id)?;
-    let chosen: Vec<&Tagger> = cx
-        .taggers
-        .iter()
-        .filter(|t| !t.paused && t.model_id.is_some())
-        .collect();
+    let chosen = |t: &Tagger| !t.paused && t.model_id.is_some();
     let chosen_row = |t: &Tagger| {
         rows.iter()
             .find(|r| r.tagger == t.id && Some(r.model_id.as_str()) == t.model_id.as_deref())
@@ -127,18 +126,58 @@ pub fn photo_tags(conn: &Connection, id: i64, cx: &TagsContext<'_>) -> AppResult
         rows.iter()
             .find(|r| r.tagger == tagger && r.status == Status::Done)
     };
-    // (tagger of the list, row shown), in order.
-    let mut shown: Vec<(Option<&Tagger>, &TagRow)> = Vec::new();
+    let section = |id: &str, name: &str, state: TagsState, shown: Option<&TagRow>| {
+        let shown = shown.filter(|r| r.status == Status::Done);
+        TaggerTags {
+            id: id.to_owned(),
+            name: name.to_owned(),
+            state,
+            description: shown.and_then(|r| r.description.clone()),
+            written_by: shown
+                .filter(|r| r.description.is_some())
+                .map(|r| label(&r.model_id)),
+            labels: shown.map(|r| labels(&r.keywords)).unwrap_or_default(),
+            objects: shown.map(|r| r.objects.clone()).unwrap_or_default(),
+            error: None,
+            can_regenerate: !cx.view_only
+                && shown.is_some_and(|r| {
+                    r.description.is_some()
+                        && cx
+                            .active_describe
+                            .iter()
+                            .any(|(t, m)| *t == r.tagger && *m == r.model_id)
+                }),
+            waiting_for: None,
+        }
+    };
+
+    let mut sections: Vec<TaggerTags> = Vec::new();
+    let mut any_chosen = false;
     for t in cx.taggers {
-        let row = if chosen.iter().any(|c| c.id == t.id) {
-            chosen_row(t).or_else(|| newest_done(&t.id))
-        } else {
-            newest_done(&t.id)
-        };
-        if let Some(r) = row {
-            shown.push((Some(t), r));
+        if chosen(t) {
+            any_chosen = true;
+            match chosen_row(t) {
+                Some(r) if r.status == Status::Done => {
+                    if has_content(r) {
+                        sections.push(section(&t.id, &t.name, TagsState::Done, Some(r)));
+                    }
+                }
+                Some(r) => {
+                    let mut s = section(&t.id, &t.name, TagsState::Failed, newest_done(&t.id));
+                    s.error.clone_from(&r.error);
+                    sections.push(s);
+                }
+                None => {
+                    let mut s = section(&t.id, &t.name, TagsState::Waiting, newest_done(&t.id));
+                    s.waiting_for = t.model_id.as_deref().map(label);
+                    sections.push(s);
+                }
+            }
+        } else if let Some(r) = newest_done(&t.id).filter(|r| has_content(r)) {
+            sections.push(section(&t.id, &t.name, TagsState::Done, Some(r)));
         }
     }
+    // Taggers this computer does not have, under their stored names.
     let mut others: Vec<&str> = Vec::new();
     for r in &rows {
         if !cx.taggers.iter().any(|t| t.id == r.tagger) && !others.contains(&r.tagger.as_str()) {
@@ -146,54 +185,21 @@ pub fn photo_tags(conn: &Connection, id: i64, cx: &TagsContext<'_>) -> AppResult
         }
     }
     for o in others {
-        if let Some(r) = newest_done(o) {
-            shown.push((None, r));
+        if let Some(r) = newest_done(o).filter(|r| has_content(r)) {
+            sections.push(section(o, &r.tagger_name, TagsState::Done, Some(r)));
         }
     }
 
-    let any_done = shown.iter().any(|(_, r)| r.status == Status::Done);
-    let waiting_for = chosen
-        .iter()
-        .find(|t| chosen_row(t).is_none())
-        .and_then(|t| t.model_id.as_deref())
-        .map(label);
-    let failed_row = chosen
-        .iter()
-        .filter_map(|t| chosen_row(t))
-        .find(|r| r.status == Status::Failed);
-    let state = if chosen.is_empty() && !any_done {
+    let any_done = rows.iter().any(|r| r.status == Status::Done);
+    let state = if !any_chosen && !any_done {
         TagsState::Off
-    } else if waiting_for.is_some() {
+    } else if sections.iter().any(|s| s.state == TagsState::Waiting) {
         TagsState::Waiting
-    } else if failed_row.is_some() {
+    } else if sections.iter().any(|s| s.state == TagsState::Failed) {
         TagsState::Failed
     } else {
         TagsState::Done
     };
-    let done: Vec<(Shows, &TagRow)> = shown
-        .iter()
-        .filter(|(_, r)| r.status == Status::Done)
-        .map(|(t, r)| (shows(*t, r, &cx.catalogue), *r))
-        .collect();
-    let describe = done
-        .iter()
-        .find(|(s, r)| *s == Shows::Describe && r.description.is_some())
-        .or_else(|| done.iter().find(|(s, _)| *s == Shows::Describe))
-        .map(|(_, r)| *r);
-    let mut keywords: Vec<&KeywordScore> = done
-        .iter()
-        .filter(|(s, _)| *s == Shows::Keywords)
-        .flat_map(|(_, r)| &r.keywords)
-        .collect();
-    keywords.sort_by(|a, b| b.score.total_cmp(&a.score));
-    let mut labels: Vec<String> = Vec::new();
-    for k in keywords {
-        let l = k.label.to_lowercase();
-        if !labels.contains(&l) {
-            labels.push(l);
-        }
-    }
-    labels.truncate(super::results::MAX_KEYWORDS);
     let analysis: Option<String> = conn
         .query_row("SELECT analysis FROM photos WHERE id = ?1", [id], |r| {
             r.get(0)
@@ -204,31 +210,7 @@ pub fn photo_tags(conn: &Connection, id: i64, cx: &TagsContext<'_>) -> AppResult
     let colour = crate::organise::colour_word::word_of_analysis(analysis.as_deref());
     Ok(PhotoTags {
         state,
-        description: describe.and_then(|r| r.description.clone()),
-        written_by: describe
-            .filter(|r| r.description.is_some())
-            .map(|r| label(&r.model_id)),
-        keywords: labels,
         colour: colour.map(str::to_owned),
-        objects: describe.map(|r| r.objects.clone()).unwrap_or_default(),
-        species: done
-            .iter()
-            .find(|(s, _)| *s == Shows::Species)
-            .map(|(_, r)| r.keywords.iter().map(|k| k.label.to_lowercase()).collect())
-            .unwrap_or_default(),
-        error: if state == TagsState::Failed {
-            failed_row.and_then(|r| r.error.clone())
-        } else {
-            None
-        },
-        can_regenerate: !cx.view_only
-            && describe.is_some_and(|r| {
-                Some((r.tagger.as_str(), r.model_id.as_str())) == cx.active_describe
-            }),
-        waiting_for: if state == TagsState::Waiting {
-            waiting_for
-        } else {
-            None
-        },
+        taggers: sections,
     })
 }

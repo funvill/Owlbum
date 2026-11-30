@@ -11,7 +11,9 @@ use ts_rs::TS;
 
 use super::filter::day_of;
 use super::search::words;
-use super::shape::{Filter, HiddenFilter, KindFilter, ShapeFilter, StarFilter, TagFilter, TagKind};
+use super::shape::{
+    Filter, HiddenFilter, KindFilter, ShapeFilter, StarFilter, TagFilter, TagKind, TaggerRef,
+};
 use crate::album::{Album, sqlite_error};
 use crate::error::AppResult;
 use crate::text;
@@ -36,14 +38,18 @@ pub struct ParsedBox {
     pub error: Option<String>,
 }
 
-/// The names a `folder:` or `person:` word is checked against. Asked only
-/// when the box holds such a word.
+/// The names a `folder:`, `person:` or `<tagger name>:` word is checked
+/// against. Asked only when the box holds such a word.
 pub trait Names {
     /// The scope's own folder, and every folder in the scope that holds a
     /// photo, each relative to the album root.
     fn folders(&mut self) -> (String, Vec<String>);
     /// Every person's stored name.
     fn people(&mut self) -> Vec<String>;
+    /// The taggers a `<tagger name>:value` word can name (issue 285): this
+    /// computer's list in order, then those whose results the album holds
+    /// under a stored name. The first whose name matches wins.
+    fn taggers(&mut self) -> Vec<TaggerRef>;
 }
 
 /// The known keys, in lower case.
@@ -85,18 +91,33 @@ fn format_named(value: &str) -> Option<&'static str> {
         .map(|f| f.id)
 }
 
-/// The known key of `word` and its value with the quotes taken off, or
-/// None when the word is plain text.
-fn split(word: &str) -> Option<(&'static str, &str)> {
+/// A word's key and its value with the quotes taken off, or None when the
+/// word has no `:` or nothing before it.
+fn split(word: &str) -> Option<(&str, &str)> {
     let (key, value) = word.split_once(':')?;
-    if key.is_empty() || !key.bytes().all(|b| b.is_ascii_alphabetic()) {
+    if key.is_empty() {
         return None;
     }
-    let key = KEYS.iter().find(|k| k.eq_ignore_ascii_case(key))?;
     let value = value
         .strip_prefix('"')
         .map_or(value, |v| v.strip_suffix('"').unwrap_or(v));
     Some((key, value))
+}
+
+/// The built-in key `key` names, in any case.
+fn known(key: &str) -> Option<&'static str> {
+    if !key.bytes().all(|b| b.is_ascii_alphabetic()) {
+        return None;
+    }
+    KEYS.iter().find(|k| k.eq_ignore_ascii_case(key)).copied()
+}
+
+/// What a word's key names.
+enum Key {
+    /// A built-in key.
+    Known(&'static str),
+    /// A tagger, by its name (issue 285).
+    Tagger(TaggerRef),
 }
 
 /// The folder `value` names: matched without regard to case against each
@@ -130,9 +151,66 @@ struct Parse<'a> {
     out: ParsedBox,
     /// A `kind:` word was taken: the next one adds its kind to the list.
     kind_word: bool,
+    /// The taggers, read the first time a word's key is not built in.
+    taggers: Option<Vec<TaggerRef>>,
 }
 
 impl Parse<'_> {
+    /// What `word`'s key names and its value, or None when the word is
+    /// plain text. Built-in keys win; any other key is matched without
+    /// regard to case against the taggers' names, with the quotes around a
+    /// name that has spaces taken off (`"bird id":heron`).
+    fn key<'w>(&mut self, word: &'w str) -> Option<(Key, &'w str)> {
+        let (key, value) = split(word)?;
+        if let Some(k) = known(key) {
+            return Some((Key::Known(k), value));
+        }
+        let name = key
+            .strip_prefix('"')
+            .and_then(|k| k.strip_suffix('"'))
+            .unwrap_or(key)
+            .trim()
+            .to_lowercase();
+        if name.is_empty() || name.contains('"') {
+            return None;
+        }
+        let names = &mut *self.names;
+        let tagger = self
+            .taggers
+            .get_or_insert_with(|| names.taggers())
+            .iter()
+            .find(|t| t.name.to_lowercase() == name)?;
+        Some((Key::Tagger(tagger.clone()), value))
+    }
+
+    /// Applies one `<tagger name>:value` word: adds the tag unless the
+    /// filter already holds it.
+    fn apply_tagger(&mut self, tagger: TaggerRef, value: &str) -> Result<(), String> {
+        let value = value.trim();
+        if value.is_empty() {
+            return Err(hint::tagger(&tagger.name));
+        }
+        let lower = value.to_lowercase();
+        let had = self
+            .filter
+            .tags
+            .iter()
+            .flatten()
+            .chain(&self.out.add_tags)
+            .any(|t| {
+                t.tagger.as_ref().is_some_and(|h| h.id == tagger.id)
+                    && t.value.trim().to_lowercase() == lower
+            });
+        if !had {
+            self.out.add_tags.push(TagFilter {
+                kind: TagKind::Keyword,
+                value: value.to_owned(),
+                tagger: Some(tagger),
+            });
+        }
+        Ok(())
+    }
+
     /// Applies one word with a known key. Err holds the hint when the value
     /// is bad.
     fn apply(&mut self, key: &str, value: &str) -> Result<(), String> {
@@ -251,11 +329,16 @@ impl Parse<'_> {
                     .iter()
                     .flatten()
                     .chain(&self.out.add_tags)
-                    .any(|t| t.kind == kind && t.value.trim().to_lowercase() == lower);
+                    .any(|t| {
+                        t.tagger.is_none()
+                            && t.kind == kind
+                            && t.value.trim().to_lowercase() == lower
+                    });
                 if !had {
                     self.out.add_tags.push(TagFilter {
                         kind,
                         value: value.to_owned(),
+                        tagger: None,
                     });
                 }
             }
@@ -305,14 +388,19 @@ pub fn parse(text: &str, last: bool, filter: &Filter, names: &mut dyn Names) -> 
         names,
         out: ParsedBox::default(),
         kind_word: false,
+        taggers: None,
     };
     let mut kept: Vec<&str> = Vec::new();
     for &word in finished {
-        let Some((key, value)) = split(word) else {
+        let Some((key, value)) = p.key(word) else {
             kept.push(word);
             continue;
         };
-        match p.apply(key, value) {
+        let applied = match key {
+            Key::Known(key) => p.apply(key, value),
+            Key::Tagger(tagger) => p.apply_tagger(tagger, value),
+        };
+        match applied {
             Ok(()) => p.out.taken = true,
             Err(why) => {
                 kept.push(word);
@@ -320,10 +408,11 @@ pub fn parse(text: &str, last: bool, filter: &Filter, names: &mut dyn Names) -> 
             }
         }
     }
+    let unfinished_text = unfinished.filter(|w| p.key(w).is_none());
     let mut out = p.out;
 
     let mut search: Vec<&str> = kept.clone();
-    search.extend(unfinished.filter(|w| split(w).is_none()));
+    search.extend(unfinished_text);
     let search = search.join(" ");
     out.search = (!search.trim().is_empty()).then(|| search.trim().to_owned());
 
@@ -346,10 +435,12 @@ pub fn parse(text: &str, last: bool, filter: &Filter, names: &mut dyn Names) -> 
     out
 }
 
-/// The folders and people of an open album, read the first time a word
-/// asks.
+/// The folders, people and taggers of an open album, read the first time
+/// a word asks.
 struct AlbumNames<'a> {
     album: &'a Album,
+    /// This computer's taggers, in list order.
+    taggers: &'a [TaggerRef],
     failed: Option<crate::error::AppError>,
 }
 
@@ -386,13 +477,57 @@ impl Names for AlbumNames<'_> {
             Vec::new()
         })
     }
+
+    fn taggers(&mut self) -> Vec<TaggerRef> {
+        let mut all = self.taggers.to_vec();
+        // The album's own taggers, each under the name of its newest row.
+        let read = self.album.db().read(|conn| {
+            let failed = sqlite_error(text::query::READING_ROWS);
+            let mut stmt = conn
+                .prepare_cached(
+                    "SELECT tagger, tagger_name, max(made_at) FROM tags
+                      GROUP BY tagger ORDER BY tagger",
+                )
+                .map_err(&failed)?;
+            let rows = stmt
+                .query_map([], |r| {
+                    Ok(TaggerRef {
+                        id: r.get(0)?,
+                        name: r.get(1)?,
+                    })
+                })
+                .map_err(&failed)?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(&failed)?;
+            Ok(rows)
+        });
+        match read {
+            Ok(rows) => {
+                for t in rows {
+                    if !all.iter().any(|a| a.id == t.id) {
+                        all.push(t);
+                    }
+                }
+            }
+            Err(e) => self.failed = Some(e),
+        }
+        all
+    }
 }
 
-/// `query_parse` over an open album.
-pub fn parse_box(album: &Album, text: &str, last: bool, filter: &Filter) -> AppResult<ParsedBox> {
+/// `query_parse` over an open album. `taggers` is this computer's tagger
+/// list, in order.
+pub fn parse_box(
+    album: &Album,
+    text: &str,
+    last: bool,
+    filter: &Filter,
+    taggers: &[TaggerRef],
+) -> AppResult<ParsedBox> {
     let filter = filter.normalised();
     let mut names = AlbumNames {
         album,
+        taggers,
         failed: None,
     };
     let parsed = parse(text, last, &filter, &mut names);
@@ -423,6 +558,17 @@ mod tests {
         fn people(&mut self) -> Vec<String> {
             self.asked += 1;
             vec!["Ann".into(), "Bo".into()]
+        }
+        fn taggers(&mut self) -> Vec<TaggerRef> {
+            self.asked += 1;
+            vec![tagger("species", "Species"), tagger("t-1", "Bird ID")]
+        }
+    }
+
+    fn tagger(id: &str, name: &str) -> TaggerRef {
+        TaggerRef {
+            id: id.into(),
+            name: name.into(),
         }
     }
 
@@ -478,7 +624,65 @@ mod tests {
         TagFilter {
             kind,
             value: value.to_owned(),
+            tagger: None,
         }
+    }
+
+    fn by(id: &str, name: &str, value: &str) -> TagFilter {
+        TagFilter {
+            kind: TagKind::Keyword,
+            value: value.to_owned(),
+            tagger: Some(tagger(id, name)),
+        }
+    }
+
+    #[test]
+    fn a_tagger_name_searches_that_tagger() {
+        let r = run("species:heron lake ", false);
+        assert!(r.taken);
+        assert_eq!(r.add_tags, [by("species", "Species", "heron")]);
+        assert_eq!(r.search.as_deref(), Some("lake"));
+        // Any case; a name with spaces in quotes; a quoted value.
+        let r = run(r#"SPECIES:"great blue heron" "bird id":Owl "#, false);
+        assert_eq!(
+            r.add_tags,
+            [
+                by("species", "Species", "great blue heron"),
+                by("t-1", "Bird ID", "Owl")
+            ]
+        );
+        // The same tagger and value twice is added once; tag:'s same word
+        // is a different filter.
+        let r = run("species:heron Species:HERON tag:heron ", false);
+        assert_eq!(
+            r.add_tags,
+            [
+                by("species", "Species", "heron"),
+                tag(TagKind::Keyword, "heron")
+            ]
+        );
+        let held = Filter {
+            tags: Some(vec![by("species", "Species", "Heron")]),
+            ..Filter::default()
+        };
+        let r = parse("species:heron ", false, &held, &mut Fake { asked: 0 });
+        assert!(r.taken && r.add_tags.is_empty());
+        // An empty value is a bad value with the tagger's own hint.
+        let r = run("species: ", false);
+        assert!(!r.taken);
+        assert_eq!(
+            r.error.as_deref(),
+            Some(r#""species:" isn't a filter: try Species:<word>"#)
+        );
+        // A key that names no tagger stays plain text, with no error.
+        let r = run("birds:owl ", false);
+        assert!(!r.taken && r.error.is_none());
+        assert_eq!(r.search.as_deref(), Some("birds:owl"));
+        // While typing, an unfinished tagger word is no search text yet.
+        assert_eq!(
+            run("lake species:her", false).search.as_deref(),
+            Some("lake")
+        );
     }
 
     #[test]
@@ -643,5 +847,8 @@ mod tests {
             &mut names,
         );
         assert_eq!(names.asked, 0);
+        // The taggers are read once, however many words ask.
+        parse("a:b c:d species:x ", false, &Filter::default(), &mut names);
+        assert_eq!(names.asked, 1);
     }
 }

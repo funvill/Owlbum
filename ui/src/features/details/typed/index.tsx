@@ -179,7 +179,7 @@ function TextInfo({
 /**
  * The Notes section's body: one box (owner's feedback, issue 208). The typed
  * Description was folded into Notes by the album's migration 2; the
- * model's description in What's in it is apart and stays.
+ * model's description in a tagger's section is apart and stays.
  */
 export function NotesFields(props: TypedProps) {
   return <TextInfo {...props} field="notes" label={t.notes} value={props.detail.notes} multiline />;

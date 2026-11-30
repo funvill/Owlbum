@@ -990,11 +990,16 @@ impl Tagging {
     /// One photo's tags for the details panel.
     pub fn photo_tags(&self, album: &Album, id: i64) -> AppResult<PhotoTags> {
         let list = self.tagger_list();
-        let describe = self.describe_tagger(None);
         let cx = TagsContext {
             catalogue: self.catalogue(),
             taggers: &list,
-            active_describe: describe.as_ref().map(|a| (a.id.as_str(), a.model.id)),
+            active_describe: self
+                .runtime
+                .active()
+                .into_iter()
+                .filter(|a| a.work == Work::Describe)
+                .map(|a| (a.id, a.model.id.to_owned()))
+                .collect(),
             view_only: album.is_view_only(),
         };
         album.db().read(|c| tags::photo_tags(c, id, &cx))

@@ -78,6 +78,11 @@ pub mod chip {
             .join(", ")
     }
 
+    /// A `<tagger name>:value` tag, "Species: heron" (issue 285).
+    pub fn tagger(name: &str, value: &str) -> String {
+        format!("{name}: {value}")
+    }
+
     /// The search text's chip (owner's feedback, issue 196).
     pub fn search(text: &str) -> String {
         format!("Photos with '{text}'")
@@ -134,6 +139,11 @@ pub mod words {
     /// `folder:` naming no folder.
     pub fn no_folder(value: &str) -> String {
         format!("no folder named {value}")
+    }
+
+    /// `<tagger name>:` with nothing after it (issue 285).
+    pub fn tagger(name: &str) -> String {
+        format!("try {name}:<word>")
     }
 
     /// `person:` naming nobody in the album.

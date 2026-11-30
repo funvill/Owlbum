@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { setApi } from "../../api";
 import type { PhotoDetail } from "../../api/bindings/PhotoDetail";
 import type { PhotoTags } from "../../api/bindings/PhotoTags";
+import type { TaggerTags } from "../../api/bindings/TaggerTags";
 import type { Query } from "../../api/bindings/QueryShape";
 import { appError, createFakeApi, type FakeApi } from "../../api/fake";
 import { fakeStatus } from "../../api/fake/album";
@@ -11,41 +12,47 @@ import { fakeDetail } from "../../api/fake/photo";
 import { idleProgress } from "../../api/fake/tagging";
 import { defaultQuery } from "../../api/query";
 import { Toasts, useToasts } from "../../controls";
-import { whatsInItText as t } from "../../text/details";
+import { taggerSectionText as t } from "../../text/details";
 import { useAlbumStore } from "../album";
 import { resetTagging, useTaggingStore } from "../album/tagging";
-import { useSettingsOpen } from "../app/settingsOpen";
 import { resetGrid, useGridStore } from "../grid";
 import { resetRegenerate, useRegenerateStore } from "./regenerate";
-import { WhatsInIt, shownKeywords } from "./WhatsInIt";
+import { TaggerSection } from "./TaggerSection";
 
-const tags = (over: Partial<PhotoTags> = {}): PhotoTags => ({
+/** The section of the describe tagger, which in these tests also has keywords. */
+const section = (over: Partial<TaggerTags> = {}): TaggerTags => ({
+  id: "describe",
+  name: "Description",
   state: "done",
   description: "A dog running along a sandy beach.",
   written_by: "Florence-2 base",
-  keywords: ["beach", "dog"],
-  colour: null,
+  labels: ["beach", "dog"],
   objects: [
     { label: "dog", count: 1 },
     { label: "person", count: 2 },
   ],
-  species: [],
   error: null,
   can_regenerate: true,
   waiting_for: null,
   ...over,
 });
 
-const detail = (over: Partial<PhotoTags> = {}, revision = 1): PhotoDetail =>
+const tags = (over: Partial<TaggerTags> = {}): PhotoTags => ({
+  state: "done",
+  colour: null,
+  taggers: [section(over)],
+});
+
+const detail = (over: Partial<TaggerTags> = {}, revision = 1): PhotoDetail =>
   fakeDetail(7, { tags: tags(over), revision });
 
 let fake: FakeApi;
 let queries: Query[];
 
-function show(d: PhotoDetail, disabledReason: string | null = null) {
+function show(d: PhotoDetail, disabledReason: string | null = null, tagger = "describe") {
   return render(
     <>
-      <WhatsInIt detail={d} disabledReason={disabledReason} />
+      <TaggerSection detail={d} tagger={tagger} disabledReason={disabledReason} />
       <Toasts />
     </>,
   );
@@ -56,7 +63,6 @@ beforeEach(() => {
   resetTagging();
   resetRegenerate();
   useToasts.setState({ toasts: [] });
-  useSettingsOpen.setState({ open: false, section: null });
   fake = createFakeApi();
   setApi(fake);
   useAlbumStore.setState({ status: fakeStatus("C:\\Photos") });
@@ -72,39 +78,20 @@ beforeEach(() => {
 
 afterEach(() => resetGrid());
 
-describe("What's in it", () => {
-  it("says tagging is off, with a Settings link at Photo tagging", async () => {
-    const user = userEvent.setup();
-    show(detail({ state: "off", description: null, keywords: [], objects: [], can_regenerate: false }));
-    expect(screen.getByText(t.off)).toBeInTheDocument();
-    expect(screen.queryByText(t.tags)).toBeNull();
-    await user.click(screen.getByRole("button", { name: t.settings }));
-    expect(useSettingsOpen.getState()).toEqual({ open: true, section: "tagging" });
+describe("A tagger's section", () => {
+  it("shows nothing for a tagger with no entry", () => {
+    const { container } = show(detail(), null, "keywords");
+    expect(container.querySelector(".ow-tagger")).toBeNull();
   });
 
-  it("shows the colour keyword with tagging off, as a chip that filters (owner's feedback on 0.2.0)", async () => {
-    const user = userEvent.setup();
-    show(detail({ state: "off", description: null, keywords: [], objects: [], colour: "blue", can_regenerate: false }));
-    expect(screen.getByText(t.off)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "blue" }));
-    expect(queries.at(-1)?.filter.tags).toEqual([{ kind: "keyword", value: "blue" }]);
-  });
-
-  it("puts the colour keyword first, once", () => {
-    expect(shownKeywords(tags({ colour: "blue" }))).toEqual(["blue", "beach", "dog"]);
-    expect(shownKeywords(tags({ colour: "dog" }))).toEqual(["beach", "dog"]);
-    expect(shownKeywords(tags())).toEqual(["beach", "dog"]);
-  });
-
-  it("shows the description, keywords and objects with counts", () => {
+  it("shows the description, labels and objects with counts", () => {
     show(detail());
     expect(screen.getByText("A dog running along a sandy beach.")).toBeInTheDocument();
-    expect(screen.getByText(t.tags)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "beach" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getAllByRole("button", { name: "dog" })).toHaveLength(2);
     expect(screen.getByRole("button", { name: "person ×2" })).toBeInTheDocument();
     // One row of chips: the keywords, then the objects.
-    expect(document.querySelectorAll(".ow-whatsinit__chips")).toHaveLength(1);
+    expect(document.querySelectorAll(".ow-tagger__chips")).toHaveLength(1);
     expect(screen.queryByText(t.notWorking)).toBeNull();
   });
 
@@ -120,22 +107,20 @@ describe("What's in it", () => {
     expect(await screen.findByText("Description copied")).toBeInTheDocument();
   });
 
-  it("shows a custom model's species as keyword chips that filter (issue 239)", async () => {
+  it("shows a classifier's labels as keyword chips that filter across taggers (issue 239)", async () => {
     const user = userEvent.setup();
-    show(detail({ species: ["northern flicker", "gilded flicker"] }));
-    expect(screen.getByText(t.species)).toBeInTheDocument();
+    show(
+      detail({ id: "t-1", name: "Birds", description: null, objects: [], labels: ["northern flicker"] }),
+      null,
+      "t-1",
+    );
     await user.click(screen.getByRole("button", { name: "northern flicker" }));
     expect(queries.at(-1)?.filter.tags).toEqual([{ kind: "keyword", value: "northern flicker" }]);
   });
 
-  it("shows no species row when there are none", () => {
-    show(detail());
-    expect(screen.queryByText(t.species)).toBeNull();
-  });
-
   it("says not looked at yet, or waits for the chosen model under other results", () => {
     const { unmount } = show(
-      detail({ state: "waiting", description: null, keywords: [], objects: [], can_regenerate: false }),
+      detail({ state: "waiting", description: null, labels: [], objects: [], can_regenerate: false }),
     );
     expect(screen.getByText(t.notLookedAt)).toBeInTheDocument();
     unmount();
@@ -154,7 +139,11 @@ describe("What's in it", () => {
     expect(fake.calls.map((c) => c.command)).toContain("tagging_retry_failed");
   });
 
-  it("shows the not-working note above the rest", () => {
+  it("shows the not-working note in the section of the tagger that is not working", () => {
+    useTaggingStore.setState({ progress: { ...idleProgress, total: 3, not_working: ["keywords"] } });
+    const { unmount } = show(detail());
+    expect(screen.queryByText(t.notWorking)).toBeNull();
+    unmount();
     useTaggingStore.setState({ progress: { ...idleProgress, total: 3, not_working: ["describe"] } });
     show(detail());
     expect(screen.getByText(t.notWorking)).toBeInTheDocument();
@@ -190,7 +179,9 @@ describe("What's in it", () => {
     show(detail());
     expect(screen.getByRole("button", { name: t.regenerateLabel })).toHaveTextContent(t.regenerating);
     await user.click(screen.getByRole("button", { name: t.regenerateLabel }));
-    expect(fake.calls.filter((c) => c.command === "tagging_regenerate")).toHaveLength(1);
+    expect(fake.calls.filter((c) => c.command === "tagging_regenerate")).toEqual([
+      { command: "tagging_regenerate", args: { id: 7, tagger: "describe" } },
+    ]);
     await act(async () => finish(tags({ description: "Another look at the beach." })));
     expect(await screen.findByText("Another look at the beach.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: t.regenerateLabel })).toHaveTextContent(t.regenerate);

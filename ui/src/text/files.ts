@@ -49,8 +49,6 @@ export const filesText = {
       starred: "Only starred",
       notStarred: "Only not starred",
       people: "Person",
-      keywords: "Keyword",
-      objects: "Object",
     },
   },
   toast: {

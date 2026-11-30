@@ -14,7 +14,7 @@ export const defaultSettings: Settings = {
   "panel.grid_place": "left",
   "panel.strip_height": 200,
   sections: {},
-  "sections.order": ["photo", "whatsinit", "camera", "histogram", "place", "people", "notes", "exif"],
+  "sections.order": ["photo", "camera", "histogram", "place", "people", "notes", "exif"],
   view: "grid",
   timeline_unit: null,
   stack_similar: true,

@@ -76,7 +76,9 @@ export const organiseText = {
     hasPeople: "Has people",
     lowQuality: "Low quality",
     nearDuplicates: "Near-duplicates",
-    noContent: "Pick a keyword under What's in it, or type tag:word in the search box.",
+    noContent: "Pick a keyword in a tagger's section of the details, or type tag:word in the search box.",
+    /** A `<tagger name>:value` tag (issue 285). */
+    taggerTag: (name: string, value: string) => `${name}: ${value}`,
     /** An option with its facet: "Starred (312)"; no count while none is known. */
     counted: (label: string, n: number | undefined) => (n === undefined ? label : `${label} (${group(n)})`),
   },

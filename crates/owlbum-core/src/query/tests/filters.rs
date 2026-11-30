@@ -99,6 +99,7 @@ fn tag(kind: TagKind, value: &str) -> TagFilter {
     TagFilter {
         kind,
         value: value.to_owned(),
+        tagger: None,
     }
 }
 
@@ -406,6 +407,62 @@ fn counts_x_of_y_and_y_counts_hidden_photos_only_when_they_are_shown() {
         }),
     );
     assert_eq!((r.photos, r.total), (1, 6));
+}
+
+#[test]
+fn a_tagger_filter_matches_that_taggers_labels_and_description_words() {
+    let tmp = tempfile::tempdir().unwrap();
+    let album = album(tmp.path());
+    let [a, _, c, _, e, f] = filterable(&album);
+    change(
+        &album,
+        &format!(
+            "INSERT INTO tags (photo_id, tagger, tagger_name, model_id, status, description,
+                               made_at) VALUES
+               ({a}, 'describe', 'Description', 'm', 'done', 'A Blue Lake at dusk.', 1),
+               ({f}, 'describe', 'Description', 'm', 'failed', 'a blue lake', 1),
+               ({e}, 't-1', 'Birds', 'm', 'done', 'blue lakeside', 1);"
+        ),
+        &[],
+    );
+    let engine = QueryEngine::new();
+    let by = |id: &str, name: &str, value: &str| Filter {
+        tags: Some(vec![TagFilter {
+            kind: TagKind::Keyword,
+            value: value.to_owned(),
+            tagger: Some(TaggerRef {
+                id: id.into(),
+                name: name.into(),
+            }),
+        }]),
+        ..Filter::default()
+    };
+    // One tagger's labels only, of any kind: "lake" is the keywords
+    // tagger's, "boat" the describe tagger's object.
+    assert_eq!(
+        passing(&engine, &album, by("keywords", "Keywords", " LAKE ")),
+        [c, e]
+    );
+    assert_eq!(
+        passing(&engine, &album, by("describe", "Description", "boat")),
+        [c]
+    );
+    assert!(passing(&engine, &album, by("describe", "Description", "lake")) == [a]);
+    // Whole words of a done row's description, in order, in any case.
+    assert_eq!(
+        passing(&engine, &album, by("describe", "Description", "blue lake")),
+        [a]
+    );
+    assert!(passing(&engine, &album, by("describe", "Description", "lake blue")).is_empty());
+    assert!(passing(&engine, &album, by("t-1", "Birds", "lake")).is_empty());
+    // Its chip names the tagger.
+    let r = run(
+        &engine,
+        &album,
+        &filtered(by("keywords", "Keywords", "lake")),
+    );
+    assert_eq!(r.chips[0].id, "tag:tagger:keywords:lake");
+    assert_eq!(r.chips[0].text, "Keywords: lake");
 }
 
 #[test]

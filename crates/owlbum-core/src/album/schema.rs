@@ -42,6 +42,10 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 4,
         sql: include_str!("migrations/0004_taggers.sql"),
     },
+    Migration {
+        version: 5,
+        sql: include_str!("migrations/0005_label_tagger_index.sql"),
+    },
 ];
 
 /// The newest schema version this program knows.
@@ -210,7 +214,7 @@ mod tests {
         for (i, m) in MIGRATIONS.iter().enumerate() {
             assert_eq!(m.version as usize, i + 1);
         }
-        assert_eq!(CURRENT_VERSION, 4);
+        assert_eq!(CURRENT_VERSION, 5);
     }
 
     #[test]
@@ -220,11 +224,11 @@ mod tests {
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 4,
+                version: 5,
                 from: 0
             }
         );
-        assert_eq!(version(&conn).unwrap(), 4);
+        assert_eq!(version(&conn).unwrap(), 5);
         assert_eq!(
             table_names(&conn),
             [
@@ -232,6 +236,7 @@ mod tests {
                 "people",
                 "photo_exif_overrides",
                 "photo_labels",
+                "photo_labels_tagger",
                 "photo_people",
                 "photos",
                 "photos_captured",
@@ -274,8 +279,8 @@ mod tests {
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 4,
-                from: 4
+                version: 5,
+                from: 5
             }
         );
     }
@@ -287,8 +292,9 @@ mod tests {
             MIGRATIONS[1],
             MIGRATIONS[2],
             MIGRATIONS[3],
+            MIGRATIONS[4],
             Migration {
-                version: 5,
+                version: 6,
                 sql: "ALTER TABLE photos ADD COLUMN extra TEXT;",
             },
         ];
@@ -298,8 +304,8 @@ mod tests {
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 5,
-                from: 4
+                version: 6,
+                from: 5
             }
         );
         conn.prepare("SELECT extra FROM photos").unwrap();
@@ -493,7 +499,7 @@ Windy day"
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 4,
+                version: 5,
                 from: 2
             }
         );

@@ -154,6 +154,11 @@ describe("the fake query commands", () => {
     expect(await fake.invoke("query_facets", { token: r.token })).toEqual(r.facets);
     expect(await ids(fake, (await run({ hidden: "only", tags: [{ kind: "keyword", value: "Lake" }] })).token)).toEqual([3]);
     expect(await ids(fake, (await run({ people: ["ann"], folder: "Trip" })).token)).toEqual([2]);
+    // A <tagger name>:value tag (issue 285) keeps its tagger through the chip.
+    const birds = { kind: "keyword" as const, value: "lake", tagger: { id: "t-1", name: "Birds" } };
+    const scoped = await run({ hidden: "show", tags: [birds] });
+    expect(await ids(fake, scoped.token)).toEqual([3]);
+    expect(scoped.chips.map((c) => [c.id, c.text])).toContainEqual(["tag:tagger:t-1:lake", "Birds: lake"]);
   });
 
   it("keep the last four tokens", async () => {

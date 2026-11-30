@@ -1,5 +1,5 @@
-// Regenerate's state (docs/07-tagging.md, "Regenerate"): the photos whose
-// new description is being written, kept while the section is folded,
+// Regenerate's state (docs/07-tagging.md, "Regenerate"): the descriptions
+// being written, by photo and tagger, kept while the section is folded,
 // another photo is shown or the panel is closed, and the tags each reply
 // brought back.
 
@@ -10,13 +10,16 @@ import { showToast } from "../../controls";
 import { useAlbumStore } from "../album";
 
 export interface RegenerateState {
-  /** Photo ids with a Regenerate running. */
-  busy: number[];
+  /** A Regenerate running, as `{photo id}:{tagger id}`. */
+  busy: string[];
   /** The tags a reply brought, with the detail revision they replace. */
   replies: Record<number, { tags: PhotoTags; revision: number }>;
 }
 
 export const useRegenerateStore = create<RegenerateState>(() => ({ busy: [], replies: {} }));
+
+/** The key of one photo's Regenerate by one tagger. */
+export const busyKey = (id: number, tagger: string) => `${id}:${tagger}`;
 
 /** Which album is open: a reply for another album is dropped. */
 const albumKey = () => {
@@ -25,22 +28,23 @@ const albumKey = () => {
 };
 
 /**
- * Calls `tagging_regenerate(id)` (the first describe tagger) unless one already runs for the photo.
- * `revision` is that of the detail shown, which the reply replaces until a
- * newer detail arrives.
+ * Calls `tagging_regenerate(id, tagger)` unless one already runs for that
+ * photo and tagger. `revision` is that of the detail shown, which the reply
+ * replaces until a newer detail arrives.
  */
-export async function regenerate(id: number, revision: number): Promise<void> {
-  if (useRegenerateStore.getState().busy.includes(id)) return;
-  useRegenerateStore.setState((s) => ({ busy: [...s.busy, id] }));
+export async function regenerate(id: number, revision: number, tagger: string): Promise<void> {
+  const key = busyKey(id, tagger);
+  if (useRegenerateStore.getState().busy.includes(key)) return;
+  useRegenerateStore.setState((s) => ({ busy: [...s.busy, key] }));
   const album = albumKey();
   try {
-    const tags = await api().invoke("tagging_regenerate", { id, tagger: null });
+    const tags = await api().invoke("tagging_regenerate", { id, tagger });
     if (albumKey() !== album) return;
     useRegenerateStore.setState((s) => ({ replies: { ...s.replies, [id]: { tags, revision } } }));
   } catch (e) {
     if (albumKey() === album) showToast({ kind: "error", message: toAppError(e).message });
   } finally {
-    useRegenerateStore.setState((s) => ({ busy: s.busy.filter((b) => b !== id) }));
+    useRegenerateStore.setState((s) => ({ busy: s.busy.filter((b) => b !== key) }));
   }
 }
 

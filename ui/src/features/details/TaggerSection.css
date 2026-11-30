@@ -1,32 +1,32 @@
-/* "What's in it" (docs/07-tagging.md, "\"What's in it\" in the details panel"). */
+/* A tagger's section (docs/07-tagging.md, "A section for each tagger"). */
 
-.ow-whatsinit {
+.ow-tagger {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
 
-.ow-whatsinit__description {
+.ow-tagger__description {
   font: var(--text-md);
 }
 
-.ow-whatsinit__label {
+.ow-tagger__label {
   font: var(--text-sm);
   color: var(--muted);
 }
 
-.ow-whatsinit__chips {
+.ow-tagger__chips {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
 
-.ow-whatsinit__error {
+.ow-tagger__error {
   font: var(--text-sm);
   color: var(--error);
 }
 
-.ow-whatsinit__link {
+.ow-tagger__link {
   padding: 0;
   border: 0;
   background: none;
@@ -37,6 +37,6 @@
 }
 
 /* A filter chip here has no remove button, so it keeps its padding. */
-.ow-whatsinit__chips .ow-chip--active {
+.ow-tagger__chips .ow-chip--active {
   padding-right: var(--space-3);
 }

@@ -224,7 +224,8 @@ fn check(root: &Path, data: &Path, expect: Option<usize>) {
         .map_or(String::new(), |(dir, _)| dir.to_owned());
     let words = format!("star:yes shape:portrait from:2020-01-01 folder:\"{folder}\" lake img");
     let t = Instant::now();
-    let parsed = owlbum_core::query::parse_box(&album, &words, true, &Filter::default()).unwrap();
+    let parsed =
+        owlbum_core::query::parse_box(&album, &words, true, &Filter::default(), &[]).unwrap();
     let parse_took = t.elapsed();
     assert!(parsed.taken && parsed.error.is_none(), "{parsed:?}");
     // Two tags and a person (#125). The fixture has no tags or people, so
@@ -272,10 +273,12 @@ fn check(root: &Path, data: &Path, expect: Option<usize>) {
                 TagFilter {
                     kind: TagKind::Keyword,
                     value: "lake".to_owned(),
+                    tagger: None,
                 },
                 TagFilter {
                     kind: TagKind::Object,
                     value: "tree".to_owned(),
+                    tagger: None,
                 },
             ]),
             ..Filter::default()

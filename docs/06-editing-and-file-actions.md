@@ -937,7 +937,7 @@ Every view-only tooltip is the first sentence of the view-only banner in force (
 | Only JPEG files | `formats` to the photo's format, named by the registry's label |
 | Only portrait / landscape | `shape`, unless the photo is square or its size is not known |
 | Only starred / Only not starred | `star`, as the photo is |
-| Person ▸, Keyword ▸, Object ▸ | Nested submenus: one row per person on the photo, per keyword and per object label (at most 12 each); a row adds that person or tag |
+| Person ▸, then one submenu per tagger, named with the tagger's name ▸ | Nested submenus: one row per person on the photo; under each tagger that has a section for the photo, its labels then its objects (at most 12 a tagger; issue 285). A row adds that person, or that keyword or object tag across every tagger, as a chip in the tagger's section does |
 
 Camera and lens are not filters, so they are not offered. A submenu row shows a chevron; it opens beside its row on hover (without taking focus), on a click, or with Right, Enter or Space (taking focus); Left or Esc goes back to its row, and a choice closes every menu ([Visual design](09-visual-design.md#menus)).
 

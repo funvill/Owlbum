@@ -78,6 +78,7 @@ The checks run in this order, and a view-only open writes nothing in the album f
 | 2 | `0002_notes_take_description.sql` | Owner's feedback, #208: the typed Description and Notes became one field, Notes. Each photo's non-blank typed `description` is folded into `notes` once (the description, a blank line, then the notes; or the description alone), `description` is set to NULL, and those photos' `search` entries are written again. The `description` column stays, always NULL from then on; the model's description in `tags` is untouched. Like every migration it runs after the day's backup copy, so the old values are in that backup. |
 | 3 | `0003_exif_overrides.sql` | Owner's feedback on 0.2.3, #280: the new table `photo_exif_overrides` for EXIF values typed in the details panel ([EXIF section](04-browsing.md#editing-an-exif-value)). Nothing else changes. |
 | 4 | `0004_taggers.sql` | Issue 283: tagging's fixed parts became a list of taggers ([Tagging](07-tagging.md), "Taggers"). `tags.part` becomes `tags.tagger` (the tagger's id; the old part names are the ids of the taggers made from them) and each row also keeps `tagger_name` ("Description", "Keywords", "Species" for the old rows); the key becomes (photo, tagger, model). `photo_labels` gains `tagger`: objects get `describe`, a keyword gets each tagger whose newest done row holds it, and any other keyword is the colour keyword (`colour`). No photo is tagged again. |
+| 5 | `0005_label_tagger_index.sql` | Issue 285: the index `photo_labels_tagger` on `photo_labels(tagger, label)`, for the `<tagger name>:value` search ([Organising](05-organising.md#query-words-in-the-search-box)). Nothing else changes. |
 
 ```sql
 CREATE TABLE meta (
@@ -174,6 +175,7 @@ CREATE TABLE photo_labels (             -- one row per keyword or object, for ex
   tagger   TEXT NOT NULL,               -- the tagger the label came from; 'colour' for the colour keyword
   PRIMARY KEY (kind, label, photo_id, tagger)
 ) WITHOUT ROWID;
+CREATE INDEX photo_labels_tagger ON photo_labels(tagger, label);   -- one tagger's labels (version 5, issue 285)
 
 CREATE TABLE photo_exif_overrides (     -- EXIF values typed in the details panel (version 3, #280)
   photo_id INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
@@ -307,7 +309,7 @@ Settings keys (each has a default in code; an unknown key is ignored and kept). 
 | `panel.grid_place` | `left` | Where the thumbnails sit: `left` (a column) or `bottom` (a strip under the preview that scrolls sideways). |
 | `panel.strip_height` | 200 | The bottom strip's height in pixels. The page shows it within one to two rows of tiles at the thumbnail size (see [Browsing](04-browsing.md#hiding-and-moving-the-panels)); the stored value is not changed. |
 | `sections` | all open | Which details sections are folded. Also holds the edit panel's sections ([Editing](06-editing-and-file-actions.md#layout)): `edit.presets`, `edit.crop`, `edit.light`, `edit.levels_curve` and `edit.colour`, each whether that section is open. A missing entry means open, except `edit.levels_curve`, which means folded. |
-| `sections.order` | `photo`, `whatsinit`, `camera`, `histogram`, `place`, `people`, `notes`, `exif` | The order of the details sections, a list of section ids, set by dragging a section header (issue 266). The `date` section was taken out (#278); a saved order that holds it reads without it. Saving takes known ids only, each once. Reading drops unknown ids and repeats and adds every missing id at the end in the default order, so a section a later version adds still shows. |
+| `sections.order` | `photo`, `camera`, `histogram`, `place`, `people`, `notes`, `exif` | The order of the details sections, a list of section ids, set by dragging a section header (issue 266). A tagger's section is `tagger:{id}` (issue 285): `tagger:` and 1 to 64 ASCII letters, digits, `-` and `_`, at most 200 of them, kept where they were put; one the list lacks is shown at the end. The `date` section (#278) and `whatsinit` ("What's in it", issue 285) were taken out; a saved order that holds them reads without them. Saving takes known ids only, each once. Reading drops unknown ids and repeats and adds every missing fixed id at the end in the default order, so a section a later version adds still shows. |
 | `view` | `grid` | `grid`, `timeline` or `map`. Used for an album with no saved session; a reopened album uses its session's view. |
 | `timeline_unit` | unset | `day` or `month`, once the user has picked one. |
 | `stack_similar` | true | |

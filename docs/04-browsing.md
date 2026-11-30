@@ -14,7 +14,7 @@ Other parts own behaviour that appears on these screens. This part says where th
 |---|---|
 | Star, hide, photo score, undo, sort, stacks, filters, search, Tidy | [Organising](05-organising.md) |
 | Edit mode, saving edits, the photo menu, trash, copy, drag-out | [Editing and file actions](06-editing-and-file-actions.md) |
-| The "What's in it" section and the tagging bar | [Tagging](07-tagging.md) |
+| The taggers' sections and the tagging bar | [Tagging](07-tagging.md) |
 | Menus, Settings, the shortcut overlay, About, What's new | [Desktop, release and tests](08-desktop-and-release.md) |
 | Colours, fonts, spacing tokens, icons | [Visual design](09-visual-design.md) |
 | Decoding, thumbnails, video delivery, the scanner | [Media and scanning](03-media-and-scanning.md) |
@@ -287,7 +287,7 @@ A row of five parts: the thumbnail column, a 6px splitter, the preview pane, a 6
 | |  (padding 8px 12px)       | |T |  | wheel zooms, drag pans; mini map    |  |T | +-----------------------+ |
 | +---------------------------+ |T |  | top-right when zoomed               |  |T | | Photo score       74  | |
 | | GRID (scrolls, pad 12px,  | |E |  |               "+1" toast (05)       |  |E | | > Photo               | |
-| |  gap 8px, square tiles)   | |R |  +------------------------------------+  |R | | > What's in it        | |
+| |  gap 8px, square tiles)   | |R |  +------------------------------------+  |R | | > Description         | |
 | | [tile][tile][tile]        | |  |  | CAPTION (padding 8px 12px):         |  |  | | > Camera              | |
 | | [tile][tile][tile]        | |6 |  | 2024/Trip/IMG_0042.jpg [Starred]    |  |6 | | > Histogram           | |
 | | [ .. ][ .. ][ .. ]        | |px|  | [Hidden] [2 of 5 in stack]          |  |px| | > Place               | |
@@ -741,7 +741,7 @@ The panel shows the current photo. With no current photo the column is an empty 
 |   Format      JPEG                    |
 |   Folder      2024/Trip/Day 2         |
 |   Path        D:\Photos\2024\…\IMG_0042.jpg [copy]
-| v What's in it      (see 07)          |
+|   Colour      (blue)                  |   the colour keyword, a chip that filters
 | v Camera                              |
 |   Camera / Lens / Focal length / Aperture / Shutter / ISO / Exposure / Flash
 | v Histogram   [80px chart]            |
@@ -760,10 +760,12 @@ The panel shows the current photo. With no current photo the column is an empty 
 | v EXIF                                |
 |   Make        Owlbum                  |
 |   ExposureTime 1/250 …                |
+| v Description       (a tagger; see 07)|   one section per tagger, at the end until moved
+| v Keywords                            |
 +---------------------------------------+
 ```
 
-**Copying a value.** The panel's text cannot be selected, so every value row carries a small copy button after its value (owner's feedback on 0.2.2, #263): the Photo, Camera and Place rows, every EXIF value, and the description in "What's in it" ([Tagging](07-tagging.md#whats-in-it-in-the-details-panel)). It is a `copy` icon button, 24 px, pulled into the line so the row keeps its height, shown while the pointer is over the row (its label or value) or focus is inside it, and named "Copy {label}" ("Copy Taken", "Copy Make", "Copy Description"). A click puts that one value on the clipboard with `file_copy_text`, the value as shown (Taken without its "changed" badge), and the toast says "{label} copied". A stand-in value ("None", "Unknown", "…") has no button. The Path row keeps its own **Copy path** button, always shown. The panel-wide **Copy** button that copied every section as plain text (#183) was taken out on the same feedback.
+**Copying a value.** The panel's text cannot be selected, so every value row carries a small copy button after its value (owner's feedback on 0.2.2, #263): the Photo, Camera and Place rows, every EXIF value, and the description in a tagger's section ([Tagging](07-tagging.md#a-section-for-each-tagger)). It is a `copy` icon button, 24 px, pulled into the line so the row keeps its height, shown while the pointer is over the row (its label or value) or focus is inside it, and named "Copy {label}" ("Copy Taken", "Copy Make", "Copy Description"). A click puts that one value on the clipboard with `file_copy_text`, the value as shown (Taken without its "changed" badge), and the toast says "{label} copied". A stand-in value ("None", "Unknown", "…") has no button. The Path row keeps its own **Copy path** button, always shown. The panel-wide **Copy** button that copied every section as plain text (#183) was taken out on the same feedback.
 
 **No head.** The panel has no head: no file name and no close button (owner's feedback, #167): the Path row names the file, and Ctrl+D still selects nothing.
 
@@ -783,12 +785,13 @@ The owner puts the sections in their own order (owner's feedback on 0.2.2, #266)
 - **Menu.** Right-clicking a header (or Shift+F10 on it) opens a menu: **Move up** (Alt+↑), **Move down** (Alt+↓) and, after a rule, **Reset order**, which puts the default order back. Move up is disabled on the top section, Move down on the bottom one and Reset order when the order is already the default, each with its reason as a tooltip.
 - **Keys.** Alt+Up and Alt+Down on a focused header move its section one place. The header keeps focus, and a status line reads out the new place ("Notes moved to 2 of 8").
 
-A move counts only the sections shown for this photo: on a video, Move down on Camera passes the hidden Histogram. The saved order always holds every section.
+A move counts only the sections shown for this photo: on a video, Move down on Camera passes the hidden Histogram. The saved order always holds every fixed section.
+
+**Tagger sections.** Each tagger with something to show for the photo has a section of its own, titled with the tagger's name, with the id `tagger:{id}` (issue 285; [Tagging](07-tagging.md#a-section-for-each-tagger)). They replace "What's in it". They move like the others; one the saved order does not hold yet goes at the end, in the tagger list's order, until it is moved. The default order is the table below with every tagger section after it, in list order. A tagger section the photo does not have is not shown, but keeps its place in the saved order.
 
 | id | Title | Content |
 |---|---|---|
 | `photo` | Photo | The fact rows below. |
-| `whatsinit` | What's in it | Defined in [Tagging](07-tagging.md). |
 | `camera` | Camera | The camera rows below. |
 | `histogram` | Histogram | See [Histogram](#histogram). Not shown for videos. |
 | `place` | Place | The Place name box, then the Coordinates and Location rows as labels ("None" when there is no place or no country), then Pick on map and Show on map (owner's feedback, #208: the Location search and the Latitude and Longitude boxes were taken out; Pick on map sets the coordinates). |
@@ -808,6 +811,7 @@ A move counts only the sections shown for this photo: on a video, Move down on C
 | Format | The format in upper case ("JPEG", "CR3", "MP4"). |
 | Folder | The photo's folder relative to the album root. Not shown for a photo in the album root. |
 | Path | The file's absolute path on this computer, wrapping anywhere, with a **Copy path** icon button beside it that copies it (`file_copy_paths` with this photo's id, as the photo menu's Copy path does). |
+| Colour | The photo's colour keyword (`PhotoTags.colour`, [Organising](05-organising.md#colour-keyword)) as a chip that adds or takes away the keyword filter, as a tagger section's chips do. Shown only when there is one, also with tagging off; it was the first chip of "What's in it" until issue 285. |
 
 **Ratio names.** The ratio is the long side over the short side. It takes the first name it is within 2% of: 1:1, 5:4, 4:3, 3:2, 16:9, 2:1. Otherwise it is written "r.rr:1".
 
@@ -1276,7 +1280,7 @@ type PhotoDetail = {
   revision: number;          // the album revision when this detail was read (read before the row, as query_run does)
   edit_plan: object | null;  // EditPlan for the stored edit, as on Row; defined in 06
   edit: object | null;       // PhotoEdit, the stored edit itself, where edit mode starts (06); null for none
-  tags: object | null;       // PhotoTags; defined in 07; null until "What's in it" (#55), which hides its section until then
+  tags: object | null;       // PhotoTags; defined in 07; null when the shell has no tagging, which shows no tagger section
   // The score breakdown is not here: it is read with photo_score (05).
 };
 

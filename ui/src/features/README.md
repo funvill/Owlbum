@@ -26,6 +26,6 @@ Use these names, so parallel issues land in the same places:
 | `map` | Map view | 36 |
 | `edit` | Edit mode, light and colour, saving | 43 to 47 |
 | `files` | Photo menu, trash, copy, drag | 38 to 42 |
-| `tagging` | "What's in it", search by meaning | 55, 56 |
+| `tagging` | The taggers' sections, search by meaning | 55, 56, 285 |
 | `settings` | Settings dialog | 57, 59 |
 | `help` | Shortcut overlay, About, What's new, failures | 60, 61, 63 |

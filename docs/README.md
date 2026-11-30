@@ -16,7 +16,7 @@ Owlbum is a from-scratch rebuild of an earlier program, Photo Tool. The old prog
 | 4 | [Browsing](04-browsing.md) | The window, start screen, grid, selection, preview, full-screen viewer, details panel, timeline, map, and reopening where you were. |
 | 5 | [Organising](05-organising.md) | Star, hide, photo score, undo, sorting, stacks, filters, query words, text search, and tidying. |
 | 6 | [Editing and file actions](06-editing-and-file-actions.md) | The edit model (crop, rotate, flip, straighten, light and colour), saving edits, the photo menu, trash, copy, reveal, and dragging photos out. |
-| 7 | [Tagging](07-tagging.md) | "What's in it": models, downloads, the tagging queue, descriptions, objects, keywords, and search by meaning. |
+| 7 | [Tagging](07-tagging.md) | The taggers and their sections in the details panel: models, downloads, the tagging queue, descriptions, objects, keywords, and search by meaning. |
 | 8 | [Desktop, release and tests](08-desktop-and-release.md) | Menus, settings, keyboard shortcut overlay, updates, About, What's new, logs, packaging, the release workflow, the marketing site, and the test rules. |
 | 9 | [Visual design](09-visual-design.md) | Theme tokens, typography, spacing, layering, window sizes, components, accessibility, icons, the logo, and design suggestions awaiting a decision. |
 | | [Translating Owlbum](translating.md) | How a translator adds a language: the locale file, its keys and messages, and how to check it. |

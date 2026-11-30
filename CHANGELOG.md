@@ -34,9 +34,26 @@ the window's title shows the version that is running.
   most labels to keep. A choice sets which tagger search by meaning
   uses, and "Models on this computer" lists the downloaded models with
   the taggers that use them (issue 284).
+- Search one tagger by its name: `species:heron` shows the photos where
+  the Species tagger named a heron, and `description:dog` those whose
+  description has the word "dog". Put a name with a space in quotes:
+  `"bird id":owl`. The chip reads "Species: heron". `tag:` and `object:`
+  still match what any tagger found (issue 285).
 
 ### Changed
 
+- The details panel's "What's in it" section is replaced by one section
+  for each tagger that found something, named after the tagger, with its
+  description, Regenerate, keywords and objects. These sections can be
+  dragged into place like the others; a new one starts at the bottom.
+  Results from a tagger this computer does not have show under the name
+  they were saved with. The photo's colour keyword is now a chip in the
+  Photo section (issue 285).
+- Right-click > Filter lists each tagger's keywords and objects under the
+  tagger's name, instead of one Keyword and one Object submenu
+  (issue 285).
+- Albums move to database version 5, which adds an index for searching
+  one tagger. An older Owlbum opens such an album view-only (issue 285).
 - A typed date taken is now written into the file as DateTimeOriginal
   when the photo's edit is saved into the file, and into Save as copies
   that keep their metadata (issue 280).

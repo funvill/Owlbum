@@ -361,7 +361,7 @@ Owner's feedback on 0.2.0 (#236): "if the image is mostly blue, add blue to the 
 
 - When at least 6 of the 9 cells (two thirds of the picture) share a name, that name is the photo's **colour keyword**; otherwise it has none.
 - It is stored as a `keyword` row of `photo_labels`, so search (the `keywords` column of `search`) and the keyword filter find it. `relabel` adds it whenever a photo's labels are rewritten from its tags; when the scan writes a photo's facts or analysis it changes only the colour word (adds the new one, and removes another colour word unless the photo's model keywords hold it too).
-- The details panel shows it first among the keyword chips (`PhotoTags.colour`), also with tagging off.
+- The details panel shows it as the Colour row of the Photo section, a chip that filters (`PhotoTags.colour`), also with tagging off (it was the first chip of "What's in it" until issue 285).
 - Albums analysed before it: the first scan after the update works the keywords out from the stored `colour_grid` of every analysed photo, without decoding anything, and records `colour_keywords` in `meta` so it runs once. A photo whose analysis has no `colour_grid` gets its keyword when it is next analysed.
 
 ## Stacks
@@ -504,7 +504,7 @@ The panel is a popover that drops from the Filters button, its left edge on the 
 
 - **Groups**, in order: Photo, Type, When, Where, Content, Quality. Type holds the kinds (a labelled group "Kinds shown") and the formats (a labelled group "Only these formats"; "No formats to list yet." before the counts arrive). Legends are small, upper case, in `--muted`.
 - **Folder** is shown only when the open scope has photos in two or more folders.
-- **Content** shows the active keyword, object and person chips, each with a ×. With none it shows the note "Pick a keyword under What's in it, or type tag:word in the search box."
+- **Content** shows the active keyword, object and person chips, each with a ×. With none it shows the note "Pick a keyword in a tagger's section of the details, or type tag:word in the search box." A `<tagger name>:value` tag's chip reads "{name}: {value}".
 - **From** cannot be set later than To, and To cannot be set earlier than From.
 - **Opening.** Focus moves to the panel's first control. The panel stays open while several filters are changed.
 - **Closing.** Esc closes it, returns focus to the Filters button, and does nothing else. A press outside the panel and its button closes it without moving focus. The button toggles it.
@@ -539,7 +539,7 @@ One table in `owlbum-core` drives the panel's contents, the chips, the "Filters 
 | `has_location` | Where | checkbox **Has location** | "Has location" | The photo has an effective place: a typed place, else GPS. |
 | `has_people` | Content | checkbox **Has people** | "Has people" | At least one person is on the photo. |
 | `people` | Content | chips only | the person's name | Every listed person is on the photo. Names match ignoring case. |
-| `tags` | Content | chips only | the keyword or object label | Every listed tag is present: a keyword tag equals one of the photo's keywords, an object tag equals one of its object labels. The lookup is the `photo_labels` table, whose labels are lower case; the typed value is lower-cased and must equal a whole label. |
+| `tags` | Content | chips only | the keyword or object label; "{tagger name}: {value}" for a tag of one tagger | Every listed tag is present: a keyword tag equals one of the photo's keywords, an object tag equals one of its object labels, from any tagger. The lookup is the `photo_labels` table, whose labels are lower case; the typed value is lower-cased and must equal a whole label. A tag of one tagger (`<tagger name>:value`, issue 285) equals one of that tagger's labels of either kind, or its words appear, whole and in order, in the description of one of that tagger's `done` rows (ignoring case). |
 | `low_quality` | Quality | checkbox **Low quality** | "Low quality" | At least one quality flag is set. |
 | `near_duplicates` | Quality | checkbox **Near-duplicates** | "Near-duplicates" | The photo is in a burst. |
 | `kinds` | Type | a checkbox per kind, all ticked by default: **Stills**, **Animated**, **RAW**, **Videos** | One chip: "No videos" ("No stills", "No animated", "No RAW") when one kind is left out, else the kinds shown, "Stills, RAW" | The photo's kind is in the list. A photo's kind is `raw` or `video` from `photos.kind`; a picture of kind `image` is `animated` when it has a length (`duration_ms`), else `still`. Every kind ticked is no filter; the last ticked kind cannot be unticked. |
@@ -567,7 +567,9 @@ The parser lives in Rust (`query_parse`). The page sends the box text and shows 
 box    := word ( space+ word )*      split on spaces that are outside double quotes;
                                      each '"' switches quoting on or off
 word   := key ':' value | text
-key    := one or more ASCII letters, matched without regard to case against the known keys
+key    := one or more ASCII letters, matched without regard to case against the known keys;
+          or a tagger's name, matched without regard to case, in double quotes when it has a space
+          ("bird id"); the known keys win
 value  := '"' chars [ '"' ]  |  chars      a leading '"' is removed, and a trailing '"' if present
 ```
 
@@ -590,6 +592,8 @@ value  := '"' chars [ '"' ]  |  chars      a leading '"' is removed, and a trail
 | `no` | the same values as `kind` | `kinds`: every kind shown so far but that one, so `no:video` is "No videos". Leaving out the last kind is a bad value. | `try kind:still, animated, raw or video` |
 | `format` | a format's registry id, one of its extensions (with or without the dot) or its label, in any case: `format:png`, `format:.jpg`, `format:jpeg` | adds the format to `formats` | `no format named {value}` |
 
+**A tagger's name** (issue 285). Any key that is not a known key is matched, without regard to case, against the names of this computer's taggers in list order, then against the names stored with the results of the album's other taggers (the name of each one's newest row). A match makes the word `<tagger name>:value`: it adds a tag of that tagger (`TagFilter.tagger`), whose value is any text that is not blank, so `species:heron`, `Species:"great blue heron"` and `"bird id":owl`. An empty value is a bad value with the hint `try {name}:<word>`, the name as the tagger spells it. A key that is neither a known key nor a tagger's name stays plain text, as before. A tagger's name can never be a known key: the name is refused when the tagger is named ([Tagging](07-tagging.md#taggers)). `tag:` and `object:` still match labels from every tagger, and the search text covers every tagger.
+
 Rules for values:
 
 - Fixed values (`yes`, `portrait`, `location` and so on) match without regard to case.
@@ -607,7 +611,7 @@ Rules for values:
 |---|---|
 | `enter` is false (typing) | The unfinished last word is left alone and stays in the box. |
 | `enter` is true (Enter) | The last word is parsed too. |
-| A word whose key is not known (`http://x`, `a:b`) | Plain text. It stays in the box. No error. |
+| A word whose key is not known and names no tagger (`http://x`, `a:b`) | Plain text. It stays in the box. No error. |
 | A known key with a good value | The word is taken out of the box and its filter is set. |
 | The same single-value filter twice (`star:yes star:no`) | The later word wins. No error. |
 | The same tag or person twice | Added once. |
@@ -745,7 +749,11 @@ interface Filter {
   formats?: string[];           // media format registry ids shown; absent is every format
 }
 
-interface TagFilter { kind: 'keyword' | 'object'; value: string }
+interface TagFilter {
+  kind: 'keyword' | 'object';   // not used when tagger is set
+  value: string;
+  tagger?: { id: string; name: string };   // a <tagger name>:value tag (issue 285): one tagger's labels or description words
+}
 ```
 
 | Field | Rule |
@@ -844,7 +852,7 @@ A photo "has an edit" for the page when `edit_plan` is not null. There is no sep
 | Step | Where it runs | What it does |
 |---|---|---|
 | 1. Text | SQL, FTS5 | `SELECT rowid FROM search WHERE search MATCH ?` gives the set of matching ids. Skipped when there is no search text. |
-| 2. People and tags | SQL, indexed lookups | For each person in `people`: the photo ids from `photo_people`. For each tag: the photo ids from `photo_labels`, by its primary key `(kind, label, photo_id)` (see [Data](02-data.md#schema)). Skipped when neither filter is on. |
+| 2. People and tags | SQL, indexed lookups | For each person in `people`: the photo ids from `photo_people`. For each tag: the photo ids from `photo_labels`, by its primary key `(kind, label, photo_id)` (see [Data](02-data.md#schema)); for a tag of one tagger, by the index `(tagger, label)`, joined with that tagger's `done` rows of `tags` whose description holds the words. Skipped when neither filter is on. |
 | 3. Column filters | Rust, over the album index | One pass over every photo: scope, hidden, star, shape, dates, folder, has location, has people, low quality, near-duplicates, and membership of the id sets from steps 1 and 2. Facets are counted in this same pass. |
 | 4. Sort | Rust | Sort the passing ids by the chosen key, using values already in the index. |
 | 5. Stack | Rust | Fold bursts, pick faces, and unfold the stacks in `open_stacks`. |

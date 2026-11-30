@@ -33,7 +33,7 @@
       <p class="lead">The search box at the top of Owlbum finds photos by the words about them. It also takes filter words such as <code>star:yes</code>, which turn into filters as you type.</p>
       <ul class="plain toc">
         <li><a href="#text-search">Searching for words</a></li>
-        <li><a href="#words">Filter words</a>: <a href="#word-star">star</a>, <a href="#word-shape">shape</a>, <a href="#word-hidden">hidden</a>, <a href="#word-from">from and to</a>, <a href="#word-folder">folder</a>, <a href="#word-has">has</a>, <a href="#word-is">is</a>, <a href="#word-tag">tag</a>, <a href="#word-object">object</a>, <a href="#word-person">person</a>, <a href="#word-kind">kind</a>, <a href="#word-no">no</a>, <a href="#word-format">format</a></li>
+        <li><a href="#words">Filter words</a>: <a href="#word-star">star</a>, <a href="#word-shape">shape</a>, <a href="#word-hidden">hidden</a>, <a href="#word-from">from and to</a>, <a href="#word-folder">folder</a>, <a href="#word-has">has</a>, <a href="#word-is">is</a>, <a href="#word-tag">tag</a>, <a href="#word-object">object</a>, <a href="#word-tagger">a tagger's name</a>, <a href="#word-person">person</a>, <a href="#word-kind">kind</a>, <a href="#word-no">no</a>, <a href="#word-format">format</a></li>
         <li><a href="#mistakes">When a word is not understood</a></li>
         <li><a href="#meaning">Search by meaning</a></li>
       </ul>
@@ -86,6 +86,7 @@
           <tr><td><a href="#word-is"><code>is:</code></a></td><td><code>lowquality</code>, <code>duplicate</code></td><td>Low quality photos, or near-duplicates.</td></tr>
           <tr><td><a href="#word-tag"><code>tag:</code></a></td><td>any word</td><td>Photos with that keyword.</td></tr>
           <tr><td><a href="#word-object"><code>object:</code></a></td><td>any word</td><td>Photos with that object found in them.</td></tr>
+          <tr><td><a href="#word-tagger"><code>&lt;tagger name&gt;:</code></a></td><td>any word</td><td>Photos where that one tagger found it: <code>species:heron</code>, <code>"bird id":owl</code>.</td></tr>
           <tr><td><a href="#word-person"><code>person:</code></a></td><td>a person's name</td><td>Photos of that person.</td></tr>
           <tr><td><a href="#word-kind"><code>kind:</code></a></td><td><code>still</code>, <code>animated</code>, <code>raw</code>, <code>video</code></td><td>Only that kind of file.</td></tr>
           <tr><td><a href="#word-no"><code>no:</code></a></td><td>the same as <code>kind:</code></td><td>Everything but that kind of file.</td></tr>
@@ -119,6 +120,10 @@
 
       <h3 id="word-object"><code>object:</code></h3>
       <p>Shows photos with that object found in them: <code>object:boat</code>. Objects also come from photo tagging. <code>tag:lake object:boat</code> needs both.</p>
+
+      <h3 id="word-tagger"><code>&lt;tagger name&gt;:</code></h3>
+      <p>Searches what one tagger found. Each tagger you set up under Settings → Photo tagging has a name, such as Description, Keywords or Species, and that name works as a filter word: <code>species:heron</code> shows the photos where the Species tagger named a heron, <code>keywords:beach</code> those where the Keywords tagger chose "beach", and <code>description:dog</code> those whose description has the word "dog". Put a name with a space in quotes: <code>"bird id":owl</code>. Put a value with a space in quotes too: <code>species:"great blue heron"</code>. Capitals do not matter. The chip shows the tagger's name and the word, such as "Species: heron".</p>
+      <p>A tagger's name works for taggers on this computer, and for taggers whose results came with the folder from another computer, under the name they had there. <code>tag:</code> and <code>object:</code> still match what any tagger found, and plain words search every tagger's description and labels. A tagger can never be named like a filter word such as <code>tag</code> or <code>star</code>, so the two never clash.</p>
 
       <h3 id="word-person"><code>person:</code></h3>
       <p>Shows photos of a person you named in the details panel: <code>person:ann</code>, or <code>person:"Ann Lee"</code>. The name must be one already in the folder; capitals do not matter, and the chip shows the name as you first typed it.</p>

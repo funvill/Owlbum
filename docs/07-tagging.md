@@ -1,4 +1,4 @@
-# Tagging ("What's in it")
+# Tagging
 
 Owlbum can look at each photo of the open album with machine-learning models that run on the computer, and record what it finds:
 
@@ -42,7 +42,7 @@ pub struct TaggerOptions {       // each optional: a missing one takes the defau
 
 **Ids.** The taggers made from earlier versions' parts have the part names as ids: `describe`, `keywords` and `species`. Any other tagger gets `t-` and 12 hex digits. A new tagger that does the job of a part (Describe; Match words with the keyword list; Classify or the species list) takes that part's id when no tagger has it, so results already in an album are its own and nothing is tagged again. `colour` is reserved for the colour keyword in `photo_labels`.
 
-**Names.** 1 to 60 characters after trimming, unique ignoring case, with no `:`, `"` or control characters, and not one of the search's filter words (`tag`, `object`, `has` and the rest), so a later `<tagger name>:value` search (issue 285) can never be mistaken for a filter. The defaults are "Description", "Keywords" and "Species". Every result row keeps the tagger's name as it was when the row was written; the page shows this computer's name for a tagger it has, and the stored name for one it does not, so renaming a tagger rewrites no album.
+**Names.** 1 to 60 characters after trimming, unique ignoring case, with no `:`, `"` or control characters, and not one of the search's filter words (`tag`, `object`, `has` and the rest), so a `<tagger name>:value` search ([Organising](05-organising.md#query-words-in-the-search-box), issue 285) can never be mistaken for a filter. The defaults are "Description", "Keywords" and "Species". Every result row keeps the tagger's name as it was when the row was written; the page shows this computer's name for a tagger it has, and the stored name for one it does not, so renaming a tagger rewrites no album.
 
 **What a tagger keeps.** By default, as each part did before:
 
@@ -795,22 +795,28 @@ The benchmark (`meaning_search_speed_over_100000_vectors`, opt-in with `--ignore
 
 ## The page
 
-### "What's in it" in the details panel
+### A section for each tagger
 
-A foldable section titled "What's in it", between the file facts and Camera. `photo_detail` carries the data:
+Each tagger with something to show for the photo has a foldable section of its own in the details panel, titled with the tagger's name (issue 285; it replaced the one "What's in it" section). The sections come in the tagger list's order, then the taggers whose results the album holds but this computer does not have, under the name stored with those results. Their ids are `tagger:{id}`, and they take part in the drag order of [Browsing](04-browsing.md#sections): one the saved order does not hold yet goes at the end. The photo's colour keyword, which comes from the scan and not a tagger, is the Colour row of the Photo section ([Browsing](04-browsing.md#facts)). `photo_detail` carries the data:
 
 ```ts
 interface PhotoTags {
-  state: 'off' | 'waiting' | 'done' | 'failed';
+  state: 'off' | 'waiting' | 'done' | 'failed'; // the photo as a whole
+  colour: string | null;                        // the colour keyword from the scan, not a model (05, "Colour keyword"); also when off
+  taggers: TaggerTags[];                        // one per section, in order
+}
+
+interface TaggerTags {
+  id: string;                                   // the tagger's id; the section is `tagger:{id}`
+  name: string;                                 // this computer's name, or the stored name for a tagger it does not have
+  state: 'waiting' | 'done' | 'failed';
   description: string | null;
   written_by: string | null;                    // label of the model that wrote the description
-  keywords: string[];                           // labels only, at most 12, best first, lower case
-  colour: string | null;                        // the colour keyword from the scan, not a model (05, "Colour keyword"); shown first, also when off
+  labels: string[];                             // keywords, species or classes: best first, lower case, each once
   objects: { label: string; count: number }[];
-  species: string[];                            // from the chosen custom model's row, best first, lower case (Custom models)
-  error: string | null;                         // the first failed row's message, when state is 'failed'
+  error: string | null;                         // the failed row's message, when state is 'failed'
   can_regenerate: boolean;
-  waiting_for: string | null;                   // label of the first chosen model with no row, when state is 'waiting'
+  waiting_for: string | null;                   // label of the tagger's model, when state is 'waiting'
 }
 ```
 
@@ -818,41 +824,41 @@ How Rust fills it:
 
 | Field | Rule |
 |---|---|
-| `state` | `off` when neither part has a chosen model **and** the photo has no `done` row. Else `waiting` when a chosen model has no row for the photo. Else `failed` when a chosen model's row is failed. Else `done`. With no chosen model but existing rows (an album tagged elsewhere), `done`. |
-| The row shown for a part | The chosen model's own row if it exists, even a failed one. Otherwise the newest `done` row of another model of that part. So after switching from base to large, the base results stay visible, with state `waiting`, until the large model has looked. |
-| `description`, `objects` | From the shown describe row, when it is done. |
-| `keywords` | From the shown keywords row, when it is done: the labels, best score first. |
-| `can_regenerate` | True when the shown describe row is done, belongs to the active describe model, and the album is not view-only. |
-| `waiting_for` | When `state` is `waiting`: the label of the first chosen model (describe first) that has no row for the photo, for "Waiting for {label}". Else null. |
+| Which taggers have a section | A tagger of this computer's list that runs (not paused, with a model): always, while it waits for its model's row or that row is failed; once its row is done, when the row has a description, labels or objects. Any other tagger of the list, and every tagger of the album this computer does not have: when its newest `done` row has something to show. |
+| The row shown for a tagger | For one that runs, its chosen model's row when that row is done; otherwise, and for every other tagger, its newest `done` row of any model. So after switching a tagger from base to large, the base results stay visible, with state `waiting`, until the large model has looked. |
+| `state` (a tagger's) | `waiting` when a tagger that runs has no row of its model yet; `failed` when that row is failed; else `done`. |
+| `state` (the photo's) | `off` when no tagger runs **and** the photo has no `done` row. Else `waiting` when a section waits, `failed` when one failed, else `done`. With no tagger running but existing rows (an album tagged elsewhere), `done`. |
+| `description`, `objects`, `labels` | From the shown row. `labels` are its `keywords`, best score first. |
+| `can_regenerate` | True when the shown row is done with a description, belongs to an active Describe tagger and that tagger's model, and the album is not view-only. |
+| `waiting_for` | When the tagger's state is `waiting`: the label of its model, for "Waiting for {label}". Else null. |
 
 Vectors are never sent to the page.
 
 ```text
-| ▾ What's in it                                          |
-|   Not working: a chosen model is damaged or would not    |   error note; only when not_working is not empty
-|   load. See Settings.                                    |
+| ▾ Description                                           |   the tagger's name
+|   Not working: its model is damaged or would not load.   |   error note; only when this tagger is in not_working
+|   See Settings.                                          |
 |   A dog running along a sandy beach at sunset, with      |   the description; tooltip "Written by Florence-2 base"
 |   two people walking behind it.                          |
 |   [Regenerate]                                           |   small button
-|   Keywords                                               |   muted label
-|   (beach) (dog) (sunset) (sand)                          |   chips
-|   Objects                                                |   muted label
-|   (dog) (person ×2)                                      |   chips; "label ×count" when count is above 1
+|   (dog) (person ×2)                                      |   chips: labels, then objects ("label ×count" above 1)
+| ▾ Keywords                                              |
+|   (beach) (dog) (sunset) (sand)                          |
 ```
 
-| Condition | Shown |
+| Condition | Shown in the tagger's section |
 |---|---|
-| `state` is `off` | "Tagging is off." and a **Settings** link that opens Settings at Photo tagging (the dialog scrolls that section into view). Nothing else. |
-| `not_working` is not empty | The error note "Not working: a chosen model is damaged or would not load. See Settings." above whatever else shows. |
-| `state` is `waiting` with no description, keywords or objects | "Not looked at yet" |
-| `state` is `waiting` with results from another model | Those results, and under them the muted note "Waiting for {chosen model label}". |
-| `state` is `failed` | The error note "Couldn't look at this photo", with the reason (`error`) as its tooltip, and a **Try again** link that calls `tagging_retry_failed`. Results from the part that worked still show. |
+| The tagger is in `not_working` of the tagging status | The error note "Not working: its model is damaged or would not load. See Settings." above whatever else shows. |
+| `state` is `waiting` with no description, labels or objects | "Not looked at yet" |
+| `state` is `waiting` with results from another model | Those results, and under them the muted note "Waiting for {model label}". |
+| `state` is `failed` | The error note "Couldn't look at this photo", with the reason (`error`) as its tooltip, and a **Try again** link that calls `tagging_retry_failed`. Results from an earlier model still show. |
 | A description | The sentence. Its tooltip is "Written by {written_by}". A small copy button after it, "Copy Description", copies the sentence (owner's feedback on 0.2.2, #263; see [Browsing](04-browsing.md#the-details-panel)). |
 | `can_regenerate` | The **Regenerate** button under the sentence. |
-| Keywords | The label "Keywords", then one chip for each keyword. |
-| Objects | The label "Objects", then one chip for each object: "label", or "label ×count". |
+| Labels and objects | One row of chips: one for each label, then one for each object, "label" or "label ×count". |
 
-**Chips.** Each chip is a toggle button with `aria-pressed`. Pressing it adds a keyword filter or an object filter to the current query; pressing it again removes it. The tooltip is "Show only photos with this" or "Stop filtering by this". A chip whose filter is on is drawn as the Active filter chip of [Visual design](09-visual-design.md#chips) (`--accent` fill). The filters themselves, and the `tag:word` query word, are specified in [Organising](05-organising.md). A keyword filter matches a whole keyword exactly; both sides are lower case.
+With tagging off and no results, the photo has no tagger section; Settings → Photo tagging is where tagging is turned on. (The "Tagging is off." note of "What's in it" went with it.)
+
+**Chips.** Each chip is a toggle button with `aria-pressed`. Pressing it adds a keyword filter (a label) or an object filter (an object) to the current query; pressing it again removes it. The filter matches the label from any tagger, as `tag:` and `object:` do; a `<tagger name>:value` tag is another filter and does not press the chip. The tooltip is "Show only photos with this" or "Stop filtering by this". A chip whose filter is on is drawn as the Active filter chip of [Visual design](09-visual-design.md#chips) (`--accent` fill). The filters themselves, and the `tag:word` and `<tagger name>:value` query words, are specified in [Organising](05-organising.md). A keyword filter matches a whole keyword exactly; both sides are lower case.
 
 **Regenerate.**
 
@@ -860,10 +866,10 @@ Vectors are never sent to the page.
 |---|---|
 | Label | "Regenerate". While it runs: "Writing a new description…", disabled, with `aria-busy`. |
 | Tooltip | "Ask {label} to describe this photo again". `aria-label`: "Regenerate the description". |
-| Press | Calls `tagging_regenerate(id, null)`. The reply replaces the photo's tags in the panel. |
-| Busy state | Kept in the store as a set of photo ids. It lasts while the section is folded, another photo is shown or the panel is closed, and a second request for the same photo is not sent. |
+| Press | Calls `tagging_regenerate(id, tagger)` with the section's tagger. The reply replaces the photo's tags in the panel. |
+| Busy state | Kept in the store as a set of (photo, tagger) pairs. It lasts while the section is folded, another photo is shown or the panel is closed, and a second request for the same photo and tagger is not sent. |
 | Failure | A toast shows the error's message. The old sentence stays. If another album was opened meanwhile, the reply is dropped and no toast shows. |
-| View-only | The button is disabled; the tooltip is the first sentence of the view-only banner in force. `can_regenerate` is false in a view-only album, so the page shows the disabled button whenever there is a description. |
+| View-only | The button is disabled; the tooltip is the first sentence of the view-only banner in force. `can_regenerate` is false in a view-only album, so the page shows the disabled button whenever the section has a description. |
 | Model refused the picture | A `Photo` error from the model fails the command with code `tagging_lost` and the model's message. |
 
 ### The tagging bar
@@ -1099,7 +1105,7 @@ The share alone is not enough for CLIP: a softmax over the list always has a win
 
 A classifier's labels are made fit to be keywords: `_` is a space, a leading WordNet id (`n01440764`) and anything after the first comma are dropped, spaces are collapsed, lower case, at most 100 characters. A model whose labels are mostly numbers or `LABEL_n` is refused at Add ("its labels are numbers, not names").
 
-The result is a `tags` row of the tagger (`tagger = 'species'` for the Species tagger) with the species in its `keywords` column (`[{label, score}]`). The newest done species row adds its labels to `photo_labels` as keywords, so search and the keyword filter find them. The details panel shows them as a "Species" row of keyword chips (`PhotoTags.species`). A photo with none is `done` with no species.
+The result is a `tags` row of the tagger (`tagger = 'species'` for the Species tagger) with the species in its `keywords` column (`[{label, score}]`). The newest done species row adds its labels to `photo_labels` as keywords, so search and the keyword filter find them. The details panel shows them as chips in the tagger's own section (`TaggerTags.labels`). A photo with none is `done` with no species.
 
 ### The "works with Owlbum" filter
 
@@ -1374,7 +1380,7 @@ Run with Vitest against the faked API module.
 
 | Area | What is checked |
 |---|---|
-| What's in it | Each row of the states table; chips toggle a filter and show `aria-pressed`; "label ×count"; Regenerate's busy text, its lasting busy state, the toast on failure, and the dropped reply after another album opens. |
+| A tagger's section | Each row of the conditions table; the section of a tagger with no entry is empty; chips toggle a filter across taggers and show `aria-pressed`; "label ×count"; Regenerate calls the section's tagger, its busy text, its lasting busy state, the toast on failure, and the dropped reply after another album opens. The panel adds the photo's tagger sections at the end, titled with their names, and saves them in the order when one is moved. |
 | Tagging bar | Each row of the bar table, including "1 photo could not be tagged."; Pause, Resume, Try again and Try failed photos again call the right command. |
 | Settings | The tagger rows (name, method and model, size and speed, Paused, Not working, a missing model); each row of the model-actions table; the size and speed text ("156 MB", "1.3 GB", "less than a second a photo", "about 6 s a photo"); the Pause switch; Move up and Move down, disabled at the ends; Rename, a refused name under the field, Esc; Remove asks with Cancel focused and gives Add tagger… the focus; the search-by-meaning choice; Models on this computer and its Remove strip; the confirm strip; the bar follows `download_progress`; the error line. Add tagger…: the six templates, Keywords and own words with a threshold and most labels, a taken name becoming "Keywords 2", empty and refused names, Blank's missing model, Back and Cancel. Species: the search's results, reasons, too-short text, failure and no-match text; Add asks, adds, downloads and chooses the model; a refused Add downloads nothing. Axe on the list, the open menu and both steps of Add tagger. |
 | Search by meaning | The note row and the fresh row; the 300 ms wait; fewer than 3 letters makes no call; an older reply is ignored. |

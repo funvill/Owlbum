@@ -9,6 +9,8 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-11-30
+
 ### Added
 
 - Photo tagging has a Local program method: a tagger can send each photo
@@ -723,7 +725,8 @@ The first test build: milestones 0 (foundation), 1 (browse) and 2
   text search, undo, and Tidy.
 - Timeline and map views, and reopening where you were.
 
-[Unreleased]: https://github.com/funvill/Owlbum/compare/2ff88ce...HEAD
+[Unreleased]: https://github.com/funvill/Owlbum/compare/bd2e891...HEAD
+[0.2.4]: https://github.com/funvill/Owlbum/tree/bd2e891
 [0.2.3]: https://github.com/funvill/Owlbum/tree/2ff88ce
 [0.2.2]: https://github.com/funvill/Owlbum/tree/6b54429
 [0.2.1]: https://github.com/funvill/Owlbum/tree/460f83e

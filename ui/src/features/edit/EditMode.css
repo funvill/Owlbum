@@ -29,6 +29,30 @@
   flex: none;
 }
 
+/* Show original (issue 265): the original and the edit side by side, or
+   stacked in a portrait stage, 24 px apart (STAGE_MARGIN). */
+.ow-edit__compare {
+  display: flex;
+  gap: var(--space-6);
+}
+
+.ow-edit__compare--stacked {
+  flex-direction: column;
+}
+
+.ow-edit__half {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ow-edit__toggle[aria-pressed="true"],
+.ow-edit__toggle[aria-pressed="true"]:hover {
+  background: var(--panel-3);
+  color: var(--accent);
+}
+
 /* The crop box: everything outside it is dimmed. */
 .ow-crop {
   position: absolute;

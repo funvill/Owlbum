@@ -11,6 +11,10 @@ the window's title shows the version that is running.
 
 ### Added
 
+- Edit mode has a **Show original** toggle beside Before. While it is on,
+  the preview shows the original and the edited photo together: side by
+  side in a wide preview, one above the other in a tall one. It stays on
+  until you turn it off or finish editing.
 - In the details panel, each value (the Photo, Camera and Place rows,
   every EXIF value and the "What's in it" description) has a small copy
   button that shows when you point at the row. It copies that one value,

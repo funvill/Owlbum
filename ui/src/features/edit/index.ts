@@ -42,6 +42,7 @@ export {
   setCrop,
   setStraighten,
   swapAspect,
+  toggleCompare,
   transformDraft,
   useEditStore,
   type EditModeState,

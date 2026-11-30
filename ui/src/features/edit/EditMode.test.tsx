@@ -387,6 +387,58 @@ describe("The edit panel in the thumbnail panel's place (issue 264)", () => {
 });
 
 describe("Before and after", () => {
+  it("Show original draws the original beside the edit, side by side in a landscape stage", async () => {
+    await edit(1);
+    const toggle = screen.getByRole("button", { name: "Show original" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(toggle, { detail: 1 });
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    const compare = document.querySelector(".ow-edit__stage .ow-edit__compare")!;
+    expect(compare).not.toHaveClass("ow-edit__compare--stacked");
+    const original = compare.querySelector<HTMLElement>('[data-half="original"]')!;
+    const edited = compare.querySelector<HTMLElement>('[data-half="edited"]')!;
+    expect(original).toHaveTextContent("Original");
+    expect(original.querySelector(".ow-edit__original")).not.toBeNull();
+    expect(edited.querySelector(".ow-edit__frame .ow-edited")).not.toBeNull();
+    expect(within(edited).getByRole("group", { name: "Crop" })).toBeInTheDocument();
+    // An 800 x 600 stage: two halves 24 px apart, each 24 px from the edge.
+    expect(original.style.width).toBe("364px");
+    expect(original.style.height).toBe("552px");
+    // Focus goes back to the stage, so Enter still means Done.
+    expect(document.activeElement).toHaveClass("ow-edit__stage");
+    // It stays on while editing goes on, and a held Before shows the original alone.
+    fireEvent.change(slider("Contrast"), { target: { value: "30" } });
+    expect(document.querySelector(".ow-edit__compare")).not.toBeNull();
+    fireEvent.keyDown(document.body, { key: "\\" });
+    expect(document.querySelector(".ow-edit__compare")).toBeNull();
+    expect(screen.queryByRole("group", { name: "Crop" })).toBeNull();
+    fireEvent.keyUp(document.body, { key: "\\" });
+    expect(document.querySelector(".ow-edit__compare")).not.toBeNull();
+    // Turned off, the stage shows the edit alone.
+    fireEvent.click(toggle, { detail: 1 });
+    expect(document.querySelector(".ow-edit__compare")).toBeNull();
+    expect(screen.getByRole("group", { name: "Crop" })).toBeInTheDocument();
+  });
+
+  it("Show original stacks the two in a portrait stage and is off when edit mode opens again", async () => {
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 600 });
+    Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get: () => 900 });
+    await edit(1);
+    fireEvent.click(screen.getByRole("button", { name: "Show original" }));
+    const compare = document.querySelector(".ow-edit__compare")!;
+    expect(compare).toHaveClass("ow-edit__compare--stacked");
+    const original = compare.querySelector<HTMLElement>('[data-half="original"]')!;
+    expect(original.style.width).toBe("552px");
+    expect(original.style.height).toBe("414px");
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(isEditing()).toBe(false);
+    fireEvent.keyDown(document.body, { key: "e" });
+    await screen.findByRole("region", { name: "Edit photo" });
+    await waitFor(() => expect(useEditStore.getState().plan).not.toBeNull());
+    expect(screen.getByRole("button", { name: "Show original" })).toHaveAttribute("aria-pressed", "false");
+    expect(document.querySelector(".ow-edit__compare")).toBeNull();
+  });
+
   it("holding \\ in edit mode shows the plain picture captioned Original, without the crop box", async () => {
     await edit(1);
     fireEvent.change(slider("Brightness"), { target: { value: "10" } });

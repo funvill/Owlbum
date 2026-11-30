@@ -13,6 +13,9 @@ export const editText = {
   region: "Edit photo",
   stage: "Photo being edited",
   toolbar: "Edit tools",
+  /** The toggle that shows the original beside the edit (issue 265). */
+  showOriginal: "Show original",
+  showOriginalTooltip: "Show the original beside the edited photo",
   crop: "Crop",
   handles: {
     nw: "Resize from the top left",

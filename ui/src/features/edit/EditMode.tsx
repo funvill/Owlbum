@@ -4,7 +4,8 @@
 //
 // The stage fills the preview pane. It draws the medium thumbnail through
 // the draft's whole-frame plan, with the crop box placed over it in
-// fractions of the frame. The edit panel, the toolbar, takes the thumbnail
+// fractions of the frame; with Show original on it draws the original
+// beside it (issue 265). The edit panel, the toolbar, takes the thumbnail
 // panel's place while editing (issue 264): a column at the left or a strip
 // along the bottom, as the thumbnails sit.
 
@@ -42,6 +43,7 @@ import {
   setStraighten,
   setTone,
   swapAspect,
+  toggleCompare,
   transformDraft,
   useEditStore,
   type ColourSlider,
@@ -141,11 +143,18 @@ function EditStage({ stageRef }: { stageRef: RefObject<HTMLDivElement | null> })
   const plan = useEditStore((s) => s.plan);
   const thumbKey = useEditStore((s) => s.thumbKey);
   const before = useBeforeStore((s) => s.held);
+  const compare = useEditStore((s) => s.compare);
   const size = useSize(stageRef);
   const boxW = Math.max(0, size.width - 2 * STAGE_MARGIN);
   const boxH = Math.max(0, size.height - 2 * STAGE_MARGIN);
   const known = plan !== null && boxW > 0 && boxH > 0;
   const src = thumbUrl(thumbKey, "m");
+  // Show original (issue 265): side by side in a landscape stage, stacked in
+  // a portrait one, STAGE_MARGIN between the two. A held Before shows the
+  // original alone, as it does without the toggle.
+  const across = size.width >= size.height;
+  const halfW = across ? Math.max(0, (size.width - 3 * STAGE_MARGIN) / 2) : boxW;
+  const halfH = across ? boxH : Math.max(0, (size.height - 3 * STAGE_MARGIN) / 2);
 
   return (
     <div
@@ -155,7 +164,21 @@ function EditStage({ stageRef }: { stageRef: RefObject<HTMLDivElement | null> })
       aria-label={t.stage}
       onContextMenu={(e) => e.preventDefault()}
     >
-      {known && (before ? <Original plan={plan} src={src} boxW={boxW} boxH={boxH} /> : <Frame plan={plan} src={src} boxW={boxW} boxH={boxH} />)}
+      {known &&
+        (before ? (
+          <Original plan={plan} src={src} boxW={boxW} boxH={boxH} />
+        ) : compare && halfW > 0 && halfH > 0 ? (
+          <div className={across ? "ow-edit__compare" : "ow-edit__compare ow-edit__compare--stacked"}>
+            <div className="ow-edit__half" data-half="original" style={{ width: halfW, height: halfH }}>
+              <Original plan={plan} src={src} boxW={halfW} boxH={halfH} />
+            </div>
+            <div className="ow-edit__half" data-half="edited" style={{ width: halfW, height: halfH }}>
+              <Frame plan={plan} src={src} boxW={halfW} boxH={halfH} />
+            </div>
+          </div>
+        ) : (
+          <Frame plan={plan} src={src} boxW={boxW} boxH={boxH} />
+        ))}
     </div>
   );
 }
@@ -287,6 +310,7 @@ function EditToolbar() {
   const aspect = useEditStore((s) => s.aspect);
   const swapped = useEditStore((s) => s.swapped);
   const plan = useEditStore((s) => s.plan);
+  const compare = useEditStore((s) => s.compare);
   const swappable = plan !== null && canSwap(aspect, plan.frame);
 
   return (
@@ -361,6 +385,11 @@ function EditToolbar() {
           </Button>
         </Tooltip>
         <span className="ow-edit__gap" />
+        <Tooltip text={t.showOriginalTooltip}>
+          <Button size="sm" className="ow-edit__toggle" aria-pressed={compare} onClick={toggleCompare}>
+            {t.showOriginal}
+          </Button>
+        </Tooltip>
         <Tooltip text={previewText.beforeTooltip}>
           <Button size="sm" {...beforeButtonHandlers}>
             {t.before}

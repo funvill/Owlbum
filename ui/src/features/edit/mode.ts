@@ -62,6 +62,8 @@ export interface EditModeState {
   swapped: boolean;
   /** The draft's whole-frame plan (the crop ignored); null until the first answer. */
   plan: EditPlan | null;
+  /** Show original (issue 265): the stage shows the original beside the edit, until turned off or edit mode ends. */
+  compare: boolean;
 }
 
 const closed: EditModeState = {
@@ -71,6 +73,7 @@ const closed: EditModeState = {
   aspect: "free",
   swapped: false,
   plan: null,
+  compare: false,
 };
 
 export const useEditStore = create<EditModeState>(() => closed);
@@ -195,6 +198,12 @@ async function askPlan(): Promise<void> {
   } finally {
     asking = false;
   }
+}
+
+/** Turns Show original on or off (docs/06, "Before and after"). */
+export function toggleCompare(): void {
+  const s = useEditStore.getState();
+  if (s.photoId !== null) useEditStore.setState({ compare: !s.compare });
 }
 
 /** For tests: nothing open, nothing in flight. */

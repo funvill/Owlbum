@@ -467,7 +467,8 @@ The edit stage fills the preview pane, over the caption. The edit panel (the too
 |  Saturation [Colour|B&W|  |  |  +-----------------------------------------+  |  |           |
 |  Sepia]                   |  +-----------------------------------------------+  |           |
 |---------------------------|  | caption: file name and badges only (no action |  |           |
-| [Auto] [Before] [Reset]   |  |   buttons while editing)                      |  |           |
+| [Auto] [Show original]    |  |   buttons while editing)                      |  |           |
+| [Before] [Reset]          |  |                                               |  |           |
 |        [Cancel] [Done]    |  |                                               |  |           |
 +---------------------------+--+-----------------------------------------------+--+-----------+
 
@@ -475,8 +476,11 @@ Thumbnails along the bottom: the stage and the details over the strip.
 +--------------------------------------------------------------------------------------------+
 | EDIT PANEL (300 px tall while editing; scrolls across)                                      |
 | [Presets]  | [Aspect] [⇄][↺][↻][⇋] | Light sliders | v Levels and | Colour sliders | [Auto]   |
-|  swatches  |  Straighten           |  (scroll down)|   curve      | [Colour|B&W| | [Before] |
-|            |                       |               |              |  Sepia]      | [Cancel] |
+|  swatches  |  Straighten           |  (scroll down)|   curve      | [Colour|B&W| | [Show    |
+|            |                       |               |              |  Sepia]      | original]|
+|            |                       |               |              |              | [Before] |
+|            |                       |               |              |              | [Reset]  |
+|            |                       |               |              |              | [Cancel] |
 |            |                       |               |              |              | [Done]   |
 +--------------------------------------------------------------------------------------------+
 ```
@@ -520,6 +524,7 @@ Thumbnails along the bottom: the stage and the details over the strip.
 | Curve from the keyboard | The points are sliders with one tab stop (roving `tabIndex`; the selected point has it). Left and Right pick the previous or next point; Shift+Left and Shift+Right move it by 0.01 in x; Up and Down (with or without Shift) move it by 0.01 in y; Insert adds a point on the line halfway to the next point (from the white end, halfway to the one before) and picks it; Delete or Backspace removes it (not the ends), and the point before it is picked. Each point's `aria-valuetext` is "input 50, output 70" (0 to 100), and a hidden text with `aria-live` off names the selected point and its values. These keys do not reach edit mode's own keys. |
 | Any slider | A double-click resets it to 0. Its tooltip is "Double-click to reset". Arrow keys move it by one step while it has focus. |
 | **Auto** (tooltip "Set light and colour from the photo") | Calls `edit_auto` and sets every light and colour field it returns ([Auto](#auto)). Mono, the curve and the geometry of the draft are kept. A failure shows "Couldn't work out Auto for this photo." and changes nothing. |
+| **Show original** (a toggle, pressed while on; tooltip "Show the original beside the edited photo") | Shows the original beside the edited photo on the stage (#265). See [Before and after](#before-and-after). |
 | **Before** | Press and hold to see the original. See [Before and after](#before-and-after). |
 | **Reset** | Returns the draft to identity, Free, not swapped. This clears tone and colour too. |
 | **Cancel** (tooltip "Esc") | Leaves edit mode. The stored edit is as it was before editing began. |
@@ -591,6 +596,8 @@ Holding `\`, or pressing and holding the **Before** button, shows the photo with
 | The button | At the right end of the preview's caption (before Edit) while the photo has an edit, and in the edit toolbar. It works with the pointer (down to show, up or leave to hide) and with the keyboard (Space or Enter held). |
 | Losing focus | If the window loses focus while the key or button is held, the edit shows again. |
 | Not while | Typing, or with a dialog or menu open. |
+
+**Show original** (owner's feedback on 0.2.2, #265) is a toggle in the edit panel, next to Before. While it is on, the stage shows two pictures: the original (the plain upright picture with no edit, captioned "Original"), and the edited photo with its crop box, which works as usual. They sit side by side when the stage is wider than tall, and one above the other (the original on top) when it is taller, each fitted into its half with 24 px between and around them. It stays on while editing goes on, until it is pressed again or edit mode ends (the next edit starts with it off). Holding Before while it is on shows the original alone, as it does without the toggle. Like the toolbar's other buttons, a mouse click on it gives focus back to the stage.
 
 ## Rotate and flip outside edit mode
 

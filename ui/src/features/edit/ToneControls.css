@@ -1,0 +1,190 @@
+/* Edit mode's Levels and curve section: docs/06-editing-and-file-actions.md,
+   "Toolbar" (issue 253); docs/09-visual-design.md for the tokens. */
+
+.ow-tone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.ow-tone__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  align-self: flex-start;
+  min-height: var(--size-target);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Levels and the curve side by side, wrapping in a narrow pane. */
+.ow-tone__body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-5);
+}
+
+.ow-tone__part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.ow-tone__part:first-child {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.ow-tone__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.ow-tone__title {
+  color: var(--muted);
+}
+
+.ow-tone__histogram {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.ow-tone__histogram path {
+  fill: var(--muted);
+  fill-opacity: var(--hist-luma-fill);
+}
+
+.ow-tone__levels-chart {
+  position: relative;
+  height: 64px;
+  border: 1px solid var(--line);
+}
+
+/* The levels handles: 18 px hit areas with a 10 px square, black and white
+   in both themes (tokens that do not change with the theme). */
+.ow-tone__track {
+  position: relative;
+  height: 18px;
+  margin: 0 var(--space-2);
+  touch-action: none;
+}
+
+.ow-tone__handle {
+  position: absolute;
+  top: 0;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.ow-tone__handle::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 3px;
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--text);
+  border-radius: var(--radius-sm);
+}
+
+.ow-tone__handle--black::after {
+  background: var(--viewer-bg);
+}
+
+.ow-tone__handle--midtones::after {
+  background: var(--muted);
+}
+
+.ow-tone__handle--white::after {
+  background: var(--badge-text);
+}
+
+.ow-tone__values {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font: var(--text-sm);
+}
+
+/* The curve editor: a 200 px square over a faint histogram. */
+.ow-tone__curve {
+  position: relative;
+  width: 200px;
+  height: 200px;
+  border: 1px solid var(--line);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.ow-tone__lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.ow-tone__lines path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.ow-tone__grid {
+  stroke: var(--line);
+}
+
+.ow-tone__diagonal {
+  stroke: var(--line);
+  stroke-dasharray: 3 3;
+}
+
+.ow-tone__line {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.ow-tone__point {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  cursor: move;
+  touch-action: none;
+}
+
+.ow-tone__point::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-full);
+  background: var(--panel);
+}
+
+.ow-tone__point--selected::after {
+  background: var(--accent);
+}
+
+@media (forced-colors: active) {
+  .ow-tone__histogram path,
+  .ow-tone__lines path {
+    forced-color-adjust: none;
+  }
+}

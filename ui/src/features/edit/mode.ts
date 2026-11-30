@@ -12,6 +12,7 @@ import { api, toAppError } from "../../api";
 import type { Colour } from "../../api/bindings/Colour";
 import type { CropRect } from "../../api/bindings/CropRect";
 import type { EditPlan } from "../../api/bindings/EditPlan";
+import type { Levels } from "../../api/bindings/Levels";
 import type { Mono } from "../../api/bindings/Mono";
 import type { PhotoEdit } from "../../api/bindings/PhotoEdit";
 import type { Row } from "../../api/bindings/Row";
@@ -244,6 +245,16 @@ export function setColour(field: ColourSlider, value: number): void {
 
 export function setTone(field: ToneSlider, value: number): void {
   change({ tone: { ...useEditStore.getState().draft.tone, [field]: value } });
+}
+
+/** The levels: black point, white point and gamma (issue 253). */
+export function setLevels(levels: Levels): void {
+  change({ tone: { ...useEditStore.getState().draft.tone, levels } });
+}
+
+/** The tone curve's points, as the editor holds them; Rust clamps and smooths (issue 253). */
+export function setCurve(curve: [number, number][]): void {
+  change({ tone: { ...useEditStore.getState().draft.tone, curve } });
 }
 
 /** Colour, black and white, or sepia. */

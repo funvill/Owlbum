@@ -276,7 +276,7 @@ Settings keys (each has a default in code; an unknown key is ignored and kept). 
 | `panel.grid_shown`, `panel.details_shown` | true, true | Whether the thumbnails and the details panel are shown (docs/04, "Hiding and moving the panels"). |
 | `panel.grid_place` | `left` | Where the thumbnails sit: `left` (a column) or `bottom` (a strip under the preview that scrolls sideways). |
 | `panel.strip_height` | 200 | The bottom strip's height in pixels. The page shows it within one to two rows of tiles at the thumbnail size (see [Browsing](04-browsing.md#hiding-and-moving-the-panels)); the stored value is not changed. |
-| `sections` | all open | Which details sections are folded. |
+| `sections` | all open | Which details sections are folded. Also holds `edit.levels_curve`, whether edit mode's Levels and curve section is open (missing means folded). |
 | `view` | `grid` | `grid`, `timeline` or `map`. Used for an album with no saved session; a reopened album uses its session's view. |
 | `timeline_unit` | unset | `day` or `month`, once the user has picked one. |
 | `stack_similar` | true | |

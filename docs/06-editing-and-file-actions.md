@@ -417,8 +417,14 @@ Edit mode edits one photo inside the preview pane. It opens with the E key, the 
 | TOOLBAR (wraps onto more rows in a narrow pane)                            |
 | [Free|Original|Square|4:5|3:2|16:9] [⇄]  [↺ Rotate left] [↻ Rotate right] [⇋ Flip] |
 | Straighten  [-45 ====o==== +45]  +2.5°                                     |
-| Brightness  [-100 ===o=== +100]  +10     Contrast  [-100 ===o=== +100]   0 |
-| Saturation  [-100 ===o=== +100]  -20     Warmth    [-100 ===o=== +100]  +5 |
+| Light: Exposure, Contrast, Highlights, Shadows, Whites, Blacks, Brightness |
+| v Levels and curve (folded by default)                                     |
+|   Levels  [Reset levels]                 Curve  [Reset curve]              |
+|   [ histogram           ]                +--------------+                  |
+|   ■          ◆          □                |      ░  ●    |  200 px square,  |
+|   0         1.00      255                |   ●/ ░░      |  faint histogram |
+|                                          +--------------+                  |
+| Colour: Warmth, Tint, Saturation   [Colour|B&W|Sepia]                      |
 | [Auto]                          [Before]      [Reset]  [Cancel]  [Done]    |
 +----------------------------------------------------------------------------+
 | caption: file name and badges only (no action buttons while editing)       |
@@ -456,7 +462,11 @@ Edit mode edits one photo inside the preview pane. It opens with the E key, the 
 | **Straighten** | A slider from −45 to 45 in steps of 0.5, followed by the value as "+2.5°", "-3°" or "0°". The crop stays in fractions of the frame. |
 | **Light** group | Sliders **Exposure**, **Contrast**, **Highlights**, **Shadows**, **Whites**, **Blacks**, **Brightness**, in that order. Exposure, Highlights, Shadows, Whites and Blacks set the tone step; Contrast and Brightness the colour step. |
 | **Colour** group | Sliders **Warmth**, **Tint**, **Saturation**, then a segmented control **Colour / B&W / Sepia** (label "Colour, black and white or sepia") for mono. |
-| Light and colour sliders | From −100 to 100 in steps of 1, each followed by its value as "+10", "-20" or "0". The Levels and Curve controls are issue 253. |
+| Light and colour sliders | From −100 to 100 in steps of 1, each followed by its value as "+10", "-20" or "0". |
+| **Levels and curve** (a section below the Light group) | A disclosure button with a chevron and `aria-expanded`. Folded by default; its state is kept in the `sections` setting under `edit.levels_curve` (missing means folded). While it is open it asks for the photo's histogram (`photo_histogram`) and shows **Levels** and **Curve** side by side, wrapping in a narrow pane. Folded, it asks nothing. Each change goes into the draft and asks for a plan as the sliders do (at most one call in flight, the newest draft next). |
+| **Levels** | The photo's luminance histogram with three handles under it, each a slider in the accessibility tree: **Black point** (a black square) and **White point** (a white square, the same in both themes) (valued 0 to 255; arrow keys step 1 whole level, with Shift 10) and **Midtones** (valued 0 to 100 as its place between black and white, its text the gamma such as "1.00"; arrow keys step 1, with Shift 10). Black and white cannot cross: black stays at least 0.02 below white, and white 0.02 above black. The midtones handle sits at `black + (white − black) × 0.5^gamma`, the input that becomes mid grey, so dragging it sets `gamma = log(p) / log(0.5)` for its place `p`, within 0.1 to 10. **Reset levels** puts back `{0, 1, 1}`. Values are rounded to four decimals (gamma to three). |
+| **Curve** | A 200 px square over a faint histogram, with a dashed diagonal and quarter grid lines in `--line` and the curve in `--accent`. The line is drawn with the same monotone cubic as Rust's `curve_value`, for display only. The editor always holds both ends, (0, y) and (1, y); the straight line is stored as an empty curve. A press anywhere that is not a point adds a point on the line at that x (at most 16 points, ends included, and not within 0.01 of a neighbour in x) and picks it up to drag. A dragged point stays at least 0.01 from its neighbours in x and within 0 to 1 in y; the ends move only up and down. A double-click on a point removes it (never an end); the point is the one the last press hit, since the box captures the pointer. **Reset curve** puts back the straight line. The points are sent as they are; Rust clamps and smooths. |
+| Curve from the keyboard | The points are sliders with one tab stop (roving `tabIndex`; the selected point has it). Left and Right pick the previous or next point; Shift+Left and Shift+Right move it by 0.01 in x; Up and Down (with or without Shift) move it by 0.01 in y; Insert adds a point on the line halfway to the next point (from the white end, halfway to the one before) and picks it; Delete or Backspace removes it (not the ends), and the point before it is picked. Each point's `aria-valuetext` is "input 50, output 70" (0 to 100), and a hidden text with `aria-live` off names the selected point and its values. These keys do not reach edit mode's own keys. |
 | Any slider | A double-click resets it to 0. Its tooltip is "Double-click to reset". Arrow keys move it by one step while it has focus. |
 | **Auto** (tooltip "Set light and colour from the photo") | Calls `edit_auto` and sets Brightness, Contrast, Saturation and Warmth. The other parts of the draft, tint, mono and tone included, are kept. A failure shows "Couldn't work out Auto for this photo." and changes nothing. |
 | **Before** | Press and hold to see the original. See [Before and after](#before-and-after). |

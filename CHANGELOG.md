@@ -22,6 +22,12 @@ the window's title shows the version that is running.
   Saturation, and a **Colour / B&W / Sepia** choice. Tiles, the preview,
   the viewer, the map and saved files all show them the same way. Edits
   made before keep their look and are not drawn again.
+- Edit mode has a **Levels and curve** section below the Light sliders,
+  folded until you open it. **Levels** shows the photo's histogram with
+  black point, midtones and white point handles. **Curve** is a tone
+  curve: click the line to add a point, drag it, and double-click or
+  press Delete to remove it. Both work from the keyboard and each has
+  its own Reset.
 
 ### Changed
 

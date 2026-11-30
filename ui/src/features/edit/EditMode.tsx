@@ -27,6 +27,7 @@ import { beforeButtonHandlers, holdBefore, useBeforeStore } from "./before";
 import { ASPECTS, HANDLES, aspectRatio, canSwap, resizeCrop, type Handle } from "./crop";
 import { drawPlan } from "./drawing";
 import { EditedImage } from "./EditedImage";
+import { ToneControls } from "./ToneControls";
 import {
   autoColour,
   chooseAspect,
@@ -313,6 +314,7 @@ function EditToolbar() {
           ),
         )}
       </div>
+      <ToneControls />
       <div className="ow-edit__row ow-edit__row--colour" role="group" aria-label={t.colour}>
         {COLOURS.map((c) => (
           <EditSlider key={c} label={t[c]} value={draft.colour[c]} min={-100} max={100} step={1} format={t.amount} onChange={(v) => setColour(c, v)} />

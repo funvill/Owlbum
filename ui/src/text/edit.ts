@@ -59,6 +59,28 @@ export const editText = {
     bw: "B&W",
     sepia: "Sepia",
   },
+  /** The Levels and curve section (issue 253). */
+  levelsCurve: "Levels and curve",
+  levels: "Levels",
+  blackPoint: "Black point",
+  midtones: "Midtones",
+  whitePoint: "White point",
+  /** A black or white point as a level from 0 to 255. */
+  level: (v: number) => String(Math.round(v * 255)),
+  /** The midtones handle's value: its gamma, "1.00". */
+  gamma: (g: number) => g.toFixed(2),
+  resetLevels: "Reset levels",
+  curve: "Curve",
+  curveHelp:
+    "Click the line to add a point and drag to move it. Double-click a point or press Delete to remove it. Left and Right pick a point, Shift with the arrow keys moves it, and Insert adds one.",
+  curveStart: "Black end",
+  curveEnd: "White end",
+  curvePoint: (i: number) => `Point ${i}`,
+  /** A curve point's value, as input and output from 0 to 100. */
+  curveValue: (x: number, y: number) => `input ${Math.round(x * 100)}, output ${Math.round(y * 100)}`,
+  /** The selected point, for screen readers: "Point 1: input 50, output 70". */
+  curveSelected: (label: string, x: number, y: number) => `${label}: input ${Math.round(x * 100)}, output ${Math.round(y * 100)}`,
+  resetCurve: "Reset curve",
   resetSlider: "Double-click to reset",
   /** A slider's value: "+2.5°", "-3°", "0°"; "+10", "-20", "0". */
   degrees: (v: number) => `${signed(v)}°`,

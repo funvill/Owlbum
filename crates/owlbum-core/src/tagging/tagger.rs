@@ -480,12 +480,14 @@ mod tests {
                 assert_eq!(e.details.unwrap()["field"], "name", "{name}");
             }
         }
-        assert!(check(
-            &draft("Tags", Method::Describe, "fake-describe-small"),
-            &[],
-            &cat
-        )
-        .is_ok());
+        assert!(
+            check(
+                &draft("Tags", Method::Describe, "fake-describe-small"),
+                &[],
+                &cat
+            )
+            .is_ok()
+        );
     }
 
     #[test]

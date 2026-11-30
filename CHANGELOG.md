@@ -24,6 +24,16 @@ the window's title shows the version that is running.
 - Owlbum's app data folder has a `README.md` that says what each file and
   folder in it is, and whether it is safe to delete. Owlbum writes it
   again at the next start if it is missing.
+- Settings > Photo tagging shows the list of taggers. Each row has the
+  tagger's name, method and model, the model's size and speed, Download
+  and its progress, a Pause switch, and a menu with Rename, Move up,
+  Move down and Remove. **Add tagger…** starts from a template
+  (Description, Objects, Keywords, Species, Your own words or Blank),
+  then sets the name, method, model (built in, or found on Hugging
+  Face) and options: the word list, your own words, a threshold and the
+  most labels to keep. A choice sets which tagger search by meaning
+  uses, and "Models on this computer" lists the downloaded models with
+  the taggers that use them (issue 284).
 
 ### Changed
 
@@ -41,8 +51,7 @@ the window's title shows the version that is running.
   its options, and runs in turn on every photo. Your model choices from
   earlier versions become the taggers "Description", "Keywords" and
   "Species", and photos already tagged keep their results, with nothing
-  tagged again. Settings still shows the three groups; the list itself,
-  and taggers that match your own words, come in a later version.
+  tagged again.
 - Albums are upgraded to version 4 of their database when opened. Each
   tagging result now records which tagger made it and the tagger's name.
 - Leaving edit mode with Esc or Cancel after changing the photo now asks

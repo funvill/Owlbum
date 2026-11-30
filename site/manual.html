@@ -202,7 +202,7 @@
       <h3 id="search-text">Text search</h3>
       <p>Any other words search the photos' file names, notes, people, place names, keywords, objects and the descriptions written by photo tagging. A photo must match every word, but the words can be found in different places. Each word also finds longer words that start with it, so <code>lak</code> finds "lake" and "Lakeside". Capitals and accents do not matter. Put words in double quotes to find them together in that order. See <a href="search.html#text-search">text search</a> for the details.</p>
       <h3 id="search-meaning">Search by meaning</h3>
-      <p>When photo tagging has its keywords model turned on, Owlbum also finds photos whose picture matches what you typed, even when no word does. Type at least three letters, such as <code>sunset over water</code>. In the grid, these photos come after the word matches, under the note "Also matching by meaning", best match first. Search by meaning needs the <strong>Keywords and search by meaning</strong> part of photo tagging (see <a href="#photo-tagging">Photo tagging</a>) and finds only photos the model has already looked at. See <a href="search.html#meaning">search by meaning</a> for more.</p>
+      <p>When photo tagging has its keywords model turned on, Owlbum also finds photos whose picture matches what you typed, even when no word does. Type at least three letters, such as <code>sunset over water</code>. In the grid, these photos come after the word matches, under the note "Also matching by meaning", best match first. Search by meaning needs a <strong>Keywords</strong> tagger, or another Match words tagger with a CLIP model (see <a href="#photo-tagging">Photo tagging</a>), and finds only photos the model has already looked at. See <a href="search.html#meaning">search by meaning</a> for more.</p>
     </div>
   </section>
 
@@ -358,20 +358,28 @@
   <section id="photo-tagging" class="band" aria-labelledby="photo-tagging-heading">
     <div class="wrap narrow">
       <h2 id="photo-tagging-heading">Photo tagging</h2>
-      <p>Owlbum can look at each photo and write down what is in it: a sentence describing it, keywords, and the objects it sees, with counts such as "person ×2". This is optional and off until you choose models in Settings &gt; Photo tagging. The models run on your computer; your photos are never sent anywhere.</p>
+      <p>Owlbum can look at each photo and write down what is in it: a sentence describing it, keywords, and the objects it sees, with counts such as "person ×2". This is optional and off until you add a tagger in Settings &gt; Photo tagging. The models run on your computer; your photos are never sent anywhere.</p>
 
-      <h3 id="photo-tagging-models">Choosing models</h3>
-      <p>In Settings &gt; Photo tagging, the first two parts each offer <strong>Off</strong>, a smaller model and a larger one:</p>
+      <h3 id="photo-tagging-models">Taggers</h3>
+      <p>Photo tagging is a list of <strong>taggers</strong> that you build in Settings &gt; Photo tagging. Each tagger has a name, a way of working (its <em>method</em>) and a model, and runs in turn on every photo:</p>
+      <ul>
+        <li><strong>Describe</strong> writes a sentence about the photo and lists the things in it, with Florence-2.</li>
+        <li><strong>Match words</strong> compares the photo with a list of words and keeps the closest ones, with CLIP: Owlbum's 564 keywords, or your own words such as "receipt, whiteboard, screenshot".</li>
+        <li><strong>Classify</strong> runs an image classifier, such as a bird or plant model you find on Hugging Face, and keeps its best labels.</li>
+      </ul>
+      <p>Click <strong>Add tagger…</strong> and start from a template: Description, Objects, Keywords, Species, Your own words, or Blank. Then set the name, method and model, and the options: the word list, a threshold (how sure the model must be, from 0 to 1) and the most labels to keep. Leave a number empty to use the model's default. A tagger's name must be new, and cannot be one of the search's filter words such as <code>tag</code> or <code>from</code>.</p>
+      <p>The built-in models:</p>
       <table>
         <thead>
-          <tr><th>Part</th><th>Smaller</th><th>Larger</th></tr>
+          <tr><th>Method</th><th>Smaller</th><th>Larger</th></tr>
         </thead>
         <tbody>
-          <tr><td>Descriptions and objects</td><td>Florence-2 base, 277 MB, about 6 s a photo</td><td>Florence-2 large, 832 MB, about 20 s a photo</td></tr>
-          <tr><td>Keywords and search by meaning</td><td>CLIP base, 156 MB, less than a second a photo</td><td>CLIP large, 434 MB, less than a second a photo</td></tr>
+          <tr><td>Describe</td><td>Florence-2 base, 277 MB, about 6 s a photo</td><td>Florence-2 large, 832 MB, about 20 s a photo</td></tr>
+          <tr><td>Match words</td><td>CLIP base, 156 MB, less than a second a photo</td><td>CLIP large, 434 MB, less than a second a photo</td></tr>
         </tbody>
       </table>
-      <p>The smaller pair is about 430 MB together. Click <strong>Download</strong> beside a model and confirm; it is downloaded once from Hugging Face and kept for every folder. Then choose it. <strong>Remove</strong> deletes a model's files. The times are for a typical desktop computer; an older one is slower.</p>
+      <p>The smaller pair is about 430 MB together. A tagger whose model is not on the computer yet shows <strong>Download</strong> in its row; confirm, and the model is downloaded once from Hugging Face and kept for every folder. The times are for a typical desktop computer; an older one is slower.</p>
+      <p>Each tagger's row has a <strong>Pause</strong> switch, which stops it without losing it, and a menu with <strong>Rename</strong>, <strong>Move up</strong>, <strong>Move down</strong> and <strong>Remove</strong>. Taggers run in the list's order. Removing a tagger keeps the results it already wrote. <strong>Models on this computer</strong> lists the downloaded models and which taggers use them; <strong>Remove</strong> there deletes a model's files and the taggers that use it.</p>
 
       <h3 id="photo-tagging-results">Where the results show</h3>
       <p>Once a model is chosen, Owlbum works through the open folder in the background while you browse. The details panel's <strong>What's in it</strong> section shows the description, then the keywords and objects as chips. Click a chip to show only photos with that keyword or object, and click it again to stop. <strong>Regenerate</strong> under the description asks for a new sentence for that photo; each press can give different words. The results are kept with the folder, so they show on another computer even where tagging is off.</p>
@@ -382,10 +390,10 @@
       <p>The models need ONNX Runtime, a library from Microsoft that the installer includes. If it is missing, the bar offers to download it (about 6.4 MB on Windows, 11 MB on Linux, from Microsoft's NuGet site). Nothing is downloaded until you choose <strong>Download</strong>.</p>
 
       <h3 id="photo-tagging-custom">Species and other models</h3>
-      <p>A third part, <strong>Species</strong>, names the bird, insect or plant in a photo with a model you find yourself. Type a word such as "bird" in the search under it, and Owlbum searches Hugging Face for models it can run, saying why it cannot use the others. <strong>Add</strong> downloads the one you pick. Species names become keywords, and show as a Species row in What's in it.</p>
+      <p>The <strong>Species</strong> template names the bird, insect or plant in a photo with a model you find yourself. Type a word such as "bird" in its Hugging Face search, and Owlbum lists the models it can run, saying why it cannot use the others. <strong>Add</strong> downloads the one you pick and makes it the tagger's model. For any Match words or Classify tagger, <strong>Find a model on Hugging Face</strong> opens the same search. Species names become keywords, and show as a Species row in What's in it.</p>
 
       <h3 id="photo-tagging-meaning">Search by meaning</h3>
-      <p>With a keywords model chosen, the search box also finds photos by what you mean, even when no word matches: "dog on a beach" finds such photos without any of those words being written down. See <a href="#search">Search</a> and the <a href="search.html#meaning">search help</a>. Photos the model has not looked at yet cannot be found this way.</p>
+      <p>With a Keywords tagger, the search box also finds photos by what you mean, even when no word matches: "dog on a beach" finds such photos without any of those words being written down. See <a href="#search">Search</a> and the <a href="search.html#meaning">search help</a>. Photos the model has not looked at yet cannot be found this way. With more than one such tagger, choose which one it uses under <strong>Search by meaning uses</strong> in Settings &gt; Photo tagging.</p>
     </div>
   </section>
 
@@ -405,7 +413,7 @@
           <tr><td>Editing</td><td>When I edit a photo: <strong>Keep the edit in the album</strong> or <strong>Save edits into the photo file</strong> (see <a href="#editing-save">Finishing and saving</a>). Ask before Save all overwrites the photo files. Ask before moving photos to the Recycle Bin (Trash on Linux).</td></tr>
           <tr><td>Appearance</td><td>Theme: Same as Windows, Dark or Light. Language, shown from the next start. Thumbnails: At the left, or Along the bottom, under the preview. How long each photo shows in the slideshow.</td></tr>
           <tr><td>Maps</td><td>Load maps from the internet. The map pictures come from OpenStreetMap.</td></tr>
-          <tr><td>Photo tagging</td><td>The models for descriptions, keywords and species, with their downloads (see <a href="#photo-tagging">Photo tagging</a>).</td></tr>
+          <tr><td>Photo tagging</td><td>The list of taggers, Add tagger…, which tagger search by meaning uses, and the downloaded models (see <a href="#photo-tagging">Photo tagging</a>).</td></tr>
           <tr><td>Updates</td><td>Check for a new version once a day, the version you have and when it last checked, and <strong>Check now</strong>.</td></tr>
         </tbody>
       </table>

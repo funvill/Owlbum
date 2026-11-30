@@ -901,59 +901,107 @@ The bar is a `role=progressbar` with the label "Tagging photos". **Pause** and *
 
 ### Settings → Photo tagging
 
-The Photo tagging tab of the Settings dialog (the dialog and its tabs are in [Desktop, release and tests](08-desktop-and-release.md#settings-dialog)). The tagging notes' **Settings** link opens Settings at this tab.
+The Photo tagging tab of the Settings dialog (the dialog and its tabs are in [Desktop, release and tests](08-desktop-and-release.md#settings-dialog)). The tagging notes' **Settings** link opens Settings at this tab. It shows the list of taggers (issue 284), the tagger search by meaning uses, and the models on this computer.
 
 ```text
 | Photo tagging                                                    |
 | Runs on this computer. The models are downloaded from Hugging    |
 | Face only when you ask, and nothing else leaves the computer.    |
 |                                                                  |
-| Descriptions and objects                                         |
-| A sentence about each photo, and the things in it.               |
-| (o) Off                                                          |
-| ( ) Florence-2 base (smaller)                         [Download] |
-|     277 MB · about 6 s a photo · MIT                             |
-| ( ) Florence-2 large (larger)       [=====     ] 41%    [Cancel] |
-|     832 MB · about 20 s a photo · MIT                            |
+| Taggers                                                          |
+| Description                                    [ ] Pause  [...]  |
+| Describe · Florence-2 base                                       |
+| 277 MB · about 6 s a photo · MIT                                 |
+| Keywords · Paused   [=====     ] 41% [Cancel]  [x] Pause  [...]  |
+| Match words · CLIP base                                          |
+| 156 MB · less than a second a photo · MIT                        |
+| Birds                              [Download]  [ ] Pause  [...]  |
+| Classify · chriamue/bird-species-classifier                      |
+| 34 MB · less than a second a photo · mit                         |
+| Waits until its model is downloaded.                             |
+| [Add tagger…]                                                    |
 |                                                                  |
-| Keywords and search by meaning                                   |
-| Keywords for each photo, and search that finds photos by what    |
-| you mean.                                                        |
-| ( ) Off                                                          |
-| (o) CLIP base (smaller)                                 [Remove] |
-|     156 MB · less than a second a photo · MIT                    |
-| ( ) CLIP large (larger)          [Not working · Download again]  |
-|     434 MB · less than a second a photo · MIT                    |
-| +--------------------------------------------------------------+ |
-| | Download Florence-2 base, 277 MB, from Hugging Face?          | |
-| |                                         [Cancel]  [Download]  | |
-| +--------------------------------------------------------------+ |
+| Search by meaning uses                                           |
+| [The first tagger that can (now Keywords)                    v]  |
+|                                                                  |
+| Models on this computer                                          |
+| Florence-2 base                                        [Remove]  |
+| 277 MB · MIT · Used by Description                               |
+| Florence-2 large                                       [Remove]  |
+| 832 MB · MIT · Not used by any tagger                            |
 | Couldn't download CLIP large: The download stalled. Try again.   |
 ```
 
 - **Loading.** The section calls `tagging_models()` when it opens and shows "Loading photo tagging…" until the reply arrives. A failure shows the error's message in its place.
-- **Parts.** One group for each part, with the title and note from the table at the top of this document.
-- **Choices.** An **Off** radio, then the part's models, smaller first.
-- **A model row.** The radio's text is the label in bold and "({size})". The line under it is "{bytes} · {speed} · {licence}".
+- **No taggers.** An empty list reads "No taggers yet, so photo tagging is off. Add one to start."
+
+**A tagger's row**, in the list's order (a list named "Taggers"; each item is named by the tagger's name):
+
+| Piece | Rule |
+|---|---|
+| Name | In bold, then " · Paused" and " · Not working" when they apply (not working: its id is in `not_working`). |
+| Second line | "{method} · {model label}": Describe, Match words or Classify. A model missing from `models` shows its id and the line "Its model is not on this computer. Remove this tagger, or add its model again." |
+| Third line | "{bytes} · {speed} · {licence}" of its model. |
+| Waiting | "Waits until its model is downloaded." while the model is not `ok` and not downloading. |
+| Install state | At the right, as the model-actions table below, without Remove (Remove is in Models on this computer, so a row never deletes files by surprise). |
+| Pause | A switch (`role=switch`) named "Pause {name}"; on means paused. It calls `tagging_tagger_pause`. |
+| Menu | A button named "More for {name}" with **Rename**, **Move up**, **Move down** and **Remove**. Move up is disabled on the first row ("It is already first.") and Move down on the last. |
+
+- **Rename** puts a text field (60 characters at most) in place of the name, focused with its text selected, with **Save** and **Cancel**. Enter saves through `tagging_tagger_update` (the same tagger with the new name); Esc cancels without closing Settings. A refusal (a name in use, a search word such as "tag", a colon or quotation mark) shows under the field, which stays open.
+- **Move up / Move down** call `tagging_tagger_move` with the index above or below.
+- **Remove** opens a strip "Remove the tagger {name}? The results it already wrote stay in your albums." with **Cancel** (focused) and **Remove**, which calls `tagging_tagger_remove`. Add tagger… then has the focus.
+- Every change takes the reply (the whole `TaggerList`) as the truth. An error shows in the error line.
+
+**Add tagger…** opens a panel in place of the button, in two steps:
+
+1. **Start from** a template, a radio group: Description, Objects, Keywords, Species, Your own words, Blank, each with a line saying what it does. **Next** goes on; **Cancel** closes.
+2. **The tagger.** The fields start from the template:
+
+| Template | Name | Method | Model | Word list |
+|---|---|---|---|---|
+| Description | Description | Describe | the first Describe model (installed first, then smaller) | |
+| Objects | Objects | Describe: Florence-2 writes the sentence and the objects together, and no method makes objects alone | as Description | |
+| Keywords | Keywords | Match words | the first CLIP model | Owlbum's 564 keywords |
+| Species | Species | Classify, or Match words when only a CLIP species model is installed | an installed species model; with none, the Hugging Face search opens | the species list (Match words) |
+| Your own words | Your own words | Match words | the first CLIP model | your own words |
+| Blank | empty | Describe | none | |
+
+A template's name that is taken gets " 2", " 3"… ("Keywords 2"). The fields:
+
+| Field | Rule |
+|---|---|
+| Name | A text field, focused. |
+| Method | Describe, Match words or Classify (Local program is issue 286), with a line saying what it does. Changing it picks that method's first model. |
+| Model | The method's models, installed first, then smaller first: "{label} ({size})", with " · not downloaded yet" when its state is not `ok`. Such a model may be chosen: the tagger waits for it, and its row offers Download. |
+| Find a model on Hugging Face | For Match words and Classify: shows the search of Custom models. A model added there is downloaded and becomes the chosen model (its method too). |
+| Word list | Match words on a CLIP model: Owlbum's 564 keywords, or your own words. A species model has only the species list, so there is no choice. |
+| Your words | With own words: a text area; words are split at commas and new lines. |
+| Threshold | Match words and Classify: a number above 0 and at most 1; empty is the model's default. |
+| Most labels to keep | Match words and Classify: a whole number from 1 to 100; empty is the default. |
+
+**Add tagger** checks what the page can (a name, not one in the list ignoring case, a model, the numbers), then calls `tagging_tagger_add`; Owlbum makes every check of Taggers again, including the search words. A refusal that names a field in `details.field` shows under it; any other error shows in the panel. On success the panel closes, the new tagger is last in the list, and Add tagger… has the focus. **Back** returns to the templates.
+
+**Search by meaning uses** is a drop-down of the taggers that can serve it (Match words on a model with `makes_vectors`), after "The first tagger that can" (with "(now {name})" when that is the one in use). Choosing calls `tagging_tagger_meaning` (null for the first). With no such tagger, a line reads "Search by meaning needs a Match words tagger with a CLIP model, such as one made from the Keywords template."
+
+**Models on this computer** lists every model whose state is not `absent`: the label in bold, "{bytes} · {licence} · Used by {names}" or "Not used by any tagger", and the model actions with **Remove** (named "Remove the model {label}"). Remove opens a strip "Remove {label}? Its files are deleted, and the taggers that use it ({names}) are removed. Results already in albums stay." (without the taggers part when none uses it) with **Cancel** focused, then calls `tagging_remove`.
 
 | Piece | Rule |
 |---|---|
 | `{bytes}` | The model's total. At 1,000,000,000 bytes or more: "X.X GB". Otherwise megabytes of 1,000,000 bytes: a whole number at 10 MB or more ("277 MB"), one decimal below that. |
 | `{speed}` | `seconds_per_photo` below 1: "less than a second a photo". Otherwise "about {N} s a photo", N rounded to a whole number. |
-| `{licence}` | "MIT", "Apache-2.0" or "BSD-3-Clause". |
-| The radio | Enabled only when the model's state is `ok`. Choosing it adds, changes or (for Off) removes the group's tagger, the one whose id is the group's (`describe`, `keywords`, `species`), with `tagging_tagger_add`, `_update` or `_remove`; a model's group is its method, and for Match words its own list. The list view of issue 284 replaces these groups. The page shows the choice at once and takes the reply as the truth, so a refusal puts the radio back. |
+| `{licence}` | "MIT", "Apache-2.0" or "BSD-3-Clause"; a custom model's as its repository states it. |
 
-What sits at the right of a model row:
+The model actions:
 
 | State | Shown |
 |---|---|
 | `absent` | **Download**. Disabled while any download runs. |
-| `partial`, not downloading | **Continue download**. Disabled while any download runs. |
+| `partial`, not downloading | **Continue download**. Disabled while any download runs. Remove in Models on this computer. |
 | This model is downloading | A progress bar (`role=progressbar`, `received / total`), the percentage, and **Cancel**. |
 | `unverified` or `checking` | "Checking…" |
-| `ok`, and its part is not in the not-working set or it is not the chosen model | **Remove** |
-| `ok`, chosen, and its part is in the not-working set | **Not working · Download again**, and **Remove** |
-| `damaged` | **Not working · Download again** |
+| `ok`, no tagger of it in the not-working set | Nothing in a tagger's row; **Remove** in Models on this computer. |
+| `ok`, a tagger of it in the not-working set | **Not working · Download again**, and Remove in Models on this computer. |
+| `damaged` | **Not working · Download again**, and Remove in Models on this computer. |
 
 - **Confirming.** Download, Continue download and Download again open a confirm strip: "Download {label}, {size}, from Hugging Face?" with **Cancel** and **Download**. Download has the focus. `{size}` is the model's full size. Confirming calls `tagging_download(id)`.
 - **Download again.** For a `damaged` model only the missing files are fetched. For an `ok` model that would not load, every file is hashed first, and whatever fails is fetched.
@@ -967,6 +1015,7 @@ interface ModelsState {
   models: {
     id: string; method: 'describe' | 'match_words' | 'classify' | 'local_program';
     words: 'keywords' | 'species' | 'own' | null;   // a Match words model's own list
+    makes_vectors: boolean;     // its taggers can serve search by meaning
     size: 'smaller' | 'larger'; label: string;
     bytes: number; licence: string; seconds_per_photo: number;
     state: 'absent' | 'partial' | 'unverified' | 'checking' | 'ok' | 'damaged';
@@ -988,7 +1037,7 @@ The owner's feedback on 0.2.0 (#236, #239): add a model from Hugging Face throug
 
 ### What is supported
 
-A custom model is run by a tagger: an image classifier by a Classify tagger, a CLIP-family species model by a Match words tagger with the species list. Settings makes it the **Species** tagger (id `species`). It runs after the others and never replaces them, so search by meaning stays with CLIP. Any number can be added.
+A custom model is run by a tagger: an image classifier by a Classify tagger, a CLIP-family species model by a Match words tagger with the species list. In Settings it is found and added in Add tagger… (the Species template opens the search), and becomes the model of the tagger being made; the first such tagger takes the id `species`. Search by meaning stays with CLIP, since these models keep no vectors. Any number can be added.
 
 Two layouts are supported: (a) an **ONNX image classifier**, one picture in and one score for each label out; (b) a **CLIP-family model** such as BioCLIP, an image encoder and a text encoder, run against the species list compiled into Owlbum (#246, below).
 
@@ -1095,19 +1144,13 @@ What is never done: running any code from a repository (no Python, no `trust_rem
 
 `custom.json` is read at start. An entry that Add could not have made is ignored and logged: its id must be the one its repository and commit give, its files' paths must stay inside the model's folder, every file needs a size and a SHA-256, `config.json` (a CLIP model: `tokenizer.json`, and a text encoder other than its image encoder) and the ONNX file must be among them, a CLIP model needs `min_cosine` between -1 and 1, and the total must be at most 600 MB.
 
-Remove (`tagging_remove`) deletes the files and the entry, and sets Species to Off if it was chosen. Results in albums stay.
+Remove (`tagging_remove`) deletes the files and the entry, and removes the taggers that use the model. Results in albums stay.
 
 ### Settings
 
-Under the two built-in parts, a third group:
+The search sits in Add tagger… (see Settings → Photo tagging), under **Find a model on Hugging Face** for Match words and Classify; the Species template opens it at once when no species model is installed.
 
 ```text
-| Species                                                          |
-| Names the bird, insect or plant in each photo, with a model you  |
-| add from Hugging Face. Its names become keywords.                |
-| (o) Off                                                          |
-| ( ) chriamue/bird-species-classifier                    [Remove] |
-|     34 MB · mit                                                  |
 | [ (search) bird, insect, butterfly…          ] [Search]          |
 | Image classifiers with an ONNX file work, and CLIP models such as |
 | BioCLIP with an image and a text ONNX file; a CLIP model names    |
@@ -1124,9 +1167,9 @@ Under the two built-in parts, a third group:
 |     Can't be used: it has no ONNX file                           |
 ```
 
-- A custom model's row is its repository and "{size} · {licence}", with the actions of the model-row table (Download, progress, Remove, Download again).
+- An added model is the model of the tagger being made (its method too), and is listed in Models on this computer with its repository as its label, "{size} · {licence}" and the model actions.
 - The search runs on Enter or **Search**. While it runs: "Searching Hugging Face…". No match: `No image classifiers or CLIP models on Hugging Face match "{query}".` A failure shows its message with `role=alert`.
-- **Add** opens the strip "Add {repo} ({size}, licence {licence}) and download it from Hugging Face?" with **Cancel** and **Add and download** (focused). Confirming adds the model and starts its download; the result then reads "Added". A refusal shows its message ("{repo} can't be used: {reason}") and downloads nothing.
+- **Add** opens the strip "Add {repo} ({size}, licence {licence}) and download it from Hugging Face?" with **Cancel** and **Add and download** (focused). Confirming adds the model, starts its download and chooses it for the tagger; the result then reads "Added". A refusal shows its message ("{repo} can't be used: {reason}") and downloads nothing.
 - The licence is shown as the repository states it. Unlike the built-in catalogue (MIT, Apache-2.0 or BSD-3-Clause only), a custom model's licence is the user's choice; a non-commercial licence such as `cc-by-nc-4.0` is shown, not refused.
 
 ### Network and limits
@@ -1333,7 +1376,7 @@ Run with Vitest against the faked API module.
 |---|---|
 | What's in it | Each row of the states table; chips toggle a filter and show `aria-pressed`; "label ×count"; Regenerate's busy text, its lasting busy state, the toast on failure, and the dropped reply after another album opens. |
 | Tagging bar | Each row of the bar table, including "1 photo could not be tagged."; Pause, Resume, Try again and Try failed photos again call the right command. |
-| Settings | Each row of the model-row table; the size and speed text ("156 MB", "1.3 GB", "less than a second a photo", "about 6 s a photo"); the confirm strip; a refused choice puts the radio back; the bar follows `download_progress`; the error line. Species: an added model's row, choosing and removing it; the search's results, reasons, too-short text, failure and no-match text; Add asks, adds, downloads and marks it added; a refused Add downloads nothing. |
+| Settings | The tagger rows (name, method and model, size and speed, Paused, Not working, a missing model); each row of the model-actions table; the size and speed text ("156 MB", "1.3 GB", "less than a second a photo", "about 6 s a photo"); the Pause switch; Move up and Move down, disabled at the ends; Rename, a refused name under the field, Esc; Remove asks with Cancel focused and gives Add tagger… the focus; the search-by-meaning choice; Models on this computer and its Remove strip; the confirm strip; the bar follows `download_progress`; the error line. Add tagger…: the six templates, Keywords and own words with a threshold and most labels, a taken name becoming "Keywords 2", empty and refused names, Blank's missing model, Back and Cancel. Species: the search's results, reasons, too-short text, failure and no-match text; Add asks, adds, downloads and chooses the model; a refused Add downloads nothing. Axe on the list, the open menu and both steps of Add tagger. |
 | Search by meaning | The note row and the fresh row; the 300 ms wait; fewer than 3 letters makes no call; an older reply is ignored. |
 | No polling | No timer in the page asks for tagging status or model state. |
 

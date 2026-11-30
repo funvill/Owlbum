@@ -209,4 +209,53 @@ describe("the tooltip's list of parts", () => {
     expect(t.about.list(["a", "b"])).toBe("a and b");
     expect(t.about.list(["a", "b", t.about.species("birds")])).toBe("a, b and naming species with birds");
   });
+
+  it("waits for Start tagging, then shows the progress (issue 299)", async () => {
+    const user = userEvent.setup();
+    const fake = await show(p({ total: 2140, done: 1000, failed: 140 }));
+    expect(screen.getByText("1,000 photos are not tagged yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.getByText("1,000 photos are not tagged yet.").closest(".ow-tagging-bar")).toHaveAttribute(
+      "aria-description",
+      t.about.notStarted(1000),
+    );
+    await user.click(screen.getByRole("button", { name: t.start }));
+    expect(commands(fake)).toEqual(["tagging_start"]);
+    // Started while the folder is still read: the bar shows and waits.
+    act(() => fake.emit("tagging_progress", p({ total: 2140, done: 1000, failed: 140, started: true })));
+    expect(screen.getByRole("progressbar", { name: t.label })).toHaveAttribute("aria-valuenow", "1140");
+    expect(screen.queryByRole("button", { name: t.start })).toBeNull();
+    act(() => fake.emit("tagging_progress", p({ total: 2140, done: 1001, failed: 140, started: true, running: true })));
+    expect(screen.getByRole("button", { name: t.pause })).toBeInTheDocument();
+  });
+
+  it("says one photo is not tagged yet", async () => {
+    await show(p({ total: 3, done: 2 }));
+    expect(screen.getByText("1 photo is not tagged yet.")).toBeInTheDocument();
+  });
+
+  it("dismisses the bar for this folder only, until Owlbum starts again (issue 299)", async () => {
+    const user = userEvent.setup();
+    const fake = await show(p({ total: 10 }));
+    await user.click(screen.getByRole("button", { name: t.dismiss }));
+    expect(screen.queryByRole("button", { name: t.start })).toBeNull();
+    // Nothing was running, so nothing is paused.
+    expect(commands(fake)).toEqual([]);
+    act(() => fake.emit("tagging_progress", p({ total: 10, started: true, running: true })));
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    // Another folder has its own bar.
+    act(() => useAlbumStore.setState({ status: fakeStatus("D:/Other") }));
+    act(() => fake.emit("tagging_progress", p({ total: 10 })));
+    expect(screen.getByRole("button", { name: t.start })).toBeInTheDocument();
+    act(() => useAlbumStore.setState({ status: fakeStatus("C:\\Photos") }));
+    expect(screen.queryByRole("button", { name: t.start })).toBeNull();
+  });
+
+  it("pauses tagging when the running bar is dismissed (issue 299)", async () => {
+    const user = userEvent.setup();
+    const fake = await show(p({ total: 10, done: 2, started: true, running: true }));
+    await user.click(screen.getByRole("button", { name: t.dismiss }));
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(fake.calls.filter((c) => c.command === "tagging_pause").map((c) => c.args)).toEqual([{ paused: true }]);
+  });
 });

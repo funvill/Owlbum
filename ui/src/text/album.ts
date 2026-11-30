@@ -146,6 +146,10 @@ export const taggingBarText = {
   pausedPart: " · paused",
   pause: "Pause",
   resume: "Resume",
+  /** Before Start tagging (owner's feedback on 0.2.4, issue 299). */
+  notStarted: (left: number) => `${count(left)} ${plural(left, "photo is", "photos are")} not tagged yet.`,
+  start: "Start tagging",
+  dismiss: "Hide the tagging bar until Owlbum starts again",
   stopped: (problem: string) => `Tagging stopped: ${problem}`,
   notWorking: "Tagging is not working: a chosen model is damaged or would not load.",
   settings: "Settings",
@@ -177,6 +181,10 @@ export const taggingBarText = {
     tagging: "tagging photos on this computer",
     failed: (failed: number) => `, ${count(failed)} failed`,
     left: (seconds: number) => `, ${timeLeft(seconds)} left`,
+    notStarted: (left: number) =>
+      `Photo tagging has not started: ${count(left)} ${plural(left, "photo is", "photos are")} not tagged yet. Start tagging to tag them.`,
+    waiting: (seen: number, total: number) =>
+      `Photo tagging will start when the folder has been read: ${count(seen)} of ${count(total)} done.`,
     paused: (seen: number, total: number) =>
       `Photo tagging is paused: ${count(seen)} of ${count(total)} done. Resume to go on.`,
     stopped: (problem: string) => `Photo tagging stopped by itself: ${problem}`,

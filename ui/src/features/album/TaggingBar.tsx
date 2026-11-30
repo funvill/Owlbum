@@ -8,6 +8,7 @@ import { useAlbumStore } from "./session";
 import {
   cancelRuntimeDownload,
   countsKey,
+  dismissTaggingBar,
   downloadRuntime,
   hideTaggingLine,
   secondsLeft,
@@ -20,6 +21,7 @@ import {
 const restart = () => void taggingAction(() => api().invoke("tagging_restart"));
 const retryFailed = () => void taggingAction(() => api().invoke("tagging_retry_failed"));
 const pause = (paused: boolean) => () => void taggingAction(() => api().invoke("tagging_pause", { paused }));
+const start = () => void taggingAction(() => api().invoke("tagging_start"));
 
 /**
  * What the bar is and what it is doing now, for its tooltip and accessible
@@ -34,6 +36,8 @@ export function taggingAbout(p: TaggingProgress, models: TaggingState["models"],
   if (p.problem !== null && !p.running) return a.stopped(p.problem);
   if (p.not_working.length > 0 && !p.running) return a.notWorking;
   if (!p.running && p.paused && seen < p.total) return a.paused(seen, p.total);
+  if (!p.running && !p.started && seen < p.total) return a.notStarted(p.total - seen);
+  if (!p.running && seen < p.total) return a.waiting(seen, p.total);
   if (!p.running) return a.finished(p.failed);
   const parts = [
     ...(models?.describe != null ? [a.describing(models.describe)] : []),
@@ -78,18 +82,20 @@ function Line({
  * what it is and what it is doing (issue 198).
  */
 export function TaggingBar() {
-  const open = useAlbumStore((s) => s.status !== null);
+  const folder = useAlbumStore((s) => s.status?.folder ?? null);
   const p = useTaggingStore((s) => s.progress);
   const hiddenAt = useTaggingStore((s) => s.hiddenAt);
   const models = useTaggingStore((s) => s.models);
   const since = useTaggingStore((s) => s.since);
   const runtime = useTaggingStore((s) => s.runtime);
   const runtimeError = useTaggingStore((s) => s.runtimeError);
+  const dismissed = useTaggingStore((s) => folder !== null && s.dismissed.includes(folder));
   useEffect(() => {
     void startTagging();
   }, []);
-  if (!open || p === null || p.total === 0) return null;
+  if (folder === null || p === null || p.total === 0 || dismissed) return null;
   const about = taggingAbout(p, models, since);
+  const dismiss = <IconButton icon="x" label={t.dismiss} onClick={() => void dismissTaggingBar(folder)} />;
 
   const seen = p.done + p.failed;
   // ONNX Runtime is missing: offer to download it, and fetch it only when asked (issue 227).
@@ -158,7 +164,22 @@ export function TaggingBar() {
     );
   }
   const paused = !p.running && p.paused && seen < p.total;
-  if (p.running || paused) {
+  // Nothing is tagged until the user asks (owner's feedback on 0.2.4, issue 299).
+  if (!p.running && !p.started && !p.paused && seen < p.total) {
+    return (
+      <Line about={about}>
+        <>
+          <span className="ow-tagging-bar__text">{t.notStarted(p.total - seen)}</span>
+          <Button size="sm" kind="primary" onClick={start}>
+            {t.start}
+          </Button>
+          {dismiss}
+        </>
+      </Line>
+    );
+  }
+  // Started while the folder is still being read: the bar waits with it.
+  if (p.running || paused || (p.started && seen < p.total)) {
     const left = secondsLeft(p, since);
     const label =
       t.progress(seen, p.total) +
@@ -174,6 +195,7 @@ export function TaggingBar() {
           <Button size="sm" onClick={pause(!paused)}>
             {paused ? t.resume : t.pause}
           </Button>
+          {dismiss}
         </>
       </Line>
     );

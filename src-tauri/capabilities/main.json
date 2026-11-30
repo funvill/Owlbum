@@ -118,6 +118,7 @@
     "allow-tagging-retry-failed",
     "allow-tagging-runtime-download",
     "allow-tagging-runtime-download-cancel",
+    "allow-tagging-start",
     "allow-tagging-status",
     "allow-tagging-tagger-add",
     "allow-tagging-tagger-meaning",

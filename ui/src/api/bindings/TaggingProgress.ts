@@ -17,6 +17,12 @@ done: number,
  */
 failed: number, paused: boolean, 
 /**
+ * The user asked to tag this album (Start tagging) since it opened:
+ * until then the queue tags nothing (owner's feedback on 0.2.4,
+ * #299).
+ */
+started: boolean, 
+/**
  * Tagging, or loading a model in order to tag.
  */
 running: boolean, 

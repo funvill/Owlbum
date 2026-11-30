@@ -28,6 +28,7 @@ export type TaggingCommands = {
   tagging_retry_failed: { args: Record<string, never>; result: RetryCleared };
   tagging_runtime_download: { args: Record<string, never>; result: null };
   tagging_runtime_download_cancel: { args: Record<string, never>; result: null };
+  tagging_start: { args: Record<string, never>; result: null };
   tagging_status: { args: Record<string, never>; result: TaggingProgress };
   tagging_tagger_add: { args: { tagger: TaggerDraft }; result: TaggerList };
   tagging_tagger_meaning: { args: { id: string | null }; result: TaggerList };

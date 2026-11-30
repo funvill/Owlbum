@@ -4,10 +4,10 @@
 //!
 //! One thread serves the open album: it loads the models of the active
 //! taggers (each model once, whatever number of taggers use it), tags one
-//! photo at a time (the focus list first, then scan order), sends the rows
-//! to the album's writer, and keeps the counts the page sees. Everything
-//! that runs a model goes through a [`TagBackend`], so the queue is tested
-//! with the fake one.
+//! photo at a time once Start tagging is pressed (the focus list first,
+//! then scan order), sends the rows to the album's writer, and keeps the
+//! counts the page sees. Everything that runs a model goes through a
+//! [`TagBackend`], so the queue is tested with the fake one.
 
 use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -92,6 +92,10 @@ pub struct TaggingProgress {
     /// Of those, photos where some active model has a failed row.
     pub failed: u64,
     pub paused: bool,
+    /// The user asked to tag this album (Start tagging) since it opened:
+    /// until then the queue tags nothing (owner's feedback on 0.2.4,
+    /// #299).
+    pub started: bool,
     /// Tagging, or loading a model in order to tag.
     pub running: bool,
     /// The ids of taggers whose model is damaged, would not load, or kept
@@ -297,6 +301,8 @@ struct State {
     /// The active taggers, in the order they run.
     active: Vec<Active>,
     paused: bool,
+    /// Start tagging was pressed since the album opened.
+    started: bool,
     problem: Option<String>,
     runtime_missing: bool,
     /// Tagger ids.
@@ -361,6 +367,7 @@ impl Runtime {
                     generation: 0,
                     active: Vec::new(),
                     paused: false,
+                    started: false,
                     problem: None,
                     runtime_missing: false,
                     not_working: BTreeSet::new(),
@@ -429,8 +436,9 @@ impl Runtime {
         self.shared.publish(true);
     }
 
-    /// The open album, or none. Clears the pause, the focus list and the
-    /// problem; the run in hand is told to end and its result is dropped.
+    /// The open album, or none. Clears the pause, Start tagging, the focus
+    /// list and the problem; the run in hand is told to end and its result
+    /// is dropped.
     pub fn attach(&self, album: Option<AlbumWork>) {
         let jobs = {
             let mut s = self.state();
@@ -446,6 +454,7 @@ impl Runtime {
             s.generation += 1;
             s.album = album;
             s.paused = false;
+            s.started = false;
             s.problem = None;
             s.runtime_missing = false;
             s.focus.clear();
@@ -497,6 +506,16 @@ impl Runtime {
     /// `tagging_pause`.
     pub fn pause(&self, paused: bool) {
         self.change(|s| s.paused = paused);
+    }
+
+    /// `tagging_start` (Start tagging): the queue tags the open album from
+    /// now until it closes, and the pause is cleared. Nothing is tagged
+    /// before this is called for an album (#299).
+    pub fn start(&self) {
+        self.change(|s| {
+            s.started = true;
+            s.paused = false;
+        });
     }
 
     /// `tagging_restart`: clears the problem, the not-working set and the
@@ -714,6 +733,7 @@ impl Shared {
             done,
             failed,
             paused: s.paused,
+            started: s.started,
             running: s.running,
             not_working: s
                 .active
@@ -736,6 +756,7 @@ impl Shared {
         }
         let state_changed = s.last_sent.as_ref().is_none_or(|l| {
             l.paused != now.paused
+                || l.started != now.started
                 || l.running != now.running
                 || l.not_working != now.not_working
                 || l.problem != now.problem
@@ -1159,7 +1180,9 @@ fn pick(shared: &Shared) -> Next {
             s.counts = Some(counts);
         }
     }
-    if blocked || s.paused || scanning {
+    // Nothing is tagged until the user starts it (#299); the focus list
+    // waits for then.
+    if blocked || s.paused || !s.started || scanning {
         s.running = false;
         return Next::Wait(Some(Duration::from_millis(500)));
     }

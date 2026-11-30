@@ -28,9 +28,22 @@ export interface TaggingState {
    */
   runtime: { received: number; total: number } | null;
   runtimeError: string | null;
+  /**
+   * The opened folders whose tagging bar was dismissed: it stays hidden for
+   * them until Owlbum is started again (owner's feedback on 0.2.4, issue 299).
+   */
+  dismissed: string[];
 }
 
-const empty = { progress: null, hiddenAt: null, models: null, since: null, runtime: null, runtimeError: null };
+const empty = {
+  progress: null,
+  hiddenAt: null,
+  models: null,
+  since: null,
+  runtime: null,
+  runtimeError: null,
+  dismissed: [],
+};
 
 export const useTaggingStore = create<TaggingState>(() => ({ ...empty }));
 
@@ -163,6 +176,19 @@ export function resetTagging(): void {
 export function hideTaggingLine(): void {
   const p = useTaggingStore.getState().progress;
   if (p !== null) useTaggingStore.setState({ hiddenAt: countsKey(p) });
+}
+
+/**
+ * Hides the tagging bar for the opened folder `folder` until Owlbum is
+ * started again. Tagging that runs or waits to run is paused, so nothing
+ * goes on out of sight (issue 299).
+ */
+export async function dismissTaggingBar(folder: string): Promise<void> {
+  const { dismissed, progress } = useTaggingStore.getState();
+  if (!dismissed.includes(folder)) useTaggingStore.setState({ dismissed: [...dismissed, folder] });
+  if (progress !== null && progress.started && !progress.paused) {
+    await taggingAction(() => api().invoke("tagging_pause", { paused: true }));
+  }
 }
 
 /** Runs one of the bar's commands; an error raises a toast. The page waits for the next event. */

@@ -169,8 +169,16 @@ impl Fx {
         }
     }
 
-    /// Opens and scans the album, and gives it to the queue.
+    /// Opens and scans the album, gives it to the queue and presses Start
+    /// tagging.
     fn open(&mut self) {
+        self.open_idle();
+        self.tagging.runtime().start();
+    }
+
+    /// Opens and scans the album and gives it to the queue, without Start
+    /// tagging: nothing is tagged yet (#299).
+    fn open_idle(&mut self) {
         let album = Album::open(&self.root, &OpenOptions::default()).unwrap();
         let scanner = Arc::new(Scanner::new(
             Arc::new(album),
@@ -628,6 +636,65 @@ fn focus_comes_before_scan_order() {
 }
 
 #[test]
+fn nothing_is_tagged_until_start_tagging_not_even_the_photos_in_view() {
+    let mut fx = Fx::new(&["a.jpg", "b.jpg", "c.jpg"]);
+    fx.choose(None, Some(K));
+    fx.open_idle();
+    let c = fx.id("c.jpg");
+    fx.tagging.runtime().focus(&[c]);
+    let s = fx.until("the counts", |s| s.total == 3);
+    assert!(!s.started && !s.running && !s.paused, "{s:?}");
+    // Past the queue's 500 ms wait.
+    std::thread::sleep(Duration::from_millis(700));
+    assert!(fx.control.runs().is_empty(), "not started");
+    assert!(!fx.status().running);
+    fx.tagging.runtime().start();
+    let s = fx.finished();
+    assert!(s.started);
+    assert_eq!(s.done, 3);
+    let names: Vec<String> = fx.control.runs().into_iter().map(|(_, n)| n).collect();
+    assert_eq!(
+        names,
+        ["c.jpg", "a.jpg", "b.jpg"],
+        "the photo in view first"
+    );
+    assert!(
+        fx.events
+            .named("tagging_progress")
+            .iter()
+            .any(|v| v["started"] == true)
+    );
+}
+
+#[test]
+fn opening_again_waits_for_start_and_regenerate_works_before_it() {
+    let mut fx = Fx::new(&["lake.jpg"]);
+    fx.choose(Some(D), None);
+    fx.open();
+    fx.finished();
+    let before = fx.control.runs().len();
+    fx.tagging.runtime().attach(None);
+    fx.scanner = None;
+    write_jpeg(&fx.root.join("b.jpg"), 2);
+    fx.open_idle();
+    let s = fx.until("the counts", |s| s.total == 2);
+    assert!(!s.started);
+    std::thread::sleep(Duration::from_millis(700));
+    assert_eq!(
+        fx.control.runs().len(),
+        before,
+        "the new photo waits for Start"
+    );
+    // On demand, a photo can still be described again.
+    let id = fx.id("lake.jpg");
+    let t = fx.tagging.regenerate(fx.album(), id, None).unwrap();
+    assert!(section(&t, tagger::DESCRIBE_ID).description.is_some());
+    assert!(!fx.status().started);
+    fx.tagging.runtime().start();
+    assert_eq!(fx.finished().done, 2);
+}
+
+#[test]
 fn nothing_runs_while_paused_or_scanning() {
     let mut fx = Fx::new(&["a.jpg", "b.jpg"]);
     fx.choose(None, Some(K));
@@ -670,6 +737,7 @@ fn a_view_only_album_is_not_tagged() {
         album,
         scanning: Arc::new(|| false),
     }));
+    fx.tagging.runtime().start();
     std::thread::sleep(Duration::from_millis(200));
     assert_eq!(fx.status().total, 0);
     assert_eq!(fx.control.runs().len(), 1);
@@ -848,6 +916,7 @@ fn the_runtime_that_will_not_start_stops_every_part() {
         album: Arc::clone(scanner.album()),
         scanning: Arc::new(|| false),
     }));
+    runtime.start();
     let start = Instant::now();
     while runtime.status().problem.is_none() {
         assert!(start.elapsed() < Duration::from_secs(10));
@@ -1983,6 +2052,7 @@ fn a_local_program_runs_beside_models_when_the_model_runtime_will_not_start() {
         album: Arc::clone(scanner.album()),
         scanning: Arc::new(|| false),
     }));
+    runtime.start();
     let start = Instant::now();
     while server.hits() == 0 {
         assert!(start.elapsed() < Duration::from_secs(10));

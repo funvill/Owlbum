@@ -569,6 +569,7 @@ The queue does nothing when:
 
 - no album is open, or the album is view-only;
 - there is no active model;
+- **Start tagging** has not been pressed since the album opened (owner's feedback on 0.2.4, #299). Tagging never starts by itself: the user asks for it on the tagging bar, so photos are not tagged all the time;
 - tagging is paused;
 - a full scan of the album is running. Tagging starts when the scan finishes, so the two do not fight over the processor.
 
@@ -576,7 +577,7 @@ When work starts, one query per active model lists the ids that need work, in ph
 
 ### Ordering
 
-1. **The focus list first**, in order. The page sends `tagging_focus(ids)`: the selected photo, then the photos in the rows on screen, at most 200. The rows on screen are the rows the grid draws, including the two rows of overscan above and below the view, and only those whose rows have arrived. It sends it 500 ms after the selection, the scroll position or the query last changed, and only when the list differs from the last one sent. The queue keeps the first 1,000 ids it is given. A focus list sent during a scan is kept for when tagging starts.
+1. **The focus list first**, in order. The page sends `tagging_focus(ids)`: the selected photo, then the photos in the rows on screen, at most 200. The rows on screen are the rows the grid draws, including the two rows of overscan above and below the view, and only those whose rows have arrived. It sends it 500 ms after the selection, the scroll position or the query last changed, and only when the list differs from the last one sent. The queue keeps the first 1,000 ids it is given. A focus list sent during a scan, or before Start tagging, is kept for when tagging starts: the focus list orders the work, it never starts it.
 2. Then **scan order**: the next id in the list.
 
 One photo is tagged at a time. For that photo the active models run one after the other: `describe`, then `keywords`.
@@ -627,6 +628,10 @@ a photo that the tagger handled without a loss:  losses[tagger] = 0
 
 After a loss the model is loaded again for the next photo. Three losses in a row mean the model, not the photos, is at fault, and the tagger stops. A failed load puts every tagger of that model in the not-working set at once, without counting. Because a timeout is a loss, a model that hangs marks at most three photos failed before it is stopped.
 
+### Start tagging
+
+Opening an album tags nothing (owner's feedback on 0.2.4, #299). `tagging_start()` sets a flag in memory, `started`, and clears the pause; from then on the queue tags the album as it does with no flag, until the album closes. It is never saved, and it is cleared when an album is opened or closed, so every album, every time it opens, waits for the user. While it is set, photos the watcher adds and taggers added or changed in Settings are tagged in the same run without asking again. **Try again** (`tagging_restart`) and **Try failed photos again** (`tagging_retry_failed`) count as asking, and set it too; nothing else does (a finished download, a removed model or a changed tagger list never starts tagging by itself). Regenerate, search by meaning and Test on this photo work before it, as they do while paused.
+
 ### Pause and resume
 
 `tagging_pause(true)` sets a flag in memory. The photo in hand finishes and its result is written; then the queue stops. `tagging_pause(false)` clears the flag and starts the queue.
@@ -641,6 +646,7 @@ tagging_progress {
   done:        number,       // of those, photos where every active model has a done row
   failed:      number,       // of those, photos where some active model has a failed row
   paused:      boolean,
+  started:     boolean,      // Start tagging was pressed since the album opened (#299)
   running:     boolean,      // the queue is tagging, or loading a model in order to tag
   not_working: string[],     // parts, in the order describe, keywords, species
   problem:     string | null // why tagging stopped by itself
@@ -652,7 +658,7 @@ A photo with a failed row counts as failed, never as done. Photos are counted, n
 
 The counts come from one query when an album opens, when a scan finishes, and when the active models change. After that they are kept up to date in memory as rows are written. Reading the status changes nothing: parts join or leave the not-working set only through the events listed under Failure states.
 
-The event is emitted on every change of `paused`, `running`, `not_working` or `problem`, and otherwise at most 4 times a second while the counts move. `tagging_status()` returns the same payload, for when the page loads. The page never polls.
+The event is emitted on every change of `paused`, `started`, `running`, `not_working` or `problem`, and otherwise at most 4 times a second while the counts move. `tagging_status()` returns the same payload, for when the page loads. The page never polls.
 
 ### Telling the page that tags changed
 
@@ -668,13 +674,13 @@ Results reach the page through `album_changed` with `reason: "tags"`. A keywords
 
 | Event | Behaviour |
 |---|---|
-| An album opens | The pause is cleared. The counts are read. When the scan finishes, the queue starts. Photos tagged in an earlier session, or on another computer, already have rows and are not looked at again. |
+| An album opens | The pause and `started` are cleared. The counts are read. Nothing is tagged until **Start tagging**; after it, the queue starts when the scan finishes. Photos tagged in an earlier session, or on another computer, already have rows and are not looked at again. |
 | An album opens scoped to a subfolder | Only photos under the scope are tagged and counted. Copies outside the scope still receive copied rows. |
-| The album closes, or another opens | The queue stops. The run in hand is told to end at its next step and its result is thrown away. The focus list, the pause and `problem` are cleared. Models stay loaded for 5 minutes in case an album opens. |
-| The watcher adds photos | Each new row first takes a copy's results if there are any. Otherwise it joins the end of the list and `total` goes up. The queue starts by itself if it was idle. |
+| The album closes, or another opens | The queue stops. The run in hand is told to end at its next step and its result is thrown away. The focus list, the pause, `started` and `problem` are cleared. Models stay loaded for 5 minutes in case an album opens. |
+| The watcher adds photos | Each new row first takes a copy's results if there are any. Otherwise it joins the end of the list and `total` goes up. Once Start tagging has been pressed, the queue picks it up by itself if it was idle; before, the photo waits with the others. |
 | The watcher removes a photo | The id leaves the list. A photo in hand whose file has gone is skipped and nothing is written. |
 | A file's bytes change | Its rows are deleted (see What is stored) and it needs work again. |
-| Tagger list change | Every `tagging_tagger_*` command saves the list, clears the not-working set and the loss counts, unloads a model no active tagger uses, rebuilds the queue and counts, and starts it. |
+| Tagger list change | Every `tagging_tagger_*` command saves the list, clears the not-working set and the loss counts, unloads a model no active tagger uses, and rebuilds the queue and counts. The queue runs only once Start tagging has been pressed. |
 | A view-only album | Nothing is tagged, `total` is 0 and no bar shows. Existing tags are shown. Regenerate and Try failed photos again are disabled; the tooltip is the first sentence of the view-only banner in force (see [Browsing](04-browsing.md#album-banners)). Search by meaning still works over the vectors already stored, because it only reads. |
 | Owlbum closes | The queue stops as for an album close, the download is cancelled, and the models are unloaded. |
 
@@ -703,7 +709,7 @@ tagging_regenerate(photo_id, tagger):
       return the photo's new tags (the PhotoTags shape under The page)
 ```
 
-Regenerate works while tagging is paused and when the queue is idle. It loads the model if needed.
+Regenerate works while tagging is paused, before Start tagging, and when the queue is idle. It loads the model if needed.
 
 | Code | Message |
 |---|---|
@@ -887,11 +893,13 @@ The first row that matches wins:
 | Condition | Shown |
 |---|---|
 | `total` is 0 | Nothing. |
+| The bar was dismissed for this folder in this run of Owlbum | Nothing. |
 | `problem` is set, `runtime_missing`, and not `running` | The offer to download ONNX Runtime, with **Download** and **Try again**; while it downloads, its progress and **Cancel** (see "Downloading the runtime"). |
 | `problem` is set and not `running` | "Tagging stopped: {problem}" in `--error`, and **Try again** (`tagging_restart`). |
 | `not_working` is not empty and not `running` | "Tagging is not working: a chosen model is damaged or would not load." in `--error`, with **Settings** and **Try again** (`tagging_restart`). |
-| `running` | A bar filled to `(done + failed) / total`, "Tagging {done + failed} of {total}", then " (estimate: {time})" once the tooltip's time left is known ("15 min", "1 h 40 min", "under 1 min"; owner's feedback on 0.1.7, #228), then " · {failed} failed" when `failed` is above 0, and **Pause**. |
-| `paused` and `done + failed < total` | The same bar and text with " · paused" at the end, and **Resume**. |
+| Not `started`, not `running`, not `paused`, and `done + failed < total` | "{n} photos are not tagged yet." ("1 photo is not tagged yet."; n is `total - done - failed`), with **Start tagging** (`tagging_start`) and a dismiss (x) button (owner's feedback on 0.2.4, #299). |
+| `running`, or `started` with `done + failed < total` | A bar filled to `(done + failed) / total`, "Tagging {done + failed} of {total}", then " (estimate: {time})" once the tooltip's time left is known ("15 min", "1 h 40 min", "under 1 min"; owner's feedback on 0.1.7, #228), then " · {failed} failed" when `failed` is above 0, **Pause**, and the dismiss (x) button. Started while the folder is still being read, the bar shows at once and waits for the scan. |
+| `paused` and `done + failed < total` | The same bar and text with " · paused" at the end, **Resume**, and the dismiss (x) button. |
 | `done + failed == total` and `failed` is above 0 | "{failed} photos could not be tagged." ("1 photo could not be tagged."), with **Try failed photos again** (`tagging_retry_failed`) and a close button that hides the line until the counts next change. |
 | Otherwise (finished, nothing failed) | Nothing. |
 
@@ -900,10 +908,14 @@ The first row that matches wins:
 | Row | Tooltip |
 |---|---|
 | Running | "Photo tagging: describing photos with Florence-2 base and finding keywords with CLIP base, 120 of 2,000 done, 3 failed, about 15 minutes left". Each chosen part is named with its model (read with `tagging_models` when a run starts; "tagging photos on this computer" until it answers). The failed part shows only when above 0. The time left is the page's own: the photos still to tag at the pace since the run started, shown once 3 photos and 10 seconds have gone by ("less than a minute", "about N minutes", above 90 minutes "about N hours"). |
+| Not started | "Photo tagging has not started: 1,880 photos are not tagged yet. Start tagging to tag them." |
+| Started, waiting for the scan | "Photo tagging will start when the folder has been read: 120 of 2,000 done." |
 | Paused | "Photo tagging is paused: 120 of 2,000 done. Resume to go on." |
 | Stopped | "Photo tagging stopped by itself: {problem}" |
 | Not working | "Photo tagging is not working: a chosen model is damaged or would not load. Settings has the models." |
 | Finished with failures | "Photo tagging has finished. 3 photos could not be tagged." |
+
+**Dismiss** (owner's feedback on 0.2.4, #299). The x, labelled "Hide the tagging bar until Owlbum starts again", hides the whole bar for the opened folder until Owlbum is started again; another folder shows its own bar. The page keeps the list of dismissed folders in memory only. Dismissing while tagging is started and not paused also pauses it (`tagging_pause(true)`), so nothing runs out of sight; Regenerate and Test on this photo still work.
 
 The bar is a `role=progressbar` with the label "Tagging photos". **Pause** and **Resume** call `tagging_pause`. The page does not guess the new state; it waits for the next event, which arrives at once. An error from any of these buttons raises a toast.
 
@@ -1371,6 +1383,7 @@ Photos are named by id. Every error is an `AppError` with a stable code.
 | `tagging_custom_add` | `repo`, `revision` | the added model's `ModelInfo`, not yet downloaded | `model_not_usable` |
 | `tagging_status` | | the `tagging_progress` payload | |
 | `tagging_pause` | `paused` | nothing | `view_only` |
+| `tagging_start` | | nothing; Start tagging (#299) | `view_only` |
 | `tagging_restart` | | nothing | `view_only` |
 | `tagging_retry_failed` | | `{ cleared }` | `view_only` |
 | `tagging_focus` | `ids` | nothing; unknown ids are ignored | |
@@ -1381,7 +1394,7 @@ Photos are named by id. Every error is an `AppError` with a stable code.
 
 | Event | Payload | Defined in |
 |---|---|---|
-| `tagging_progress` | `{ total, done, failed, paused, running, not_working, problem, runtime_missing }` | Status |
+| `tagging_progress` | `{ total, done, failed, paused, started, running, not_working, problem, runtime_missing }` | Status |
 | `runtime_download_progress` | `{ received, total, error, finished }` | Downloading the runtime |
 | `download_progress` | `{ model, received, total, error, finished }` | Model download |
 | `album_changed` | `{ revision, reason: "tags" }` | Telling the page that tags changed |

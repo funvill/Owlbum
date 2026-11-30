@@ -152,6 +152,13 @@ fn tagging_status_is_idle_with_no_model_and_pause_is_not_saved() {
         .deserialize()
         .unwrap();
     assert_eq!((s.total, s.running, s.paused), (0, false, true));
+    assert!(!s.started, "nothing is tagged until Start tagging");
+    invoke(&f.window, "tagging_start", json!({})).unwrap();
+    let s: TaggingProgress = invoke(&f.window, "tagging_status", json!({}))
+        .unwrap()
+        .deserialize()
+        .unwrap();
+    assert!(s.started && !s.paused, "Start tagging clears the pause");
     invoke(&f.window, "tagging_focus", json!({ "ids": [1, 2] })).unwrap();
     let cleared = invoke(&f.window, "tagging_retry_failed", json!({})).unwrap();
     assert_eq!(

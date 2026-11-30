@@ -43,6 +43,7 @@ area! {
         tagging_program_test,
         tagging_status,
         tagging_pause,
+        tagging_start,
         tagging_restart,
         tagging_retry_failed,
         tagging_focus,
@@ -259,22 +260,36 @@ command! {
 }
 
 command! {
-    /// Try again: clears the problem, the not-working set and the loss
-    /// counts, and starts the queue.
-    pub fn tagging_restart<R: Runtime>(; app: AppHandle<R>, session: State<'_, Session>) -> () {
+    /// Start tagging: the queue tags the open album until it closes, and
+    /// the pause is cleared. Nothing is tagged before (#299).
+    pub fn tagging_start<R: Runtime>(; app: AppHandle<R>, session: State<'_, Session>) -> () {
         writable(&session)?;
-        need(&app)?.runtime().restart();
+        need(&app)?.runtime().start();
         Ok(())
     }
 }
 
 command! {
-    /// Try failed photos again.
+    /// Try again: clears the problem, the not-working set and the loss
+    /// counts, and starts the queue (it counts as Start tagging).
+    pub fn tagging_restart<R: Runtime>(; app: AppHandle<R>, session: State<'_, Session>) -> () {
+        writable(&session)?;
+        let t = need(&app)?;
+        t.runtime().restart();
+        t.runtime().start();
+        Ok(())
+    }
+}
+
+command! {
+    /// Try failed photos again (it counts as Start tagging).
     pub async fn tagging_retry_failed<R: Runtime>(; app: AppHandle<R>, session: State<'_, Session>) -> RetryCleared {
         writable(&session)?;
         let t = need(&app)?;
         off_main(text::album::WRITING_DATABASE, move || {
-            Ok(RetryCleared { cleared: t.runtime().retry_failed()? })
+            let cleared = t.runtime().retry_failed()?;
+            t.runtime().start();
+            Ok(RetryCleared { cleared })
         })
         .await
     }

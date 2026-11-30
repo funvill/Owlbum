@@ -9,6 +9,16 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Changed
+
+- Photo tagging no longer starts by itself when a folder opens. When
+  photos are not tagged yet, the tagging bar says how many and offers
+  Start tagging; pressing it shows the progress bar and tags the folder
+  until it is closed, new photos included. Nothing is tagged before,
+  not even the photos on screen; Regenerate and Test on this photo still
+  work. The bar's x hides it for that folder until Owlbum starts again,
+  and pauses tagging if it was running (issue 299).
+
 ## [0.2.4] - 2026-11-30
 
 ### Added

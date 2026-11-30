@@ -40,7 +40,7 @@ The window is one column. Parts appear top to bottom in this order:
 | 1 | Top bar | Always. |
 | 2 | Album banners | An album is open and has something to say (view-only with its reason, a damaged database, a sync-conflict copy). |
 | 3 | Reading bar | A scan is running. |
-| 4 | Tagging bar | Tagging is running, paused part-way, or stopped with a problem. |
+| 4 | Tagging bar | Photos are not tagged yet (with Start tagging), or tagging is running, paused part-way, or stopped with a problem, unless dismissed for this folder. |
 | 5 | Notices | The scan left files out ("not supported yet", "could not be read"). |
 | 6 | Filter bar and filtered row | An album is open and holds at least one photo. Defined in [Organising](05-organising.md). |
 | 7 | Body | Always. One of the states in the table below. |
@@ -250,14 +250,15 @@ The plural "s" is written only when the number is not 1. A watched folder that p
 
 ## Tagging bar
 
-The tagging bar sits under the reading bar and looks the same: a bar up to 420px wide and 6px high, a label, and one button at the right. It is drawn from the `tagging_progress` event. What tagging does, its queue and the meaning of each field are defined in [Tagging](07-tagging.md); the full table of states and their exact texts is in [Tagging](07-tagging.md#the-tagging-bar) and wins over this outline.
+The tagging bar sits under the reading bar and looks the same: a bar up to 420px wide and 6px high, a label, and its buttons at the right. It is drawn from the `tagging_progress` event. What tagging does, its queue and the meaning of each field are defined in [Tagging](07-tagging.md); the full table of states and their exact texts is in [Tagging](07-tagging.md#the-tagging-bar) and wins over this outline.
 
 | State | Shows |
 |---|---|
 | `problem` is set and tagging is not running | "Tagging stopped: {problem}" in `--error`, and a **Try again** button. |
-| Running, or paused with photos still to do | The bar filled to `(done + failed) / total`, "Tagging {done + failed} of {total}" with " · paused" added when paused, and a **Pause** or **Resume** button. |
+| Not started, with photos still to do | "{n} photos are not tagged yet.", **Start tagging** and a dismiss (x) button. Nothing is tagged until it is pressed (#299). |
+| Running, or paused with photos still to do | The bar filled to `(done + failed) / total`, "Tagging {done + failed} of {total}" with " · paused" added when paused, a **Pause** or **Resume** button, and the dismiss (x) button, which hides the bar for this folder until Owlbum starts again and pauses tagging. |
 | Finished with some photos failed | "{failed} photos could not be tagged." and **Try failed photos again**. |
-| Anything else, including `total = 0` or no album open | Nothing. |
+| Anything else, including `total = 0`, no album open or a dismissed bar | Nothing. |
 
 ## Notices
 

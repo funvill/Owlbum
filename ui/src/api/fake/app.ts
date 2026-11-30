@@ -150,6 +150,7 @@ export const appHandlers: AreaHandlers<AppCommands> = {
   app_pick_folder: () => null,
   // Opening the browser does nothing here; tests read the calls.
   app_open_feedback: () => null,
+  app_open_author: () => null,
   app_open_data_folder: () => null,
   app_full_screen: () => null,
   app_developer_tools: () => null,

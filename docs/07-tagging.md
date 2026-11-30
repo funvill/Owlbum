@@ -725,7 +725,7 @@ Search by meaning is part of the query model, so the page never holds a list of 
 1. The page calls `query_run`. The text matches come back at once.
 2. If the query has free text of 3 letters or more, the page waits 300 ms and calls `search_meaning(token)`. A newer `query_run` makes the older token's reply irrelevant.
 3. Rust appends the meaning matches to the token's list and returns `meaning_start` with the new `count` and `photos`. The token model, and the rule that Rust keeps the last 4 tokens, are in [Organising](05-organising.md#the-query); a dropped token answers `query_expired`.
-4. The grid shows the text matches, then a note row reading "Also matching by meaning", then the meaning matches starting on a fresh row. The count of photos shown includes them.
+4. The grid shows the text matches, then a note row reading "Also matching by meaning", then the meaning matches starting on a fresh row. When no photo matches the words, the note row is the first row and reads "No photos match the words. Also matching by meaning:" (#262). The count of photos shown includes them.
 
 Meaning matches keep score order whatever the sort setting is. They are never stacked. If the call fails or returns nothing, the grid shows the text matches alone and no note row.
 

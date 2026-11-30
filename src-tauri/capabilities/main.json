@@ -33,6 +33,7 @@
     "allow-app-formats",
     "allow-app-full-screen",
     "allow-app-log",
+    "allow-app-open-author",
     "allow-app-open-data-folder",
     "allow-app-open-feedback",
     "allow-app-open-licence",

@@ -14,7 +14,7 @@ interface AboutDialogProps {
 
 /** Opens one of Owlbum's fixed addresses or files; a failure is a toast. */
 function openFixed(
-  command: "app_open_repository" | "app_open_feedback" | "app_open_licence" | "app_open_notices",
+  command: "app_open_repository" | "app_open_author" | "app_open_feedback" | "app_open_licence" | "app_open_notices",
 ): void {
   api()
     .invoke(command)
@@ -24,7 +24,8 @@ function openFixed(
 /**
  * The About box (docs/08-desktop-and-release.md, "About box"), opened by F1
  * or Help > About Owlbum: the logo, the name and version, what Owlbum is,
- * where its data is kept, and a link to the project on GitHub. The page
+ * who made it (a link to the author's blog), where its data is kept, and a
+ * link to the project on GitHub. The page
  * never opens an address itself: the link asks Rust to.
  */
 export function AboutDialog({ open, onClose }: AboutDialogProps) {
@@ -35,25 +36,32 @@ export function AboutDialog({ open, onClose }: AboutDialogProps) {
       open={open}
       title={t.title}
       onClose={onClose}
+      size="wide"
       actions={
-        <>
-          {canUpdate && (
-            <Button
-              onClick={() => {
-                onClose();
-                updateCommand("app_check_updates");
-              }}
-            >
-              {t.checkForUpdates}
+        // Two rows, so no button sticks out of the box (issue 263): the
+        // links first, then OK on its own at the right.
+        <div className="ow-about__actions">
+          <div className="ow-about__links">
+            {canUpdate && (
+              <Button
+                onClick={() => {
+                  onClose();
+                  updateCommand("app_check_updates");
+                }}
+              >
+                {t.checkForUpdates}
+              </Button>
+            )}
+            <Button onClick={() => openFixed("app_open_licence")}>{t.licence}</Button>
+            {hasNotices && <Button onClick={() => openFixed("app_open_notices")}>{t.notices}</Button>}
+            <Button onClick={() => openFixed("app_open_feedback")}>{t.feedback}</Button>
+          </div>
+          <div className="ow-about__ok">
+            <Button kind="primary" data-autofocus onClick={onClose}>
+              {t.ok}
             </Button>
-          )}
-          <Button onClick={() => openFixed("app_open_licence")}>{t.licence}</Button>
-          {hasNotices && <Button onClick={() => openFixed("app_open_notices")}>{t.notices}</Button>}
-          <Button onClick={() => openFixed("app_open_feedback")}>{t.feedback}</Button>
-          <Button kind="primary" data-autofocus onClick={onClose}>
-            {t.ok}
-          </Button>
-        </>
+          </div>
+        </div>
       }
     >
       <AboutBody onNotices={setHasNotices} />
@@ -92,7 +100,12 @@ function AboutBody({ onNotices }: { onNotices: (has: boolean) => void }) {
         </div>
       </div>
       <p>{t.description}</p>
-      <p className="ow-about__muted">{t.network}</p>
+      <p className="ow-about__muted">
+        {t.createdBy}{" "}
+        <button type="button" className="ow-about__link ow-about__link--inline" onClick={() => openFixed("app_open_author")}>
+          {t.author}
+        </button>
+      </p>
       {about !== null && (
         <div>
           <p className="ow-about__muted">{t.dataFolder}</p>

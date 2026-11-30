@@ -315,6 +315,15 @@
   font: var(--text-sm);
 }
 
+/* With no word matches the note opens the grid: its text sits at the top
+   of the row, so no empty band shows above it (issue 262). */
+.ow-grid__note--top {
+  align-items: flex-start;
+  padding-top: var(--space-2);
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
 /* The timeline's headings (docs/04-browsing.md, "Timeline view"): a row of
    HEAD (32 px) over each group, and a copy that stays at the top while its
    group scrolls. */

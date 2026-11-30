@@ -38,6 +38,7 @@ area! {
         app_formats,
         app_full_screen,
         app_log,
+        app_open_author,
         app_open_feedback,
         app_open_data_folder,
         app_open_licence,
@@ -419,6 +420,13 @@ command! {
     pub fn app_update_choose<R: Runtime>(; app: AppHandle<R>) -> () {
         crate::update::menu_chosen(&app);
         Ok(())
+    }
+}
+
+command! {
+    /// The About box's "@funvill": the author's blog in the user's browser.
+    pub fn app_open_author<R: Runtime>(; app: AppHandle<R>) -> () {
+        open_fixed(&app, app::AUTHOR_URL)
     }
 }
 

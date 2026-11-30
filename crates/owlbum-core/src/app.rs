@@ -145,6 +145,10 @@ pub const REPOSITORY_URL: &str = "https://github.com/funvill/Owlbum";
 /// the computer is put in the address.
 pub const FEEDBACK_URL: &str = "https://github.com/funvill/Owlbum/issues";
 
+/// The author's blog: the About box's "Created by Steven Smethurst
+/// @funvill" line links to it (docs/08-desktop-and-release.md, "About box").
+pub const AUTHOR_URL: &str = "https://blog.abluestar.com/";
+
 /// The `LICENSE` file, compiled in: the About box's Licence opens a copy
 /// when the program's resources lack one.
 pub const LICENCE: &str = include_str!("../../../LICENSE");
@@ -275,6 +279,7 @@ mod tests {
         assert_eq!(a.data_dir, Path::new("/data").display().to_string());
         assert_eq!(a.package, "dev");
         assert_eq!(FEEDBACK_URL, "https://github.com/funvill/Owlbum/issues");
+        assert_eq!(AUTHOR_URL, "https://blog.abluestar.com/");
     }
 
     #[test]

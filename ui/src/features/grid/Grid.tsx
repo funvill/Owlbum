@@ -488,9 +488,17 @@ export function Grid(props: GridProps) {
           style={place(layout.side, rowTop(layout, r) - firstTop)}
         >
           <div role="rowheader" className="ow-grid__note-cell">
-            <div role="note" className="ow-grid__note">
-              {gridText.alsoMeaning}
-            </div>
+            {layout.meaning.start === 0 ? (
+              // No word matches: the note opens the grid, its text at the
+              // top of the row, not over an empty band (issue 262).
+              <div role="note" className="ow-grid__note ow-grid__note--top">
+                {gridText.onlyMeaning}
+              </div>
+            ) : (
+              <div role="note" className="ow-grid__note">
+                {gridText.alsoMeaning}
+              </div>
+            )}
           </div>
         </div>,
       );

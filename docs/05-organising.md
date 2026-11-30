@@ -440,11 +440,11 @@ The bar is 38 px high (`--size-control` plus `--space-3`) and never wraps. In a 
 
 ### The search box
 
-The search box sits at the left of the top bar, in line with Open folder and Close folder at the right (owner's feedback, #182; it was first in the filter bar before). It is shown under the same condition as the filter bar, and is a search landmark labelled "Photo search" inside the top bar.
+The search box sits at the left of the top bar and fills its free width, in line with Open at the right (owner's feedback, #182 and #263; it was first in the filter bar before). It is shown under the same condition as the filter bar, and is a search landmark labelled "Photo search" inside the top bar.
 
 | Part | Behaviour |
 |---|---|
-| **Search box** | Placeholder "Search names, people, places, notes and keywords". Accessible name "Search photos". Width grows from 200 px to 460 px. |
+| **Search box** | Placeholder "Search names, people, places, notes and keywords". Accessible name "Search photos". It grows to fill the space the top bar has (`flex: 1 1 auto`), never under 200 px (owner's feedback on 0.2.2, #263; it stopped at 460 px before). |
 | Hint line | Under the box, announced politely. Normally "Try" followed by the examples `star:yes`, `shape:portrait`, `from:2024-06-01`, `has:people`, `tag:lake`, drawn as the small boxed words [Visual design](09-visual-design.md#typography) defines (no monospace font is bundled). When a query word is bad it shows the error in `--error` instead. |
 
 In a narrow window it gives up room in the order [Visual design](09-visual-design.md#the-bars) sets: the box shrinks, then (under 1100 px) the hint line is hidden and its examples become the box's tooltip. A bad query word's error still shows in the hint line while it is hidden.

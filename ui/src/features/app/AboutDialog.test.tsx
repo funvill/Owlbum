@@ -53,8 +53,28 @@ describe("the About box", () => {
     render(<AboutDialog open onClose={() => {}} />);
     await user.click(await screen.findByRole("button", { name: "https://github.com/funvill/Owlbum" }));
     await user.click(screen.getByRole("button", { name: t.feedback }));
+    await user.click(screen.getByRole("button", { name: t.author }));
     const opened = fake.calls.map((c) => c.command).filter((c) => c.startsWith("app_open_"));
-    expect(opened).toEqual(["app_open_repository", "app_open_feedback"]);
+    expect(opened).toEqual(["app_open_repository", "app_open_feedback", "app_open_author"]);
+  });
+
+  it("names the author and no longer carries the network paragraph (issue 263)", async () => {
+    render(<AboutDialog open onClose={() => {}} />);
+    const dialog = screen.getByRole("dialog", { name: t.title });
+    await screen.findByText(t.name("0.0.0-fake"));
+    expect(dialog).toHaveTextContent(`${t.createdBy} ${t.author}`);
+    expect(dialog).not.toHaveTextContent("Everything stays on this computer");
+  });
+
+  it("puts the buttons in two rows, OK alone on the second (issue 263)", async () => {
+    render(<AboutDialog open onClose={() => {}} />);
+    await screen.findByText(t.name("0.0.0-fake"));
+    const links = document.querySelector(".ow-about__links")!;
+    const ok = document.querySelector(".ow-about__ok")!;
+    expect(links).toContainElement(screen.getByRole("button", { name: t.licence }));
+    expect(links).toContainElement(screen.getByRole("button", { name: t.feedback }));
+    expect(ok).toContainElement(screen.getByRole("button", { name: t.ok }));
+    expect(ok.querySelectorAll("button")).toHaveLength(1);
   });
 
   it("closes on OK", async () => {

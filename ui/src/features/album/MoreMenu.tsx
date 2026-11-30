@@ -26,6 +26,9 @@ function shell(
     .catch((e: unknown) => showToast({ kind: "error", message: toAppError(e).message }));
 }
 
+/** How many recent folders Open recent lists (issue 263). */
+export const RECENT_SHOWN = 10;
+
 /** Whether an album is open. */
 const albumOpen = () => useAlbumStore.getState().status !== null;
 
@@ -94,11 +97,14 @@ export function updateItem(u: UpdateState): { label: string; busy: boolean } {
 /**
  * The More menu (⋯) beside the Settings gear (docs/08-desktop-and-release.md,
  * "The More menu"; owner's feedback, issue 197). It holds what the menu bar
- * and the Tidy button did: the folder commands, Tidy, the panels, full
+ * and the Tidy button did: the folder commands (with Open recent, the last
+ * ten folders: issue 263), Tidy, the panels, full
  * screen, the data folder, help and Quit. Each item shows its key.
  */
 export function MoreMenu() {
   const status = useAlbumStore((s) => s.status);
+  const recent = useAlbumStore((s) => s.recent);
+  const openFolder = useAlbumStore((s) => s.openFolder);
   const panels = usePanels();
   const update = useLifecycle((s) => s.update);
   const [tidying, setTidying] = useState(false);
@@ -111,6 +117,18 @@ export function MoreMenu() {
 
   const entries: MenuEntry[] = [
     { id: "open_folder", label: t.openFolder, icon: "folder", shortcut: key("app.open_folder"), onSelect: APP_KEY_ACTIONS["app.open_folder"]! },
+    {
+      id: "open_recent",
+      label: t.openRecent,
+      disabledReason: recent.length === 0 ? t.noRecent : undefined,
+      submenu: recent.slice(0, RECENT_SHOWN).map((r, i) => ({
+        id: `recent-${i}`,
+        label: r.root,
+        icon: "folder",
+        disabledReason: r.exists ? undefined : t.recentGone,
+        onSelect: () => void openFolder(r.root),
+      })),
+    },
     {
       id: "close_folder",
       label: t.closeFolder,

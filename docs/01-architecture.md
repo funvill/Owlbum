@@ -208,7 +208,7 @@ One writer per album means writes never collide inside the program, and "databas
 
 ## Network rules
 
-Owlbum makes five kinds of network request. Map tiles, model downloads and the runtime download are off until the user asks for them; the update check is on by default and can be turned off; feedback opens the user's own browser.
+Owlbum makes six kinds of network request. Map tiles, model downloads and the runtime download are off until the user asks for them; the update check is on by default and can be turned off; feedback and the About box's links open the user's own browser.
 
 | Use | Made by | Host | Turned on by |
 |---|---|---|---|
@@ -217,6 +217,7 @@ Owlbum makes five kinds of network request. Map tiles, model downloads and the r
 | Runtime download | Rust | `www.nuget.org` and `*.nuget.org` (Microsoft's NuGet package of ONNX Runtime, the same pinned version the installer bundles); HTTPS only, default port, no credentials | Choosing Download on the tagging bar when ONNX Runtime is missing (#227; [Tagging](07-tagging.md), "Downloading the runtime"). |
 | Update check | Rust (the updater) | `github.com` and its release-asset hosts | On by default, once a day; can be turned off in Settings (Updates). The first start says so. |
 | Feedback | The user's own browser | `github.com` | Choosing More > Give feedback (F2). |
+| The About box's links | The user's own browser | `github.com` (the repository) and `blog.abluestar.com` (the author's blog, `AUTHOR_URL`) | Choosing the repository link or "@funvill" in the About box (#263). |
 
 The webview is restricted by policy:
 
@@ -226,7 +227,7 @@ The webview is restricted by policy:
 
 This is a policy, not an interception layer. Tauri offers no way to inspect and cancel every webview request, so Owlbum does not claim a proof that nothing else is contacted. A page test asserts that the built page contains no remote URL other than the tile host.
 
-Two more network facts, stated in About and on the site: the Windows installer may download Microsoft's WebView2 runtime if the computer lacks it, and tile requests carry the user agent `Owlbum/<version>` with the platform and the project's address.
+Two more network facts, stated on the site (the About box no longer carries a network paragraph: owner's feedback on 0.2.2, #263): the Windows installer may download Microsoft's WebView2 runtime if the computer lacks it, and tile requests carry the user agent `Owlbum/<version>` with the platform and the project's address.
 
 ## Capabilities
 

@@ -7,6 +7,8 @@ export const gridText = {
   noMatch: "No photos match the filter",
   /** The note over the photos found by meaning. */
   alsoMeaning: "Also matching by meaning",
+  /** The same note when no photo matches the words: it opens the grid. */
+  onlyMeaning: "No photos match the words. Also matching by meaning:",
   clearFilter: "Clear filter",
   thumbSize: "Thumbnail size",
   star: "Star",

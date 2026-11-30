@@ -63,11 +63,12 @@ export const albumText = {
   showDetails: "Show details panel",
 
   // Top bar
+  /** The top bar's button that opens another folder (the Start screen's says Open folder). */
+  open: "Open",
   showWholeAlbum: "Show whole album",
   viewOnlyBadge: "View only",
   /** A changing key was pressed in a view-only album. */
   viewOnlyToast: "This album is view-only.",
-  closeFolder: "Close folder",
   tidy: "Tidy…",
   tidyTooltip: "Remove what Owlbum remembers about photos that are no longer in the album",
 

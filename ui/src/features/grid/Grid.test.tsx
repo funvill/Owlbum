@@ -625,4 +625,20 @@ describe("search by meaning", () => {
     expect(rows[2]!.style.transform).toBe(`translateY(${2 * l.stride}px)`);
     expect(await seriousFindings()).toEqual([]);
   });
+
+  it("opens the grid with the note when no photo matches the words (issue 262)", async () => {
+    useAlbum(photos(3), (album) => ({
+      search_meaning: ({ token }) => album.meaning(token, [3, 2]),
+    }));
+    render(<Grid />);
+    await waitFor(() => expect(tiles().length).toBe(3));
+    act(() => useGridStore.getState().setQuery({ ...useGridStore.getState().query, search: "pottery" }));
+    await waitFor(() => expect(screen.getByRole("note")).toHaveTextContent(gridText.onlyMeaning));
+    await waitFor(() => expect(tiles().length).toBe(2));
+    const rows = screen.getAllByRole("row");
+    // The note is the first row, its text at the top; the photos follow.
+    expect(rows[0]).toHaveClass("ow-grid__note-row");
+    expect(screen.getByRole("note")).toHaveClass("ow-grid__note--top");
+    expect(within(rows[1]!).getAllByRole("gridcell")).toHaveLength(2);
+  });
 });

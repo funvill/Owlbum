@@ -1,11 +1,12 @@
 /* docs/05-organising.md, "The search box": in the top bar, at its left. */
 
-/* The search box grows from 200 px to 460 px; its hint line sits under it. */
+/* The search box fills the top bar's free width, never under 200 px
+   (issue 263); its hint line sits under it. */
 .ow-query-box {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  flex: 0 1 460px;
+  flex: 1 1 auto;
   min-width: 200px;
   padding: var(--space-1) 0;
 }

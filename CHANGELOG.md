@@ -17,6 +17,10 @@ the window's title shows the version that is running.
   since the panel's text cannot be selected.
 - The photo score card in the details panel shows a gold star left of
   the score when the photo is starred.
+- **More > Open recent** lists the last ten folders you opened. A folder
+  that is not there now is greyed out.
+- The About box says who made Owlbum: "Created by Steven Smethurst
+  @funvill", with @funvill opening the author's blog in your browser.
 
 ### Changed
 
@@ -24,12 +28,26 @@ the window's title shows the version that is running.
   photo score. Video and GIF badges stay in the bottom-left corner.
 - In the details panel's Place section, the **Country** row is now
   called **Location**. It still shows the country.
+- The top bar's **Open folder** button is now **Open**, and the **Close
+  folder** button is gone from the top bar. Close folder is still in the
+  More menu and on Ctrl+W.
+- The search box fills the width of the top bar.
+- The About box's buttons are in two rows, so none sticks out of the
+  box, and OK sits alone on the second.
 
 ### Removed
 
 - The **Copy** button in the details panel's Photo section, which copied
   all of the panel's details at once. Each value has its own copy button
   instead.
+- The About box no longer has the "Everything stays on this computer"
+  paragraph.
+
+### Fixed
+
+- A search where no photo matches the words, but some match by meaning,
+  no longer shows an empty band above them. The grid starts with "No
+  photos match the words. Also matching by meaning:" and the photos.
 
 ## [0.2.2] - 2026-11-29
 

@@ -140,7 +140,8 @@ There is no menu bar (owner's feedback on 0.1.4, #197). A **More** button (`⋯`
 | Item | Key | Action |
 |---|---|---|
 | Open folder… | `Ctrl+O` | A native folder dialog titled "Open a folder of photos" (`app_pick_folder`); a chosen folder opens. |
-| Close folder | `Ctrl+W` | Closes the album and shows the start screen (see [Browsing](04-browsing.md)). Disabled when no album is open. |
+| Open recent | none | A submenu of the last 10 folders of the recent list (`app.sqlite` keeps 12), each by its full path; one not found is disabled with the reason. Disabled, "No folders opened yet", while the list is empty (owner's feedback on 0.2.2, #263). |
+| Close folder | `Ctrl+W` | Closes the album and shows the start screen (see [Browsing](04-browsing.md)). Disabled when no album is open. The top bar has no Close folder button (#263). |
 | Rescan | none | Rescans the open album (see [Media and scanning](03-media-and-scanning.md)). Disabled when no album is open. |
 | Tidy… | none | Opens the Tidy dialog (see [Organising](05-organising.md)). Disabled when no album is open, and in a view-only album, with the reason. |
 | separator | | |
@@ -563,8 +564,7 @@ F1 or More > About Owlbum opens a page dialog titled `About Owlbum`. Its content
 | Look through folders of photos, star the best ones, find     |
 | things by what is in them, and drag photos into other        |
 | programs.                                                    |
-|                                                              |
-| Everything stays on this computer. …                         |
+| Created by Steven Smethurst @funvill                         |
 |                                                              |
 | Its thumbnails, settings and models are kept in:             |
 | C:\Users\sam\AppData\Local\OwlbumData                        |
@@ -574,7 +574,8 @@ F1 or More > About Owlbum opens a page dialog titled `About Owlbum`. Its content
 | It includes software from other projects, each under its own |
 | licence: see "Third-party notices".                          |
 |                                                              |
-| [Check for updates] [Licence] [Third-party notices]     [OK] |
+| [Check for updates] [Licence] [Third-party notices] [Give feedback] |
+|                                                         [OK] |
 +--------------------------------------------------------------+
 ```
 
@@ -582,12 +583,14 @@ The paragraphs, in order:
 
 1. `Owlbum <version>` and `Version <version> (<platform> <architecture>)`. On Linux the package kind follows: `deb` or `AppImage`.
 2. The product description.
-3. The network statement, word for word: "Everything stays on this computer. Owlbum uses the network only for OpenStreetMap map tiles, and only after you choose Load maps on the Map tab; to download photo-tagging models from Hugging Face when you ask for one in Settings; and to check GitHub for a new version once a day, unless you turn that off in Settings."
+3. "Created by Steven Smethurst @funvill", where **@funvill** is a link: choosing it calls `app_open_author`, and Rust opens the author's blog, `https://blog.abluestar.com/` (`AUTHOR_URL`), in the user's browser. The network paragraph that stood here ("Everything stays on this computer. …") was removed on the owner's feedback on 0.2.2 (#263), which also overtook #261; the network uses are listed in [Architecture](01-architecture.md#network-rules) and on the site.
 4. "Its thumbnails, settings and models are kept in:" and the app data folder.
 5. The credits: "Built from the open-source project funvill/Owlbum on GitHub, under the MIT License." then the copyright line from `LICENSE`, then "It includes software from other projects, each under its own licence: see "Third-party notices"."
 6. The model runtime: "ONNX Runtime <version>" once tagging has loaded it, else "ONNX Runtime: loads with the first photo-tagging model" (#202; see [Tagging](07-tagging.md), "Packaging").
 
 As built (#61, `ui/src/features/app/AboutDialog.tsx`): the logo is the owner's gold owl (see [Visual design](09-visual-design.md)), a 128 px copy at `ui/src/assets/owlbum-icon.png` drawn at 64 px and bundled with the page. Under the credits is the repository's address, `https://github.com/funvill/Owlbum`, drawn as a link; choosing it calls `app_open_repository`, and Rust opens the address in the user's browser. The buttons are **Give feedback** (as F2) and **OK** (focused; Esc also closes). The other buttons came with #62 and the rest of #61: **Check for updates** shows while the updater's state is not `unavailable`; **Licence** opens `LICENSE.txt` from the resources (`bundle.resources` copies the repository's `LICENSE` there) or, when a development build has none, a copy of the licence compiled into the program, written to the app data folder; **Third-party notices** shows only when `THIRD-PARTY-NOTICES.txt` is among the resources (`app_about` answers `has_notices`): in an installed copy, whose installer carries the file made by `scripts/notices.mjs` (#66), but not in a development build or the test exe of `scripts/build-test.sh`, which have no such resource. The credits' last sentence ("It includes software from other projects…") is always shown. On Linux the version line ends with the package kind, `deb` or `AppImage` (#69, Linux pass), from `app_about`'s `package`: `appimage` when the `APPIMAGE` variable is set, else `deb`; a development build shows none.
+
+The buttons sit in two rows (owner's feedback on 0.2.2, #263; in one row Check for updates stuck out of the box): Check for updates, Licence, Third-party notices and Give feedback on the first, wrapping if the window is too narrow for them; OK alone at the right on the second. The box uses the wide dialog size (620 px), so the first row fits on one line.
 
 Buttons:
 
@@ -1117,7 +1120,7 @@ The events `open_folder` and `update_state` are listed in [Architecture](01-arch
 | `app_open_log_folder` | | Opens the log's folder in the file manager. |
 | `app_open_data_folder` | | More > Open the data folder: the app data folder in the file manager (#197). |
 | `app_open_licence`, `app_open_notices` | | Open a resource text file. |
-| `app_open_feedback`, `app_open_repository`, `app_open_release_page`, `app_open_release_notes` | the last takes no address, only the offered version held by Rust | Open one fixed address in the user's browser. `app_open_feedback` and `app_open_repository` are built (#61); the opener is the shell's `Browser` state, which shell tests replace. |
+| `app_open_feedback`, `app_open_repository`, `app_open_author`, `app_open_release_page`, `app_open_release_notes` | the last takes no address, only the offered version held by Rust | Open one fixed address in the user's browser. `app_open_feedback` and `app_open_repository` are built (#61); `app_open_author` opens `AUTHOR_URL`, the author's blog, from the About box's "@funvill" (#263); the opener is the shell's `Browser` state, which shell tests replace. |
 | `app_copy_details` | | Copies the fatal error's technical block. |
 | `app_restart`, `app_quit` | | Used by the fatal dialog and More > Quit (`Ctrl+Q`). |
 | `app_full_screen` | `{ on }` | F11 and More > Full screen: the window enters (`on`) or leaves full screen. Entering remembers the window's place, size and maximised state; leaving puts them back (#225). Asking for the state the window is in changes nothing. |

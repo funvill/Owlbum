@@ -82,8 +82,9 @@ export const aboutText = {
   },
   description:
     "Look through folders of photos, star the best ones, find things by what is in them, and drag photos into other programs.",
-  network:
-    "Everything stays on this computer. Owlbum uses the network only for OpenStreetMap map tiles, and only after you choose Load maps on the Map tab; to download photo-tagging models from Hugging Face when you ask for one in Settings; and to check GitHub for a new version once a day, unless you turn that off in Settings.",
+  /** The author's line; "@funvill" is a link to the author's blog. */
+  createdBy: "Created by Steven Smethurst",
+  author: "@funvill",
   dataFolder: "Its thumbnails, settings and models are kept in:",
   credits: "Built from the open-source project funvill/Owlbum on GitHub, under the MIT License.",
   includes: "It includes software from other projects, each under its own licence: see Third-party notices.",
@@ -216,6 +217,11 @@ export const fatalText = {
 export const moreText = {
   open: "More",
   openFolder: "Open folder…",
+  /** A submenu of the last folders opened (issue 263). */
+  openRecent: "Open recent",
+  noRecent: "No folders opened yet",
+  /** A recent folder that is not there now. */
+  recentGone: "Not found — is the drive connected?",
   closeFolder: "Close folder",
   rescan: "Rescan",
   tidy: "Tidy…",

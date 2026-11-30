@@ -39,3 +39,29 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* "@funvill" inside the Created by line. */
+.ow-about__link--inline {
+  align-self: auto;
+  font: inherit;
+}
+
+/* The buttons in two rows (issue 263): the links, wrapping if they must,
+   then OK at the right. */
+.ow-about__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.ow-about__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.ow-about__ok {
+  display: flex;
+  justify-content: flex-end;
+}

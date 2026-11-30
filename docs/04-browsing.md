@@ -49,7 +49,7 @@ The window is one column. Parts appear top to bottom in this order:
 ```text
 +--------------------------------------------------------------------------------------------+
 | TOP BAR (48px)        window title: Owlbum 0.1.3 - D:\Photos\2024\Trip                     |
-| [Search photos…      ] Show whole album [View only]  [grid ===o===] [Close folder] [Open folder] [More] [gear] |
+| [Search photos…                        ] Show whole album [View only]  [grid ===o===] [Open] [More] [gear] |
 |  Try star:yes …     (every button aligned to the search box's top, #228)                   |
 +--------------------------------------------------------------------------------------------+
 | BANNER (only when needed)  View only: this album is open on STUDIO-PC. Stars, notes, …     |
@@ -148,8 +148,9 @@ Every route ends in the same call, `album_open(path)`.
 
 | Route | How it reaches the page |
 |---|---|
-| **Open folder** button (start screen and top bar) | The page calls `app_pick_folder`. Rust shows the native dialog titled "Open a folder of photos" and answers with the chosen path, or null if it was cancelled. |
+| **Open folder** button (start screen) and **Open** (top bar) | The page calls `app_pick_folder`. Rust shows the native dialog titled "Open a folder of photos" and answers with the chosen path, or null if it was cancelled. |
 | More > Open folder… (Ctrl+O) | The same dialog, through `app_pick_folder`. |
+| More > Open recent | A submenu of the last 10 folders of the recent list, newest first, each by its full path; choosing one opens it as the start screen's list does. A folder not found is shown disabled, with "Not found — is the drive connected?"; the item is disabled while the list is empty (#263). |
 | A recent folder | The page calls `album_open` with the entry's `root`. |
 | A folder on the command line | `app_startup` answers with `launch_folder`. |
 | A second launch with a folder | The running window comes to the front and Rust emits `open_folder`. A second launch with no folder only brings the window forward. |
@@ -173,7 +174,7 @@ Rules:
 | `not_a_folder`, `folder_unreadable` | Toast: "Couldn't open <folder name>: <message>" | None. The start screen stays. |
 | Any other code | Toast: "Couldn't open <folder name>: <message>" | None. |
 
-**Close folder** (top bar, and More > Close folder, Ctrl+W) calls `album_close` and shows the start screen.
+**Close folder** (More > Close folder, Ctrl+W) calls `album_close` and shows the start screen. It is not in the top bar (owner's feedback on 0.2.2, #263).
 
 ### Opening a picture
 
@@ -190,7 +191,7 @@ The bar is 48px high. It has a left group that takes the free space and a right 
 
 **Left group**
 
-- **The search box** with its hint line, while an album with photos is open (the same condition as the filter bar). It sits at the left, in line with Open folder and Close folder at the right, and is a `search` landmark labelled "Photo search". The "Owlbum" wordmark that stood before it is gone (owner's feedback on 0.1.4, #196): the window title names the program.
+- **The search box** with its hint line, while an album with photos is open (the same condition as the filter bar). It fills the free width at the left (#263), in line with Open at the right, and is a `search` landmark labelled "Photo search". The "Owlbum" wordmark that stood before it is gone (owner's feedback on 0.1.4, #196): the window title names the program.
 - **Filters**, the button that drops the filter panel (Stack similar is in that panel), beside the search box under the same condition (#196). Defined in [Organising](05-organising.md#the-filter-panel). Defined in [Organising](05-organising.md#the-search-box). The album's folder is not shown in the bar: it is in the window title (owner's feedback, #182; see [Desktop](08-desktop-and-release.md#the-window)).
 - **Show whole album**, a small link shown only in a scoped open. It opens the album root.
 - **View only**, a badge shown while the album is view-only. Its tooltip is the banner's sentence.
@@ -199,8 +200,7 @@ The bar is 48px high. It has a left group that takes the free space and a right 
 
 - **Save all (N)** (album open, `edit_target` is `file` and a photo has an edit): defined in [Editing and file actions](06-editing-and-file-actions.md).
 - **Thumbnail size** (album open): a grid icon and a slider, 120px wide, minimum 96, maximum 320, step 8. Label and tooltip "Thumbnail size". See [Thumbnail size](#thumbnail-size).
-- **Close folder** (album open).
-- **Open folder** (album open; on the start screen the button is in the body instead).
+- **Open** (album open; on the start screen the button, "Open folder", is in the body instead). It opens the folder dialog. There is no Close folder button: it is in the More menu and on Ctrl+W (owner's feedback on 0.2.2, #263).
 - **More** (always): a `⋯` icon button that opens the menu holding what the menu bar and the Tidy button did (owner's feedback on 0.1.4, #197). Defined in [Desktop](08-desktop-and-release.md#the-more-menu).
 - **Settings** (always): a gear icon button, label and tooltip "Settings". Defined in [Desktop](08-desktop-and-release.md).
 
@@ -444,7 +444,7 @@ The index comes from the current photo's `{ id, index }`. When only an id is kno
 
 ### Search by meaning
 
-When a result holds photos found only by meaning, they start on a new row under a note "Also matching by meaning". The photos are a meaning segment appended to the end of the token's list by `search_meaning(token)`, which the page calls after `query_run` has answered; its reply gives `meaning_start` and the new `count` and `photos`. Which photos are in the segment is defined in [Organising](05-organising.md#how-it-combines) and [Tagging](07-tagging.md#search-by-meaning). Until that reply arrives, and whenever it reports no matches, `meaning_start` is null and there is no note. The grid's part is this: with `meaning_start = m`, `pad = ((cols − m mod cols) mod cols) + cols`; a photo at index `i ≥ m` sits in slot `i + pad`; the note fills the row before slot `m + pad`. The note row is a grid row holding a row header with `role="note"`: muted `--text-sm` text at the row's foot over a 1px `--line-soft` line. Only the grid view asks for the segment; the timeline and the map never show one.
+When a result holds photos found only by meaning, they start on a new row under a note "Also matching by meaning". The photos are a meaning segment appended to the end of the token's list by `search_meaning(token)`, which the page calls after `query_run` has answered; its reply gives `meaning_start` and the new `count` and `photos`. Which photos are in the segment is defined in [Organising](05-organising.md#how-it-combines) and [Tagging](07-tagging.md#search-by-meaning). Until that reply arrives, and whenever it reports no matches, `meaning_start` is null and there is no note. The grid's part is this: with `meaning_start = m`, `pad = ((cols − m mod cols) mod cols) + cols`; a photo at index `i ≥ m` sits in slot `i + pad`; the note fills the row before slot `m + pad`. The note row is a grid row holding a row header with `role="note"`: muted `--text-sm` text at the row's foot over a 1px `--line-soft` line. When no photo matches the words (`m = 0`), the note row is the grid's first row and reads "No photos match the words. Also matching by meaning:", its text at the top of the row with no line, so no empty band shows above it (#262). Only the grid view asks for the segment; the timeline and the map never show one.
 
 ### Thumbnail size
 

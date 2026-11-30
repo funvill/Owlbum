@@ -246,8 +246,12 @@ describe("opening a folder", () => {
   it("closes the folder and shows the start screen", async () => {
     const fake = await shell();
     act(() => fake.emit("open_folder", { path: "D:\\Trip", photo: null }));
-    await userEvent.click(await screen.findByRole("button", { name: albumText.closeFolder }));
-    expect(fake.calls.some((c) => c.command === "album_close")).toBe(true);
+    await screen.findByRole("button", { name: albumText.open });
+    // Close folder is in the More menu only, not the top bar (issue 263).
+    expect(screen.queryByRole("button", { name: moreText.closeFolder })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: moreText.open }));
+    await userEvent.click(screen.getByRole("menuitem", { name: moreText.closeFolder }));
+    await waitFor(() => expect(fake.calls.some((c) => c.command === "album_close")).toBe(true));
     expect(screen.getByRole("heading", { level: 1, name: albumText.startHeading })).toBeInTheDocument();
   });
 });
@@ -268,7 +272,8 @@ describe("the grid in the window", () => {
     await waitFor(() => expect(within(grid).getAllByRole("gridcell")).toHaveLength(2));
     expect(within(document.querySelector<HTMLElement>(".ow-topbar")!).getByRole("slider", { name: gridText.thumbSize })).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: albumText.closeFolder }));
+    await userEvent.click(screen.getByRole("button", { name: moreText.open }));
+    await userEvent.click(screen.getByRole("menuitem", { name: moreText.closeFolder }));
     await waitFor(() => expect(useGridStore.getState().result).toBeNull());
   });
 });
@@ -487,7 +492,7 @@ describe("the accessibility baseline", () => {
     await review();
     const top = region("top");
     const search = within(top).getByRole("searchbox", { name: "Search photos" });
-    const open = within(top).getByRole("button", { name: albumText.openFolder });
+    const open = within(top).getByRole("button", { name: albumText.open });
     expect(search.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(region("filters")).queryByRole("searchbox")).toBeNull();
     // The album's folder is in the window title (set by Rust), not the top bar.
@@ -603,7 +608,7 @@ describe("top bar and banners", () => {
   async function openWith(status: AlbumStatus, extra: Partial<FakeHandlers> = {}) {
     const fake = await shell(withStatus(status, extra));
     act(() => fake.emit("open_folder", { path: status.folder, photo: null }));
-    await screen.findByRole("button", { name: albumText.closeFolder });
+    await screen.findByRole("button", { name: albumText.open });
     return fake;
   }
 
@@ -658,7 +663,7 @@ describe("top bar and banners", () => {
     let status = fakeStatus("D:\\Trip", { scanning: false });
     const fake = await shell({ album_open: () => ({ status, session: null }), album_status: () => status });
     act(() => fake.emit("open_folder", { path: "D:\\Trip", photo: null }));
-    await screen.findByRole("button", { name: albumText.closeFolder });
+    await screen.findByRole("button", { name: albumText.open });
     status = { ...status, view_only: "locked", lock_host: "THERE" };
     act(() => fake.emit("album_changed", { revision: 1, reason: "status" }));
     expect(await screen.findByText(albumText.viewOnlyLocked("THERE"))).toBeInTheDocument();
@@ -776,6 +781,37 @@ describe("the More menu, the keys and the top bar's gear (docs/08-desktop-and-re
     expect(await within(about).findByText(aboutText.name("0.0.0-fake"))).toBeInTheDocument();
     await userEvent.click(within(about).getByRole("button", { name: aboutText.ok }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: aboutText.title })).not.toBeInTheDocument());
+  });
+
+  it("opens one of the last ten folders from Open recent, with folders not found off (issue 263)", async () => {
+    const roots = Array.from({ length: 12 }, (_, i) => `D:\\Photos\\Trip${i}`);
+    const fake = await shell({
+      app_startup: (a) => ({
+        ...(defaultHandlers.app_startup(a) as Awaited<ReturnType<FakeHandlers["app_startup"]>>),
+        recent: roots.map((r, i) => recent(r, i !== 1)),
+        settings: { ...defaultSettings, reopen_last: false },
+      }),
+    });
+    await userEvent.click(more());
+    await userEvent.click(screen.getByRole("menuitem", { name: moreText.openRecent }));
+    const sub = await screen.findByRole("menu", { name: moreText.openRecent });
+    const items = within(sub).getAllByRole("menuitem");
+    expect(items.map((i) => i.textContent)).toEqual(roots.slice(0, 10));
+    expect(items[1]).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(items[2]!);
+    await waitFor(() => expect(opens(fake).map((o) => (o as { path: string }).path)).toEqual([roots[2]]));
+  });
+
+  it("turns Open recent off while no folder has been opened", async () => {
+    await shell({
+      app_startup: (a) => ({
+        ...(defaultHandlers.app_startup(a) as Awaited<ReturnType<FakeHandlers["app_startup"]>>),
+        recent: [],
+        settings: { ...defaultSettings, reopen_last: false },
+      }),
+    });
+    await userEvent.click(more());
+    expect(screen.getByRole("menuitem", { name: moreText.openRecent })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("handles every key the menu bar's accelerators did, also while typing (issue 197)", async () => {

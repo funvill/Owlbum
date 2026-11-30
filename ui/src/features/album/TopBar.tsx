@@ -12,19 +12,19 @@ import { useAlbumStore } from "./session";
 
 /**
  * The bar at the top of the window (docs/04-browsing.md, "Top bar"). While
- * an album with photos is open the search box sits at its left, in line
- * with Open folder and Close folder at the right, every button aligned to
- * the box's top; the Filters button is in the filter row (owner's
- * feedback, issue 228). The album's folder is in the window title, not
- * here (issues 182 and 196). The More menu and the gear that opens
- * Settings are always there; Tidy is in the More menu (issue 197).
+ * an album with photos is open the search box fills its left, in line
+ * with Open at the right, every button aligned to the box's top; the
+ * Filters button is in the filter row (owner's feedback, issue 228). Close
+ * folder is only in the More menu and on Ctrl+W (issue 263). The album's
+ * folder is in the window title, not here (issues 182 and 196). The More
+ * menu and the gear that opens Settings are always there; Tidy is in the
+ * More menu (issue 197).
  */
 export function TopBar() {
   const status = useAlbumStore((s) => s.status);
   const review = useAlbumStore((s) => bodyState(s) === "review");
   const openFolder = useAlbumStore((s) => s.openFolder);
   const pick = useAlbumStore((s) => s.pickFolder);
-  const close = useAlbumStore((s) => s.close);
   // Below 1100 px the buttons become icon buttons (docs/09-visual-design.md, "The bars").
   const narrow = useNarrowWindow();
   // Save all is off in a view-only album; the tooltip says why.
@@ -54,19 +54,11 @@ export function TopBar() {
           <SaveAllButton viewOnly={viewOnly} />
           <ThumbSize />
           {narrow ? (
-            <>
-              <IconButton icon="close-album" label={albumText.closeFolder} onClick={() => void close()} />
-              <IconButton icon="folder" label={albumText.openFolder} onClick={() => void pick()} />
-            </>
+            <IconButton icon="folder" label={albumText.open} onClick={() => void pick()} />
           ) : (
-            <>
-              <Button icon="close-album" onClick={() => void close()}>
-                {albumText.closeFolder}
-              </Button>
-              <Button icon="folder" onClick={() => void pick()}>
-                {albumText.openFolder}
-              </Button>
-            </>
+            <Button icon="folder" onClick={() => void pick()}>
+              {albumText.open}
+            </Button>
           )}
         </div>
       )}

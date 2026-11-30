@@ -35,6 +35,7 @@ export type AppCommands = {
   app_formats: { args: Record<string, never>; result: Array<FormatInfo> };
   app_full_screen: { args: { on: boolean }; result: null };
   app_log: { args: { level: string; message: string }; result: null };
+  app_open_author: { args: Record<string, never>; result: null };
   app_open_data_folder: { args: Record<string, never>; result: null };
   app_open_feedback: { args: Record<string, never>; result: null };
   app_open_licence: { args: Record<string, never>; result: null };

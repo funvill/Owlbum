@@ -33,6 +33,7 @@
       <h1 id="page-heading">Changelog</h1>
       <p class="lead">What changed in each version of Owlbum, newest first. Versions below 1.0.0 are test builds.</p>
       <ul class="plain toc">
+      <li><a href="#v0-2-5">0.2.5</a> <span class="muted">2026-11-30</span></li>
       <li><a href="#v0-2-4">0.2.4</a> <span class="muted">2026-11-30</span></li>
       <li><a href="#v0-2-3">0.2.3</a> <span class="muted">2026-11-30</span></li>
       <li><a href="#v0-2-2">0.2.2</a> <span class="muted">2026-11-29</span></li>
@@ -49,6 +50,20 @@
       </ul>
     </div>
   </section>
+
+<section id="v0-2-5" class="band" aria-labelledby="v0-2-5-heading">
+  <div class="wrap narrow">
+    <h2 id="v0-2-5-heading"><a href="https://github.com/funvill/Owlbum/tree/2cb4af9">0.2.5</a> <span class="muted">2026-11-30</span></h2>
+    <h3>Changed</h3>
+    <ul class="plain">
+      <li>Photo tagging no longer starts by itself when a folder opens. When photos are not tagged yet, the tagging bar says how many and offers Start tagging; pressing it shows the progress bar and tags the folder until it is closed, new photos included. Nothing is tagged before, not even the photos on screen; Regenerate and Test on this photo still work. The bar's x hides it for that folder until Owlbum starts again, and pauses tagging if it was running (issue 299).</li>
+    </ul>
+    <h3>Fixed</h3>
+    <ul class="plain">
+      <li>"Rescanning the folder…" no longer stays up after a small folder's scan has ended. When the scan finished before the folder was open, the bar was kept while thumbnails were still being made, and nothing took it down again; it also could come back from the folder open before (issue 299).</li>
+    </ul>
+  </div>
+</section>
 
 <section id="v0-2-4" class="band" aria-labelledby="v0-2-4-heading">
   <div class="wrap narrow">

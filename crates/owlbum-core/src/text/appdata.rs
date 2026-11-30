@@ -68,7 +68,7 @@ pub const README: &str = "\
 # Owlbum's app data folder
 
 This folder holds Owlbum's settings and its cache. Your photos, stars,
-tags and notes are not kept here: they live in each album folder, in its
+tags, notes and edits are not kept here: they live in each album folder, in its
 `.owlbum` folder. Deleting this whole folder loses your settings and
 presets, but nothing about any photo.
 
@@ -81,9 +81,9 @@ Close Owlbum before you delete anything here.
 | `thumbs/` | Thumbnails. | Yes. They are made again as you browse, the same as **Clear cache** in Settings. |
 | `full/` | Full-size copies made for zooming. | Yes. They are made again when needed. |
 | `renders/` | Edited photos on their way to being saved. | Only while Owlbum is closed. A save that was cut short may still need its file here; Owlbum clears old ones itself. |
-| `models/` | Downloaded tagging models. | Yes. They are downloaded again when you tag. |
+| `models/` | Downloaded tagging models. | Yes, but you will need to download them again in Settings to tag photos. This also deletes `models/custom.json`. |
 | `models/custom.json` | The list of models you added yourself. | Yes, but you lose that list and have to add them again. |
-| `runtime/` | The downloaded program that runs the tagging models. | Yes. It is downloaded again when you tag. |
+| `runtime/` | The downloaded program that runs the tagging models. | Yes, but you will need to download it again to tag photos. |
 | `webview/` | The window's own browser data. | Yes, while Owlbum is closed. It is made again. |
 | `logs/` | Log files, for reporting problems. | Yes. |
 | `update-install-failed.txt` | Why the last update failed to install. Owlbum reads and deletes it at the next start. | Yes. |

@@ -127,6 +127,8 @@ describe("edit mode's Presets section", () => {
     expect({ rotate: draft.rotate, crop: draft.crop }).toEqual({ rotate: 90, crop: turned.crop });
     expect((screen.getByRole("slider", { name: "Contrast" }) as HTMLInputElement).value).toBe("15");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    const ask = await screen.findByRole("dialog", { name: "Discard your changes to this photo?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Discard" }));
     expect(isEditing()).toBe(false);
     expect(calls("edit_set")).toEqual([]);
   });

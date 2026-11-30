@@ -250,8 +250,8 @@ On Windows the folder is deliberately not `%LOCALAPPDATA%\Owlbum`, because a per
 | `app.damaged-*.sqlite` | Yes. |
 | `thumbs/`, `full/` | Yes: made again on demand, as **Clear cache** does. |
 | `renders/` | Only while Owlbum is closed: an interrupted save may still need its file. |
-| `models/` | Yes: downloaded again. Deleting `models/custom.json` loses the list of models the user added. |
-| `runtime/` | Yes: downloaded again. |
+| `models/` | Yes, but the models must be downloaded again to tag, and `models/custom.json`, the list of models the user added, goes with it. |
+| `runtime/` | Yes, but it must be downloaded again to tag. |
 | `webview/` | Yes, while Owlbum is closed. |
 | `logs/`, `update-install-failed.txt`, `LICENSE.txt`, `README.md` | Yes. |
 

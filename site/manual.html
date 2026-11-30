@@ -274,7 +274,7 @@
       <p>Edit mode changes one photo at a time: its crop, turn, light and colour. Press <kbd>E</kbd>, click <strong>Edit</strong> in the line under the preview, or right-click the photo and choose <strong>Edit</strong>. Still photos and RAW files can be edited; videos and animated pictures cannot.</p>
 
       <h3 id="editing-layout">The edit panel</h3>
-      <p>The photo keeps the whole preview, and the edit controls take the place of the thumbnails. With the thumbnails at the left, the controls are a column that scrolls down. With the thumbnails along the bottom, the groups of controls sit side by side in a taller strip that scrolls across. If you had hidden the thumbnails, the panel shows for editing and hides again afterwards. <strong>Done</strong> or <strong>Cancel</strong> brings the thumbnails back.</p>
+      <p>The photo keeps the whole preview, and the edit controls take the place of the thumbnails. With the thumbnails at the left, the controls are a column that scrolls down. With the thumbnails along the bottom, the groups of controls sit side by side in a taller strip that scrolls across. If you had hidden the thumbnails, the panel shows for editing and hides again afterwards. <strong>Done</strong> or <strong>Cancel</strong> brings the thumbnails back. The thumbnails button at the preview's top left stays while you edit: clicking it leaves edit mode and shows the thumbnails.</p>
 
       <h3 id="editing-presets">Presets</h3>
       <p>The <strong>Presets</strong> row at the top of the panel shows each preset on a small copy of your photo: Warm, Cool, Punchy, Soft, Vivid, Matte, B&amp;W, B&amp;W high contrast and Sepia, then your own. Click one to set the light and colour; your crop and turn stay as they are, and the sliders move to match.</p>
@@ -298,7 +298,7 @@
       <p><strong>Show original</strong> keeps the original in view while you work. The preview shows the original and the edited photo together: side by side when the preview is wider than it is tall, and one above the other when it is taller. It stays on until you press it again or finish editing.</p>
 
       <h3 id="editing-save">Finishing and saving</h3>
-      <p><strong>Done</strong> keeps the edit and leaves edit mode; <strong>Cancel</strong> leaves it with the photo as it was before you started. Choosing another photo, closing the folder or quitting keeps the edit as Done would. In edit mode <kbd>Enter</kbd> is Done and <kbd>Esc</kbd> is Cancel; the browsing keys, <kbd>Ctrl</kbd>+<kbd>Z</kbd> included, wait until you leave (see <a href="#keys-edit">Keys</a>). After Done, one <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes the edit back.</p>
+      <p><strong>Done</strong> keeps the edit and leaves edit mode; <strong>Cancel</strong> leaves it with the photo as it was before you started. If you changed anything, Cancel, <kbd>Esc</kbd> and the thumbnails button first ask "Discard your changes to this photo?": <strong>Keep editing</strong> goes back to the edit, <strong>Discard</strong> leaves without it. Choosing another photo, closing the folder or quitting keeps the edit as Done would. In edit mode <kbd>Enter</kbd> is Done and <kbd>Esc</kbd> is Cancel; the browsing keys, <kbd>Ctrl</kbd>+<kbd>Z</kbd> included, wait until you leave (see <a href="#keys-edit">Keys</a>). After Done, one <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes the edit back.</p>
       <p>Every edit is kept in the album, in the folder's <code>.owlbum</code> folder, and shows everywhere in Owlbum; edited tiles have a small dot. Other programs still see the original file. In Settings &gt; Editing, <strong>Keep the edit in the album</strong> is the usual choice: Done is the save, and the file is never touched. With <strong>Save edits into the photo file</strong>, an edited photo shows "Edited · not saved" until you choose <strong>Save</strong> in the photo menu.</p>
       <p>Saving into the file moves the original to the Recycle Bin (Trash on Linux) first, so you can get it back from there. Only JPEG and PNG files can be saved over; other formats, RAW included, can only be saved as a copy with <a href="#saving-copies">Save as…</a>. While any photo has an edit, the top bar shows <strong>Save all (N)</strong>, which writes every edit into its file after asking. Tick <strong>Don't ask again, always overwrite</strong> to skip the question; Settings &gt; Editing turns it back on.</p>
       <p><strong>Revert to original</strong> in the photo menu removes the edit and shows the photo as it is in the file. It cannot bring back a file that was saved over; that original is in the Recycle Bin or Trash.</p>
@@ -523,7 +523,7 @@
         </thead>
         <tbody>
           <tr><td><kbd>Enter</kbd></td><td>Done</td></tr>
-          <tr><td><kbd>Esc</kbd></td><td>Cancel</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>Cancel (asks first if you changed anything)</td></tr>
           <tr><td><kbd>[</kbd>, <kbd>]</kbd></td><td>Rotate anticlockwise or clockwise</td></tr>
           <tr><td><kbd>\</kbd> (hold)</td><td>Show the original</td></tr>
         </tbody>
@@ -549,6 +549,7 @@
         <li>downloaded tagging models, and ONNX Runtime if you downloaded it;</li>
         <li>the log, <code>owlbum.log</code>, and the one before it. The log holds folder and file paths, but never descriptions, notes, names, keywords, search text or locations, and it never leaves the computer unless you send it.</li>
       </ul>
+      <p>A <code>README.md</code> in the folder says what each file and folder there is, and which ones are safe to delete.</p>
 
       <h3 id="data-view-only">View-only folders</h3>
       <p>A folder opens view-only when Owlbum cannot write to it, when it is open on another computer, when it was made by a newer Owlbum, when the album is damaged, or when you chose to open it that way. A bar above the photos says why. You can look, search, filter, use the map, copy, drag out and Save as…, but not star, hide, edit, tag or move photos to the bin. If another computer seems to have had the folder open a long time ago, Owlbum asks whether to open it anyway.</p>

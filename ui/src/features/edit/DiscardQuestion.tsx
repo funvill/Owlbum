@@ -10,16 +10,21 @@ import { discardChanges, keepEditing, useEditStore } from "./mode";
  */
 export function DiscardQuestion() {
   const open = useEditStore((s) => s.asking);
+  // Back on the stage, so Enter means Done again, not the button that asked.
+  const keep = () => {
+    keepEditing();
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(".ow-edit__stage")?.focus());
+  };
   return (
     <Dialog
       open={open}
       size="sm"
       title={t.discardAskTitle}
-      onClose={keepEditing}
+      onClose={keep}
       actions={
         <>
           <Button onClick={discardChanges}>{t.discardAskDiscard}</Button>
-          <Button kind="primary" data-autofocus onClick={keepEditing}>
+          <Button kind="primary" data-autofocus onClick={keep}>
             {t.discardAskKeep}
           </Button>
         </>

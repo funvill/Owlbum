@@ -141,7 +141,7 @@ export function sameEdit(a: PhotoEdit, b: PhotoEdit): boolean {
   if (a.tone.curve.length !== b.tone.curve.length) return false;
   const x = editNumbers(a);
   const y = editNumbers(b);
-  return x.every((v, i) => Math.abs(v - y[i]) <= TOLERANCE);
+  return x.every((v, i) => Math.abs(v - (y[i] ?? Infinity)) <= TOLERANCE);
 }
 
 /** Whether the draft differs from the edit as it was when edit mode opened. */

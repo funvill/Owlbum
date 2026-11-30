@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Owlbum: find the photos worth keeping in a folder</title>
+<title>Owlbum: a photo browser for the folders you already have</title>
 <meta name="description" content="Owlbum is a free photo browser for Windows and Linux. Point it at a folder, star the keepers, find photos by what is in them, and make edits that never touch the original. Nothing leaves your computer.">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
@@ -17,10 +17,10 @@
       <span class="brand__word">Owlbum</span>
     </a>
     <nav aria-label="Sections">
-      <a href="#why">Why Owlbum</a>
+      <a href="#why">Why</a>
       <a href="#features">Features</a>
       <a href="#open">Privacy</a>
-      <a class="top__download" href="#download">Download</a>
+      <a href="#download">Download</a>
     </nav>
   </div>
 </header>
@@ -28,15 +28,13 @@
 <main id="top">
   <section class="hero" aria-labelledby="hero-heading">
     <div class="wrap">
-      <div class="hero__text">
-        <h1 id="hero-heading">Two hundred photos in a folder. Find the ten worth keeping.</h1>
-        <p class="lead">Owlbum opens the folders you already have. Star the keepers, find a photo by what is in it, fix it in a few clicks and send it at the right size. Nothing to import, no account, and your originals stay as they are.</p>
-        <p class="hero__actions">
-          <a class="button" href="#download">Download for Windows or Linux</a>
-          <span class="muted">Free and open source. Version 0.2.2, a beta.</span>
-        </p>
-      </div>
-      <figure class="hero__shot">
+      <h1 id="hero-heading">A photo browser for the folders you already have</h1>
+      <p class="lead">Owlbum opens a folder of photos as it is. You can star and hide photos, search them by what is in them, edit them and save copies at the size you need. It runs on your computer and needs no account.</p>
+      <p class="hero__actions">
+        <a class="button" href="#download">Download for Windows or Linux</a>
+        <span class="muted">Free and open source. Version 0.2.2 (beta).</span>
+      </p>
+      <figure class="shot shot--hero">
         <a href="img/shots/overview.webp"><img src="img/shots/overview.webp" width="1600" height="1000" alt="Owlbum with a folder of six workshop photos: the grid on the left with stars and scores, a large preview of two ceramic mugs in the middle, and the photo's details on the right, including a description and keywords."></a>
       </figure>
     </div>
@@ -44,180 +42,142 @@
 
   <section id="why" class="band" aria-labelledby="why-heading">
     <div class="wrap">
-      <h2 id="why-heading">For the job after the photos come off the camera</h2>
-      <p class="section-lead">The viewer that came with your computer is good at showing one photo. Library programs are good at managing a collection, once you have moved everything into it. Owlbum is for the step in between: you have a folder from a trip, a phone or a camera card, and you want the good ones out of it.</p>
-      <div class="whys">
-        <div class="why">
-          <h3>Your folders stay as they are</h3>
-          <p>Open a folder and start. Nothing is imported, copied or renamed. Your stars, hides and edits are kept in a small <code>.owlbum</code> folder inside the one you opened, so they move with it to another drive or computer.</p>
-        </div>
-        <div class="why">
-          <h3>Made for picking, not just looking</h3>
-          <p>The grid, a large preview and the photo's details sit side by side. One key stars, one key hides, Left and Right move on. Every photo gets a score so the sharp, well-lit ones rise to the top.</p>
-        </div>
-        <div class="why">
-          <h3>Nothing leaves your computer</h3>
-          <p>No account and no upload. Finding photos by what is in them runs on your own computer, and only if you switch it on. The program works with the network unplugged.</p>
-        </div>
-      </div>
+      <h2 id="why-heading">Why use it</h2>
+      <p>The viewer that comes with Windows or Linux shows photos one at a time. Library programs such as photo managers want the photos imported into their own collection first. Owlbum sits between the two. It is meant for going through a folder from a trip, a phone or a camera card and picking out the photos worth keeping.</p>
+      <p>Nothing is imported, copied or renamed. Stars, hides and edits are stored in a small <code>.owlbum</code> folder inside the folder you opened, so they go with it to another drive or computer.</p>
+      <p>The grid, a large preview and the photo's details are shown side by side, and each step has a key, so you can go through a few hundred photos quickly.</p>
+      <p>There is no account and nothing is uploaded. Searching by content runs on your computer, and only if you turn it on.</p>
     </div>
   </section>
 
   <div id="features">
-    <section class="feature band" aria-labelledby="f-keepers">
-      <div class="wrap feature__inner">
-        <div class="feature__text">
-          <p class="kicker">Star and hide</p>
-          <h2 id="f-keepers">Find the keepers in a folder of hundreds</h2>
-          <p>Two hundred shots from one afternoon, ten worth keeping. Press <kbd>F</kbd> to star a photo and <kbd>H</kbd> to hide one. Hidden photos stay on disk, out of the way, and come back when you choose to show hidden photos in Filters. <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes either.</p>
-          <p>Each photo gets a score from its focus, exposure, contrast, colour and size. Sort by score and the best rise to the top; open the score card to see exactly why a photo scored what it did.</p>
-        </div>
-        <figure class="feature__shot">
-          <a href="img/shots/keepers.webp"><img src="img/shots/keepers.webp" width="1600" height="680" loading="lazy" alt="Owlbum's score card for a starred photo of a clay bust: focus, subject focus, exposure, contrast, colour, composition, size and star each add points, for a total of 104."></a>
-          <figcaption>The score card explains each photo's score.</figcaption>
-        </figure>
-      </div>
-    </section>
+  <section class="band" aria-labelledby="f-keepers">
+    <div class="wrap">
+      <h2 id="f-keepers">Star and hide</h2>
+      <p>Press <kbd>F</kbd> to star a photo and <kbd>H</kbd> to hide it. A hidden photo stays on disk; set Filters to show hidden photos to get it back, or press <kbd>Ctrl</kbd>+<kbd>Z</kbd>.</p>
+      <p>Owlbum also gives each photo a score from its focus, exposure, contrast, colour and size. Sort by score to see the strongest photos first. The score card lists what each part added.</p>
+      <figure class="shot">
+        <a href="img/shots/keepers.webp"><img src="img/shots/keepers.webp" width="1600" height="680" loading="lazy" alt="Owlbum's score card for a starred photo of a clay bust: focus, subject focus, exposure, contrast, colour, composition, size and star each add points, for a total of 104."></a>
+        <figcaption>A starred photo and its score card.</figcaption>
+      </figure>
+    </div>
+  </section>
 
-    <section class="feature band" aria-labelledby="f-search">
-      <div class="wrap feature__inner">
-        <div class="feature__text">
-          <p class="kicker">Search</p>
-          <h2 id="f-search">Find a photo by what is in it</h2>
-          <p>You remember the photo, not its file name. Type <em>face</em>, <em>mug</em> or <em>shelf</em> and Owlbum shows the photos with that in them. Each photo gets a short description and keywords; you can also search your own notes, people and places.</p>
-          <p>Describing photos is optional. You choose the models in Settings (the smallest pair is about 430 MB to download, once), and they run on your own computer, in the background, about 6 seconds a photo (more on older computers). Nothing is sent anywhere to be looked at.</p>
-        </div>
-        <figure class="feature__shot">
-          <a href="img/shots/search.webp"><img src="img/shots/search.webp" width="1000" height="560" loading="lazy" alt="A search for the word face shows three of six photos. The selected photo's details read: a statue of a man standing in front of a window, with the keywords halloween, human face and person."></a>
-          <figcaption>A search for "face" finds three of the six photos; none has "face" in its file name.</figcaption>
-        </figure>
-      </div>
-    </section>
+  <section class="band" aria-labelledby="f-search">
+    <div class="wrap">
+      <h2 id="f-search">Search by what is in a photo</h2>
+      <p>Type a word such as <em>face</em>, <em>mug</em> or <em>shelf</em> and Owlbum shows the photos it has described with that word. It also searches the notes, people and places you have typed.</p>
+      <p>Describing photos is optional and off until you choose the models in Settings. The smallest pair is about 430 MB to download, once. They run on your computer in the background, at about 6 seconds a photo (more on older computers).</p>
+      <figure class="shot">
+        <a href="img/shots/search.webp"><img src="img/shots/search.webp" width="1000" height="560" loading="lazy" alt="A search for the word face shows three of six photos. The selected photo's details read: a statue of a man standing in front of a window, with the keywords halloween, human face and person."></a>
+        <figcaption>A search for "face" finds three of the six photos. None of them has "face" in its file name.</figcaption>
+      </figure>
+    </div>
+  </section>
 
-    <section class="feature band" aria-labelledby="f-filter">
-      <div class="wrap feature__inner">
-        <div class="feature__text">
-          <p class="kicker">Filters</p>
-          <h2 id="f-filter">"Show me more like this one"</h2>
-          <p>You found one good shot from Saturday. Now you want the rest of that day. Right-click the photo and choose <strong>Filter</strong> to narrow the folder down from it: the same day, the same month, the same folder, only starred, only portrait, only photos with a location, or one of its keywords and objects.</p>
-          <p>The filter panel adds dates, folders, people, low quality, near-duplicates and file types, with a count beside the options, so you can see what a choice leaves before you make it.</p>
-        </div>
-        <figure class="feature__shot">
-          <a href="img/shots/filter.webp"><img src="img/shots/filter.webp" width="1000" height="840" loading="lazy" alt="The right-click menu on a photo with its Filter submenu open: same day, same month, same folder, has a location, only stills, only JPEG files, only portrait, only starred, and Keyword and Object submenus, with the keyword halloween showing."></a>
-          <figcaption>The Filter submenu offers what this photo has.</figcaption>
-        </figure>
-      </div>
-    </section>
+  <section class="band" aria-labelledby="f-filter">
+    <div class="wrap">
+      <h2 id="f-filter">Filter from a photo</h2>
+      <p>Right-click a photo and choose <strong>Filter</strong> to show the photos that share something with it: the same day or month, the same folder, a location, the same file type or shape, a star, or one of its keywords and objects.</p>
+      <p>The filter panel has more: dates, folders, people, low quality, near-duplicates and file types. Each option shows how many photos it would leave.</p>
+      <figure class="shot">
+        <a href="img/shots/filter.webp"><img src="img/shots/filter.webp" width="1000" height="840" loading="lazy" alt="The right-click menu on a photo with its Filter submenu open: same day, same month, same folder, has a location, only stills, only JPEG files, only portrait, only starred, and Keyword and Object submenus, with the keyword halloween showing."></a>
+        <figcaption>The Filter submenu for a photo of a clay bust.</figcaption>
+      </figure>
+    </div>
+  </section>
 
-    <section class="feature band" aria-labelledby="f-edit">
-      <div class="wrap feature__inner">
-        <div class="feature__text">
-          <p class="kicker">Edit</p>
-          <h2 id="f-edit">Fix a photo in a few clicks, and keep the original</h2>
-          <p>Most photos need a small fix, not a photo editor. Press <kbd>E</kbd> and pick a preset (Warm, Cool, Punchy, Soft, Vivid, Matte, two black and whites, Sepia) and the photo changes at once; each preset shows on the photo itself, so you can see what you will get before you click. Save your own settings as a preset too.</p>
-          <p>Crop to a ratio, straighten, turn and flip. <strong>Auto</strong> sets the light and colour for you, and <strong>Before</strong> shows the photo as it was.</p>
-          <p>Your edits are kept beside the photo, not in it. The file only changes if you choose to save the edit into it, and even then the original goes to the Recycle Bin or Trash.</p>
-        </div>
-        <figure class="feature__shot">
-          <a href="img/shots/presets.webp"><img src="img/shots/presets.webp" width="1000" height="900" loading="lazy" alt="Edit mode on the clay bust with the Sepia preset applied. Above the sliders, a row of preset thumbnails, Warm to Sepia, each showing the photo with that preset."></a>
-          <figcaption>Each preset is shown on your photo before you pick it.</figcaption>
-        </figure>
-      </div>
-    </section>
+  <section class="band" aria-labelledby="f-edit">
+    <div class="wrap">
+      <h2 id="f-edit">Edit, and keep the original</h2>
+      <p>Press <kbd>E</kbd> to edit. The presets at the top (Warm, Cool, Punchy, Soft, Vivid, Matte, two black and white, and Sepia) are drawn on a small copy of your photo, and a click applies one. You can save your own settings as a preset.</p>
+      <p>Crop to a ratio, straighten, turn and flip. <strong>Auto</strong> sets the light and colour, and <strong>Before</strong> shows the photo as it was.</p>
+      <p>Edits are stored in the album, and the photo file stays as it was. If you choose to save an edit into the file, the original goes to the Recycle Bin or Trash first.</p>
+      <figure class="shot">
+        <a href="img/shots/presets.webp"><img src="img/shots/presets.webp" width="1000" height="900" loading="lazy" alt="Edit mode on the clay bust with the Sepia preset applied. Above the sliders, a row of preset thumbnails, Warm to Sepia, each showing the photo with that preset."></a>
+        <figcaption>Edit mode with the Sepia preset applied.</figcaption>
+      </figure>
+    </div>
+  </section>
 
-    <section class="feature feature--wide band" aria-labelledby="f-levels">
-      <div class="wrap feature__inner">
-        <div class="feature__text">
-          <p class="kicker">Light and colour</p>
-          <h2 id="f-levels">Fine control when you want it</h2>
-          <p>When a preset is close but not quite right: sliders for exposure, contrast, highlights, shadows, whites, blacks and brightness, warmth, tint and saturation, and colour, black and white or sepia.</p>
-          <p>Open <strong>Levels and curve</strong> for the photo's histogram with black, middle and white points, and a tone curve you shape by dragging points. Everything works with the keyboard as well as the mouse.</p>
-        </div>
-        <figure class="feature__shot">
-          <a href="img/shots/levels.webp"><img src="img/shots/levels.webp" width="1600" height="503" loading="lazy" alt="The light sliders, with Contrast at +20, and the Levels and curve section open: a wide histogram with three level handles, and a square tone curve with a gentle S shape over its own histogram."></a>
-          <figcaption>Levels and a tone curve, under the light sliders.</figcaption>
-        </figure>
-      </div>
-    </section>
+  <section class="band" aria-labelledby="f-levels">
+    <div class="wrap">
+      <h2 id="f-levels">Light, colour, levels and curve</h2>
+      <p>The sliders cover exposure, contrast, highlights, shadows, whites, blacks, brightness, warmth, tint and saturation, with a switch for colour, black and white or sepia.</p>
+      <p><strong>Levels and curve</strong> shows the photo's histogram with black, middle and white points, and a tone curve you shape by dragging points. Both can be used from the keyboard.</p>
+      <figure class="shot">
+        <a href="img/shots/levels.webp"><img src="img/shots/levels.webp" width="1600" height="503" loading="lazy" alt="The light sliders, with Contrast at +20, and the Levels and curve section open: a wide histogram with three level handles, and a square tone curve with a gentle S shape over its own histogram."></a>
+        <figcaption>The sliders with Levels and curve open.</figcaption>
+      </figure>
+    </div>
+  </section>
 
-    <section class="feature band" aria-labelledby="f-many">
-      <div class="wrap feature__inner">
-        <div class="feature__text">
-          <p class="kicker">Many at once</p>
-          <h2 id="f-many">Give a whole set of photos the same look</h2>
-          <p>Select the photos, right-click and choose <strong>Apply preset</strong>. Each photo keeps its own crop and turn; only the light and colour change. One <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes the lot.</p>
-          <p>Star, hide, turn and save copies work on a selection in the same way.</p>
-        </div>
-        <figure class="feature__shot">
-          <a href="img/shots/apply-preset.webp"><img src="img/shots/apply-preset.webp" width="1000" height="640" loading="lazy" alt="Six selected photos and the right-click menu with Apply preset open, listing Warm, Cool, Punchy, Soft, Vivid, Matte, B&amp;W, B&amp;W high contrast and Sepia. A tooltip says the photos get the preset's light and colour and keep their crop and turn."></a>
-          <figcaption>Apply preset to every selected photo.</figcaption>
-        </figure>
-      </div>
-    </section>
+  <section class="band" aria-labelledby="f-many">
+    <div class="wrap">
+      <h2 id="f-many">Apply a preset to many photos</h2>
+      <p>Select the photos, right-click and choose <strong>Apply preset</strong>. The light and colour change on every one, and each keeps its own crop and turn. <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes it in one step.</p>
+      <p>Star, hide, turn and Save as work on a selection the same way.</p>
+      <figure class="shot">
+        <a href="img/shots/apply-preset.webp"><img src="img/shots/apply-preset.webp" width="1000" height="640" loading="lazy" alt="Six selected photos and the right-click menu with Apply preset open, listing Warm, Cool, Punchy, Soft, Vivid, Matte, B&amp;W, B&amp;W high contrast and Sepia. A tooltip says the photos get the preset's light and colour and keep their crop and turn."></a>
+        <figcaption>Apply preset on six selected photos.</figcaption>
+      </figure>
+    </div>
+  </section>
 
-    <section class="feature band" aria-labelledby="f-map">
-      <div class="wrap feature__inner">
-        <div class="feature__text">
-          <p class="kicker">Map and timeline</p>
-          <h2 id="f-map">See where and when</h2>
-          <p>You remember where you took it, not when. Photos with a location show on a map, grouped where they are close together; pick one to see it. The map pictures stay off until you choose <strong>Load maps</strong>, because they come from OpenStreetMap over the internet.</p>
-          <p>The timeline groups the folder by day or by month.</p>
-        </div>
-        <figure class="feature__shot">
-          <a href="img/shots/map.webp"><img src="img/shots/map.webp" width="1000" height="650" loading="lazy" alt="Owlbum's map view of Vancouver, enlarged to fill the window, with photo thumbnails and two numbered groups of photos east of downtown."></a>
-          <figcaption>The map, enlarged to fill the window. Map data © OpenStreetMap contributors.</figcaption>
-        </figure>
-      </div>
-    </section>
+  <section class="band" aria-labelledby="f-map">
+    <div class="wrap">
+      <h2 id="f-map">Map and timeline</h2>
+      <p>Photos with a location appear on a map, grouped where they are close together. The map pictures come from OpenStreetMap over the internet, so they load only after you choose <strong>Load maps</strong>.</p>
+      <p>The timeline groups the folder by day or by month.</p>
+      <figure class="shot">
+        <a href="img/shots/map.webp"><img src="img/shots/map.webp" width="1000" height="650" loading="lazy" alt="Owlbum's map view of Vancouver, enlarged to fill the window, with photo thumbnails and two numbered groups of photos east of downtown."></a>
+        <figcaption>The map, enlarged to fill the window. Map data © OpenStreetMap contributors.</figcaption>
+      </figure>
+    </div>
+  </section>
 
-    <section class="feature band" aria-labelledby="f-copies">
-      <div class="wrap feature__inner">
-        <div class="feature__text">
-          <p class="kicker">Save copies</p>
-          <h2 id="f-copies">Send it the right size</h2>
-          <p>The site wants photos under 20 MB, the email wants them small, and the location should not go with them. Select the photos, choose <strong>Save as…</strong> and set it once: a longest side in pixels, a largest file size, the format and quality, and whether to remove the location or all the metadata.</p>
-          <p>Owlbum writes the copies into the folder you pick, with your edits if you want them. The originals are not touched. On Windows you can also drag photos straight into another program (the original files, without edits).</p>
-        </div>
-        <figure class="feature__shot">
-          <a href="img/shots/save-copies.webp"><img src="img/shots/save-copies.webp" width="460" height="642" loading="lazy" alt="The Save copies of 6 photos dialog: changed copies with edits applied, made smaller to 2048 pixels on the longest side, each kept under 20 MB, JPEG quality 90, with Remove location only chosen under Metadata."></a>
-          <figcaption>Save copies: size, file size, format and metadata.</figcaption>
-        </figure>
-      </div>
-    </section>
+  <section class="band" aria-labelledby="f-copies">
+    <div class="wrap">
+      <h2 id="f-copies">Save copies at the right size</h2>
+      <p>Select photos and choose <strong>Save as…</strong> to write copies into a folder. You can set a longest side in pixels, a largest file size, the format and quality, and whether the copies keep their location or any metadata. Your edits are included if you want them, and the originals are left alone.</p>
+      <p>On Windows you can also drag photos into another program. A drag carries the original files, without edits.</p>
+      <figure class="shot">
+        <a href="img/shots/save-copies.webp"><img src="img/shots/save-copies.webp" width="460" height="642" loading="lazy" alt="The Save copies of 6 photos dialog: changed copies with edits applied, made smaller to 2048 pixels on the longest side, each kept under 20 MB, JPEG quality 90, with Remove location only chosen under Metadata."></a>
+        <figcaption>The Save copies dialog.</figcaption>
+      </figure>
+    </div>
+  </section>
 
-    <section class="feature band" aria-labelledby="f-viewer">
-      <div class="wrap feature__inner">
-        <div class="feature__text">
-          <p class="kicker">Viewer</p>
-          <h2 id="f-viewer">Full screen, and a slideshow</h2>
-          <p>Sometimes you just want to look at them, big. Press <kbd>Enter</kbd> for one photo at a time with nothing around it. Left and Right move on, <kbd>F</kbd> stars, <kbd>H</kbd> hides, the mouse wheel zooms. Press <kbd>F11</kbd> twice for a slideshow of whatever the grid shows, edits included.</p>
-        </div>
-        <figure class="feature__shot">
-          <a href="img/shots/viewer.webp"><img src="img/shots/viewer.webp" width="1600" height="1000" loading="lazy" alt="The full-screen viewer showing a photo of two ceramic mugs on a wooden shelf, with the file name and 6 of 6 at the top left and the keys at the top right."></a>
-          <figcaption>One photo, nothing around it.</figcaption>
-        </figure>
-      </div>
-    </section>
+  <section class="band" aria-labelledby="f-viewer">
+    <div class="wrap">
+      <h2 id="f-viewer">Full screen and slideshow</h2>
+      <p>Press <kbd>Enter</kbd> to see one photo across the whole window. Left and Right go to the next and previous photo, <kbd>F</kbd> stars, <kbd>H</kbd> hides and the mouse wheel zooms. Press <kbd>F11</kbd> twice for a slideshow of what the grid shows, with edits.</p>
+      <figure class="shot">
+        <a href="img/shots/viewer.webp"><img src="img/shots/viewer.webp" width="1600" height="1000" loading="lazy" alt="The full-screen viewer showing a photo of two ceramic mugs on a wooden shelf, with the file name and 6 of 6 at the top left and the keys at the top right."></a>
+        <figcaption>The viewer.</figcaption>
+      </figure>
+    </div>
+  </section>
 
-    <section class="band" aria-labelledby="also-heading">
-      <div class="wrap">
-        <h2 id="also-heading">And the small things</h2>
-        <ul class="also">
-          <li><strong>Bursts fold into one.</strong> Near-identical shots stack into one tile with a count; open the stack to see them all.</li>
-          <li><strong>RAW and video.</strong> RAW files from Canon, Nikon, Sony, Fujifilm, Olympus and Panasonic, and DNG. Most MP4, MOV and WebM videos play in the preview; MKV and AVI files are listed and may show only a still frame.</li>
-          <li><strong>The folder keeps up.</strong> Add or delete files in Explorer or your file manager and Owlbum notices (on network drives, when you come back to the window).</li>
-          <li><strong>Keys for everything.</strong> Press <kbd>?</kbd> for the list.</li>
-          <li><strong>Light and dark.</strong> Pick one, or let your system decide.</li>
-          <li><strong>Notes, people and places.</strong> Type them in the details panel; they are searchable.</li>
-        </ul>
-      </div>
-    </section>
+  <section class="band" aria-labelledby="also-heading">
+    <div class="wrap">
+      <h2 id="also-heading">Other things it does</h2>
+      <ul class="plain">
+        <li>Near-identical shots from a burst fold into one tile with a count, and open with a click.</li>
+        <li>It reads RAW files from Canon, Nikon, Sony, Fujifilm, Olympus and Panasonic cameras, and DNG. Most MP4, MOV and WebM videos play in the preview; MKV and AVI files are listed and may show only a still frame.</li>
+        <li>It notices files added or deleted in the folder while it is open (on network drives, when you come back to the window).</li>
+        <li>Press <kbd>?</kbd> for the list of keys.</li>
+        <li>It has a light and a dark theme, or follows your system.</li>
+        <li>You can type notes, people and places in the details panel, and search them.</li>
+      </ul>
+    </div>
+  </section>
   </div>
 
   <section id="download" class="band band--strong" aria-labelledby="download-heading">
     <div class="wrap narrow">
       <h2 id="download-heading">Download</h2>
-      <p>The newest version is <strong>Owlbum 0.2.2</strong>, a beta. It is free.</p>
+      <p>The current version is <strong>Owlbum 0.2.2</strong> (beta).</p>
       <div class="buttons">
         <a class="button" href="https://github.com/funvill/Owlbum/releases/latest">Download for Windows</a>
         <a class="button" href="https://github.com/funvill/Owlbum/releases/latest">Download for Linux</a>
@@ -243,8 +203,8 @@
 
   <section id="open" class="band" aria-labelledby="open-heading">
     <div class="wrap narrow">
-      <h2 id="open-heading">Free, private and open source</h2>
-      <p>Your photos stay on your computer. Owlbum is free and open source under the MIT licence, with no account and no telemetry. It uses the network only when you ask, or to check for updates:</p>
+      <h2 id="open-heading">Privacy and source code</h2>
+      <p>Owlbum is open source under the MIT licence. It has no account and sends no usage data. It uses the network only when you ask, or to check for updates:</p>
       <ul class="plain">
         <li>OpenStreetMap map pictures, only after you choose <strong>Load maps</strong> on the Map tab (OpenStreetMap then sees which area you are looking at).</li>
         <li>Hugging Face, to download photo-describing models when you ask for one in Settings, or to search for one.</li>

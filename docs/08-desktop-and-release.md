@@ -966,16 +966,16 @@ One static page, `site/index.html`, with `site/style.css`, a `site/img/` folder 
 
 `scripts/check-site.mjs` checks it, with no network: every local file and `#anchor` the page names exists, there is no script, inline handler or embedded page, nothing is loaded from another host, and links to other sites go only to `https://github.com/funvill/Owlbum`. It is a step of `scripts/check.sh` (quick and full) and of `pages.yml`.
 
-The page sells the program by the problems it solves (owner's request, 2026-11-30): one section per feature, each opening with the user's problem and showing a screenshot of the answer. It does not name failings of other programs that cannot be checked.
+The page describes the program by what it does for the user (owner's request, 2026-11-30): one section per feature, each a heading, a few plain paragraphs and a screenshot below them. It does not name failings of other programs that cannot be checked. It avoids the patterns that make a page read as generated (owner's feedback, 2026-11-30): no small uppercase labels over headings, no cards with one coloured edge or side stripes, no rows of identical cards, no large shadows, no text and picture swapping sides; in the copy, no punchy two-fragment headlines, no repeated "X, not Y" lines, no bold lead-in sentences.
 
 | Section | Content |
 |---|---|
-| Hero | One line ("Two hundred photos in a folder. Find the ten worth keeping."), a short lead, the Download button with the version, and an overview screenshot. |
-| Why Owlbum | Where Owlbum fits (between the system's viewer and a library program) and three reasons: the folders stay as they are (the `.owlbum` folder), it is made for picking, and nothing leaves the computer. |
-| Features | One section and screenshot each: star and hide with the photo score; search by what is in a photo (optional, local models, the smallest pair about 430 MB); the right-click Filter submenu; edit mode and presets (the file is changed only by Save); light and colour with Levels and curve; Apply preset to many photos; map and timeline; Save copies; the full-screen viewer and slideshow. |
-| Also | Short points for what has no screenshot: stacks, RAW and video, folder watching, keys, themes, notes, people and places. |
+| Hero | "A photo browser for the folders you already have", a short lead, the Download button with the version, and an overview screenshot. |
+| Why use it | Where Owlbum fits (between the system's viewer and a library program), in plain paragraphs: the folders stay as they are (the `.owlbum` folder), it is made for going through a folder, and nothing is uploaded. |
+| Features | One section and screenshot each: star and hide with the photo score; search by what is in a photo (optional, local models, the smallest pair about 430 MB); the right-click Filter submenu; edit mode and presets (the file is changed only by Save); light, colour, levels and curve; Apply preset to many photos; map and timeline; Save copies; the full-screen viewer and slideshow. |
+| Other things it does | A plain list for what has no screenshot: stacks, RAW and video, folder watching, keys, themes, notes, people and places. |
 | Download | The current version ("Owlbum 0.2.2"), two buttons, Download for Windows and Download for Linux, both linking to `https://github.com/funvill/Owlbum/releases/latest`, the file to take on each system, the SmartScreen note, the formats it opens (with the HEIC and AVIF limits), and "Good to know": the first scan, the Linux limits, no macOS, phone app or cloud sync, and how to uninstall. |
-| Privacy and source | Open source and privacy together, short: the MIT licence, no account or telemetry, every network use from [Architecture](01-architecture.md#network-rules) (map tiles, Hugging Face, the ONNX Runtime download, the update check), WebView2, that the page itself loads nothing, and links to the source, the issues and the third-party notices. |
+| Privacy and source code | Open source and privacy together, short: the MIT licence, no account or telemetry, every network use from [Architecture](01-architecture.md#network-rules) (map tiles, Hugging Face, the ONNX Runtime download, the update check), WebView2, that the page itself loads nothing, and links to the source, the issues and the third-party notices. |
 | Footer | A link to GitHub and the copyright line. |
 
 The buttons link to the release page rather than to a file, because file names carry the version and a static page cannot know it.

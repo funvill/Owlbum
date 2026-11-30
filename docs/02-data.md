@@ -77,6 +77,7 @@ The checks run in this order, and a view-only open writes nothing in the album f
 | 1 | `0001_initial.sql` | The schema below. |
 | 2 | `0002_notes_take_description.sql` | Owner's feedback, #208: the typed Description and Notes became one field, Notes. Each photo's non-blank typed `description` is folded into `notes` once (the description, a blank line, then the notes; or the description alone), `description` is set to NULL, and those photos' `search` entries are written again. The `description` column stays, always NULL from then on; the model's description in `tags` is untouched. Like every migration it runs after the day's backup copy, so the old values are in that backup. |
 | 3 | `0003_exif_overrides.sql` | Owner's feedback on 0.2.3, #280: the new table `photo_exif_overrides` for EXIF values typed in the details panel ([EXIF section](04-browsing.md#editing-an-exif-value)). Nothing else changes. |
+| 4 | `0004_taggers.sql` | Issue 283: tagging's fixed parts became a list of taggers ([Tagging](07-tagging.md), "Taggers"). `tags.part` becomes `tags.tagger` (the tagger's id; the old part names are the ids of the taggers made from them) and each row also keeps `tagger_name` ("Description", "Keywords", "Species" for the old rows); the key becomes (photo, tagger, model). `photo_labels` gains `tagger`: objects get `describe`, a keyword gets each tagger whose newest done row holds it, and any other keyword is the colour keyword (`colour`). No photo is tagged again. |
 
 ```sql
 CREATE TABLE meta (
@@ -146,15 +147,16 @@ CREATE TABLE photo_people (
 
 CREATE TABLE tags (
   photo_id    INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
-  part        TEXT NOT NULL,            -- 'describe' | 'keywords'
+  tagger      TEXT NOT NULL,            -- the id of the tagger that made the row
+  tagger_name TEXT NOT NULL,            -- its name when the row was written
   model_id    TEXT NOT NULL,
   status      TEXT NOT NULL,            -- 'done' | 'failed'
-  description TEXT,                     -- describe
-  objects     TEXT,                     -- describe: JSON [{label, count}]
-  keywords    TEXT,                     -- keywords: JSON [{label, score}]
+  description TEXT,                     -- Describe
+  objects     TEXT,                     -- Describe: JSON [{label, count}]
+  keywords    TEXT,                     -- Match words, Classify: JSON [{label, score}]
   error       TEXT,
   made_at     INTEGER NOT NULL,
-  PRIMARY KEY (photo_id, model_id)
+  PRIMARY KEY (photo_id, tagger, model_id)
 ) WITHOUT ROWID;
 
 CREATE TABLE vectors (
@@ -169,7 +171,8 @@ CREATE TABLE photo_labels (             -- one row per keyword or object, for ex
   kind     TEXT NOT NULL,               -- 'keyword' | 'object'
   label    TEXT NOT NULL,               -- lower case
   photo_id INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
-  PRIMARY KEY (kind, label, photo_id)
+  tagger   TEXT NOT NULL,               -- the tagger the label came from; 'colour' for the colour keyword
+  PRIMARY KEY (kind, label, photo_id, tagger)
 ) WITHOUT ROWID;
 
 CREATE TABLE photo_exif_overrides (     -- EXIF values typed in the details panel (version 3, #280)
@@ -188,7 +191,7 @@ CREATE VIRTUAL TABLE search USING fts5(
 -- rowid = photos.id; kept in step by the writer thread whenever a source field changes
 ```
 
-`photo_labels` and the three tag columns of `search` are derived from `tags`. When a photo has results from more than one model for a part, they use the newest `done` row for that part. The details panel prefers the row of the model chosen in Settings, so the two can differ briefly after a model is switched back.
+`photo_labels` and the three tag columns of `search` are derived from `tags`. When a photo has results from more than one model for a tagger, they use the newest `done` row for that tagger. The details panel prefers the row of the tagger's current model, so the two can differ briefly after a model is switched back.
 
 Rules:
 
@@ -316,7 +319,8 @@ Settings keys (each has a default in code; an unknown key is ignored and kept). 
 | `updates.auto` | true | Check for updates once a day. |
 | `updates.last_check` | null | Milliseconds since the epoch. |
 | `updates.notice_seen` | false | The first-start note about the update check has been shown. |
-| `tagging.describe`, `tagging.keywords`, `tagging.species` | null, null, null | Chosen model id for each part, or null for Off (`species` is a custom model, [Tagging](07-tagging.md), "Custom models"). There is deliberately no saved "paused" setting; pause lasts until Resume or the next album. |
+| `tagging.taggers` | none | The tagger list, a JSON array in run order ([Tagging](07-tagging.md), "Taggers"). Kept and checked by the tagging service, not part of `settings_get`. With no row, the first read makes it from the settings `tagging.describe`, `tagging.keywords` and `tagging.species` of earlier versions, which are then left unread. There is deliberately no saved "paused" setting for tagging as a whole; pause lasts until Resume or the next album. |
+| `tagging.meaning` | null | The id of the tagger search by meaning uses, or null for the first that can. Kept by the tagging service. |
 | `cache.limit_gb` | 20 | Whole number, 1 to 1000. |
 | `slideshow.interval` | 5 | Seconds each photo stays in the slideshow, a whole number from 1 to 60 (docs/04, "Slideshow", #225). |
 | `window` | 1440 × 900 | `{ x, y, width, height, maximised }` in physical pixels. |

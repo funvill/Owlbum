@@ -11,35 +11,76 @@ Nothing about a photo leaves the computer. The only network use is downloading a
 
 This part builds on [Architecture](01-architecture.md) and [Data](02-data.md). Results live in the album database tables `tags` and `vectors`, keyed by photo id; the `photo_labels` table and three columns of the `search` table are derived from `tags` for filters and text search. There are no other files.
 
-## The parts
+## Taggers
 
-Tagging is three independent jobs, called **parts**. The third, Species, runs a model the user added from Hugging Face (see Custom models).
+Tagging is a list of **taggers** the user builds (issue 270). A tagger is one job: a name, a **method**, a model and the method's options. The list runs in order, one photo at a time. It belongs to the computer and is kept in `app.sqlite` as the setting `tagging.taggers` (a JSON array); the results belong to the album. An album tagged on one computer shows its tags on another computer where tagging is off, under the names stored with them.
 
-| Part id | Shown in Settings as | Note under the title | Produces | Model family today |
-|---|---|---|---|---|
-| `describe` | "Descriptions and objects" | "A sentence about each photo, and the things in it." | description, objects | Florence-2 |
-| `keywords` | "Keywords and search by meaning" | "Keywords for each photo, and search that finds photos by what you mean." | keywords, vector | CLIP |
-| `species` | "Species" | "Names the bird, insect or plant in each photo, with a model you add from Hugging Face. Its names become keywords." | species, as keywords | a custom image classifier (#239) |
+| Method | Id | What it does | Models today |
+|---|---|---|---|
+| Describe | `describe` | A sentence about the photo, and the things in it with their counts. | Florence-2 |
+| Match words | `match_words` | Compares the picture with a word list and keeps the closest words; with CLIP it also stores the picture's vector, which search by meaning uses. | CLIP (keywords or own words), a CLIP species model (the species list) |
+| Classify | `classify` | Runs an image classifier and keeps its best labels. | a custom image classifier (Custom models) |
+| Local program | `local_program` | Reserved for a program on this computer (issue 286). A tagger cannot have it yet: adding one is refused. | none |
 
-For each part the user chooses **Off** or one installed model. The choice is the setting `tagging.describe`, `tagging.keywords` or `tagging.species` in `app.sqlite`: a model id, or null for Off. With every part Off, tagging is off.
+```rust
+pub struct Tagger {
+    pub id: String,              // made once, never changed
+    pub name: String,            // unique ignoring case
+    pub method: Method,
+    pub model_id: Option<String>,// the catalogue model it runs (null only for a Local program)
+    pub options: TaggerOptions,
+    pub paused: bool,            // kept, but not run
+}
 
-The choice belongs to the computer, not the album. The results belong to the album. An album tagged on one computer shows its tags on another computer where tagging is off.
+pub struct TaggerOptions {       // each optional: a missing one takes the default below
+    pub words: Option<WordList>, // Match words: keywords | species | own; null: the model's own list
+    pub own_words: Vec<String>,  // with words = own: cleaned to lower case, no repeats
+    pub threshold: Option<f32>,  // the smallest score a label needs, above 0 and at most 1
+    pub max_labels: Option<u32>, // the most labels kept, 1 to 100
+}
+```
+
+**Ids.** The taggers made from earlier versions' parts have the part names as ids: `describe`, `keywords` and `species`. Any other tagger gets `t-` and 12 hex digits. A new tagger that does the job of a part (Describe; Match words with the keyword list; Classify or the species list) takes that part's id when no tagger has it, so results already in an album are its own and nothing is tagged again. `colour` is reserved for the colour keyword in `photo_labels`.
+
+**Names.** 1 to 60 characters after trimming, unique ignoring case, with no `:`, `"` or control characters, and not one of the search's filter words (`tag`, `object`, `has` and the rest), so a later `<tagger name>:value` search (issue 285) can never be mistaken for a filter. The defaults are "Description", "Keywords" and "Species". Every result row keeps the tagger's name as it was when the row was written; the page shows this computer's name for a tagger it has, and the stored name for one it does not, so renaming a tagger rewrites no album.
+
+**What a tagger keeps.** By default, as each part did before:
+
+| Tagger | Threshold | Cosine floor | Most labels |
+|---|---|---|---|
+| Match words, keyword list | the model's keyword threshold (0.05 for CLIP) | none | 12 |
+| Match words, species list | the model's (0.25) | the model's minimum cosine (0.30) | 3 |
+| Match words, own words | 0.25 | the model's meaning threshold (CLIP base 0.27, large 0.24) | 5 |
+| Classify | the model's (0.25) | none | 3 |
+
+The threshold is the softmax share among the list with CLIP's logit scale of 100 (or the classifier's score). An own word list is turned into vectors by CLIP's text model ("a photo of {word}") the first time a tagger uses it, and kept while the model is loaded. Version 1 matches own words with the built-in CLIP models; other combinations of model and list are issue 290.
+
+**Checks.** `tagging_tagger_add` and `tagging_tagger_update` refuse, with `tagger_invalid` and `details.field`, a bad name (`name`), a Local program (`method`), a model that is not in the catalogue or not of the method (`model`), a list the model cannot use or an empty or too long own list (`words`), a threshold outside (0, 1] (`threshold`) and a most-labels outside 1 to 100 (`max_labels`). A model that is not downloaded may be chosen: the tagger waits until it is.
+
+**Active.** A tagger runs when it is not paused, its model is in the catalogue, of its method and installed (`ok`), and it is not in the not-working set. With no active tagger, tagging is off. Each model is loaded once, whatever number of taggers use it.
+
+**Search by meaning** uses one Match words tagger whose model keeps vectors (CLIP): the one the setting `tagging.meaning` names when it can, otherwise the first that can. Vectors are kept per model, not per tagger.
+
+**Upgrade.** The first time this version reads the list and finds no `tagging.taggers` row, it makes the list from the settings `tagging.describe`, `tagging.keywords` and `tagging.species` of earlier versions: "Description", "Keywords" and "Species", each only when its part had a model that is still in the catalogue, and saves it. The old settings are left as they were and never read again; an emptied list stays empty.
+
+Changing a tagger's options keeps its id, so photos it has already tagged keep their results; only photos it has not tagged use the new options (a way to tag again is issue 289).
 
 Terms used below:
 
 | Term | Meaning |
 |---|---|
-| Chosen model | The model id stored in the setting for a part. |
-| Active model | A chosen model that is installed, verified, and whose part is not in the not-working set. Only active models run. |
-| Not working | The set of parts whose chosen model is damaged, would not load, or kept failing. Kept in memory. |
+| Active tagger | A tagger that runs now (above). |
+| Not working | The set of taggers whose model is damaged, would not load, or kept failing. Kept in memory. A model that would not load puts every tagger that uses it in the set. |
 | Eligible photo | A row of `photos` inside the open scope with `missing = 0` and `scan_error` NULL. Stills, RAW files and videos are all eligible. Rows with `scan_error`, rows with `missing = 1` and rows outside the scope are not tagged; the photo score in [Organising](05-organising.md#inputs) uses the same rule, so the same rows are not scored. A video is tagged from its poster frame, the picture [Media and scanning](03-media-and-scanning.md#the-video-handler) analyses and makes the medium thumbnail from. |
+
+The sections below were written for the three parts; where they say "part", read the tagger with that part's id.
 
 ## The model catalogue
 
-The catalogue is a table compiled into `owlbum-core`. It is never fetched. Adding or replacing a built-in model is a code change: a new entry, with a new id. Custom models the user added (see Custom models) are appended to it at run time from `custom.json`, as `species` models of the family `Classifier` with the licence their repository states; the rules below are for the compiled-in models. An id is never reused for different files, because rows in `tags` and `vectors` are keyed by it.
+The catalogue is a table compiled into `owlbum-core`. It is never fetched. Adding or replacing a built-in model is a code change: a new entry, with a new id. Custom models the user added (see Custom models) are appended to it at run time from `custom.json`, as Classify models of the family `Classifier` (or Match words models of the family `ClipSpecies`) with the licence their repository states; the rules below are for the compiled-in models. An id is never reused for different files, because rows in `tags` and `vectors` are keyed by it.
 
 ```rust
-pub enum Part { Describe, Keywords }
+pub enum Method { Describe, MatchWords, Classify, LocalProgram }   // what its taggers do
 pub enum Family { Florence2, Clip }           // which pipeline in this document runs the files
 pub enum Size { Smaller, Larger }
 pub enum Licence { Mit, Apache2, Bsd3Clause }
@@ -52,7 +93,7 @@ pub struct ModelFile {
 
 pub struct ModelChoice {
     pub id: &'static str,            // [a-z0-9-]+
-    pub part: Part,
+    pub method: Method,
     pub family: Family,
     pub size: Size,
     pub label: &'static str,
@@ -67,7 +108,7 @@ pub struct ModelChoice {
 }
 ```
 
-`model_bytes(m)` is the sum of `files[].bytes`. `choices_for(part)` returns that part's models, smaller first.
+`model_bytes(m)` is the sum of `files[].bytes`. `choices_for(method)` returns that method's models, smaller first. `makes_vectors()` is true for a Match words model with `dim` and a meaning threshold: the models search by meaning can use.
 
 Rules checked by a unit test:
 
@@ -75,14 +116,14 @@ Rules checked by a unit test:
 |---|
 | Ids are unique and match `[a-z0-9-]+`. |
 | Every `revision` is 40 hex characters. Every `sha256` is 64 hex characters. Every `bytes` is above zero. No `path` contains `..`, a backslash, a drive letter or a leading `/`. |
-| Each part has exactly one `Smaller` and one `Larger` model in version 1. |
+| Describe and Match words each have exactly one `Smaller` and one `Larger` built-in model in version 1. |
 | A keywords model has `dim` and both thresholds, each threshold strictly between 0 and 1. A describe model has none of the three. |
 | The licence is one of the three listed. |
 | No repository lives under `deepinsight/` or has `insightface` in its name. Their models do not allow commercial use. |
 
 ### The four models
 
-| id | part | size | label | repo @ revision | total bytes | s per photo | licence | dim | keyword threshold | meaning threshold |
+| id | method | size | label | repo @ revision | total bytes | s per photo | licence | dim | keyword threshold | meaning threshold |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `florence2-base-q8` | describe | smaller | Florence-2 base | `onnx-community/Florence-2-base-ft` @ `e88a44eaf3791a35eae0c5a47b3dbcd36e67eb6f` | 277,470,179 (277 MB) | 6 | MIT | | | |
 | `florence2-large-q8` | describe | larger | Florence-2 large | `onnx-community/Florence-2-large-ft` @ `04ace74913c28d7ec94af32cee5c111a10126b6f` | 832,001,774 (832 MB) | 20 | MIT | | | |
@@ -180,7 +221,7 @@ When a model fails to load, every present file is hashed again whatever the mark
 
 ### Removal
 
-`tagging_remove(model)` cancels that model's download if one is running, deletes `<app data>/models/<id>` with everything in it, and sets the part to Off if this model was chosen. If the model is loaded it is unloaded first. Results already in album databases are kept.
+`tagging_remove(model)` cancels that model's download if one is running, deletes `<app data>/models/<id>` with everything in it, and drops the taggers that use it from the list (and a search-by-meaning pick among them). If the model is loaded it is unloaded first. Results already in album databases are kept.
 
 ## Model download
 
@@ -283,9 +324,9 @@ Errors returned by the commands themselves:
 |---|---|---|
 | `tagging_download`, `tagging_remove` | `no_such_model` | "No such model." |
 | `tagging_download` | `download_busy` | "Another model is downloading. Wait for it, or cancel it." |
-| `tagging_set` | `model_not_ready` | "Choose a downloaded model of the right kind, or Off." |
-
-`tagging_set` accepts, for each part, null or the id of a catalogue model of that part whose state is `ok`. Every other state is refused, including `partial`, `unverified` and `damaged`.
+| `tagging_tagger_add`, `tagging_tagger_update` | `tagger_invalid` | The sentence of the check that failed, for example "A tagger needs a name." or "Choose a model that can do this." (`details.field` names the field; see Taggers) |
+| `tagging_tagger_update`, `_remove`, `_move`, `_pause`, `_meaning` | `no_such_tagger` | "That tagger is not in the list." |
+| `tagging_tagger_meaning` | `tagger_invalid` (field `meaning`) | "Search by meaning needs a Match words tagger whose model keeps vectors." |
 
 ## The runtime
 
@@ -308,7 +349,7 @@ The runtime never touches the network. It is given a folder of local files and n
 | Downloading and hashing model files | One download thread. |
 | Writing results | The album's writer thread, by message. |
 
-Search text is the one model run that does not happen on the tagging thread. A describe run takes many seconds, and a search must not wait behind it. ONNX Runtime allows several threads to run one session at once, so the search runs the CLIP text session directly. A lock around each model slot stops the tagging thread unloading a model while a search is using it.
+Search text is the one model run that does not happen on the tagging thread. A describe run takes many seconds, and a search must not wait behind it. ONNX Runtime allows several threads to run one session at once, so the search runs the CLIP text session directly. A lock around the loaded models stops the tagging thread unloading a model while a search is using it.
 
 Loading is still the tagging thread's work. When the active keywords model is not loaded (tagging has not reached it yet, or it was unloaded after five idle minutes), `search_meaning` queues a load on the tagging thread, which runs it after the run in hand and before the next photo, as Regenerate is queued, paused or not. The 15 s limit for the search text counts the wait and the load; past it the search answers `unavailable`.
 
@@ -326,12 +367,11 @@ Every session uses these. A search that arrives during a describe run briefly us
 
 ### Loading and unloading
 
-There are two slots, one for each part. A slot holds at most one loaded model.
+Models are loaded by id, each at most once, whatever number of taggers use it.
 
 ```text
-load(part, model):
+load(model):            // only when no loaded model has this id
   if the model's state is not ok: fail "{label} is incomplete ({paths}). Download it again."
-  drop whatever the slot holds
   describe: open the vision encoder, the token embedder, the encoder and the merged decoder;
             read the tokenizer; read the image settings and task prompts from preprocessor_config.json
   keywords: open the vision and text sessions; read the tokenizer and preprocessor_config.json;
@@ -339,11 +379,11 @@ load(part, model):
   the whole load has 180 s; after that it fails
 ```
 
-A failed load leaves the slot empty, runs the verification above, and puts the part in the not-working set. A loaded model is unloaded when:
+A failed load leaves the model unloaded, runs the verification above, and puts every tagger that uses it in the not-working set. A loaded model is unloaded when:
 
 | Event |
 |---|
-| Its part is set to Off or to another model. |
+| No active tagger uses it any more. |
 | The model is removed, or found damaged. |
 | A run on it timed out or panicked (the next run loads it again). |
 | The tagging thread has had nothing to do for 5 minutes. |
@@ -356,7 +396,7 @@ If the runtime itself cannot start (for example its library cannot be loaded), b
 
 ### Memory
 
-A loaded model holds roughly its file size in memory, plus working memory during a run. The planning figures are: Florence-2 base about 0.5 GB, Florence-2 large about 1.5 GB, CLIP base about 0.3 GB, CLIP large about 0.7 GB. These are estimates until the prototype measures them. The rules that keep memory in check are: one model per part, one photo at a time, unload after 5 idle minutes, and pictures passed to a model at the model's own small input size.
+A loaded model holds roughly its file size in memory, plus working memory during a run. The planning figures are: Florence-2 base about 0.5 GB, Florence-2 large about 1.5 GB, CLIP base about 0.3 GB, CLIP large about 0.7 GB. These are estimates until the prototype measures them. The rules that keep memory in check are: each model loaded once, one photo at a time, unload after 5 idle minutes, and pictures passed to a model at the model's own small input size.
 
 ### Timeouts
 
@@ -375,13 +415,13 @@ A running thread cannot be killed, so a limit is enforced in three steps:
 
 1. **Between steps.** Florence-2 writes one token per decoder run. The deadline is checked before each one, so a slow caption stops cleanly within one step.
 2. **Inside a run.** A watchdog asks ONNX Runtime to end the run in progress when the deadline passes. `ort` exposes this through its run options; the prototype confirms it for the pinned version.
-3. **Stuck.** If the run has not returned 30 s after it was asked to end, the tagging thread is written off. A new tagging thread is started with empty slots. The stuck thread is left to finish or not, and its result is ignored. A watchdog thread checks this: a stuck photo run counts as a timeout (a `failed` row "Tagging this photo took too long." and one loss), a stuck load puts the part in the not-working set, and a stuck Regenerate answers `tagging_timeout`. When Owlbum closes, it waits at most these 30 s for the run in hand and then leaves the thread behind. (The prototype saw a run end within about half a second of its deadline through the run options.)
+3. **Stuck.** If the run has not returned 30 s after it was asked to end, the tagging thread is written off. A new tagging thread is started with empty slots. The stuck thread is left to finish or not, and its result is ignored. A watchdog thread checks this: a stuck photo run counts as a timeout (a `failed` row "Tagging this photo took too long." and one loss), a stuck load puts the taggers of that model in the not-working set, and a stuck Regenerate answers `tagging_timeout`. When Owlbum closes, it waits at most these 30 s for the run in hand and then leaves the thread behind. (The prototype saw a run end within about half a second of its deadline through the run options.)
 
 What a timeout does:
 
 | Where | Result |
 |---|---|
-| Tagging a photo | A `failed` row for that photo and model with the error "Tagging this photo took too long." The model is unloaded. It counts as one **loss** for the part (see The broken-model rule). |
+| Tagging a photo | A `failed` row for that photo and model with the error "Tagging this photo took too long." The model is unloaded. It counts as one **loss** for the tagger (see The broken-model rule). |
 | Regenerate | The command fails with code `tagging_timeout`: "{label} took too long. Try again." The old sentence stays. The model is unloaded. |
 | Search text | `search_meaning` returns no extra matches, and the timeout is logged. |
 | Model load | The load fails, with everything a failed load does. |
@@ -484,9 +524,9 @@ The search text is given to the CLIP text model as typed, with no "a photo of" i
 
 ### What is stored
 
-For each photo and each active model, one row of `tags`:
+For each photo and each active tagger, one row of `tags`, keyed by (photo, tagger id, model id), with the tagger's name of the moment in `tagger_name`:
 
-| Column | `describe` row | `keywords` row |
+| Column | Describe row | Match words or Classify row |
 |---|---|---|
 | `status` | `done` or `failed` | `done` or `failed` |
 | `description` | the sentence, or NULL | NULL |
@@ -495,11 +535,11 @@ For each photo and each active model, one row of `tags`:
 | `error` | the message, on `failed` only | the message, on `failed` only |
 | `made_at` | milliseconds since the epoch | the same |
 
-A `done` keywords row always has a row in `vectors` with the same photo id and model id, written in the same transaction: `dim` and `dim × 4` bytes of little-endian float32.
+A `done` Match words row of a model with `dim` (CLIP) always has a row in `vectors` with the same photo id and model id, written in the same transaction: `dim` and `dim × 4` bytes of little-endian float32. Two taggers on one model share its vector row.
 
-Rows for models that are no longer chosen are kept. Switching back to an earlier model costs no tagging.
+Rows for models and taggers that are no longer chosen are kept. Switching back to an earlier model costs no tagging.
 
-**The search index and the label table.** The columns `tag_description`, `keywords` and `objects` of the `search` table, and the rows of `photo_labels` that the keyword and object filters read (one row per keyword or object, lower case), do not depend on this computer's settings, because the album can move. For each part they use the **newest `done` row** (largest `made_at`) of any model, as [Data](02-data.md#schema) says. The writer thread updates both in the transaction that writes a `tags` row.
+**The search index and the label table.** The columns `tag_description`, `keywords` and `objects` of the `search` table, and the rows of `photo_labels` that the keyword and object filters read (one row per keyword or object, lower case), do not depend on this computer's settings, because the album can move. For each tagger id they use its **newest `done` row** (largest `made_at`) of any model, as [Data](02-data.md#schema) says; each `photo_labels` row names the tagger it came from (`colour` for the colour keyword). The writer thread updates both in the transaction that writes a `tags` row.
 
 **When the picture changes.** When the scanner finds that a photo's bytes changed (a new `file_key`, for example after an edit was saved into its file), the writer deletes that photo's `tags`, `vectors` and `photo_labels` rows in the transaction that stores the new scan facts. The ids arrive in `rekeyed` on `album_changed`. The photo is tagged again. A rename or a move keeps the `file_key`, so it keeps the rows.
 
@@ -552,11 +592,11 @@ tag(photo):
     else run m with its time limit:
       success                            → row = done, with the results
       the model refused this picture     → row = failed, with the model's message
-      timeout                            → row = failed, "Tagging this photo took too long."; loss(m.part)
-      panic, or the model was not loaded → no row; loss(m.part)        // the photo is tried again
+      timeout                            → row = failed, "Tagging this photo took too long."; loss(tagger)
+      panic, or the model was not loaded → no row; loss(tagger)        // the photo is tried again
     if the album closed or changed meanwhile: stop; write nothing
   send the rows to the writer thread in one transaction, with the copies' rows and the search index
-  a model with a done or failed row from a real run that was not a loss: clear its part's loss count
+  a tagger with a done or failed row from a real run that was not a loss: clear its loss count
 ```
 
 ### Failure states
@@ -578,12 +618,12 @@ A **loss** is a run that ended for a reason that is not the photo's fault: a pan
 ```text
 MAX_LOSSES = 3
 
-loss(part):  unload the part's model; losses[part] += 1
-             if losses[part] >= 3: add part to the not-working set
-a photo that the part's model handled without a loss:  losses[part] = 0
+loss(tagger):  unload the tagger's model; losses[tagger] += 1
+               if losses[tagger] >= 3: add the tagger to the not-working set
+a photo that the tagger handled without a loss:  losses[tagger] = 0
 ```
 
-After a loss the model is loaded again for the next photo. Three losses in a row mean the model, not the photos, is at fault, and the part stops. A failed load puts the part in the not-working set at once, without counting. Because a timeout is a loss, a model that hangs marks at most three photos failed before it is stopped.
+After a loss the model is loaded again for the next photo. Three losses in a row mean the model, not the photos, is at fault, and the tagger stops. A failed load puts every tagger of that model in the not-working set at once, without counting. Because a timeout is a loss, a model that hangs marks at most three photos failed before it is stopped.
 
 ### Pause and resume
 
@@ -632,7 +672,7 @@ Results reach the page through `album_changed` with `reason: "tags"`. A keywords
 | The watcher adds photos | Each new row first takes a copy's results if there are any. Otherwise it joins the end of the list and `total` goes up. The queue starts by itself if it was idle. |
 | The watcher removes a photo | The id leaves the list. A photo in hand whose file has gone is skipped and nothing is written. |
 | A file's bytes change | Its rows are deleted (see What is stored) and it needs work again. |
-| Settings change | `tagging_set` saves the choice, clears the not-working set and the loss counts, unloads a model that is no longer chosen, rebuilds the list and counts, and starts the queue. |
+| Tagger list change | Every `tagging_tagger_*` command saves the list, clears the not-working set and the loss counts, unloads a model no active tagger uses, rebuilds the queue and counts, and starts it. |
 | A view-only album | Nothing is tagged, `total` is 0 and no bar shows. Existing tags are shown. Regenerate and Try failed photos again are disabled; the tooltip is the first sentence of the view-only banner in force (see [Browsing](04-browsing.md#album-banners)). Search by meaning still works over the vectors already stored, because it only reads. |
 | Owlbum closes | The queue stops as for an album close, the download is cancelled, and the models are unloaded. |
 
@@ -643,9 +683,9 @@ Regenerate writes a new description for one photo. It replaces only the sentence
 A plain second run would return the same sentence, because tagging is greedy. Regenerate therefore samples (temperature 0.7, `top_k` 50), so each press can give different words.
 
 ```text
-tagging_regenerate(photo_id):
+tagging_regenerate(photo_id, tagger):
   if the album is view-only                          → view_only
-  m = the active describe model; none                → no_describe_model
+  m = the model of that Describe tagger (null: the first active Describe tagger); none → no_describe_model
   row = the photo's tags row for m
   if there is none, or its status is not done        → not_described_yet
   on the tagging thread, after the photo in hand and before the next one:
@@ -820,7 +860,7 @@ Vectors are never sent to the page.
 |---|---|
 | Label | "Regenerate". While it runs: "Writing a new description…", disabled, with `aria-busy`. |
 | Tooltip | "Ask {label} to describe this photo again". `aria-label`: "Regenerate the description". |
-| Press | Calls `tagging_regenerate(id)`. The reply replaces the photo's tags in the panel. |
+| Press | Calls `tagging_regenerate(id, null)`. The reply replaces the photo's tags in the panel. |
 | Busy state | Kept in the store as a set of photo ids. It lasts while the section is folded, another photo is shown or the panel is closed, and a second request for the same photo is not sent. |
 | Failure | A toast shows the error's message. The old sentence stays. If another album was opened meanwhile, the reply is dropped and no toast shows. |
 | View-only | The button is disabled; the tooltip is the first sentence of the view-only banner in force. `can_regenerate` is false in a view-only album, so the page shows the disabled button whenever there is a description. |
@@ -901,7 +941,7 @@ The Photo tagging tab of the Settings dialog (the dialog and its tabs are in [De
 | `{bytes}` | The model's total. At 1,000,000,000 bytes or more: "X.X GB". Otherwise megabytes of 1,000,000 bytes: a whole number at 10 MB or more ("277 MB"), one decimal below that. |
 | `{speed}` | `seconds_per_photo` below 1: "less than a second a photo". Otherwise "about {N} s a photo", N rounded to a whole number. |
 | `{licence}` | "MIT", "Apache-2.0" or "BSD-3-Clause". |
-| The radio | Enabled only when the model's state is `ok`. Choosing it calls `tagging_set`. The page shows the choice at once and takes the reply as the truth, so a refusal puts the radio back. |
+| The radio | Enabled only when the model's state is `ok`. Choosing it adds, changes or (for Off) removes the group's tagger, the one whose id is the group's (`describe`, `keywords`, `species`), with `tagging_tagger_add`, `_update` or `_remove`; a model's group is its method, and for Match words its own list. The list view of issue 284 replaces these groups. The page shows the choice at once and takes the reply as the truth, so a refusal puts the radio back. |
 
 What sits at the right of a model row:
 
@@ -925,14 +965,16 @@ What sits at the right of a model row:
 ```ts
 interface ModelsState {
   models: {
-    id: string; part: 'describe' | 'keywords' | 'species'; size: 'smaller' | 'larger'; label: string;
+    id: string; method: 'describe' | 'match_words' | 'classify' | 'local_program';
+    words: 'keywords' | 'species' | 'own' | null;   // a Match words model's own list
+    size: 'smaller' | 'larger'; label: string;
     bytes: number; licence: string; seconds_per_photo: number;
     state: 'absent' | 'partial' | 'unverified' | 'checking' | 'ok' | 'damaged';
     bytes_present: number;
     repo: string;               // the Hugging Face repository
   }[];
-  settings: { describe: string | null; keywords: string | null; species: string | null };
-  not_working: ('describe' | 'keywords' | 'species')[];
+  taggers: TaggerList;        // as tagging_taggers returns it
+  not_working: string[];      // tagger ids
   downloading: { model: string; received: number; total: number } | null;
   error: string | null;       // the last download failure
 }
@@ -946,7 +988,7 @@ The owner's feedback on 0.2.0 (#236, #239): add a model from Hugging Face throug
 
 ### What is supported
 
-A custom model fills the third part, **Species** (`species`, setting `tagging.species`). It runs after the describe and keywords parts and never replaces them, so search by meaning stays with CLIP. One species model at a time is chosen; any number can be added.
+A custom model is run by a tagger: an image classifier by a Classify tagger, a CLIP-family species model by a Match words tagger with the species list. Settings makes it the **Species** tagger (id `species`). It runs after the others and never replaces them, so search by meaning stays with CLIP. Any number can be added.
 
 Two layouts are supported: (a) an **ONNX image classifier**, one picture in and one score for each label out; (b) a **CLIP-family model** such as BioCLIP, an image encoder and a text encoder, run against the species list compiled into Owlbum (#246, below).
 
@@ -1008,7 +1050,7 @@ The share alone is not enough for CLIP: a softmax over the list always has a win
 
 A classifier's labels are made fit to be keywords: `_` is a space, a leading WordNet id (`n01440764`) and anything after the first comma are dropped, spaces are collapsed, lower case, at most 100 characters. A model whose labels are mostly numbers or `LABEL_n` is refused at Add ("its labels are numbers, not names").
 
-The result is a `tags` row with `part = 'species'` and the species in its `keywords` column (`[{label, score}]`). The newest done species row adds its labels to `photo_labels` as keywords, so search and the keyword filter find them. The details panel shows them as a "Species" row of keyword chips (`PhotoTags.species`). A photo with none is `done` with no species.
+The result is a `tags` row of the tagger (`tagger = 'species'` for the Species tagger) with the species in its `keywords` column (`[{label, score}]`). The newest done species row adds its labels to `photo_labels` as keywords, so search and the keyword filter find them. The details panel shows them as a "Species" row of keyword chips (`PhotoTags.species`). A photo with none is `done` with no species.
 
 ### The "works with Owlbum" filter
 
@@ -1176,7 +1218,13 @@ Photos are named by id. Every error is an `AppError` with a stable code.
 | `tagging_download` | `model` | nothing; the download runs in the background | `no_such_model`, `download_busy` |
 | `tagging_download_cancel` | | nothing; returns when the download has stopped | |
 | `tagging_remove` | `model` | nothing | `no_such_model` |
-| `tagging_set` | `describe`, `keywords`, `species` (each an id or null; a missing `species` is null) | the saved settings | `model_not_ready` |
+| `tagging_taggers` | | `TaggerList` (`{ taggers, meaning, meaning_choice }`) | |
+| `tagging_tagger_add` | `tagger` (a `TaggerDraft`: name, method, model_id, options) | `TaggerList` | `tagger_invalid` |
+| `tagging_tagger_update` | `id`, `tagger` | `TaggerList` | `tagger_invalid`, `no_such_tagger` |
+| `tagging_tagger_remove` | `id` | `TaggerList` | `no_such_tagger` |
+| `tagging_tagger_move` | `id`, `to` (0 is first) | `TaggerList` | `no_such_tagger` |
+| `tagging_tagger_pause` | `id`, `paused` | `TaggerList` | `no_such_tagger` |
+| `tagging_tagger_meaning` | `id` (null: the first that can) | `TaggerList` | `no_such_tagger`, `tagger_invalid` |
 | `tagging_hf_search` | `query` | `{ models: HfModel[] }` (Custom models, "Search") | `hf_search_failed` |
 | `tagging_custom_add` | `repo`, `revision` | the added model's `ModelInfo`, not yet downloaded | `model_not_usable` |
 | `tagging_status` | | the `tagging_progress` payload | |
@@ -1184,7 +1232,7 @@ Photos are named by id. Every error is an `AppError` with a stable code.
 | `tagging_restart` | | nothing | `view_only` |
 | `tagging_retry_failed` | | `{ cleared }` | `view_only` |
 | `tagging_focus` | `ids` | nothing; unknown ids are ignored | |
-| `tagging_regenerate` | `id` | `PhotoTags` | see Regenerate |
+| `tagging_regenerate` | `id`, `tagger` (a Describe tagger's id, or null for the first) | `PhotoTags` | see Regenerate |
 | `tagging_runtime_download` | | nothing; the runtime download runs in the background | `download_busy` |
 | `tagging_runtime_download_cancel` | | nothing; returns when it has stopped | |
 | `search_meaning` | `token` | `{ state, count?, photos?, meaning_start }`; `state` is `ok`, `too_short`, `off` or `unavailable`; `count` and `photos` only with `ok`; `meaning_start` is null when nothing was added | `query_expired` |
@@ -1196,7 +1244,7 @@ Photos are named by id. Every error is an `AppError` with a stable code.
 | `download_progress` | `{ model, received, total, error, finished }` | Model download |
 | `album_changed` | `{ revision, reason: "tags" }` | Telling the page that tags changed |
 
-New error codes: `no_such_model`, `download_busy`, `download_failed`, `model_not_ready`, `no_describe_model`, `not_described_yet`, `model_load_failed`, `empty_description`, `tagging_timeout`, `tagging_lost`, `tagging_stopped`, `hf_search_failed`, `model_not_usable`. `view_only`, `photo_not_found` and `query_expired` are the shared codes in [Architecture](01-architecture.md#commands).
+New error codes: `no_such_model`, `download_busy`, `download_failed`, `model_not_ready`, `no_describe_model`, `not_described_yet`, `model_load_failed`, `empty_description`, `tagging_timeout`, `tagging_lost`, `tagging_stopped`, `hf_search_failed`, `model_not_usable`, `tagger_invalid`, `no_such_tagger`. `view_only`, `photo_not_found` and `query_expired` are the shared codes in [Architecture](01-architecture.md#commands).
 
 ## Tests
 
@@ -1217,13 +1265,14 @@ pub enum BackendError {
 }
 
 pub trait TagBackend: Send {
-    fn load(&mut self, model: &ModelChoice, dir: &Path, threads: usize, vocabulary: &[&str], deadline: &Deadline) -> Result<(), BackendError>;
-    fn unload(&mut self, part: Part);
-    fn loaded(&self, part: Part) -> Option<&'static str>;               // the id in a part's slot
-    fn describe(&mut self, image: &TagImage, deadline: &Deadline) -> Result<Described, BackendError>;   // greedy caption + objects
-    fn caption(&mut self, image: &TagImage, deadline: &Deadline) -> Result<String, BackendError>;       // sampled caption only
-    fn keywords(&mut self, image: &TagImage, deadline: &Deadline) -> Result<Keyworded, BackendError>;   // keywords + vector
-    fn text_embedder(&self) -> Option<Arc<dyn TextEmbedder>>;   // safe to call from another thread
+    fn load(&mut self, model: &'static ModelChoice, dir: &Path, threads: usize, deadline: &Deadline) -> Result<(), BackendError>;
+    fn unload(&mut self, model: &str);
+    fn loaded(&self) -> Vec<&'static str>;                               // the loaded models' ids
+    fn describe(&mut self, model: &str, image: &TagImage, deadline: &Deadline) -> Result<Described, BackendError>;   // greedy caption + objects
+    fn caption(&mut self, model: &str, image: &TagImage, deadline: &Deadline) -> Result<String, BackendError>;       // sampled caption only
+    fn match_words(&mut self, model: &str, words: &Words, scoring: &Scoring, image: &TagImage, deadline: &Deadline) -> Result<Keyworded, BackendError>;   // words + vector
+    fn classify(&mut self, model: &str, scoring: &Scoring, image: &TagImage, deadline: &Deadline) -> Result<Vec<KeywordScore>, BackendError>;
+    fn text_embedder(&self, model: &str) -> Option<Arc<dyn TextEmbedder>>;   // safe to call from another thread
 }
 ```
 
@@ -1250,7 +1299,7 @@ A fake catalogue has four tiny models (dim 8, keyword threshold 0.2, meaning thr
 | Catalogue | The rules table; each model's file sizes sum to the stated total; the vocabulary has 564 entries, all unique, all lower case. |
 | Allowed hosts | The table of nine URLs. |
 | Download | A clean download; resume from a `.part`; a server that ignores the range; a wrong hash deletes the part; a file already present is hashed, and a wrong one is fetched again; cancel leaves no error; one download at a time; every row of the wording table. |
-| Install state | Each of the six states; a file changed in place at the same size is caught by verification after a failed load; `tagging_set` refuses every state but `ok`. |
+| Install state | Each of the six states; a file changed in place at the same size is caught by verification after a failed load; a tagger whose model is not `ok` waits and does not run. |
 | Results | Caption cleaning strips tags; object counting and order; the softmax, threshold, order and cap of 12 on hand-made vectors; a vector of the wrong length is refused. |
 | Queue | Focus before scan order; `describe` before `keywords`; nothing runs during a scan, when paused, or in a view-only album; a photo added by the watcher is tagged; a copy takes its twin's rows with no run; a changed file is tagged again; an album closed mid-run writes nothing. |
 | Failures | A `Photo` error stores a failed row and is not retried; `tagging_retry_failed` clears and re-runs it; two losses then a success reset the count; three losses stop the part; a timeout stores a failed row and counts as a loss; a failed load stops the part at once; `tagging_restart` clears it. |

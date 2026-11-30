@@ -36,6 +36,15 @@ the window's title shows the version that is running.
   when a copy can be a JPEG, and a line by the buttons says what will be
   written. A click beside the dialog no longer drops changed choices
   (issue 279).
+- Photo tagging is now a list of taggers kept on this computer: each one
+  has a name, a method (Describe, Match words or Classify), a model and
+  its options, and runs in turn on every photo. Your model choices from
+  earlier versions become the taggers "Description", "Keywords" and
+  "Species", and photos already tagged keep their results, with nothing
+  tagged again. Settings still shows the three groups; the list itself,
+  and taggers that match your own words, come in a later version.
+- Albums are upgraded to version 4 of their database when opened. Each
+  tagging result now records which tagger made it and the tagger's name.
 - Leaving edit mode with Esc or Cancel after changing the photo now asks
   "Discard your changes to this photo?" first, with **Keep editing** and
   **Discard**. With no changes it still leaves at once.

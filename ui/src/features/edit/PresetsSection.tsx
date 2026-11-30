@@ -123,7 +123,9 @@ function NameDialog({ naming, onClose }: { naming: Naming; onClose: () => void }
     if (ok) onClose();
   };
   const onKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
-    // Enter saves here; it never reaches edit mode's Done.
+    // Esc and Tab are the dialog's own; any other key stays in the field,
+    // and Enter saves here, never reaching edit mode's Done.
+    if (e.key === "Escape" || e.key === "Tab") return;
     e.stopPropagation();
     if (e.key === "Enter") {
       e.preventDefault();
@@ -134,6 +136,8 @@ function NameDialog({ naming, onClose }: { naming: Naming; onClose: () => void }
   return (
     <span onClick={keep}>
       <Dialog
+        // A new dialog for the question, so its focus starts on Cancel.
+        key={replacing ? "replace" : "name"}
         open
         title={naming.kind === "save" ? t.saveTitle : t.renameTitle}
         onClose={onClose}

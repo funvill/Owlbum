@@ -150,6 +150,18 @@ describe("edit mode's Presets section", () => {
     expect(await within(presets()).findByRole("button", { name: "Apply [Sunny]" })).toBeInTheDocument();
   });
 
+  it("Esc in the name field closes only the dialog", async () => {
+    await edit(1);
+    fireEvent.click(screen.getByRole("button", { name: "Save as preset…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Save as preset" });
+    const field = within(dialog).getByRole("textbox", { name: "Name" });
+    expect(document.activeElement).toBe(field);
+    fireEvent.keyDown(field, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(isEditing()).toBe(true);
+    expect(calls("app_settings_set")).toEqual([]);
+  });
+
   it("an empty name is refused, and a name in use asks to replace that preset", async () => {
     setup([mine]);
     await edit(1);
@@ -160,7 +172,9 @@ describe("edit mode's Presets section", () => {
     expect(await within(dialog).findByText("Type a name")).toBeInTheDocument();
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "mine" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    dialog = await screen.findByRole("dialog", { name: "Save as preset" });
     expect(await within(dialog).findByText("A preset called Mine already exists. Replace it?")).toBeInTheDocument();
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(calls("app_settings_set")).toEqual([]);
     fireEvent.click(within(dialog).getByRole("button", { name: "Replace" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

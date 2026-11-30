@@ -466,14 +466,14 @@ A tile is a square with radius `--radius-lg`, hidden overflow, background `--pan
 
 | Mark | Position | Shown when | Look and behaviour |
 |---|---|---|---|
-| Star | bottom-left | The photo is starred, or the pointer is over the tile, or the tile is selected or has focus inside it | A 24px button. Filled star in `--star` (gold; owner's feedback on 0.2.0, #236) when starred, outline star in `--badge-text` when not. Label "Star" or "Unstar". A click stars or unstars this photo only (see 05). Fades in over `--motion-fast`. |
+| Star | bottom-right, left of the score (owner's feedback on 0.2.2, #263; it was bottom-left) | The photo is starred, or the pointer is over the tile, or the tile is selected or has focus inside it | A 24px button. Filled star in `--star` (gold; owner's feedback on 0.2.0, #236) when starred, outline star in `--badge-text` when not. Label "Star" or "Unstar". A click stars or unstars this photo only (see 05). Fades in over `--motion-fast`. |
 | Hidden | top-left | The photo is hidden | The `eye-off` icon, label "Hidden". The picture is dimmed to 45% opacity. |
 | Edit | top-left, after Hidden | The row's `edit_plan` is not null | An 8px dot. With `edit_target = album`: `--marker-edited`, label and tooltip "Edited. The edit is kept in the album; the file is unchanged." With `edit_target = file`: `--marker-unsaved`, label and tooltip "Edited, not saved into the file yet". See [Editing and file actions](06-editing-and-file-actions.md#markers). |
 | Place | top-left, after Edit | The row's `located` is true: the photo has GPS or a typed place | A badge with the `map-pin` icon, label and tooltip "Has a place (GPS or a set place)" (owner's feedback on 0.2.0, #236). |
 | Stack count `×N` | top-right | The tile is a stack's face | A pill: min-width 28px, height 20px, `--text-xs`. A click opens or folds the stack. Rules, labels and the look of an open stack are in [Organising](05-organising.md#stacks). |
-| Score | bottom-right | Always | A pill: min-width 24px, height 18px, `--text-xs`, tabular figures. The photo score, or "–" until the photo has been analysed. Label "Score N" or "Score not worked out yet". |
-| Video length | bottom-left, after the star | The row's `kind` is `video` | A pill, height 18px, `--text-xs`: a play triangle and the length. See [Video](#video). |
-| Animated | bottom-left, after the star | The row's `kind` is `image` and its `duration_ms` is set | A pill reading "GIF" or "WebP". The tile does not animate (see [Media and scanning](03-media-and-scanning.md#animated-pictures)). |
+| Score | bottom-right, after the star | Always | A pill: min-width 24px, height 18px, `--text-xs`, tabular figures. The photo score, or "–" until the photo has been analysed. Label "Score N" or "Score not worked out yet". |
+| Video length | bottom-left | The row's `kind` is `video` | A pill, height 18px, `--text-xs`: a play triangle and the length. See [Video](#video). |
+| Animated | bottom-left, after the video length | The row's `kind` is `image` and its `duration_ms` is set | A pill reading "GIF" or "WebP". The tile does not animate (see [Media and scanning](03-media-and-scanning.md#animated-pictures)). |
 
 **Outlines.** Later rows win.
 
@@ -727,18 +727,17 @@ The panel shows the current photo. With no current photo the column is an empty 
 ```text
 +---------------------------------------+   column: default 340px, 260–560px, background --panel, left border
 | +-----------------------------------+ |   body: padding 12px, gap `--space-5`, scrolls
-| | Photo score                    74 | |   score card (see 05)
+| | Photo score                 ★  74 | |   score card (see 05); the star only when starred
 | +-----------------------------------+ |
 | (note: view-only / save error)        |
 | v Photo                               |
-|   Taken       12 Jun 2024, 14:03 [changed]
-|   Size        4032 × 3024 px · 3.1 MB |   fact rows: grid 88px | 1fr
+|   Taken       12 Jun 2024, 14:03 [changed] [copy]
+|   Size        4032 × 3024 px · 3.1 MB [copy]   fact rows: grid 88px | 1fr; [copy] shows on hover or focus
 |   Resolution  12.2 MP · 4:3           |
 |   Shape       Landscape               |
 |   Format      JPEG                    |
 |   Folder      2024/Trip/Day 2         |
 |   Path        D:\Photos\2024\…\IMG_0042.jpg [copy]
-|   [copy Copy]                         |   copies all of the panel
 | v What's in it      (see 07)          |
 | v Camera                              |
 |   Camera / Lens / Focal length / Aperture / Shutter / ISO / Exposure / Flash
@@ -748,7 +747,7 @@ The panel shows the current photo. With no current photo the column is an empty 
 |   PLACE NAME                  Saved   |
 |   [__________]                        |
 |   Coordinates 48.85837, 2.29448       |
-|   Country     France                  |
+|   Location    France                  |
 |   [map-pin Pick on map] [map Show on map]
 | v People                              |
 |   (Ann x) (Bob x)                     |
@@ -764,9 +763,11 @@ The panel shows the current photo. With no current photo the column is an empty 
 +---------------------------------------+
 ```
 
-**Copy.** A small **Copy** button (icon `copy`, tooltip "Copy all of these details as plain text") at the end of the Photo section, the section below the photo score (owner's feedback, #183; it was in a head over the panel before). It is there once the photo's details have arrived, and folds away with the Photo section. It reads the score (`photo_score`) and the EXIF tags (`photo_exif`) afresh and puts everything the panel shows on the clipboard as plain text with `file_copy_text`: the photo score, then each section that has something to say, its title on a line of its own and one "Label: value" line per row, with a blank line between sections; the EXIF section lists every tag as "Name: value". A score or EXIF read that fails leaves that part out. The toast says "Details copied". The panel has no head: no file name and no close button (owner's feedback, #167): the Path row names the file, and Ctrl+D still selects nothing.
+**Copying a value.** The panel's text cannot be selected, so every value row carries a small copy button after its value (owner's feedback on 0.2.2, #263): the Photo, Camera and Place rows, every EXIF value, and the description in "What's in it" ([Tagging](07-tagging.md#whats-in-it-in-the-details-panel)). It is a `copy` icon button, 24 px, pulled into the line so the row keeps its height, shown while the pointer is over the row (its label or value) or focus is inside it, and named "Copy {label}" ("Copy Taken", "Copy Make", "Copy Description"). A click puts that one value on the clipboard with `file_copy_text`, the value as shown (Taken without its "changed" badge), and the toast says "{label} copied". A stand-in value ("None", "Unknown", "…") has no button. The Path row keeps its own **Copy path** button, always shown. The panel-wide **Copy** button that copied every section as plain text (#183) was taken out on the same feedback.
 
-**Icons on buttons.** The panel's buttons carry an icon from Owlbum's set (see [Visual design](09-visual-design.md#icons)) as well as their words (owner's feedback, #183): Copy and Copy path `copy`, Regenerate `rescan`, Pick on map `map-pin`, Show on map `map`, Use the camera's date `undo`, Clear the date `x`. Links inside a sentence (Settings, Retry) and the chips stay as they are.
+**No head.** The panel has no head: no file name and no close button (owner's feedback, #167): the Path row names the file, and Ctrl+D still selects nothing.
+
+**Icons on buttons.** The panel's buttons carry an icon from Owlbum's set (see [Visual design](09-visual-design.md#icons)) as well as their words (owner's feedback, #183): Copy path and the value copy buttons `copy`, Regenerate `rescan`, Pick on map `map-pin`, Show on map `map`, Use the camera's date `undo`, Clear the date `x`. Links inside a sentence (Settings, Retry) and the chips stay as they are.
 
 **Loading.** The panel calls `photo_detail(id)` when the current photo changes, and again when an `album_changed` event arrives for a revision newer than the detail's `revision` (also when such an event arrived while the detail was being read). While the first answer is on its way, the body is empty; the previous photo's facts are never shown for the new one. If the read fails, the body says "The details of this photo could not be read." An answer for a photo that is no longer current is thrown away.
 
@@ -782,7 +783,7 @@ Each section has a header button with a chevron (down when open, right when fold
 | `whatsinit` | What's in it | Defined in [Tagging](07-tagging.md). |
 | `camera` | Camera | The camera rows below. |
 | `histogram` | Histogram | See [Histogram](#histogram). Not shown for videos. |
-| `place` | Place | The Place name box, then the Coordinates and Country rows as labels ("None" when there is no place or no country), then Pick on map and Show on map (owner's feedback, #208: the Location search and the Latitude and Longitude boxes were taken out; Pick on map sets the coordinates). |
+| `place` | Place | The Place name box, then the Coordinates and Location rows as labels ("None" when there is no place or no country), then Pick on map and Show on map (owner's feedback, #208: the Location search and the Latitude and Longitude boxes were taken out; Pick on map sets the coordinates). |
 | `people` | People | The People field. |
 | `date` | Date and time | The Date and time field. |
 | `notes` | Notes | The Notes field. The typed Description was folded into Notes (owner's feedback, #208; album migration 2, see [Data](02-data.md#schema)). |
@@ -816,7 +817,7 @@ Each section has a header button with a chevron (down when open, right when fold
 | Exposure | "+0.7 EV", "−1 EV" (a real minus sign) or "0 EV". |
 | Flash | "Fired" or "Did not fire". |
 
-**Place rows.** **Country** is the country that contains the photo's effective place, or "…" while it is being looked up, or absent when none is found. A place at sea within 12 nautical miles (22.2 km) of a coast is in that coast's country, which also covers the simplified coastline (see [How typed fields save](#how-typed-fields-save)); farther out there is none. **Coordinates** is latitude then longitude, each to 5 decimals.
+**Place rows.** **Location** (it was **Country**; renamed on the owner's feedback on 0.2.2, #263) shows, for now, the country that contains the photo's effective place, or "…" while it is being looked up, or absent when none is found. A place at sea within 12 nautical miles (22.2 km) of a coast is in that coast's country, which also covers the simplified coastline (see [How typed fields save](#how-typed-fields-save)); farther out there is none. City and state or province are to be added to it in #267. **Coordinates** is latitude then longitude, each to 5 decimals.
 
 ### EXIF section
 
@@ -880,7 +881,7 @@ No time zone is ever applied. When a typed date exists, a link **Use the camera'
 
 Each coordinate has spaces removed from its ends; an empty box counts as absent. A decimal comma is accepted. Only the first error is shown, under the group.
 
-**Country search.** Taken out of the details panel on the owner's feedback (#208), and its component and `app_place_search` were removed with it (after-v1 batch AA). The Country row still uses the bundled Natural Earth outlines that [Architecture](01-architecture.md#dependencies-chosen) bundles, with a point-in-outline lookup in Rust; nothing is fetched.
+**Country search.** Taken out of the details panel on the owner's feedback (#208), and its component and `app_place_search` were removed with it (after-v1 batch AA). The Location row still uses the bundled Natural Earth outlines that [Architecture](01-architecture.md#dependencies-chosen) bundles, with a point-in-outline lookup in Rust; nothing is fetched.
 
 **Which country.** Every Natural Earth admin-0 feature counts as a country, under its English name, so dependencies and territories (Greenland, Puerto Rico, Hong Kong) have their own. Where outlines overlap, the smaller one wins. Disputed areas follow Natural Earth's default view, the side that administers an area on the ground: Crimea is in Russia, each side of the Kashmir Line of Control is in India or Pakistan and Aksai Chin in China, Laayoune is in Morocco; areas Natural Earth draws on their own keep their own name (Western Sahara east of the berm, Kosovo, Northern Cyprus, Somaliland, Taiwan, Palestine, Siachen Glacier). Owlbum takes no position on any dispute.
 
@@ -893,7 +894,7 @@ Each coordinate has spaces removed from its ends; an empty box counts as absent.
 
 ### The place picker
 
-At the owner's request (#169), the Place section has a **Pick on map** button (small, map-pin icon, tooltip "Choose where the photo was taken on a map") under the Coordinates and Country rows. It is disabled, with the view-only reason as its tooltip, in a view-only album. It opens a wide dialog titled "Where was this photo taken?" (or "Where were these N photos taken?") holding a map 480 px high (at most 60 % of the window's height), with the hint "Click the map where the photo was taken, or click another photo to use its place." above it and **Cancel** below.
+At the owner's request (#169), the Place section has a **Pick on map** button (small, map-pin icon, tooltip "Choose where the photo was taken on a map") under the Coordinates and Location rows. It is disabled, with the view-only reason as its tooltip, in a view-only album. It opens a wide dialog titled "Where was this photo taken?" (or "Where were these N photos taken?") holding a map 480 px high (at most 60 % of the window's height), with the hint "Click the map where the photo was taken, or click another photo to use its place." above it and **Cancel** below.
 
 - **Which photos.** When the photo the panel shows is the grid's current photo and several photos are selected, the whole selection; otherwise that photo alone.
 - **The map** is the Map view's (`ui/src/features/map/photoMap.ts`): the same markers, clusters, zoom and tile layer. It holds every located photo of the album other than the ones being changed, from a query of its own with no filter, no search and no stacks, so a filter on the grid does not hide them. It starts on the world view (latitude 20, longitude 0, zoom 2) and fits those photos as the Map view's first fit does; with none it stays on the world.

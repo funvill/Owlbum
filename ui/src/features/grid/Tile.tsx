@@ -210,6 +210,17 @@ export const Tile = memo(function Tile({
         )}
 
         <span className="ow-tile__corner ow-tile__corner--bottom-left">
+          {row.kind === "video" && (
+            <span className="ow-pill ow-pill--badge ow-num">
+              <Icon name="play" size="sm" />
+              {row.duration_ms !== null && videoLength(row.duration_ms)}
+            </span>
+          )}
+          {animated && animatedLabel !== null && <span className="ow-pill ow-pill--badge">{animatedLabel}</span>}
+        </span>
+
+        <span className="ow-tile__corner ow-tile__corner--bottom-right">
+          {/* The star sits left of the score (owner's feedback on 0.2.2, issue 263). */}
           {actions.onStar !== undefined ? (
             <button
               type="button"
@@ -231,16 +242,6 @@ export const Tile = memo(function Tile({
               </span>
             )
           )}
-          {row.kind === "video" && (
-            <span className="ow-pill ow-pill--badge ow-num">
-              <Icon name="play" size="sm" />
-              {row.duration_ms !== null && videoLength(row.duration_ms)}
-            </span>
-          )}
-          {animated && animatedLabel !== null && <span className="ow-pill ow-pill--badge">{animatedLabel}</span>}
-        </span>
-
-        <span className="ow-tile__corner ow-tile__corner--bottom-right">
           <span
             className="ow-pill ow-pill--badge ow-num"
             role="img"

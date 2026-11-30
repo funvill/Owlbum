@@ -5,9 +5,9 @@ export const detailsText = {
   // The panel
   region: "Details",
   noPhoto: "No photo selected",
-  copyAll: "Copy",
-  copyAllTooltip: "Copy all of these details as plain text",
-  copiedAll: "Details copied",
+  /** The small copy button after a value (owner's feedback on 0.2.2). */
+  copyValue: (label: string) => `Copy ${label}`,
+  copiedValue: (label: string) => `${label} copied`,
   viewOnlyNote: "This album is view-only, so nothing here can be changed.",
   couldNotRead: "The details of this photo could not be read.",
 
@@ -62,7 +62,6 @@ export const detailsText = {
   // EXIF (owner's feedback, issue 167)
   noExif: "No EXIF data in this file",
   exifFailed: "The EXIF data could not be read.",
-  scoreLabel: "Photo score",
 
   // Histogram
   histogramLabel: "Histogram of brightness and the red, green and blue channels",
@@ -71,7 +70,6 @@ export const detailsText = {
   histogramFailed: "The histogram could not be drawn.",
 
   // Place rows
-  country: "Country",
   countryLooking: "…",
   coordinates: "Coordinates",
   placeName: "Place name",
@@ -118,6 +116,8 @@ export const whatsInItText = {
   regenerateLabel: "Regenerate the description",
   regenerateTooltip: (label: string) => `Ask ${label} to describe this photo again`,
   tags: "Keywords and objects",
+  /** The name the description's copy button and toast use. */
+  description: "Description",
   species: "Species",
   filterOn: "Show only photos with this",
   filterOff: "Stop filtering by this",

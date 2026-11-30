@@ -9,6 +9,28 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Added
+
+- In the details panel, each value (the Photo, Camera and Place rows,
+  every EXIF value and the "What's in it" description) has a small copy
+  button that shows when you point at the row. It copies that one value,
+  since the panel's text cannot be selected.
+- The photo score card in the details panel shows a gold star left of
+  the score when the photo is starred.
+
+### Changed
+
+- On a tile, the star now sits in the bottom-right corner, left of the
+  photo score. Video and GIF badges stay in the bottom-left corner.
+- In the details panel's Place section, the **Country** row is now
+  called **Location**. It still shows the country.
+
+### Removed
+
+- The **Copy** button in the details panel's Photo section, which copied
+  all of the panel's details at once. Each value has its own copy button
+  instead.
+
 ## [0.2.2] - 2026-11-29
 
 ### Added

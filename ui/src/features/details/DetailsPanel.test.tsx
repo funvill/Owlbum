@@ -90,7 +90,7 @@ describe("DetailsPanel", () => {
     expect(row("Path")).toBe("D:\\Photos\\2024\\Trip\\IMG_0042.jpg");
     expect(row("Lens")).toBe("Fixture 24-70mm F2.8");
     expect(row("Shutter")).toBe("1/250 s");
-    expect(row("Country")).toBe("France");
+    expect(row("Location")).toBe("France");
     expect(row("Coordinates")).toBe("48.85837, 2.29448");
 
     await screen.findByRole("img", { name: /Histogram/ });
@@ -114,7 +114,7 @@ describe("DetailsPanel", () => {
     expect(await seriousFindings(document.body)).toEqual([]);
   });
 
-  it("shows an empty body, and no Copy, while the first answer is on its way", async () => {
+  it("shows an empty body while the first answer is on its way", async () => {
     const answers: ReturnType<typeof deferred<PhotoDetail>>[] = [];
     const { show } = setup(
       { id: 1 },
@@ -127,15 +127,12 @@ describe("DetailsPanel", () => {
       },
     );
     expect(screen.queryByText("Taken")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Copy" })).not.toBeInTheDocument();
     await act(async () => answers[0]!.resolve(fakeDetail(1, { file_name: "a.jpg" })));
     expect(screen.getByText("Taken")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
 
     // Another photo: never the old photo's facts.
     show({ id: 2 });
     expect(screen.queryByText("Taken")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Copy" })).not.toBeInTheDocument();
   });
 
   it("throws away an answer for a photo that is no longer current", async () => {
@@ -237,26 +234,46 @@ describe("DetailsPanel", () => {
     expect(await screen.findByText("No EXIF data in this file")).toBeInTheDocument();
   });
 
-  it("copies everything the panel shows as plain text", async () => {
-    let copied = "";
+  it("has no panel-wide Copy button", async () => {
+    setup({ id: 42 });
+    await screen.findByText("Taken");
+    expect(screen.queryByRole("button", { name: "Copy" })).not.toBeInTheDocument();
+  });
+
+  it("gives each value row a copy button that copies that value", async () => {
+    const copied: string[] = [];
     const { fake } = setup(
       { id: 42 },
       {
         file_copy_text: ({ content }) => {
-          copied = content;
+          copied.push(content);
           return null;
         },
       },
     );
+    await screen.findByText("ExposureTime");
+    // Taken copies the date, not its "changed" badge.
+    for (const name of ["Copy Taken", "Copy Lens", "Copy Location", "Copy Coordinates", "Copy Make"]) {
+      await userEvent.click(screen.getByRole("button", { name }));
+    }
+    await waitFor(() => expect(calls(fake, "file_copy_text")).toHaveLength(5));
+    expect(copied).toEqual(["12 Jun 2024, 14:03", "Fixture 24-70mm F2.8", "France", "48.85837, 2.29448", "Owlbum"]);
+    // Path keeps its own button, and the rows' text is unchanged.
+    expect(screen.queryByRole("button", { name: "Copy Path" })).toBeNull();
+    expect(row("Taken")).toBe("12 Jun 2024, 14:03");
+  });
+
+  it("gives a stand-in value such as None no copy button", async () => {
+    setup(
+      { id: 5 },
+      {
+        photo_detail: ({ id }) =>
+          fakeDetail(id, { place: { lat: null, lon: null, gps: null, typed: false, name: null, country: null } }),
+      },
+    );
     await screen.findByText("Taken");
-    await userEvent.click(screen.getByRole("button", { name: "Copy" }));
-    await waitFor(() => expect(calls(fake, "file_copy_text")).toHaveLength(1));
-    expect(copied).toContain("Photo score: 133");
-    expect(copied).toContain("Photo\nTaken: 12 Jun 2024, 14:03");
-    expect(copied).toContain("Path: D:\\Photos\\2024\\Trip\\IMG_0042.jpg");
-    expect(copied).toContain("Camera\nCamera: ");
-    expect(copied).toContain("Country: France");
-    expect(copied).toContain("EXIF\nMake: Owlbum\nModel: Fixture One");
+    expect(screen.queryByRole("button", { name: "Copy Location" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Copy Coordinates" })).toBeNull();
   });
 
   it("folds a section, saves it in the setting, and asks nothing for a folded histogram", async () => {
@@ -338,22 +355,10 @@ describe("DetailsPanel", () => {
     await screen.findByText("No camera details in this file");
   });
 
-  it("puts Copy in the Photo section, below the score, not in a head over the panel", async () => {
-    setup({ id: 42 });
-    await screen.findByText("Taken");
-    const copy = screen.getByRole("button", { name: "Copy" });
-    const photo = section("Photo").closest("section")!;
-    expect(photo).toContainElement(copy);
-    expect(panel().querySelector("header")).toBeNull();
-    // The score card comes first.
-    const score = await screen.findByText(/Photo score/);
-    expect(score.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
   it("gives the panel's buttons an icon as well as their words", async () => {
     setup({ id: 42 });
     await screen.findByText("Taken");
-    for (const name of ["Copy", "Copy path", "Pick on map", "Show on map"]) {
+    for (const name of ["Copy path", "Pick on map", "Show on map"]) {
       expect(screen.getByRole("button", { name }).querySelector("svg")).not.toBeNull();
     }
   });
@@ -389,7 +394,7 @@ describe("DetailsPanel", () => {
     expect(screen.queryByRole("button", { name: "Show on map" })).not.toBeInTheDocument();
   });
 
-  it("shows None for Country and Coordinates, and no Place name box to type in, for a photo with no place", async () => {
+  it("shows None for Location and Coordinates, and no Place name box to type in, for a photo with no place", async () => {
     setup(
       { id: 5 },
       {
@@ -398,7 +403,7 @@ describe("DetailsPanel", () => {
       },
     );
     await screen.findByText("Taken");
-    expect(row("Country")).toBe("None");
+    expect(row("Location")).toBe("None");
     expect(row("Coordinates")).toBe("None");
     expect(section("Place")).toBeInTheDocument();
     // Only Place name is typed; the place itself comes from Pick on map.
@@ -407,7 +412,7 @@ describe("DetailsPanel", () => {
     expect(screen.queryByRole("group", { name: "Location" })).toBeNull();
   });
 
-  it("shows no Country but the Coordinates at sea", async () => {
+  it("shows no Location but the Coordinates at sea", async () => {
     setup(
       { id: 5 },
       {
@@ -416,7 +421,7 @@ describe("DetailsPanel", () => {
       },
     );
     await screen.findByText("Taken");
-    expect(row("Country")).toBe("None");
+    expect(row("Location")).toBe("None");
     expect(row("Coordinates")).toBe("30.00000, -40.00000");
   });
 

@@ -366,7 +366,7 @@ Drawing rules:
 - One `<path>` per icon where possible, so the whole set stays small.
 - Shown at 16 px by default; 14 px in small buttons and badges; 20 px in empty states and banners.
 - Every icon is checked at 16 px on a display at 100% scaling before it is accepted.
-- An icon takes the colour of its text. It is never given a colour of its own, except the star, which is `--accent` when on.
+- An icon takes the colour of its text. It is never given a colour of its own, except the star, which is `--star` (gold) when on.
 - Asking for a name that is not in the set is a build error, not a silent fallback.
 
 | Group | Icons |
@@ -487,14 +487,14 @@ Badges sit on photos, so they use `--badge-bg` and `--badge-text` in both themes
 
 | Badge | Place on the tile | Look |
 |---|---|---|
-| Score | Bottom right | A pill with the number in `--text-xs`, tabular figures; "–" until the score is known. |
+| Score | Bottom right, after the star | A pill with the number in `--text-xs`, tabular figures; "–" until the score is known. |
 | Stack count | Top right | A pill reading "×3". When the stack is open: `--accent` fill, `--accent-ink` text, and the stack's tiles get a 2 px `--accent` outline. |
-| Star | Bottom left | A 24 × 24 px button. Off: shown on hover and on the selected tile only, `star` in `--badge-text`. On: always shown, `star-filled` in `--star` (gold). |
+| Star | Bottom right, left of the score (owner's feedback on 0.2.2, #263) | A 24 × 24 px button. Off: shown on hover and on the selected tile only, `star` in `--badge-text`. On: always shown, `star-filled` in `--star` (gold). |
 | Hidden | Top left | An `eye-off` icon; the photo is drawn at 45% opacity. |
 | Edit | Top left, after Hidden | An 8 px dot with a 1 px `--badge-bg` ring: `--marker-edited` when `edit_target` is `album`, `--marker-unsaved` when it is `file`. |
 | Place | Top left, after Edit | A `map-pin` icon on a photo with GPS or a typed place; tooltip "Has a place (GPS or a set place)" (#236). |
-| Video | Bottom left, after the star | A pill with a `play` icon and the duration, such as "0:42". |
-| Animated picture | Bottom left, after the star | A pill reading "GIF" or "WebP". |
+| Video | Bottom left | A pill with a `play` icon and the duration, such as "0:42". |
+| Animated picture | Bottom left, after the video length | A pill reading "GIF" or "WebP". |
 | No picture | Centre | A `warning` icon in `--muted` on a `--panel-2` tile, with the file name under it. Shown when the thumbnail could not be loaded, and with the `video` icon instead for a video that has no poster frame. A file that could not be read at all has no tile: it is in no result. |
 
 The edit badge in the preview and the viewer is a pill with `--marker-ink` text: "Edited" on a `--marker-edited` fill, or "Edited · not saved" on a `--marker-unsaved` fill. Which one shows is decided by [Editing and file actions](06-editing-and-file-actions.md#markers).

@@ -22,6 +22,19 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The star of a starred photo, left of the total; it takes the total's
+   push to the right so the two stay together. */
+.ow-score-card__star {
+  display: inline-flex;
+  align-self: center;
+  margin-left: auto;
+  color: var(--star);
+}
+
+.ow-score-card__star + .ow-score-card__total {
+  margin-left: 0;
+}
+
 .ow-score-card__reading {
   flex-basis: 100%;
   order: 3;

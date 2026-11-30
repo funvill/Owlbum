@@ -215,6 +215,13 @@ describe("the grid", () => {
     const [a, b, c, d, e, f] = tiles() as HTMLElement[];
     expect(within(a!).getByRole("button", { name: gridText.unstar })).toBeInTheDocument();
     expect(within(a!).getByText("74")).toBeInTheDocument();
+    // The star sits in the bottom-right corner, left of the score (owner's feedback on 0.2.2).
+    const corner = a!.querySelector(".ow-tile__corner--bottom-right")!;
+    const star = within(a!).getByRole("button", { name: gridText.unstar });
+    expect(corner).toContainElement(star);
+    expect(star.nextElementSibling).toBe(within(a!).getByText("74"));
+    // Video and GIF pills stay bottom-left.
+    expect(c!.querySelector(".ow-tile__corner--bottom-left")).toHaveTextContent("1:05");
     expect(within(a!).getByRole("button", { name: gridText.stackShow(3) })).toHaveTextContent("×3");
     expect(within(a!).getByLabelText(gridText.editedAlbum)).toBeInTheDocument();
     // The pin (owner's feedback on 0.2.0): only on a photo with a place, with its tooltip.

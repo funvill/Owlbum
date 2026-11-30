@@ -5,10 +5,10 @@ import { createFakeApi } from "../../api/fake";
 import { fakeScore } from "../../api/fake/photo";
 import { ScoreCard } from "./ScoreCard";
 
-function show(score = fakeScore(), revision = 1) {
+function show(score = fakeScore(), revision = 1, starred = false) {
   const fake = createFakeApi({ photo_score: () => score });
   setApi(fake);
-  const view = (r: number) => <ScoreCard id={3} revision={r} />;
+  const view = (r: number) => <ScoreCard id={3} revision={r} starred={starred} />;
   const { rerender } = render(view(revision));
   return { fake, rerender: (r: number) => rerender(view(r)) };
 }
@@ -48,6 +48,20 @@ describe("The score card", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
     fireEvent.mouseEnter(card);
     expect(screen.getByRole("tooltip")).toBeInTheDocument();
+  });
+
+  it("shows a gold star left of the total only for a starred photo", async () => {
+    show(fakeScore(), 1, true);
+    const card = await screen.findByTestId("score-card");
+    const star = within(card).getByRole("img", { name: "Starred" });
+    expect(star).toHaveClass("ow-score-card__star");
+    expect(star.nextElementSibling).toBe(within(card).getByText("133"));
+  });
+
+  it("shows no star for a photo that is not starred", async () => {
+    show();
+    const card = await screen.findByTestId("score-card");
+    expect(within(card).queryByRole("img", { name: "Starred" })).toBeNull();
   });
 
   it("draws a total below zero in red, in the card and in the pop-up", async () => {

@@ -807,7 +807,7 @@ Vectors are never sent to the page.
 | `state` is `waiting` with no description, keywords or objects | "Not looked at yet" |
 | `state` is `waiting` with results from another model | Those results, and under them the muted note "Waiting for {chosen model label}". |
 | `state` is `failed` | The error note "Couldn't look at this photo", with the reason (`error`) as its tooltip, and a **Try again** link that calls `tagging_retry_failed`. Results from the part that worked still show. |
-| A description | The sentence. Its tooltip is "Written by {written_by}". |
+| A description | The sentence. Its tooltip is "Written by {written_by}". A small copy button after it, "Copy Description", copies the sentence (owner's feedback on 0.2.2, #263; see [Browsing](04-browsing.md#the-details-panel)). |
 | `can_regenerate` | The **Regenerate** button under the sentence. |
 | Keywords | The label "Keywords", then one chip for each keyword. |
 | Objects | The label "Objects", then one chip for each object: "label", or "label ×count". |

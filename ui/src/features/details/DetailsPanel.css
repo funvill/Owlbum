@@ -16,7 +16,38 @@
   text-align: center;
 }
 
-/* A section's buttons: Copy in Photo, Pick on map and Show on map in Place. */
+/* A value with its copy button after it (owner's feedback on 0.2.2, issue
+   263). The button is a 24 px target pulled into the line, so rows keep
+   their height, and it shows while the pointer is over the row or focus is
+   inside it. */
+.ow-details__copyable {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.ow-details__copy-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ow-details__copy {
+  flex: none;
+  width: var(--size-target);
+  height: var(--size-target);
+  margin-block: calc(var(--space-1) * -1);
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease);
+}
+
+.ow-details__copyable:hover .ow-details__copy,
+.ow-details__copyable:focus-within .ow-details__copy,
+.ow-details__label:hover + .ow-details__value .ow-details__copy {
+  opacity: 1;
+}
+
+/* A section's buttons: Pick on map and Show on map in Place. */
 .ow-details__actions {
   display: flex;
   flex-wrap: wrap;

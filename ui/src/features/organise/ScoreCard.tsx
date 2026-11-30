@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { api } from "../../api";
 import type { ScoreBreakdown } from "../../api/bindings/ScoreBreakdown";
+import { Icon } from "../../icons";
 import { organiseText as t } from "../../text/organise";
 import "./ScoreCard.css";
 
@@ -23,9 +24,11 @@ function minus(n: number): string {
  * The score card at the top of the details panel (docs/05-organising.md,
  * "The score card"): "Photo score" and the total. Hovering or focusing it
  * opens "What made this score", one row per line. Read from `photo_score`
- * again whenever the photo's details are read again (`revision`).
+ * again whenever the photo's details are read again (`revision`). A
+ * starred photo shows a gold star left of the total (owner's feedback on
+ * 0.2.2, issue 263).
  */
-export function ScoreCard({ id, revision }: { id: number; revision: number }) {
+export function ScoreCard({ id, revision, starred = false }: { id: number; revision: number; starred?: boolean }) {
   const [score, setScore] = useState<ScoreBreakdown | null>(null);
   const [open, setOpen] = useState(false);
   const popup = useId();
@@ -54,6 +57,11 @@ export function ScoreCard({ id, revision }: { id: number; revision: number }) {
       data-testid="score-card"
     >
       <span className="ow-score-card__title">{t.card.title}</span>
+      {starred && (
+        <span className="ow-score-card__star" role="img" aria-label={t.card.starred}>
+          <Icon name="star-filled" />
+        </span>
+      )}
       <span className={`ow-score-card__total${minus(score.total)}`}>{plain(score.total)}</span>
       {!score.analysed && <span className="ow-score-card__reading">{t.card.reading}</span>}
       {open && (

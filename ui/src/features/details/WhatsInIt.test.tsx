@@ -108,6 +108,18 @@ describe("What's in it", () => {
     expect(screen.queryByText(t.notWorking)).toBeNull();
   });
 
+  it("copies the description with the copy button beside it, with a toast", async () => {
+    const user = userEvent.setup();
+    show(detail());
+    await user.click(screen.getByRole("button", { name: "Copy Description" }));
+    await waitFor(() =>
+      expect(fake.calls.filter((c) => c.command === "file_copy_text")).toEqual([
+        { command: "file_copy_text", args: { content: "A dog running along a sandy beach." } },
+      ]),
+    );
+    expect(await screen.findByText("Description copied")).toBeInTheDocument();
+  });
+
   it("shows a custom model's species as keyword chips that filter (issue 239)", async () => {
     const user = userEvent.setup();
     show(detail({ species: ["northern flicker", "gilded flicker"] }));

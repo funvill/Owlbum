@@ -147,7 +147,7 @@ Special cases:
 
 ### The score card
 
-The details panel shows a card reading "Photo score" with the total. For a photo that is not analysed it adds "still reading the photo". Hovering or focusing the card opens a pop-up headed "What made this score":
+The details panel shows a card reading "Photo score" with the total. When the photo is starred, a filled `star-filled` icon in `--star` (gold, as on the tile) sits just left of the total, labelled "Starred" (owner's feedback on 0.2.2, #263). For a photo that is not analysed it adds "still reading the photo". Hovering or focusing the card opens a pop-up headed "What made this score":
 
 ```text
 +--------------------------------------------------------------+

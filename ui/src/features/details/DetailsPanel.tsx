@@ -1,10 +1,10 @@
 // The details panel (docs/04-browsing.md, "The details panel"): the
 // current photo's facts, camera, histogram and place, in foldable
 // sections, with the typed-info parts (#24) slotted into their sections,
-// and the file's EXIF tags. Copy, which puts all of it on the clipboard as
-// plain text, sits in the Photo section, the one below the photo score
-// (owner's feedback, issue 183); the file name heading and the Close
-// details button were taken out on the owner's feedback (issue 167).
+// and the file's EXIF tags. Each value carries a small copy button (owner's
+// feedback on 0.2.2, issue 263, which also took out the panel-wide Copy);
+// the file name heading and the Close details button were taken out on the
+// owner's feedback (issue 167).
 //
 // The panel holds no current photo of its own. The page's one current
 // photo (the grid's, settled by every `query_run`) is passed in, so the
@@ -22,7 +22,7 @@ import { copyPaths } from "../files/actions";
 import { showOnMap } from "../map/focus";
 import { PickPlaceButton } from "../map/PlacePicker";
 import { ScoreCard } from "../organise/ScoreCard";
-import { copyDetails } from "./copy";
+import { Copyable } from "./copy";
 import { cameraRows, factRows, formatCoordinates, type FactRow } from "./facts";
 import { HistogramSection } from "./HistogramChart";
 import { SECTION_IDS, sectionShown, useSections } from "./sections";
@@ -50,15 +50,35 @@ export interface DetailsPanelProps {
   shared?: DetailState;
 }
 
+/** Whether a row's value is worth copying: not a stand-in such as "None" or "Unknown". */
+function copyable(row: FactRow): boolean {
+  return row.label !== t.path && ![t.unknown, t.noPlace, t.countryLooking].includes(row.value);
+}
+
+/**
+ * Label and value rows. A row with a real value gets a copy button after
+ * it (owner's feedback on 0.2.2, issue 263); Path has its own.
+ */
 function Rows({ rows, children }: { rows: FactRow[]; children?: (row: FactRow) => ReactNode }) {
   return (
     <dl className="ow-details__rows">
-      {rows.map((row) => (
-        <Fragment key={row.label}>
-          <dt className="ow-details__label">{row.label}</dt>
-          <dd className="ow-details__value">{children?.(row) ?? row.value}</dd>
-        </Fragment>
-      ))}
+      {rows.map((row) => {
+        const shown = children?.(row) ?? row.value;
+        return (
+          <Fragment key={row.label}>
+            <dt className="ow-details__label">{row.label}</dt>
+            <dd className="ow-details__value">
+              {copyable(row) ? (
+                <Copyable label={row.label} text={row.value}>
+                  {shown}
+                </Copyable>
+              ) : (
+                shown
+              )}
+            </dd>
+          </Fragment>
+        );
+      })}
     </dl>
   );
 }
@@ -99,26 +119,10 @@ function Section({
 }
 
 /**
- * The Photo section: the fact rows, with Taken's "changed" badge, the Path
- * row (the file's absolute path with a button that copies it), and Copy,
- * which copies all of the panel's details.
+ * The Photo section: the fact rows, with Taken's "changed" badge, and the
+ * Path row (the file's absolute path with a button that copies it).
  */
 function PhotoFacts({ detail }: { detail: PhotoDetail }) {
-  return (
-    <>
-      <PhotoRows detail={detail} />
-      <div className="ow-details__actions">
-        <Tooltip text={t.copyAllTooltip}>
-          <Button icon="copy" size="sm" onClick={() => void copyDetails(detail)}>
-            {t.copyAll}
-          </Button>
-        </Tooltip>
-      </div>
-    </>
-  );
-}
-
-function PhotoRows({ detail }: { detail: PhotoDetail }) {
   return (
     <Rows rows={[...factRows(detail), { label: t.path, value: detail.abs_path }]}>
       {(row) =>
@@ -168,7 +172,9 @@ function ExifFacts({ id, revision }: { id: number; revision: number }) {
           <dt className="ow-details__label" title={`${f.name} (${f.group})`}>
             {f.name}
           </dt>
-          <dd className="ow-details__value ow-selectable">{f.value}</dd>
+          <dd className="ow-details__value ow-selectable">
+            <Copyable label={f.name} text={f.value} />
+          </dd>
         </Fragment>
       ))}
     </dl>
@@ -190,13 +196,14 @@ function PlaceFacts({
   disabledReason: string | null;
   saver: InfoSaver;
 }) {
-  // Coordinates and Country are labels; Pick on map sets them (owner's
-  // feedback, issue 208), and Place name is the one box.
+  // Coordinates and Location are labels; Pick on map sets them (owner's
+  // feedback, issue 208), and Place name is the one box. Location shows the
+  // country until city and state come (owner's feedback on 0.2.2, issue 267).
   const { lat, lon, country } = detail.place;
   const located = lat !== null && lon !== null;
   const rows: FactRow[] = [
     { label: t.coordinates, value: located ? formatCoordinates(lat, lon) : t.noPlace },
-    { label: t.country, value: located && country !== null ? country : t.noPlace },
+    { label: t.location, value: located && country !== null ? country : t.noPlace },
   ];
   return (
     <>
@@ -257,7 +264,7 @@ function Body({ detail, sections }: { detail: PhotoDetail; sections: ReturnType<
   const saver = useInfoSaver(detail.id);
   return (
     <div className="ow-details__body">
-      <ScoreCard id={detail.id} revision={detail.revision} />
+      <ScoreCard id={detail.id} revision={detail.revision} starred={detail.star} />
       {disabledReason !== null && <p className="ow-details__note">{t.viewOnlyNote}</p>}
       {saver.error !== null && <p className="ow-details__note ow-details__note--error">{saver.error}</p>}
       {SECTION_IDS.filter((id) => sectionShown(id, detail)).map((id) => (

@@ -8,6 +8,7 @@ import { whatsInItText as t } from "../../text/details";
 import { taggingAction, useTaggingStore } from "../album/tagging";
 import { openSettings } from "../app/settingsOpen";
 import { useGridStore } from "../grid";
+import { Copyable } from "./copy";
 import { regenerate, useRegenerateStore } from "./regenerate";
 import "./WhatsInIt.css";
 
@@ -147,11 +148,13 @@ export function WhatsInIt({ detail, disabledReason }: WhatsInItProps) {
       )}
       {tags.state === "waiting" && nothing && <p className="ow-details__muted">{t.notLookedAt}</p>}
       {tags.description !== null && (
-        <Tooltip text={t.writtenBy(writer ?? "")}>
-          <p className="ow-whatsinit__description" tabIndex={0}>
-            {tags.description}
-          </p>
-        </Tooltip>
+        <Copyable label={t.description} text={tags.description} block>
+          <Tooltip text={t.writtenBy(writer ?? "")}>
+            <p className="ow-whatsinit__description" tabIndex={0}>
+              {tags.description}
+            </p>
+          </Tooltip>
+        </Copyable>
       )}
       {(tags.can_regenerate || (disabledReason !== null && tags.description !== null)) && (
         <div>

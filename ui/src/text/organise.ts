@@ -104,6 +104,7 @@ export const organiseText = {
   /** The score card (docs/05-organising.md, "The score card"). */
   card: {
     title: "Photo score",
+    starred: "Starred",
     reading: "still reading the photo",
     breakdown: "What made this score",
     total: "Total",

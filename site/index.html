@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Owlbum: look through your photos on your own computer</title>
-<meta name="description" content="Owlbum is a free photo browser for Windows and Linux that keeps everything on your computer. Star and hide, find photos by what is in them, make simple edits.">
+<title>Owlbum: find the photos worth keeping in a folder</title>
+<meta name="description" content="Owlbum is a free photo browser for Windows and Linux. Point it at a folder, star the keepers, find photos by what is in them, and make edits that never touch the original. Nothing leaves your computer.">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="stylesheet" href="style.css">
@@ -13,95 +13,250 @@
 <header class="top">
   <div class="wrap top__inner">
     <a class="brand" href="#top" aria-label="Owlbum, back to the top">
-      <img src="img/owlbum-icon-128.png" width="40" height="40" alt="">
+      <img src="img/owlbum-icon-128.png" width="36" height="36" alt="">
       <span class="brand__word">Owlbum</span>
     </a>
     <nav aria-label="Sections">
-      <a href="#screenshots">Screenshots</a>
-      <a href="#privacy">Privacy</a>
-      <a href="#download">Download</a>
-      <a href="#open-source">Open source</a>
+      <a href="#why">Why Owlbum</a>
+      <a href="#features">Features</a>
+      <a href="#open">Privacy</a>
+      <a class="top__download" href="#download">Download</a>
     </nav>
   </div>
 </header>
 
 <main id="top">
-  <section class="hero" aria-labelledby="what-heading">
-    <div class="wrap hero__inner">
-      <img class="hero__icon" src="img/owlbum-icon-128.png" width="128" height="128" alt="The Owlbum icon: a gold owl on a dark rounded tile">
-      <div>
-        <h1 id="what-heading">Owlbum</h1>
-        <p class="lead">A photo browser for the folders you already have. Your photos stay where they are, and nothing about them leaves your computer.</p>
-        <ul class="points">
-          <li><strong>Star and hide.</strong> Keep the good ones in front and the rest out of the way, without moving or deleting a file.</li>
-          <li><strong>Find by what is in a photo.</strong> Optional tagging runs on your computer and lets you search for a dog, a beach or a birthday cake.</li>
-          <li><strong>Simple edits.</strong> Rotate, crop, straighten and adjust light and colour. The original file is never changed.</li>
-          <li><strong>Drag into other programs.</strong> Drag a photo straight into an email, a chat or an editor.</li>
-        </ul>
-        <p><a class="button" href="#download">Download</a></p>
-      </div>
-    </div>
-  </section>
-
-  <section id="screenshots" class="band" aria-labelledby="shots-heading">
+  <section class="hero" aria-labelledby="hero-heading">
     <div class="wrap">
-      <h2 id="shots-heading">Screenshots</h2>
-      <div class="shots">
-        <figure class="shot">
-          <a href="img/shots/grid.webp"><img src="img/shots/grid.webp" width="1600" height="781" loading="lazy" alt="The Owlbum grid showing an album of workshop photos with their scores, beside a preview of the selected photo."></a>
-          <figcaption>The grid: every photo in the album, with stars and photo scores.</figcaption>
-        </figure>
-        <figure class="shot">
-          <a href="img/shots/viewer.webp"><img src="img/shots/viewer.webp" width="1600" height="781" loading="lazy" alt="The Owlbum viewer showing a photo of shelves full of small sculptures."></a>
-          <figcaption>The viewer: one photo at a time, full size.</figcaption>
-        </figure>
-        <figure class="shot">
-          <a href="img/shots/edit.webp"><img src="img/shots/edit.webp" width="1600" height="781" loading="lazy" alt="Owlbum's edit mode with the crop frame and the light and colour sliders under a photo."></a>
-          <figcaption>Edit mode: crop, straighten, light and colour, and Auto.</figcaption>
-        </figure>
-        <figure class="shot">
-          <a href="img/shots/settings.webp"><img src="img/shots/settings.webp" width="1600" height="781" loading="lazy" alt="Owlbum's Settings dialog: reopening the last album, the thumbnail cache, where edits are kept, and the view."></a>
-          <figcaption>Settings.</figcaption>
-        </figure>
+      <div class="hero__text">
+        <h1 id="hero-heading">Two hundred photos in a folder. Find the ten worth keeping.</h1>
+        <p class="lead">Owlbum opens the folders you already have. Star the keepers, find a photo by what is in it, fix it in a few clicks and send it at the right size. Nothing to import, no account, and your originals stay as they are.</p>
+        <p class="hero__actions">
+          <a class="button" href="#download">Download for Windows or Linux</a>
+          <span class="muted">Free and open source. Version 0.2.2, a beta.</span>
+        </p>
+      </div>
+      <figure class="hero__shot">
+        <a href="img/shots/overview.webp"><img src="img/shots/overview.webp" width="1600" height="1000" alt="Owlbum with a folder of six workshop photos: the grid on the left with stars and scores, a large preview of two ceramic mugs in the middle, and the photo's details on the right, including a description and keywords."></a>
+      </figure>
+    </div>
+  </section>
+
+  <section id="why" class="band" aria-labelledby="why-heading">
+    <div class="wrap">
+      <h2 id="why-heading">For the job after the photos come off the camera</h2>
+      <p class="section-lead">The viewer that came with your computer is good at showing one photo. Library programs are good at managing a collection, once you have moved everything into it. Owlbum is for the step in between: you have a folder from a trip, a phone or a camera card, and you want the good ones out of it.</p>
+      <div class="whys">
+        <div class="why">
+          <h3>Your folders stay as they are</h3>
+          <p>Open a folder and start. Nothing is imported, copied or renamed. Your stars, hides and edits are kept in a small <code>.owlbum</code> folder inside the one you opened, so they move with it to another drive or computer.</p>
+        </div>
+        <div class="why">
+          <h3>Made for picking, not just looking</h3>
+          <p>The grid, a large preview and the photo's details sit side by side. One key stars, one key hides, Left and Right move on. Every photo gets a score so the sharp, well-lit ones rise to the top.</p>
+        </div>
+        <div class="why">
+          <h3>Nothing leaves your computer</h3>
+          <p>No account and no upload. Finding photos by what is in them runs on your own computer, and only if you switch it on. The program works with the network unplugged.</p>
+        </div>
       </div>
     </div>
   </section>
 
-  <section id="privacy" class="band" aria-labelledby="privacy-heading">
-    <div class="wrap narrow">
-      <h2 id="privacy-heading">Privacy</h2>
-      <blockquote class="statement">
-        <p>Everything stays on this computer. Owlbum uses the network only for OpenStreetMap map tiles, and only after you choose Load maps on the Map tab; to download photo-tagging models from Hugging Face when you ask for one in Settings; and to check GitHub for a new version once a day, unless you turn that off in Settings.</p>
-      </blockquote>
-      <p>No account. No telemetry. The Windows installer may download Microsoft's WebView2 if your computer does not have it.</p>
-      <p class="muted">This page has no cookies, no scripts and no analytics, and it loads nothing from any other site.</p>
-    </div>
-  </section>
+  <div id="features">
+    <section class="feature band" aria-labelledby="f-keepers">
+      <div class="wrap feature__inner">
+        <div class="feature__text">
+          <p class="kicker">Star and hide</p>
+          <h2 id="f-keepers">Find the keepers in a folder of hundreds</h2>
+          <p>Two hundred shots from one afternoon, ten worth keeping. Press <kbd>F</kbd> to star a photo and <kbd>H</kbd> to hide one. Hidden photos stay on disk, out of the way, and come back when you choose to show hidden photos in Filters. <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes either.</p>
+          <p>Each photo gets a score from its focus, exposure, contrast, colour and size. Sort by score and the best rise to the top; open the score card to see exactly why a photo scored what it did.</p>
+        </div>
+        <figure class="feature__shot">
+          <a href="img/shots/keepers.webp"><img src="img/shots/keepers.webp" width="1600" height="680" loading="lazy" alt="Owlbum's score card for a starred photo of a clay bust: focus, subject focus, exposure, contrast, colour, composition, size and star each add points, for a total of 104."></a>
+          <figcaption>The score card explains each photo's score.</figcaption>
+        </figure>
+      </div>
+    </section>
 
-  <section id="download" class="band" aria-labelledby="download-heading">
+    <section class="feature band" aria-labelledby="f-search">
+      <div class="wrap feature__inner">
+        <div class="feature__text">
+          <p class="kicker">Search</p>
+          <h2 id="f-search">Find a photo by what is in it</h2>
+          <p>You remember the photo, not its file name. Type <em>face</em>, <em>mug</em> or <em>shelf</em> and Owlbum shows the photos with that in them. Each photo gets a short description and keywords; you can also search your own notes, people and places.</p>
+          <p>Describing photos is optional. You choose the models in Settings (the smallest pair is about 430 MB to download, once), and they run on your own computer, in the background, about 6 seconds a photo (more on older computers). Nothing is sent anywhere to be looked at.</p>
+        </div>
+        <figure class="feature__shot">
+          <a href="img/shots/search.webp"><img src="img/shots/search.webp" width="1000" height="560" loading="lazy" alt="A search for the word face shows three of six photos. The selected photo's details read: a statue of a man standing in front of a window, with the keywords halloween, human face and person."></a>
+          <figcaption>A search for "face" finds three of the six photos; none has "face" in its file name.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="feature band" aria-labelledby="f-filter">
+      <div class="wrap feature__inner">
+        <div class="feature__text">
+          <p class="kicker">Filters</p>
+          <h2 id="f-filter">"Show me more like this one"</h2>
+          <p>You found one good shot from Saturday. Now you want the rest of that day. Right-click the photo and choose <strong>Filter</strong> to narrow the folder down from it: the same day, the same month, the same folder, only starred, only portrait, only photos with a location, or one of its keywords and objects.</p>
+          <p>The filter panel adds dates, folders, people, low quality, near-duplicates and file types, with a count beside the options, so you can see what a choice leaves before you make it.</p>
+        </div>
+        <figure class="feature__shot">
+          <a href="img/shots/filter.webp"><img src="img/shots/filter.webp" width="1000" height="840" loading="lazy" alt="The right-click menu on a photo with its Filter submenu open: same day, same month, same folder, has a location, only stills, only JPEG files, only portrait, only starred, and Keyword and Object submenus, with the keyword halloween showing."></a>
+          <figcaption>The Filter submenu offers what this photo has.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="feature band" aria-labelledby="f-edit">
+      <div class="wrap feature__inner">
+        <div class="feature__text">
+          <p class="kicker">Edit</p>
+          <h2 id="f-edit">Fix a photo in a few clicks, and keep the original</h2>
+          <p>Most photos need a small fix, not a photo editor. Press <kbd>E</kbd> and pick a preset (Warm, Cool, Punchy, Soft, Vivid, Matte, two black and whites, Sepia) and the photo changes at once; each preset shows on the photo itself, so you can see what you will get before you click. Save your own settings as a preset too.</p>
+          <p>Crop to a ratio, straighten, turn and flip. <strong>Auto</strong> sets the light and colour for you, and <strong>Before</strong> shows the photo as it was.</p>
+          <p>Your edits are kept beside the photo, not in it. The file only changes if you choose to save the edit into it, and even then the original goes to the Recycle Bin or Trash.</p>
+        </div>
+        <figure class="feature__shot">
+          <a href="img/shots/presets.webp"><img src="img/shots/presets.webp" width="1000" height="900" loading="lazy" alt="Edit mode on the clay bust with the Sepia preset applied. Above the sliders, a row of preset thumbnails, Warm to Sepia, each showing the photo with that preset."></a>
+          <figcaption>Each preset is shown on your photo before you pick it.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="feature feature--wide band" aria-labelledby="f-levels">
+      <div class="wrap feature__inner">
+        <div class="feature__text">
+          <p class="kicker">Light and colour</p>
+          <h2 id="f-levels">Fine control when you want it</h2>
+          <p>When a preset is close but not quite right: sliders for exposure, contrast, highlights, shadows, whites, blacks and brightness, warmth, tint and saturation, and colour, black and white or sepia.</p>
+          <p>Open <strong>Levels and curve</strong> for the photo's histogram with black, middle and white points, and a tone curve you shape by dragging points. Everything works with the keyboard as well as the mouse.</p>
+        </div>
+        <figure class="feature__shot">
+          <a href="img/shots/levels.webp"><img src="img/shots/levels.webp" width="1600" height="503" loading="lazy" alt="The light sliders, with Contrast at +20, and the Levels and curve section open: a wide histogram with three level handles, and a square tone curve with a gentle S shape over its own histogram."></a>
+          <figcaption>Levels and a tone curve, under the light sliders.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="feature band" aria-labelledby="f-many">
+      <div class="wrap feature__inner">
+        <div class="feature__text">
+          <p class="kicker">Many at once</p>
+          <h2 id="f-many">Give a whole set of photos the same look</h2>
+          <p>Select the photos, right-click and choose <strong>Apply preset</strong>. Each photo keeps its own crop and turn; only the light and colour change. One <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes the lot.</p>
+          <p>Star, hide, turn and save copies work on a selection in the same way.</p>
+        </div>
+        <figure class="feature__shot">
+          <a href="img/shots/apply-preset.webp"><img src="img/shots/apply-preset.webp" width="1000" height="640" loading="lazy" alt="Six selected photos and the right-click menu with Apply preset open, listing Warm, Cool, Punchy, Soft, Vivid, Matte, B&amp;W, B&amp;W high contrast and Sepia. A tooltip says the photos get the preset's light and colour and keep their crop and turn."></a>
+          <figcaption>Apply preset to every selected photo.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="feature band" aria-labelledby="f-map">
+      <div class="wrap feature__inner">
+        <div class="feature__text">
+          <p class="kicker">Map and timeline</p>
+          <h2 id="f-map">See where and when</h2>
+          <p>You remember where you took it, not when. Photos with a location show on a map, grouped where they are close together; pick one to see it. The map pictures stay off until you choose <strong>Load maps</strong>, because they come from OpenStreetMap over the internet.</p>
+          <p>The timeline groups the folder by day or by month.</p>
+        </div>
+        <figure class="feature__shot">
+          <a href="img/shots/map.webp"><img src="img/shots/map.webp" width="1000" height="650" loading="lazy" alt="Owlbum's map view of Vancouver, enlarged to fill the window, with photo thumbnails and two numbered groups of photos east of downtown."></a>
+          <figcaption>The map, enlarged to fill the window. Map data © OpenStreetMap contributors.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="feature band" aria-labelledby="f-copies">
+      <div class="wrap feature__inner">
+        <div class="feature__text">
+          <p class="kicker">Save copies</p>
+          <h2 id="f-copies">Send it the right size</h2>
+          <p>The site wants photos under 20 MB, the email wants them small, and the location should not go with them. Select the photos, choose <strong>Save as…</strong> and set it once: a longest side in pixels, a largest file size, the format and quality, and whether to remove the location or all the metadata.</p>
+          <p>Owlbum writes the copies into the folder you pick, with your edits if you want them. The originals are not touched. On Windows you can also drag photos straight into another program (the original files, without edits).</p>
+        </div>
+        <figure class="feature__shot">
+          <a href="img/shots/save-copies.webp"><img src="img/shots/save-copies.webp" width="460" height="642" loading="lazy" alt="The Save copies of 6 photos dialog: changed copies with edits applied, made smaller to 2048 pixels on the longest side, each kept under 20 MB, JPEG quality 90, with Remove location only chosen under Metadata."></a>
+          <figcaption>Save copies: size, file size, format and metadata.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="feature band" aria-labelledby="f-viewer">
+      <div class="wrap feature__inner">
+        <div class="feature__text">
+          <p class="kicker">Viewer</p>
+          <h2 id="f-viewer">Full screen, and a slideshow</h2>
+          <p>Sometimes you just want to look at them, big. Press <kbd>Enter</kbd> for one photo at a time with nothing around it. Left and Right move on, <kbd>F</kbd> stars, <kbd>H</kbd> hides, the mouse wheel zooms. Press <kbd>F11</kbd> twice for a slideshow of whatever the grid shows, edits included.</p>
+        </div>
+        <figure class="feature__shot">
+          <a href="img/shots/viewer.webp"><img src="img/shots/viewer.webp" width="1600" height="1000" loading="lazy" alt="The full-screen viewer showing a photo of two ceramic mugs on a wooden shelf, with the file name and 6 of 6 at the top left and the keys at the top right."></a>
+          <figcaption>One photo, nothing around it.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="also-heading">
+      <div class="wrap">
+        <h2 id="also-heading">And the small things</h2>
+        <ul class="also">
+          <li><strong>Bursts fold into one.</strong> Near-identical shots stack into one tile with a count; open the stack to see them all.</li>
+          <li><strong>RAW and video.</strong> RAW files from Canon, Nikon, Sony, Fujifilm, Olympus and Panasonic, and DNG. Most MP4, MOV and WebM videos play in the preview; MKV and AVI files are listed and may show only a still frame.</li>
+          <li><strong>The folder keeps up.</strong> Add or delete files in Explorer or your file manager and Owlbum notices (on network drives, when you come back to the window).</li>
+          <li><strong>Keys for everything.</strong> Press <kbd>?</kbd> for the list.</li>
+          <li><strong>Light and dark.</strong> Pick one, or let your system decide.</li>
+          <li><strong>Notes, people and places.</strong> Type them in the details panel; they are searchable.</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <section id="download" class="band band--strong" aria-labelledby="download-heading">
     <div class="wrap narrow">
       <h2 id="download-heading">Download</h2>
-      <p>The newest version is <strong>Owlbum 0.2.1 (beta)</strong>, the first with Linux packages.</p>
+      <p>The newest version is <strong>Owlbum 0.2.2</strong>, a beta. It is free.</p>
       <div class="buttons">
         <a class="button" href="https://github.com/funvill/Owlbum/releases/latest">Download for Windows</a>
         <a class="button" href="https://github.com/funvill/Owlbum/releases/latest">Download for Linux</a>
       </div>
-      <p>Both buttons open the latest release on GitHub. On Windows, download <code>Owlbum_…_x64-setup.exe</code> and run it; it installs for your Windows user, with no administrator rights needed. On Linux, download <code>Owlbum_…_amd64.deb</code> for Ubuntu and Debian, or <code>Owlbum_…_amd64.AppImage</code> for most other distributions (make it executable, then run it).</p>
-      <p><strong>Windows</strong> 10 or 11.</p>
-      <p class="notice"><strong>About the "Windows protected your PC" warning.</strong> The installer is not code-signed yet, so the first time you run it Windows SmartScreen shows a blue box saying the publisher is unknown. To install: choose <strong>More info</strong>, then <strong>Run anyway</strong>. Only do this for an installer you downloaded from Owlbum's <a href="https://github.com/funvill/Owlbum/releases/latest">GitHub releases page</a>. Updates after that are checked by Owlbum itself: each one must carry the project's signature, or it is refused.</p>
-      <p><strong>Linux</strong>: 64-bit, Ubuntu 22.04, Debian 12 or newer. Video previews use the system's GStreamer; for H.264 and HEVC videos install <code>gstreamer1.0-libav</code> (the .deb recommends it). Dragging photos out to other programs works on Windows only for now.</p>
+      <p>Both buttons open the latest release on GitHub. On <strong>Windows 10 or 11</strong> (64-bit), download <code>Owlbum_…_x64-setup.exe</code> and run it; it installs for your user, with no administrator rights. On <strong>Linux</strong> (64-bit; Ubuntu 22.04, Debian 12 or newer), download <code>Owlbum_…_amd64.deb</code> for Ubuntu and Debian, or <code>Owlbum_…_amd64.AppImage</code> for most others (make it executable, then run it).</p>
+      <p class="notice"><strong>About the "Windows protected your PC" warning.</strong> The installer is not code-signed yet, so the first time you run it Windows SmartScreen says the publisher is unknown. To install, choose <strong>More info</strong>, then <strong>Run anyway</strong>. Only do this for an installer you downloaded from Owlbum's <a href="https://github.com/funvill/Owlbum/releases/latest">GitHub releases page</a>. Updates after that are checked by Owlbum itself: each must carry the project's signature, or it is refused.</p>
+      <details><summary>What it opens</summary>
+      <p>JPEG, PNG, WebP, GIF, TIFF, BMP and JPEG XL; RAW from most cameras of the brands above, and DNG; MP4, MOV, WebM, MKV and AVI video. HEIC and AVIF open on Windows once you install Microsoft's free extensions for them from the Microsoft Store (Owlbum tells you which); Linux does not open them yet.</p>
+      </details>
+      <details><summary>Good to know</summary>
+      <ul class="plain">
+        <li>Owlbum reads the whole folder the first time you open it, so a large folder takes a little while before everything is sorted and scored. Later opens are quick. Describing photos takes longer: about 6 seconds a photo, more on older computers, in the background.</li>
+        <li>Edits can be saved into JPEG and PNG files; other formats, RAW included, are saved as a copy.</li>
+        <li>A folder Owlbum cannot write to opens view only: you can look and search, but not star, hide or edit.</li>
+        <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> works until you close the folder or quit. Moving to the Recycle Bin or Trash, saving into a file and Tidy are not undone with it.</li>
+        <li>On Linux, H.264 and HEVC videos need <code>gstreamer1.0-libav</code> (the .deb recommends it), and dragging photos out to other programs is Windows only for now. Updating the .deb asks for your password.</li>
+        <li>There is no macOS version, no phone app and no cloud sync.</li>
+        <li>To uninstall, use Windows' Installed apps or your package manager. Your settings, downloaded models and the thumbnail cache (its size is set in Settings) stay in Owlbum's data folder, and the <code>.owlbum</code> folders inside your photo folders keep your stars and edits; delete them if you want those gone too.</li>
+      </ul>
+      </details>
     </div>
   </section>
 
-  <section id="open-source" class="band" aria-labelledby="oss-heading">
+  <section id="open" class="band" aria-labelledby="open-heading">
     <div class="wrap narrow">
-      <h2 id="oss-heading">Open source</h2>
-      <p>Owlbum is free and open source under the MIT licence.</p>
-      <ul class="links">
-        <li><a href="https://github.com/funvill/Owlbum">Source code</a></li>
-        <li><a href="https://github.com/funvill/Owlbum/issues">Issues</a></li>
-        <li><a href="https://github.com/funvill/Owlbum/tree/main/notices">Third-party notices</a></li>
+      <h2 id="open-heading">Free, private and open source</h2>
+      <p>Your photos stay on your computer. Owlbum is free and open source under the MIT licence, with no account and no telemetry. It uses the network only when you ask, or to check for updates:</p>
+      <ul class="plain">
+        <li>OpenStreetMap map pictures, only after you choose <strong>Load maps</strong> on the Map tab (OpenStreetMap then sees which area you are looking at).</li>
+        <li>Hugging Face, to download photo-describing models when you ask for one in Settings, or to search for one.</li>
+        <li>Microsoft's NuGet site, to download the ONNX Runtime that runs those models, when you choose Download because it is missing.</li>
+        <li>GitHub, to check for a new version once a day, unless you turn that off in Settings.</li>
       </ul>
+      <p>The Windows installer may download Microsoft's WebView2 if your computer does not have it. This page has no cookies, no scripts and no analytics, and loads nothing from another site.</p>
+      <p class="links-row">
+        <a href="https://github.com/funvill/Owlbum">Source code</a>
+        <a href="https://github.com/funvill/Owlbum/issues">Report a problem or ask for a feature</a>
+        <a href="https://github.com/funvill/Owlbum/tree/main/notices">Third-party notices</a>
+      </p>
     </div>
   </section>
 </main>

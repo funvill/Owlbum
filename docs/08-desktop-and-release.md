@@ -966,18 +966,21 @@ One static page, `site/index.html`, with `site/style.css`, a `site/img/` folder 
 
 `scripts/check-site.mjs` checks it, with no network: every local file and `#anchor` the page names exists, there is no script, inline handler or embedded page, nothing is loaded from another host, and links to other sites go only to `https://github.com/funvill/Owlbum`. It is a step of `scripts/check.sh` (quick and full) and of `pages.yml`.
 
+The page sells the program by the problems it solves (owner's request, 2026-11-30): one section per feature, each opening with the user's problem and showing a screenshot of the answer. It does not name failings of other programs that cannot be checked.
+
 | Section | Content |
 |---|---|
-| What it is | The name, the logo, one sentence, and three or four short points: star and hide, find by what is in a photo, simple edits, drag into other programs. |
-| Screenshots | The grid, the viewer, the map and Settings. |
-| Privacy | The About box's network statement, word for word, plus: "No account. No telemetry. The Windows installer may download Microsoft's WebView2 if your computer does not have it." |
-| Download | As built at 0.2.1: the current version named ("Owlbum 0.2.1 (beta)"), two buttons, Download for Windows and Download for Linux, both linking to `https://github.com/funvill/Owlbum/releases/latest`, a note naming the file to take on each system (setup.exe; .deb for Ubuntu and Debian, AppImage for others), the SmartScreen note (More info, then Run anyway), and the Linux requirements (Ubuntu 22.04, Debian 12 or newer; `gstreamer1.0-libav` for H.264 and HEVC video; dragging out is Windows only for now). At 0.2.0 Linux said "not yet". |
-| Open source | "Owlbum is free and open source under the MIT licence." with links to the source, the issues and the third-party notices. |
+| Hero | One line ("Two hundred photos in a folder. Find the ten worth keeping."), a short lead, the Download button with the version, and an overview screenshot. |
+| Why Owlbum | Where Owlbum fits (between the system's viewer and a library program) and three reasons: the folders stay as they are (the `.owlbum` folder), it is made for picking, and nothing leaves the computer. |
+| Features | One section and screenshot each: star and hide with the photo score; search by what is in a photo (optional, local models, the smallest pair about 430 MB); the right-click Filter submenu; edit mode and presets (the file is changed only by Save); light and colour with Levels and curve; Apply preset to many photos; map and timeline; Save copies; the full-screen viewer and slideshow. |
+| Also | Short points for what has no screenshot: stacks, RAW and video, folder watching, keys, themes, notes, people and places. |
+| Download | The current version ("Owlbum 0.2.2"), two buttons, Download for Windows and Download for Linux, both linking to `https://github.com/funvill/Owlbum/releases/latest`, the file to take on each system, the SmartScreen note, the formats it opens (with the HEIC and AVIF limits), and "Good to know": the first scan, the Linux limits, no macOS, phone app or cloud sync, and how to uninstall. |
+| Privacy and source | Open source and privacy together, short: the MIT licence, no account or telemetry, every network use from [Architecture](01-architecture.md#network-rules) (map tiles, Hugging Face, the ONNX Runtime download, the update check), WebView2, that the page itself loads nothing, and links to the source, the issues and the third-party notices. |
 | Footer | A link to GitHub and the copyright line. |
 
 The buttons link to the release page rather than to a file, because file names carry the version and a static page cannot know it.
 
-**Screenshots.** Since 0.2.0 the page shows four real screenshots (`site/img/shots/`: grid, viewer, edit mode, Settings), taken from the installed program on an album the owner approved for publishing, without the map so no locations show. Each has a small "Owlbum 0.2.0" watermark at the bottom right, the title bar (it shows the folder path) cropped off, and is a 1600 px WebP linking to itself. The site's colours follow [Visual design](09-visual-design.md).
+**Screenshots.** Ten real screenshots in `site/img/shots/` (overview, keepers, search, filter, presets, levels, apply-preset, map, save-copies, viewer), taken from the 0.2.2 build in the dark theme on a folder of workshop photos the owner approved for publishing, location included. Each is a WebP cropped to the part of the window its section is about, with a small "Owlbum 0.2.2" mark in a bottom corner, and links to itself. Retake them when the program's look changes. The site's colours follow [Visual design](09-visual-design.md).
 
 ## Tests
 

@@ -428,7 +428,7 @@ Both tokens, the dot's size and place, and the badge's look are defined in [Visu
 
 ## Edit mode
 
-Edit mode edits one photo inside the preview pane. It opens with the E key, the **Edit** button in the preview's caption, or **Edit** in the photo menu.
+Edit mode edits one photo. The photo stays in the preview pane, which it fills, and the edit controls take the thumbnail panel's place, so the photo stays large (owner's feedback on 0.2.2, #264). It opens with the E key, the **Edit** button in the preview's caption, or **Edit** in the photo menu.
 
 | Rule | Detail |
 |---|---|
@@ -437,39 +437,48 @@ Edit mode edits one photo inside the preview pane. It opens with the E key, the 
 | One at a time | Opening edit mode on another photo first ends the current one as Done. |
 | While a save runs | Edit mode cannot open on a photo that is being saved to its file: E does nothing and the menu's Edit and the caption's Edit are disabled with "This photo is being saved". The page counts a photo as being saved while a Save it started covers the photo's id, or, while Save all runs (or Rust counts a save this page did not start), when the photo has an edit. |
 | The viewer | The viewer cannot open over edit mode. |
+| The thumbnail panel | While editing, the edit panel covers it: the view switch and the grid, the timeline or the map stay in the page out of sight, so the current photo, the selection and the rows the preview needs keep working. Done or Cancel gives the thumbnails back. See [Layout](#layout). |
 | Undo | Ctrl+Z does nothing while edit mode is open. Outside it, each stored change is one undo step in the list [Organising](05-organising.md#undo-ctrlz) keeps. |
 
 ### Layout
 
+The edit stage fills the preview pane, over the caption. The edit panel (the toolbar, "Edit tools") sits where the thumbnail panel sits ([Browsing](04-browsing.md#hiding-and-moving-the-panels)):
+
+- **Thumbnails at the left:** a column that scrolls down, as wide as the thumbnail column but at least 360 px so the aspect control and the sliders fit (never past the column's maximum, so the preview keeps its 300). The groups run down it in the order below; the last row (Auto to Done) stays in sight at the bottom.
+- **Thumbnails along the bottom:** a strip, with the groups side by side scrolling across; a group taller than the strip scrolls down on its own. While editing the strip is 300 px tall (less when the preview would be left under 200 px); the stored `panel.strip_height` is not changed, so the strip returns to its own height after. The last group (Auto to Done) stays in sight at the right end.
+- **Thumbnails hidden:** the panel shows for editing, at the place the thumbnails would take, and hides again when editing ends. No setting is written.
+- The panel has no splitter, and the thumbnails' three-mode button and the "Show thumbnails" edge button are not shown while editing.
+
 ```text
-+----------------------------------------------------------------------------+
-| EDIT STAGE (fills the pane; 24 px kept round the frame so handles can be   |
-|             grabbed at the edge)                                           |
-|      +-------------------------------------------------------------+      |
-|      | whole frame: flipped, turned, straightened, colour applied  |      |
-|      |   ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   |      |
-|      |   ░░  ■-----------■-----------■  ░░   outside the box is    |      |
-|      |   ░░  |     :     |     :     |  ░░   dimmed                |      |
-|      |   ░░  ■-----------+-----------■  ░░   rule-of-thirds lines  |      |
-|      |   ░░  |     :     |     :     |  ░░   8 handles             |      |
-|      |   ░░  ■-----------■-----------■  ░░   drag inside = move    |      |
-|      +-------------------------------------------------------------+      |
-+----------------------------------------------------------------------------+
-| TOOLBAR (wraps onto more rows in a narrow pane)                            |
-| [Free|Original|Square|4:5|3:2|16:9] [⇄]  [↺ Rotate left] [↻ Rotate right] [⇋ Flip] |
-| Straighten  [-45 ====o==== +45]  +2.5°                                     |
-| Light: Exposure, Contrast, Highlights, Shadows, Whites, Blacks, Brightness |
-| v Levels and curve (folded by default)                                     |
-|   Levels  [Reset levels]                 Curve  [Reset curve]              |
-|   [ histogram           ]                +--------------+                  |
-|   ■          ◆          □                |      ░  ●    |  200 px square,  |
-|   0         1.00      255                |   ●/ ░░      |  faint histogram |
-|                                          +--------------+                  |
-| Colour: Warmth, Tint, Saturation   [Colour|B&W|Sepia]                      |
-| [Auto]                          [Before]      [Reset]  [Cancel]  [Done]    |
-+----------------------------------------------------------------------------+
-| caption: file name and badges only (no action buttons while editing)       |
-+----------------------------------------------------------------------------+
++---------------------------+--+-----------------------------------------------+--+-----------+
+| EDIT PANEL (in the        |  | EDIT STAGE (fills the pane; 24 px kept round  |  | DETAILS   |
+|  thumbnail column's place;|  |   the frame so handles can be grabbed)        |  |           |
+|  scrolls down)            |  |  +-----------------------------------------+  |  |           |
+| [preset swatches ...]     |  |  | whole frame: flipped, turned,            |  |  |           |
+| [Free|Original|Square|... |  |  |   straightened, colour applied           |  |  |           |
+|  [⇄] [↺] [↻] [⇋]          |  |  |   ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░     |  |  |           |
+| Straighten [==o==] +2.5°  |  |  |   ░░  ■--------■--------■  ░░ outside   |  |  |           |
+| Light: Exposure, Contrast,|  |  |   ░░  |    :   |   :    |  ░░ the box  |  |  |           |
+|  Highlights, Shadows,     |  |  |   ░░  ■--------+--------■  ░░ is dimmed |  |  |           |
+|  Whites, Blacks,          |  |  |   ░░  |    :   |   :    |  ░░ 8 handles|  |  |           |
+|  Brightness               |  |  |   ░░  ■--------■--------■  ░░ drag     |  |  |           |
+| v Levels and curve        |  |  |                                inside =  |  |  |           |
+| Colour: Warmth, Tint,     |  |  |                                move      |  |  |           |
+|  Saturation [Colour|B&W|  |  |  +-----------------------------------------+  |  |           |
+|  Sepia]                   |  +-----------------------------------------------+  |           |
+|---------------------------|  | caption: file name and badges only (no action |  |           |
+| [Auto] [Before] [Reset]   |  |   buttons while editing)                      |  |           |
+|        [Cancel] [Done]    |  |                                               |  |           |
++---------------------------+--+-----------------------------------------------+--+-----------+
+
+Thumbnails along the bottom: the stage and the details over the strip.
++--------------------------------------------------------------------------------------------+
+| EDIT PANEL (300 px tall while editing; scrolls across)                                      |
+| [Presets]  | [Aspect] [⇄][↺][↻][⇋] | Light sliders | v Levels and | Colour sliders | [Auto]   |
+|  swatches  |  Straighten           |  (scroll down)|   curve      | [Colour|B&W| | [Before] |
+|            |                       |               |              |  Sepia]      | [Cancel] |
+|            |                       |               |              |              | [Done]   |
++--------------------------------------------------------------------------------------------+
 ```
 
 ### The stage and the crop box
@@ -563,7 +572,7 @@ All other review keys do nothing in edit mode.
 
 These end edit mode **as Done would**, using the current draft:
 
-- selecting another photo (a click, a key, a map marker, the menu);
+- selecting another photo (the thumbnails are covered while editing, but the current photo can still change, for example when the result changes);
 - the edited photo leaving the result (filtered out, or its file removed);
 - opening another album, or closing this one;
 - closing the window or quitting.

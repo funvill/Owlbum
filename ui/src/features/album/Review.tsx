@@ -4,7 +4,7 @@ import type { PhotoAt } from "../../api/bindings/PhotoAt";
 import { albumText } from "../../text/album";
 import { DetailsPanel, useDetail, type CurrentPhoto } from "../details";
 import { PhotoMenu, pressPhoto, useFileKeys } from "../files";
-import { useReviewEdit, useRotateKeys } from "../edit";
+import { EditPanel, useEditStore, useReviewEdit, useRotateKeys } from "../edit";
 import { BrowseGrid, selectById, useGridStore } from "../grid";
 import { MapView } from "../map";
 import { toggleStack, toggleTileStar, useFlagKeys } from "../organise";
@@ -25,6 +25,8 @@ import {
   STRIP_DEFAULT,
   STRIP_MIN,
   columnWidths,
+  editHeight,
+  editWidth,
   stripHeight,
   type InRow,
 } from "./columns";
@@ -93,6 +95,7 @@ function useColumns(inRow: InRow, chrome: number) {
   return {
     ref,
     columns: columnWidths(room?.width ?? null, grid, details, inRow),
+    editHeight: editHeight(room?.height ?? null),
     strip: stripHeight(room?.height ?? null, strip, { chrome, tile }),
     move,
     save,
@@ -135,17 +138,20 @@ const MODE_ICONS = { left: "panel-left", bottom: "panel-bottom", hidden: "eye-of
  * 0.1.7, issue 228). At the top right, the details panel's button, pressed
  * while the panel shows.
  */
-function PanelButtons({ panels }: { panels: Panels }) {
+function PanelButtons({ panels, editing }: { panels: Panels; editing: boolean }) {
   const mode = gridMode(panels);
   return (
     <>
-      <div className="ow-review__panels ow-review__panels--left" role="toolbar" aria-label={albumText.thumbnailsPanels}>
-        <IconButton
-          icon={MODE_ICONS[mode]}
-          label={albumText.thumbnailsMode[mode]}
-          onClick={() => void cycleGrid()}
-        />
-      </div>
+      {/* While editing the edit panel holds the thumbnails' place (issue 264). */}
+      {!editing && (
+        <div className="ow-review__panels ow-review__panels--left" role="toolbar" aria-label={albumText.thumbnailsPanels}>
+          <IconButton
+            icon={MODE_ICONS[mode]}
+            label={albumText.thumbnailsMode[mode]}
+            onClick={() => void cycleGrid()}
+          />
+        </div>
+      )}
       <div className="ow-review__panels" role="toolbar" aria-label={albumText.panels}>
         <IconButton
           icon="details"
@@ -206,6 +212,13 @@ function EdgeButtons({ panels }: { panels: Panels }) {
  * dragged well past its minimum hides, and a hidden panel has a button at
  * the preview's edge that brings it back.
  *
+ * While edit mode is open the edit panel takes the thumbnail panel's place
+ * (owner's feedback on 0.2.2, issue 264), so the preview keeps its size: a
+ * column at the left, or a taller strip along the bottom. The thumbnails
+ * stay mounted under it, out of sight, and come back when editing ends.
+ * Hidden thumbnails show for the edit panel and hide again after; nothing
+ * is written to the settings. The panel has no splitter.
+ *
  * The preview and the details panel show the page's one current photo,
  * which the grid store holds and every `query_run` settles, so they can
  * never disagree. The details are read once here for both: the panel shows
@@ -253,20 +266,34 @@ export function Review({ busy, onOpen }: { busy: () => boolean; onOpen?: (at: Ph
   usePanelKeys();
   const panels = usePanels();
   const bottom = panels.place === "bottom";
-  const [chromeRef, chrome] = useStripChrome(bottom && panels.grid, view);
-  const { ref, columns, strip, move, save, collapse } = useColumns(
-    { grid: panels.grid && !bottom, details: panels.details },
+  const editing = useEditStore((s) => s.photoId !== null);
+  // The thumbnail panel's place shows the edit panel while editing, even when the thumbnails are hidden.
+  const inPlace = panels.grid || editing;
+  const [chromeRef, chrome] = useStripChrome(bottom && panels.grid && !editing, view);
+  const { ref, columns, strip, editHeight, move, save, collapse } = useColumns(
+    { grid: inPlace && !bottom, details: panels.details },
     chrome,
   );
+  const photosClass = [
+    "ow-review__photos",
+    bottom && "ow-review__photos--strip",
+    editing && "ow-review__photos--editing",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const photosSize = bottom
+    ? { height: editing ? editHeight : strip.height }
+    : { width: editing ? editWidth(columns) : columns.grid };
 
   const photos = (
     <div
       ref={chromeRef}
-      className={bottom ? "ow-review__photos ow-review__photos--strip" : "ow-review__photos"}
-      style={bottom ? { height: strip.height } : { width: columns.grid }}
+      className={photosClass}
+      style={photosSize}
       data-region="grid"
-      hidden={!panels.grid}
+      hidden={!inPlace}
     >
+      {editing && <EditPanel across={bottom} />}
       <ViewBar />
       {view === "map" ? (
         <MapView album={folder} onOpen={open} onMenu={openMarkerMenu} />
@@ -286,7 +313,7 @@ export function Review({ busy, onOpen }: { busy: () => boolean; onOpen?: (at: Ph
   const row = (
     <>
       {!bottom && photos}
-      {!bottom && panels.grid && (
+      {!bottom && panels.grid && !editing && (
         <Splitter
           label={albumText.resizeGrid}
           value={columns.grid}
@@ -306,8 +333,8 @@ export function Review({ busy, onOpen }: { busy: () => boolean; onOpen?: (at: Ph
           onMenu={openMenu}
           onPress={(at, e) => pressPhoto(at.id, e)}
         />
-        <PanelButtons panels={panels} />
-        <EdgeButtons panels={panels} />
+        <PanelButtons panels={panels} editing={editing} />
+        <EdgeButtons panels={{ ...panels, grid: inPlace }} />
       </div>
       {panels.details && (
         <>
@@ -339,7 +366,7 @@ export function Review({ busy, onOpen }: { busy: () => boolean; onOpen?: (at: Ph
       {bottom ? (
         <>
           <div className="ow-review__row">{row}</div>
-          {panels.grid && (
+          {panels.grid && !editing && (
             <Splitter
               across
               label={albumText.resizeStrip}

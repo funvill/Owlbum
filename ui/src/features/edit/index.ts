@@ -10,7 +10,7 @@ export {
   useRotateKeys,
   type RotateKeyId,
 } from "./turn";
-export { EditMode, STAGE_MARGIN } from "./EditMode";
+export { EditMode, EditPanel, STAGE_MARGIN } from "./EditMode";
 export { BEFORE_KEY_IDS, beforeButtonHandlers, holdBefore, releaseBefore, useBeforeStore } from "./before";
 export {
   ASPECTS,

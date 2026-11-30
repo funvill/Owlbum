@@ -275,7 +275,7 @@ The strip shows whenever `AlbumStatus` has a count above zero, during a scan too
 
 ## Review screen
 
-A row of five parts: the thumbnail column, a 6px splitter, the preview pane, a 6px splitter, the details column. Only the thumbnail view and the details body scroll. The preview is clipped to its pane.
+A row of five parts: the thumbnail column, a 6px splitter, the preview pane, a 6px splitter, the details column. Only the thumbnail view and the details body scroll. The preview is clipped to its pane. While edit mode is open the edit panel takes the thumbnail column's place and the preview holds the edit stage ([Editing](06-editing-and-file-actions.md#layout)).
 
 ```text
 +-------------------------------+--+------------------------------------------+--+---------------------------+
@@ -341,6 +341,7 @@ Owner's feedback on 0.1.3 (#185). The thumbnails and the details panel can each 
 - **A hidden details panel** is not drawn; the preview still reads the photo's details it needs.
 - **Bringing a hidden panel back** (owner's feedback, #207). While a panel is hidden, a small button sits on the preview's edge where it was: a `chevron-right` button at the middle of the left edge ("Show thumbnails"), or a `chevron-up` one at the middle of the bottom edge when the thumbnails sit along the bottom, and a `chevron-left` one at the middle of the right edge ("Show details panel"). Each shows its panel, as T and I do; T and I toggle exactly once per press (the native menu that also answered them is gone, #197).
 - F6 skips a hidden region.
+- **While editing** (owner's feedback on 0.2.2, #264), the edit panel covers the thumbnail panel, at the left or along the bottom, so the preview keeps its size; see [Editing, Layout](06-editing-and-file-actions.md#layout). The thumbnails stay in the page out of sight, as hidden thumbnails do. Hidden thumbnails show for the edit panel and hide again after, and a strip along the bottom grows to the edit height and returns to `panel.strip_height` after; no setting is written. The panel has no splitter, and neither the three-mode button nor the "Show thumbnails" edge button shows while editing. Done or Cancel gives the thumbnails back.
 
 ### View switch
 

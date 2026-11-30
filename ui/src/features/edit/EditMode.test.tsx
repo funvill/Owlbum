@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { setApi } from "../../api";
 import { appError, createFakeApi, type FakeApi } from "../../api/fake";
 import { fakeStatus } from "../../api/fake/album";
+import { defaultSettings } from "../../api/fake/app";
 import { fakePlan } from "../../api/fake/edit";
 import { fakeDetail } from "../../api/fake/photo";
 import { createQueryFake, type FakePhoto } from "../../api/fake/query";
@@ -62,7 +63,7 @@ const sets = () => calls("edit_set") as { photo_id: number; edit: PhotoEdit | nu
 
 async function show(id = 1) {
   render(<Review busy={() => false} />);
-  await waitFor(() => expect(screen.getAllByRole("gridcell").length).toBeGreaterThan(0));
+  await waitFor(() => expect(screen.getAllByRole("gridcell", { hidden: true }).length).toBeGreaterThan(0));
   act(() => grid().setSelection({ current: { id, index: id - 1 }, anchor: { id, index: id - 1 }, selection: [id] }));
 }
 
@@ -315,6 +316,73 @@ describe("Ending edit mode", () => {
     expect(fake.calls.findIndex((c) => c.command === "edit_set")).toBeLessThan(
       fake.calls.findIndex((c) => c.command === "album_close"),
     );
+  });
+});
+
+describe("The edit panel in the thumbnail panel's place (issue 264)", () => {
+  const photosPanel = () => document.querySelector<HTMLElement>('[data-region="grid"]')!;
+  const preview = () => document.querySelector<HTMLElement>('[data-region="preview"]')!;
+  const tools = () => screen.queryByRole("toolbar", { name: "Edit tools" });
+
+  it("at the left covers the thumbnails, keeps them mounted, and gives them back on Done", async () => {
+    const narrow = { ...defaultSettings, "panel.grid_width": 250, "panel.details_shown": false };
+    useSettingsStore.setState({ settings: narrow });
+    await edit(1);
+    // The controls sit in the thumbnail column; the preview holds only the stage.
+    expect(photosPanel()).toContainElement(tools());
+    expect(tools()).toHaveAttribute("aria-orientation", "vertical");
+    expect(within(preview()).getByRole("region", { name: "Edit photo" })).toBeInTheDocument();
+    expect(within(preview()).queryByRole("toolbar", { name: "Edit tools" })).toBeNull();
+    expect(photosPanel()).toHaveClass("ow-review__photos--editing");
+    // A narrow thumbnail column widens to 360 for the sliders; the stored width is kept.
+    expect(photosPanel().style.width).toBe("360px");
+    // The grid is still in the page under the panel, so the selection and its keys keep working.
+    expect(photosPanel().querySelectorAll('[role="gridcell"]').length).toBeGreaterThan(0);
+    // Its splitter and the thumbnails' mode button go while editing.
+    expect(screen.queryByRole("separator", { name: "Resize thumbnail column" })).toBeNull();
+    expect(screen.queryByRole("toolbar", { name: "Thumbnails panel" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(isEditing()).toBe(false));
+    expect(tools()).toBeNull();
+    expect(photosPanel()).not.toHaveClass("ow-review__photos--editing");
+    expect(screen.getAllByRole("gridcell").length).toBeGreaterThan(0);
+    expect(photosPanel().style.width).toBe("250px");
+    expect(screen.getByRole("separator", { name: "Resize thumbnail column" })).toBeInTheDocument();
+  });
+
+  it("along the bottom lays the groups across and grows the strip to the edit height until Cancel", async () => {
+    useSettingsStore.setState({ settings: { ...defaultSettings, "panel.grid_place": "bottom", "panel.strip_height": 150 } });
+    await edit(1);
+    expect(photosPanel()).toContainElement(tools());
+    expect(tools()).toHaveClass("ow-edit-panel--across");
+    expect(tools()).toHaveAttribute("aria-orientation", "horizontal");
+    expect(photosPanel().style.height).toBe("300px");
+    expect(screen.queryByRole("separator", { name: "Resize thumbnail strip" })).toBeNull();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(isEditing()).toBe(false);
+    await waitFor(() => expect(photosPanel().style.height).toBe("150px"));
+    expect(calls("app_settings_set")).toHaveLength(0);
+  });
+
+  it("hidden thumbnails show for the edit panel and hide again after, with no setting written", async () => {
+    useSettingsStore.setState({ settings: { ...defaultSettings, "panel.grid_shown": false } });
+    await edit(1);
+    expect(photosPanel()).not.toHaveAttribute("hidden");
+    expect(photosPanel()).toContainElement(tools());
+    expect(screen.queryByRole("button", { name: "Show thumbnails" })).toBeNull();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    await waitFor(() => expect(photosPanel()).toHaveAttribute("hidden"));
+    expect(screen.getByRole("button", { name: "Show thumbnails" })).toBeInTheDocument();
+    expect(useSettingsStore.getState().settings?.["panel.grid_shown"]).toBe(false);
+    expect(calls("app_settings_set")).toHaveLength(0);
+  });
+
+  it("covers the map too", async () => {
+    useSettingsStore.setState({ settings: { ...defaultSettings } });
+    await edit(1);
+    act(() => useGridStore.setState({ query: { ...grid().query, view: "map" } }));
+    expect(photosPanel()).toContainElement(tools());
+    expect(photosPanel()).toHaveClass("ow-review__photos--editing");
   });
 });
 

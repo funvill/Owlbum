@@ -102,3 +102,25 @@ export function stripHeight(room: number | null, stored: number, fit: StripFit =
   );
   return { height: clamp(stored, STRIP_MIN, max), max, one: clamp(stripFor(1, fit), STRIP_MIN, max) };
 }
+
+/**
+ * The edit panel in the thumbnail panel's place (docs/04-browsing.md,
+ * "Hiding and moving the panels"; issue 264). At the left it is the
+ * thumbnail column's width but at least EDIT_WIDTH_MIN, so the sliders and
+ * the aspect control fit, and never past `gridMax`. Along the bottom the
+ * strip grows to EDIT_HEIGHT, leaving the preview at least 200 above it;
+ * the stored strip height is not changed, so the strip returns to it.
+ */
+export const EDIT_WIDTH_MIN = 360;
+export const EDIT_HEIGHT = 300;
+
+/** The edit panel's width at the left, for the shown thumbnail column. */
+export function editWidth(columns: Pick<Columns, "grid" | "gridMax">): number {
+  return Math.min(Math.max(columns.grid, EDIT_WIDTH_MIN), columns.gridMax);
+}
+
+/** The edit panel's height along the bottom, in a review screen `room` pixels tall (null until measured). */
+export function editHeight(room: number | null): number {
+  if (room === null) return EDIT_HEIGHT;
+  return clamp(EDIT_HEIGHT, STRIP_MIN, Math.max(STRIP_MIN, room - PREVIEW_MIN_HEIGHT));
+}

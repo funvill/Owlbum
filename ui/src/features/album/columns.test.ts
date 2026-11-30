@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { columnWidths, stripFor, stripHeight } from "./columns";
+import { EDIT_HEIGHT, EDIT_WIDTH_MIN, columnWidths, editHeight, editWidth, stripFor, stripHeight } from "./columns";
 
 describe("columnWidths", () => {
   it("shows the stored widths while the row has room, and before it is measured", () => {
@@ -91,5 +91,20 @@ describe("stripHeight", () => {
     expect(stripHeight(700, 900, fit)).toEqual({ height: 350, max: 350, one: 248 });
     expect(stripHeight(500, 400, fit)).toEqual({ height: 250, max: 250, one: 248 });
     expect(stripHeight(300, 400, fit)).toEqual({ height: 120, max: 120, one: 120 });
+  });
+});
+
+describe("the edit panel in the thumbnail panel's place (issue 264)", () => {
+  it("at the left takes the column's width, at least 360, never past the column's maximum", () => {
+    expect(editWidth({ grid: 420, gridMax: 900 })).toBe(420);
+    expect(editWidth({ grid: 200, gridMax: 900 })).toBe(EDIT_WIDTH_MIN);
+    expect(editWidth({ grid: 200, gridMax: 280 })).toBe(280);
+  });
+
+  it("along the bottom grows to the edit height, leaving the preview 200", () => {
+    expect(editHeight(null)).toBe(EDIT_HEIGHT);
+    expect(editHeight(1000)).toBe(EDIT_HEIGHT);
+    expect(editHeight(420)).toBe(220);
+    expect(editHeight(250)).toBe(120);
   });
 });

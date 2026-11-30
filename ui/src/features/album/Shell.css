@@ -171,6 +171,12 @@
   display: none;
 }
 
+/* While editing, the edit panel covers the thumbnails (issue 264); the
+   view switch, the grid or the map stay in the page, out of sight. */
+.ow-review__photos--editing > :not(.ow-edit-panel) {
+  display: none;
+}
+
 /* Thumbnails at the bottom: the preview and the details over a strip as
    wide as the window. */
 .ow-review--bottom {

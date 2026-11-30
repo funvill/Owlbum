@@ -1,10 +1,12 @@
-// Edit mode's stage and toolbar, inside the preview pane
-// (docs/06-editing-and-file-actions.md, "Edit mode", "Layout", "The stage
-// and the crop box", "Toolbar", "Keys in edit mode").
+// Edit mode's stage and edit panel (docs/06-editing-and-file-actions.md,
+// "Edit mode", "Layout", "The stage and the crop box", "Toolbar", "Keys in
+// edit mode").
 //
-// The stage draws the medium thumbnail through the draft's whole-frame
-// plan, with the crop box placed over it in fractions of the frame. The
-// toolbar leaves room after Done for the save buttons that saving adds.
+// The stage fills the preview pane. It draws the medium thumbnail through
+// the draft's whole-frame plan, with the crop box placed over it in
+// fractions of the frame. The edit panel, the toolbar, takes the thumbnail
+// panel's place while editing (issue 264): a column at the left or a strip
+// along the bottom, as the thumbnails sit.
 
 import {
   useEffect,
@@ -93,22 +95,44 @@ function useSize(ref: RefObject<HTMLElement | null>): { width: number; height: n
   return size;
 }
 
+/** Gives focus back to the stage, so Enter means Done and Esc means Cancel. */
+function focusStage(): void {
+  document.querySelector<HTMLElement>(".ow-edit__stage")?.focus();
+}
+
+/** Edit mode's stage, filling the preview pane, and its keys. */
 export function EditMode() {
   const stageRef = useRef<HTMLDivElement>(null);
   useEditKeys();
   // Focus starts on the stage, so Enter means Done and Esc means Cancel.
   useEffect(() => stageRef.current?.focus(), []);
-  const keepFocusOnStage = (e: ReactMouseEvent) => {
-    // A mouse click on a toolbar button does not leave focus on it (a
-    // keyboard press has detail 0 and keeps it).
-    if (e.detail > 0 && e.target instanceof Element && e.target.closest("button") !== null) stageRef.current?.focus();
-  };
   return (
     <div className="ow-edit" role="region" aria-label={t.region}>
       <EditStage stageRef={stageRef} />
-      <div className="ow-edit__toolbar" role="toolbar" aria-label={t.toolbar} onClick={keepFocusOnStage}>
-        <EditToolbar />
-      </div>
+    </div>
+  );
+}
+
+/**
+ * The edit controls, in the thumbnail panel's place while editing (issue
+ * 264): a scrolling column when the thumbnails sit at the left, groups side
+ * by side scrolling across (`across`) when they sit along the bottom.
+ */
+export function EditPanel({ across }: { across: boolean }) {
+  const keepFocusOnStage = (e: ReactMouseEvent) => {
+    // A mouse click on a toolbar button does not leave focus on it (a
+    // keyboard press has detail 0 and keeps it).
+    if (e.detail > 0 && e.target instanceof Element && e.target.closest("button") !== null) focusStage();
+  };
+  return (
+    <div
+      className={across ? "ow-edit-panel ow-edit-panel--across" : "ow-edit-panel"}
+      role="toolbar"
+      aria-label={t.toolbar}
+      aria-orientation={across ? "horizontal" : "vertical"}
+      onClick={keepFocusOnStage}
+    >
+      <EditToolbar />
     </div>
   );
 }
@@ -268,6 +292,7 @@ function EditToolbar() {
   return (
     <>
       <PresetsSection />
+      <div className="ow-edit__group">
       <div className="ow-edit__row">
         <Segmented
           label={t.aspect}
@@ -288,6 +313,7 @@ function EditToolbar() {
       </div>
       <div className="ow-edit__row">
         <EditSlider label={t.straighten} value={draft.straighten} min={-45} max={45} step={0.5} format={t.degrees} onChange={setStraighten} />
+      </div>
       </div>
       <div className="ow-edit__row ow-edit__row--colour" role="group" aria-label={t.light}>
         {LIGHT.map((s) =>

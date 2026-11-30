@@ -24,6 +24,12 @@ the window's title shows the version that is running.
 
 ### Changed
 
+- In edit mode the edit controls take the thumbnail panel's place, so the
+  photo keeps the whole preview. With the thumbnails at the left the
+  controls are a column that scrolls down; with them along the bottom the
+  groups sit side by side in a taller strip that scrolls across. Hidden
+  thumbnails show for editing and hide again after. Done or Cancel brings
+  the thumbnails back.
 - Settings is wider and groups its settings in tabs down the left:
   General, Editing, Appearance, Maps, Photo tagging and Updates. It
   opens at the tab you used last, and the tagging notes' Settings link

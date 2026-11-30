@@ -7,7 +7,8 @@ use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::catalogue::Catalogue;
+use super::catalogue::{Catalogue, Method};
+use super::local;
 use super::results::{KeywordScore, ObjectCount};
 use super::store::{self, Status, TagRow};
 use super::tagger::Tagger;
@@ -105,6 +106,16 @@ fn labels(keywords: &[KeywordScore]) -> Vec<String> {
     out
 }
 
+/// The model a tagger's rows are kept under: a Local program has none, and
+/// its rows have the stand-in's id.
+fn model_of(t: &Tagger) -> Option<&str> {
+    if t.method == Method::LocalProgram {
+        Some(local::MODEL.id)
+    } else {
+        t.model_id.as_deref()
+    }
+}
+
 /// Fills `PhotoTags` for one photo by the table under "How Rust fills it".
 /// A tagger of the list that runs shows its row for its chosen model, or
 /// else its newest done row of any model; any other tagger shows its
@@ -112,15 +123,18 @@ fn labels(keywords: &[KeywordScore]) -> Vec<String> {
 /// failed; otherwise a section needs something to show.
 pub fn photo_tags(conn: &Connection, id: i64, cx: &TagsContext<'_>) -> AppResult<PhotoTags> {
     let label = |model: &str| {
+        if model == local::MODEL.id {
+            return local::MODEL.label.to_owned();
+        }
         cx.catalogue
             .get(model)
             .map_or_else(|| model.to_owned(), |m| m.label.to_owned())
     };
     let rows = store::rows(conn, id)?;
-    let chosen = |t: &Tagger| !t.paused && t.model_id.is_some();
+    let chosen = |t: &Tagger| !t.paused && model_of(t).is_some();
     let chosen_row = |t: &Tagger| {
         rows.iter()
-            .find(|r| r.tagger == t.id && Some(r.model_id.as_str()) == t.model_id.as_deref())
+            .find(|r| r.tagger == t.id && Some(r.model_id.as_str()) == model_of(t))
     };
     let newest_done = |tagger: &str| {
         rows.iter()
@@ -169,7 +183,7 @@ pub fn photo_tags(conn: &Connection, id: i64, cx: &TagsContext<'_>) -> AppResult
                 }
                 None => {
                     let mut s = section(&t.id, &t.name, TagsState::Waiting, newest_done(&t.id));
-                    s.waiting_for = t.model_id.as_deref().map(label);
+                    s.waiting_for = model_of(t).map(label);
                     sections.push(s);
                 }
             }

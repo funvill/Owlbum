@@ -1252,7 +1252,7 @@ pub enum Program {
 - **A server's wrapping.** When the object has neither `text` nor `labels` but has a string `response` (Ollama's `/api/generate`) or `message.content` (Ollama's `/api/chat`), that string is read as the reply when it is a JSON object, and as the text otherwise.
 - **Errors** say what is wrong: "The reply is not JSON. Expected {"text": "…", "labels": ["…"]}.", "In the reply, "labels" must be a list.", "Label 2 of the reply must be a string or {"label": "…", "score": 0.9} with a score from 0 to 1.", "The reply has no text and no labels.", "The reply is larger than 1 MB."
 
-**Stored** like any tagger's results: the text in the row's `description`, the labels in its `keywords` with their scores. They are in the text search, the labels in `tag:`.
+**Stored** like any tagger's results: the text in the row's `description`, the labels in its `keywords` with their scores, under the model id `local-program`. The photo info panel shows them in the tagger's own section (written by "Local program"), and they are in the text search, `tag:` and `<tagger name>:value`.
 
 ### An Ollama example
 

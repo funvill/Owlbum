@@ -1903,6 +1903,12 @@ fn a_local_program_tags_every_photo_without_the_model_runtime() {
     assert_eq!(row.description.as_deref(), Some("A test photo."));
     let labels: Vec<_> = row.keywords.iter().map(|k| k.label.as_str()).collect();
     assert_eq!(labels, ["fixture"], "the threshold keeps the label at 1");
+    let shown = fx.tagging.photo_tags(fx.album(), fx.id("a.jpg")).unwrap();
+    let section = shown.taggers.iter().find(|s| s.id == id).unwrap();
+    assert_eq!(section.name, "Mine");
+    assert_eq!(section.description.as_deref(), Some("A test photo."));
+    assert_eq!(section.written_by.as_deref(), Some("Local program"));
+    assert_eq!(section.labels, ["fixture"]);
     assert_eq!(server.hits(), 2);
     assert_eq!(
         fx.factory_calls.load(Ordering::Relaxed),

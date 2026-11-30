@@ -8,6 +8,7 @@ import type { TaggerList } from "../../api/bindings/TaggerList";
 import type { WordList } from "../../api/bindings/WordList";
 import { Button, RadioGroup, SelectField, TextArea, TextField } from "../../controls";
 import { taggingSettingsText as t } from "../../text/app";
+import { ProgramTest } from "./ProgramTest";
 import { ModelSearch } from "./TaggingModels";
 import {
   METHODS,
@@ -21,6 +22,7 @@ import {
   withMethod,
   withModel,
   type FormProblems,
+  type ProgramForm,
   type TaggerForm,
   type TemplateId,
 } from "./taggers";
@@ -46,8 +48,9 @@ type Field = keyof FormProblems | "words" | "method";
 
 /**
  * Add tagger…: pick a template (Description, Objects, Keywords, Species,
- * Your own words or Blank), then set the name, method, model and options
- * (issue 284). The model comes from the catalogue or from the Hugging Face
+ * Your own words, Local program or Blank), then set the name, method, model
+ * and options (issue 284). A Local program has a command or an address in
+ * place of a model, and "Test on this photo" (issue 286). The model comes from the catalogue or from the Hugging Face
  * search. Owlbum checks the tagger; a refusal shows under its field.
  */
 export function AddTagger({ state, onAddModel, onAdded, onClose }: AddTaggerProps) {
@@ -122,6 +125,16 @@ export function AddTagger({ state, onAddModel, onAdded, onClose }: AddTaggerProp
   };
 
   const err = (field: Field) => (problems[field] !== undefined ? { error: problems[field] } : {});
+  const local = form?.method === "local_program";
+
+  /** The draft to test, after the page's own checks of the program's fields. */
+  const testDraft = () => {
+    if (form === null) return null;
+    const found = formProblems(form, []);
+    const own = { ...(found.program !== undefined ? { program: found.program } : {}), ...(found.time_limit !== undefined ? { time_limit: found.time_limit } : {}) };
+    setProblems((p) => ({ ...without(without(p, "program"), "time_limit"), ...own }));
+    return Object.keys(own).length > 0 ? null : draftOf(form);
+  };
 
   return (
     <section ref={box} className="ow-tagging-settings__add" aria-labelledby={titleId}>
@@ -166,18 +179,22 @@ export function AddTagger({ state, onAddModel, onAdded, onClose }: AddTaggerProp
             onChange={(v) => change(withMethod(form, v as Method, state.models), "model")}
           />
           <p className="ow-settings__note">{t.methodNotes[form.method]}</p>
-          <ModelChoice
-            form={form}
-            models={state.models}
-            onChange={(id) => change(withModel(form, id, state.models), "model")}
-            error={problems.model}
-          />
-          {form.method !== "describe" && (
+          {local ? (
+            <ProgramFields form={form} onChange={change} problems={problems} />
+          ) : (
+            <ModelChoice
+              form={form}
+              models={state.models}
+              onChange={(id) => change(withModel(form, id, state.models), "model")}
+              error={problems.model}
+            />
+          )}
+          {form.method !== "describe" && !local && (
             <Button size="sm" aria-expanded={finding} onClick={() => setFinding((v) => !v)}>
               {finding ? w.hideFind : w.findModel}
             </Button>
           )}
-          {finding && form.method !== "describe" && <ModelSearch onAdd={addModel} />}
+          {finding && form.method !== "describe" && !local && <ModelSearch onAdd={addModel} />}
           {form.method === "match_words" && (
             <WordsChoice form={form} models={state.models} onChange={(f) => change(f, "words")} error={problems.words} />
           )}
@@ -207,6 +224,7 @@ export function AddTagger({ state, onAddModel, onAdded, onClose }: AddTaggerProp
               />
             </div>
           )}
+          {local && <ProgramTest draft={testDraft} />}
           {general !== null && (
             <p className="ow-tagging-settings__error" role="alert">
               {general}
@@ -229,6 +247,61 @@ export function AddTagger({ state, onAddModel, onAdded, onClose }: AddTaggerProp
         </form>
       )}
     </section>
+  );
+}
+
+interface ProgramFieldsProps {
+  form: TaggerForm;
+  onChange: (f: TaggerForm, field?: Field) => void;
+  problems: Partial<Record<Field, string>>;
+}
+
+/** A Local program's command or address, and its time limit (issue 286). */
+function ProgramFields({ form, onChange, problems }: ProgramFieldsProps) {
+  const w = t.program;
+  const err = (field: Field) => (problems[field] !== undefined ? { error: problems[field] } : {});
+  return (
+    <>
+      <SelectField
+        label={w.form}
+        value={form.form}
+        options={(["command", "endpoint"] as const).map((f) => ({ value: f, label: w.forms[f] }))}
+        onChange={(v) => onChange({ ...form, form: v as ProgramForm }, "program")}
+      />
+      {form.form === "command" ? (
+        <>
+          <TextField label={w.command} value={form.command} onChange={(v) => onChange({ ...form, command: v }, "program")} {...err("program")} />
+          <p className="ow-settings__note">{w.commandNote}</p>
+          <TextArea label={w.args} value={form.args} onChange={(v) => onChange({ ...form, args: v }, "program")} />
+          <p className="ow-settings__note">{w.argsNote}</p>
+        </>
+      ) : (
+        <>
+          <TextField
+            label={w.url}
+            value={form.url}
+            placeholder={w.urlPlaceholder}
+            onChange={(v) => onChange({ ...form, url: v }, "program")}
+            {...err("program")}
+          />
+          <p className="ow-settings__note">{w.urlNote}</p>
+          <TextArea label={w.body} value={form.body} onChange={(v) => onChange({ ...form, body: v }, "program")} />
+          <p className="ow-settings__note">{w.bodyNote}</p>
+        </>
+      )}
+      <p className="ow-settings__note">{w.replyNote}</p>
+      <TextField
+        label={w.timeLimit}
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={600}
+        step={1}
+        value={form.timeLimit}
+        onChange={(v) => onChange({ ...form, timeLimit: v }, "time_limit")}
+        {...err("time_limit")}
+      />
+    </>
   );
 }
 

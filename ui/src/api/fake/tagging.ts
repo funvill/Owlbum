@@ -137,7 +137,7 @@ export function fakeTagger(id: string, name: string, method: Tagger["method"], m
     name,
     method,
     model_id: model,
-    options: { words: null, own_words: [], threshold: null, max_labels: null },
+    options: { words: null, own_words: [], threshold: null, max_labels: null, program: null, time_limit: null },
     paused: false,
   };
 }
@@ -255,6 +255,15 @@ export function createTaggingFake(): AreaHandlers<TaggingCommands> {
       if (id !== null) find(id);
       meaning = id;
       return list();
+    },
+    tagging_program_test: ({ tagger }) => {
+      const p = tagger.options.program;
+      const where = p === null ? "" : p.form === "command" ? p.program : p.url;
+      if (where.includes("fail")) {
+        const e: AppError = { code: "program_failed", message: "The program ended with code 3: the model file is missing" };
+        throw e;
+      }
+      return { text: "A fake photo.", labels: [{ label: "fake", score: 1 }, { label: "test", score: 0.5 }] };
     },
   tagging_hf_search: () => fakeHfSearch(),
   tagging_custom_add: ({ repo }) => fakeCustomModel(repo),

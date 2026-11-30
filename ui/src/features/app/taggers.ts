@@ -2,6 +2,7 @@
 // (docs/07-tagging.md, "Settings → Photo tagging"; issue 284).
 
 import type { Method } from "../../api/bindings/Method";
+import type { Program } from "../../api/bindings/Program";
 import type { ModelInfo } from "../../api/bindings/ModelInfo";
 import type { Tagger } from "../../api/bindings/Tagger";
 import type { TaggerDraft } from "../../api/bindings/TaggerDraft";
@@ -20,23 +21,38 @@ export function modelSpeed(seconds: number): string {
   return seconds < 1 ? t.lessThanASecond : t.aboutSeconds(Math.round(seconds));
 }
 
-/** The methods a tagger can be given here; Local program is issue 286. */
-export const METHODS: readonly Method[] = ["describe", "match_words", "classify"];
+/** The methods a tagger can be given here. */
+export const METHODS: readonly Method[] = ["describe", "match_words", "classify", "local_program"];
 
 /** The templates of Add tagger…, in the order shown. */
-export type TemplateId = "description" | "objects" | "keywords" | "species" | "own" | "blank";
-export const TEMPLATES: readonly TemplateId[] = ["description", "objects", "keywords", "species", "own", "blank"];
+export type TemplateId = "description" | "objects" | "keywords" | "species" | "own" | "program" | "blank";
+export const TEMPLATES: readonly TemplateId[] = ["description", "objects", "keywords", "species", "own", "program", "blank"];
+
+/** How a Local program is reached: a command, or an address on this computer. */
+export type ProgramForm = "command" | "endpoint";
 
 /** What the Add tagger form holds; numbers stay text until the tagger is saved. */
 export interface TaggerForm {
   name: string;
   method: Method;
-  /** A model id, or "" when none is chosen. */
+  /** A model id, or "" when none is chosen (always "" for a Local program). */
   model: string;
   words: WordList | null;
   own: string;
   threshold: string;
   maxLabels: string;
+  /** Local program: a command or an address. */
+  form: ProgramForm;
+  /** Local program, command: the executable. */
+  command: string;
+  /** Local program, command: the arguments, one per line. */
+  args: string;
+  /** Local program, address: the URL. */
+  url: string;
+  /** Local program, address: the JSON body template, or "" for Owlbum's own. */
+  body: string;
+  /** Local program: the time limit in seconds, or "" for the default. */
+  timeLimit: string;
 }
 
 /** The word lists a Match words model can use: CLIP the keywords or own words, a species model its list. */
@@ -73,6 +89,12 @@ export function formFor(template: TemplateId, models: readonly ModelInfo[], tagg
     own: "",
     threshold: "",
     maxLabels: "",
+    form: "command",
+    command: "",
+    args: "{path}",
+    url: "",
+    body: "",
+    timeLimit: "",
   };
   const name = freeName(template === "blank" ? "" : t.add.template[template].label, taggers);
   switch (template) {
@@ -94,6 +116,8 @@ export function formFor(template: TemplateId, models: readonly ModelInfo[], tagg
       }
       return { ...blank, name, method: "classify", model: classifier?.id ?? "" };
     }
+    case "program":
+      return { ...blank, name, method: "local_program" };
     case "blank":
       return blank;
   }
@@ -101,6 +125,7 @@ export function formFor(template: TemplateId, models: readonly ModelInfo[], tagg
 
 /** The form after its method changes: the method's first model and that model's list. */
 export function withMethod(form: TaggerForm, method: Method, models: readonly ModelInfo[]): TaggerForm {
+  if (method === "local_program") return { ...form, method, model: "", words: null };
   const model = modelsOf(models, method)[0];
   return { ...form, method, model: model?.id ?? "", words: listsFor(model)[0] ?? null };
 }
@@ -122,7 +147,7 @@ export function ownWords(text: string): string[] {
 }
 
 /** A problem with the form, by field, that the page can see before asking Owlbum. */
-export type FormProblems = Partial<Record<"name" | "model" | "threshold" | "max_labels", string>>;
+export type FormProblems = Partial<Record<"name" | "model" | "threshold" | "max_labels" | "program" | "time_limit", string>>;
 
 /** Checks what the page can: a name, not one already in the list, a model, and the numbers. The rest is Owlbum's check. */
 export function formProblems(form: TaggerForm, taggers: readonly Tagger[]): FormProblems {
@@ -130,7 +155,15 @@ export function formProblems(form: TaggerForm, taggers: readonly Tagger[]): Form
   const name = form.name.trim();
   if (name === "") out.name = t.add.needsName;
   else if (taggers.some((x) => x.name.toLowerCase() === name.toLowerCase())) out.name = t.add.nameTaken(name);
-  if (form.model === "") out.model = t.add.needsModel;
+  if (form.method === "local_program") {
+    if ((form.form === "command" ? form.command : form.url).trim() === "") {
+      out.program = form.form === "command" ? t.program.needsCommand : t.program.needsUrl;
+    }
+    if (form.timeLimit.trim() !== "") {
+      const n = Number(form.timeLimit);
+      if (!(Number.isInteger(n) && n >= 1 && n <= 600)) out.time_limit = t.program.badTimeLimit;
+    }
+  } else if (form.model === "") out.model = t.add.needsModel;
   if (form.method !== "describe") {
     if (form.threshold.trim() !== "") {
       const n = Number(form.threshold);
@@ -144,21 +177,45 @@ export function formProblems(form: TaggerForm, taggers: readonly Tagger[]): Form
   return out;
 }
 
+/** A Local program's arguments: one per line, trimmed, without empty lines. */
+export function argsOf(text: string): string[] {
+  return text
+    .split("\n")
+    .map((a) => a.trim())
+    .filter((a) => a !== "");
+}
+
+/** The program a Local program form runs. */
+export function programOf(form: TaggerForm): Program {
+  return form.form === "command"
+    ? { form: "command", program: form.command.trim(), args: argsOf(form.args) }
+    : { form: "endpoint", url: form.url.trim(), body: form.body.trim() === "" ? null : form.body };
+}
+
 /** The draft `tagging_tagger_add` takes. A blank number is null: the model's or method's default. */
 export function draftOf(form: TaggerForm): TaggerDraft {
   const matching = form.method === "match_words";
   const describing = form.method === "describe";
+  const local = form.method === "local_program";
   return {
     name: form.name.trim(),
     method: form.method,
-    model_id: form.model === "" ? null : form.model,
+    model_id: local || form.model === "" ? null : form.model,
     options: {
       words: matching ? form.words : null,
       own_words: matching && form.words === "own" ? ownWords(form.own) : [],
       threshold: describing || form.threshold.trim() === "" ? null : Number(form.threshold),
       max_labels: describing || form.maxLabels.trim() === "" ? null : Number(form.maxLabels),
+      program: local ? programOf(form) : null,
+      time_limit: local && form.timeLimit.trim() !== "" ? Number(form.timeLimit) : null,
     },
   };
+}
+
+/** What a Local program tagger runs, in one line: the executable and its arguments, or the address. */
+export function programLine(p: Program | null): string {
+  if (p === null) return t.noModel;
+  return p.form === "command" ? [p.program, ...p.args].join(" ") : p.url;
 }
 
 /** A tagger's draft with only its name changed (Rename). */

@@ -10,10 +10,11 @@ import { Dialog } from "../../controls";
 import { createTaggingFake, fakeCustomModel, fakeModelsState } from "../../api/fake/tagging";
 import { seriousFindings } from "../../test/axe";
 import { taggingSettingsText as t } from "../../text/app";
+import { useGridStore } from "../grid/store";
 import { TaggingSettings, modelSize, modelSpeed } from "./TaggingSettings";
 import { formFor, freeName } from "./taggers";
 
-const NO_OPTIONS = { words: null, own_words: [], threshold: null, max_labels: null };
+const NO_OPTIONS = { words: null, own_words: [], threshold: null, max_labels: null, program: null, time_limit: null };
 
 function draft(name: string, method: TaggerDraft["method"], model: string): TaggerDraft {
   return { name, method, model_id: model, options: { ...NO_OPTIONS } };
@@ -351,7 +352,7 @@ describe("Settings → Photo tagging: Add tagger…", () => {
     await user.click(screen.getByRole("button", { name: w.next }));
   }
 
-  it("offers the six templates, then fills in the Keywords tagger and adds it", async () => {
+  it("offers the seven templates, then fills in the Keywords tagger and adds it", async () => {
     const user = userEvent.setup();
     const fake = show();
     await user.click(await screen.findByRole("button", { name: w.open }));
@@ -362,6 +363,7 @@ describe("Settings → Photo tagging: Add tagger…", () => {
       "Keywords",
       "Species",
       "Your own words",
+      "Local program",
       "Blank",
     ]);
     expect(within(templates).getByRole("radio", { name: "Description" })).toHaveFocus();
@@ -418,7 +420,7 @@ describe("Settings → Photo tagging: Add tagger…", () => {
           name: "Your own words",
           method: "match_words",
           model_id: "clip-base-q8",
-          options: { words: "own", own_words: ["receipt", "whiteboard", "screenshot"], threshold: 0.3, max_labels: 4 },
+          options: { ...NO_OPTIONS, words: "own", own_words: ["receipt", "whiteboard", "screenshot"], threshold: 0.3, max_labels: 4 },
         },
       },
     ]);
@@ -530,5 +532,128 @@ describe("Settings → Photo tagging: Species from Hugging Face (issue 239)", ()
     expect(await screen.findByRole("alert")).toHaveTextContent("its labels are numbers, not names");
     expect(calls(fake, "tagging_download")).toEqual([]);
     expect(screen.getByRole("button", { name: w.addLabel(BIRD) })).toBeInTheDocument();
+  });
+});
+
+describe("Settings → Photo tagging: Local program (issue 286)", () => {
+  const w = t.add;
+  const p = t.program;
+
+  async function start(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole("button", { name: w.open }));
+    await user.click(screen.getByRole("radio", { name: "Local program" }));
+    await user.click(screen.getByRole("button", { name: w.next }));
+  }
+
+  const photo = { id: 7, index: 0 } as unknown as NonNullable<ReturnType<typeof useGridStore.getState>["current"]>;
+
+  beforeEach(() => {
+    act(() => useGridStore.setState({ current: null }));
+  });
+
+  it("adds a command with its arguments one per line and a time limit, with no model", async () => {
+    const user = userEvent.setup();
+    const fake = show();
+    await start(user);
+    expect(screen.getByRole("combobox", { name: w.method })).toHaveValue("local_program");
+    expect(screen.queryByRole("combobox", { name: w.model })).toBeNull();
+    expect(screen.queryByRole("button", { name: w.findModel })).toBeNull();
+    expect(screen.getByRole("textbox", { name: p.args })).toHaveValue("{path}");
+    await user.click(screen.getByRole("button", { name: w.submit }));
+    expect(screen.getByRole("textbox", { name: p.command })).toHaveAccessibleDescription(p.needsCommand);
+    expect(calls(fake, "tagging_tagger_add")).toEqual([]);
+    await user.type(screen.getByRole("textbox", { name: p.command }), "C:\\Tools\\tag.exe");
+    await user.type(screen.getByRole("textbox", { name: p.args }), "{Enter}--fast{Enter}{Enter}");
+    const limit = screen.getByRole("spinbutton", { name: p.timeLimit });
+    await user.type(limit, "0");
+    await user.click(screen.getByRole("button", { name: w.submit }));
+    expect(limit).toHaveAccessibleDescription(p.badTimeLimit);
+    await user.clear(limit);
+    await user.type(limit, "30");
+    expect(await seriousFindings(document.body)).toEqual([]);
+    await user.click(screen.getByRole("button", { name: w.submit }));
+    expect(calls(fake, "tagging_tagger_add")).toEqual([
+      {
+        tagger: {
+          name: "Local program",
+          method: "local_program",
+          model_id: null,
+          options: {
+            ...NO_OPTIONS,
+            program: { form: "command", program: "C:\\Tools\\tag.exe", args: ["{path}", "--fast"] },
+            time_limit: 30,
+          },
+        },
+      },
+    ]);
+    await waitFor(() => expect(names()).toEqual(["Local program"]));
+    expect(row("Local program").getByText("Local program · C:\\Tools\\tag.exe {path} --fast")).toBeInTheDocument();
+  });
+
+  it("tests an address on this photo and shows the reply, or asks for a photo first", async () => {
+    const user = userEvent.setup();
+    const fake = show();
+    await start(user);
+    await user.selectOptions(screen.getByRole("combobox", { name: p.form }), p.forms.endpoint);
+    const url = screen.getByRole("textbox", { name: p.url });
+    await user.click(screen.getByRole("button", { name: p.test }));
+    expect(url).toHaveAccessibleDescription(p.needsUrl);
+    expect(calls(fake, "tagging_program_test")).toEqual([]);
+    await user.type(url, "localhost:11434/api/generate");
+    await user.click(screen.getByRole("button", { name: p.test }));
+    expect(screen.getByRole("status")).toHaveTextContent(p.noPhoto);
+    act(() => useGridStore.setState({ current: photo }));
+    await user.click(screen.getByRole("button", { name: p.test }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("A fake photo."));
+    expect(screen.getByRole("status")).toHaveTextContent("fake, test (0.50)");
+    expect(calls(fake, "tagging_program_test")).toEqual([
+      {
+        id: 7,
+        tagger: {
+          name: "Local program",
+          method: "local_program",
+          model_id: null,
+          options: {
+            ...NO_OPTIONS,
+            program: { form: "endpoint", url: "localhost:11434/api/generate", body: null },
+            time_limit: null,
+          },
+        },
+      },
+    ]);
+    expect(calls(fake, "tagging_tagger_add")).toEqual([]);
+  });
+
+  it("shows why a test failed, and tests a saved tagger from its row", async () => {
+    const user = userEvent.setup();
+    const saved: TaggerDraft = {
+      name: "Mine",
+      method: "local_program",
+      model_id: null,
+      options: { ...NO_OPTIONS, program: { form: "command", program: "fail.exe", args: [] }, time_limit: null },
+    };
+    const fake = show({}, [saved]);
+    await taggerList();
+    act(() => useGridStore.setState({ current: photo }));
+    await user.click(row("Mine").getByRole("button", { name: p.testLabel("Mine") }));
+    await waitFor(() =>
+      expect(row("Mine").getByRole("status")).toHaveTextContent("The program ended with code 3: the model file is missing"),
+    );
+    expect(calls(fake, "tagging_program_test")).toEqual([{ id: 7, tagger: saved }]);
+  });
+
+  it("shows a refusal of the address under its field", async () => {
+    const user = userEvent.setup();
+    const fake = show();
+    fake.handle("tagging_tagger_add", () => {
+      throw appError("tagger_invalid", "example.com is not this computer.", { field: "program" });
+    });
+    await start(user);
+    await user.selectOptions(screen.getByRole("combobox", { name: p.form }), p.forms.endpoint);
+    await user.type(screen.getByRole("textbox", { name: p.url }), "http://example.com/x");
+    await user.click(screen.getByRole("button", { name: w.submit }));
+    await waitFor(() =>
+      expect(screen.getByRole("textbox", { name: p.url })).toHaveAccessibleDescription("example.com is not this computer."),
+    );
   });
 });

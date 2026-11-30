@@ -5,8 +5,9 @@ import type { Tagger } from "../../api/bindings/Tagger";
 import { Button, MenuButton, TextField, type MenuEntry } from "../../controls";
 import { Icon } from "../../icons";
 import { taggingSettingsText as t } from "../../text/app";
+import { ProgramTest } from "./ProgramTest";
 import { ConfirmStrip, ModelActions } from "./TaggingModels";
-import { modelSize, modelSpeed } from "./taggers";
+import { modelSize, modelSpeed, programLine, renamed } from "./taggers";
 
 interface TaggerRowProps {
   tagger: Tagger;
@@ -52,6 +53,7 @@ export function TaggerRow({ tagger, index, state, onAsk, onCancelDownload, onPau
     setRenaming(null);
   };
   const model = state.models.find((m) => m.id === tagger.model_id);
+  const local = tagger.method === "local_program";
   const count = state.taggers.taggers.length;
   const notWorking = state.not_working.includes(tagger.id);
 
@@ -142,7 +144,10 @@ export function TaggerRow({ tagger, index, state, onAsk, onCancelDownload, onPau
             </form>
           )}
           <span className="ow-check__description">
-            {t.taggerLine(t.methods[tagger.method], model === undefined ? (tagger.model_id ?? t.noModel) : model.label)}
+            {t.taggerLine(
+              t.methods[tagger.method],
+              local ? programLine(tagger.options.program) : model === undefined ? (tagger.model_id ?? t.noModel) : model.label,
+            )}
           </span>
           {model !== undefined && (
             <span className="ow-check__description">
@@ -169,6 +174,7 @@ export function TaggerRow({ tagger, index, state, onAsk, onCancelDownload, onPau
           <MenuButton label={t.menu(tagger.name)} icon="more" entries={entries} />
         </div>
       </div>
+      {local && <ProgramTest draft={() => renamed(tagger, tagger.name)} label={t.program.testLabel(tagger.name)} />}
       {removing && (
         <ConfirmStrip
           question={t.confirmRemoveTagger(tagger.name)}

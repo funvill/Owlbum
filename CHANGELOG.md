@@ -25,6 +25,10 @@ the window's title shows the version that is running.
   that is not there now is greyed out.
 - The About box says who made Owlbum: "Created by Steven Smethurst
   @funvill", with @funvill opening the author's blog in your browser.
+- You can put the details panel's sections in your own order: drag a
+  section by its header, or right-click the header for **Move up**,
+  **Move down** and **Reset order** (Alt+Up and Alt+Down also move a
+  focused header). The order is kept in your settings.
 
 ### Changed
 

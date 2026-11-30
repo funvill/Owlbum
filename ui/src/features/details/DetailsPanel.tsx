@@ -4,17 +4,30 @@
 // and the file's EXIF tags. Each value carries a small copy button (owner's
 // feedback on 0.2.2, issue 263, which also took out the panel-wide Copy);
 // the file name heading and the Close details button were taken out on the
-// owner's feedback (issue 167).
+// owner's feedback (issue 167). The owner puts the sections in their own
+// order by dragging a header, or with its menu or Alt+Up and Alt+Down
+// (issue 266).
 //
 // The panel holds no current photo of its own. The page's one current
 // photo (the grid's, settled by every `query_run`) is passed in, so the
 // preview and the details never disagree.
 
-import { Fragment, useEffect, useId, useState, type ReactNode } from "react";
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 import { api } from "../../api";
 import type { ExifField } from "../../api/bindings/ExifField";
 import type { PhotoDetail } from "../../api/bindings/PhotoDetail";
-import { Button, IconButton, Pill, Tooltip } from "../../controls";
+import { Button, IconButton, Menu, Pill, Tooltip, type MenuEntry } from "../../controls";
 import { Icon } from "../../icons";
 import { detailsText as t, type SectionId } from "../../text/details";
 import { useAlbumStore, viewOnlyReason } from "../album";
@@ -25,7 +38,17 @@ import { ScoreCard } from "../organise/ScoreCard";
 import { Copyable } from "./copy";
 import { cameraRows, factRows, formatCoordinates, type FactRow } from "./facts";
 import { HistogramSection } from "./HistogramChart";
-import { SECTION_IDS, sectionShown, useSections } from "./sections";
+import {
+  dropAt,
+  dropChangesNothing,
+  dropSlot,
+  isDefaultOrder,
+  moveBy,
+  SECTION_IDS,
+  sectionShown,
+  useSections,
+  type Sections,
+} from "./sections";
 import { DateField, LocationField, NotesFields, PeopleField, useInfoSaver } from "./typed";
 import type { InfoSaver } from "./typed/save";
 import { useDetail, type DetailState } from "./useDetail";
@@ -83,27 +106,110 @@ function Rows({ rows, children }: { rows: FactRow[]; children?: (row: FactRow) =
   );
 }
 
+/** How a header is moved, as the list of sections hands it down. */
+interface SectionMoves {
+  /** Moves the section one place up (-1) or down (+1) among those shown; false at that end. */
+  move(step: -1 | 1): boolean;
+  canMove(step: -1 | 1): boolean;
+  /** Puts the default order back. */
+  reset(): void;
+  isDefault: boolean;
+  /** Pointer handlers that drag the section by its header. */
+  drag: {
+    handlers: {
+      onPointerDown(e: PointerEvent<HTMLButtonElement>): void;
+      onPointerMove(e: PointerEvent<HTMLButtonElement>): void;
+      onPointerUp(e: PointerEvent<HTMLButtonElement>): void;
+      onPointerCancel(): void;
+    };
+    /** Escape while dragging: true when it ended a drag. */
+    cancel(): boolean;
+    /** The click that ends a drag is not a fold. */
+    swallowClick(): boolean;
+  };
+  /** Where a drop would land, drawn as a line above or below this section. */
+  dropLine: "before" | "after" | null;
+  dragging: boolean;
+}
+
 function Section({
   id,
   open,
   onToggle,
+  moves,
   children,
 }: {
   id: SectionId;
   open: boolean;
   onToggle(): void;
+  moves: SectionMoves;
   children: ReactNode;
 }) {
   const bodyId = useId();
+  const [menu, setMenu] = useState<{ at: { x: number; y: number }; header: HTMLButtonElement } | null>(null);
+
+  const onContextMenu = (e: MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    // Opened from the keyboard (Shift+F10, the menu key): under the header.
+    const box = e.currentTarget.getBoundingClientRect();
+    const at = e.clientX === 0 && e.clientY === 0 ? { x: box.left, y: box.bottom } : { x: e.clientX, y: e.clientY };
+    setMenu({ at, header: e.currentTarget });
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === "Escape" && moves.drag.cancel()) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    if (!e.altKey || e.ctrlKey || e.shiftKey || e.metaKey) return;
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    e.preventDefault();
+    e.stopPropagation();
+    moves.move(e.key === "ArrowUp" ? -1 : 1);
+  };
+  const entries: MenuEntry[] = [
+    {
+      id: "move_up",
+      label: t.moveUp,
+      icon: "arrow-up",
+      shortcut: t.moveUpKeys,
+      ...(moves.canMove(-1) ? {} : { disabledReason: t.atTop }),
+      onSelect: () => moves.move(-1),
+    },
+    {
+      id: "move_down",
+      label: t.moveDown,
+      icon: "arrow-down",
+      shortcut: t.moveDownKeys,
+      ...(moves.canMove(1) ? {} : { disabledReason: t.atBottom }),
+      onSelect: () => moves.move(1),
+    },
+    "separator",
+    {
+      id: "reset_order",
+      label: t.resetOrder,
+      ...(moves.isDefault ? { disabledReason: t.inDefaultOrder } : {}),
+      onSelect: moves.reset,
+    },
+  ];
+
+  const classes = ["ow-details__section"];
+  if (moves.dropLine !== null) classes.push(`ow-details__section--drop-${moves.dropLine}`);
+  if (moves.dragging) classes.push("ow-details__section--dragging");
   return (
-    <section className="ow-details__section">
+    <section className={classes.join(" ")} data-section={id}>
       <h3 className="ow-details__heading">
         <button
           type="button"
           className="ow-details__toggle"
           aria-expanded={open}
           aria-controls={open ? bodyId : undefined}
-          onClick={onToggle}
+          onClick={() => {
+            if (!moves.drag.swallowClick()) onToggle();
+          }}
+          onContextMenu={onContextMenu}
+          onKeyDown={onKeyDown}
+          {...moves.drag.handlers}
         >
           <Icon name={open ? "chevron-down" : "chevron-right"} size="sm" />
           {t.sections[id]}
@@ -113,6 +219,15 @@ function Section({
         <div id={bodyId} className="ow-details__section-body">
           {children}
         </div>
+      )}
+      {menu !== null && (
+        <Menu
+          label={t.sectionMenu(t.sections[id])}
+          at={menu.at}
+          entries={entries}
+          onClose={() => setMenu(null)}
+          returnFocus={menu.header}
+        />
       )}
     </section>
   );
@@ -258,8 +373,149 @@ function SectionBody({
   }
 }
 
+/** How far the pointer moves before a press on a header becomes a drag, in CSS pixels. */
+const DRAG_START = 4;
+
+/** A drag of a section header in progress. */
+interface Drag {
+  id: SectionId;
+  pointer: number;
+  startY: number;
+  /** Past `DRAG_START`: the header is being dragged, not just pressed. */
+  moving: boolean;
+  /** The slot it would drop into, among the sections shown. */
+  slot: number;
+}
+
+/**
+ * The sections of one photo in the owner's order, each movable by dragging
+ * its header (a line shows where it will land), with its menu, or with
+ * Alt+Up and Alt+Down on the focused header (docs/04-browsing.md,
+ * "Sections").
+ */
+function SectionList({
+  detail,
+  sections,
+  children,
+}: {
+  detail: PhotoDetail;
+  sections: Sections;
+  children(id: SectionId): ReactNode;
+}) {
+  const list = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const dragged = useRef(false);
+  const refocus = useRef<SectionId | null>(null);
+  const [said, setSaid] = useState("");
+  const shown = sections.order.filter((id) => sectionShown(id, detail));
+
+  // A moved header keeps focus: moving a node can blur it.
+  useLayoutEffect(() => {
+    const id = refocus.current;
+    if (id === null) return;
+    refocus.current = null;
+    list.current?.querySelector<HTMLElement>(`[data-section="${id}"] .ow-details__toggle`)?.focus();
+  }, [sections.order]);
+
+  const save = (id: SectionId, order: SectionId[]) => {
+    const now = order.filter((o) => sectionShown(o, detail));
+    refocus.current = id;
+    sections.setOrder(order);
+    setSaid(t.movedTo(t.sections[id], now.indexOf(id) + 1, now.length));
+  };
+
+  const slotAt = (y: number) => {
+    const boxes = [...(list.current?.querySelectorAll<HTMLElement>("[data-section]") ?? [])];
+    return dropSlot(
+      boxes.map((b) => {
+        const r = b.getBoundingClientRect();
+        return r.top + r.height / 2;
+      }),
+      y,
+    );
+  };
+
+  const movesFor = (id: SectionId): SectionMoves => {
+    const at = shown.indexOf(id);
+    const slot = drag?.moving === true && !dropChangesNothing(shown, drag.id, drag.slot) ? drag.slot : null;
+    return {
+      move: (step) => {
+        const next = moveBy(sections.order, shown, id, step);
+        if (next === null) return false;
+        save(id, next);
+        return true;
+      },
+      canMove: (step) => moveBy(sections.order, shown, id, step) !== null,
+      reset: () => {
+        refocus.current = id;
+        sections.setOrder([...SECTION_IDS]);
+      },
+      isDefault: isDefaultOrder(sections.order),
+      dropLine: slot === at ? "before" : slot === shown.length && at === shown.length - 1 ? "after" : null,
+      dragging: drag?.moving === true && drag.id === id,
+      drag: {
+        handlers: {
+          onPointerDown: (e) => {
+            dragged.current = false;
+            if (e.button !== 0) return;
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+            setDrag({ id, pointer: e.pointerId, startY: e.clientY, moving: false, slot: at });
+          },
+          onPointerMove: (e) => {
+            if (drag === null || drag.pointer !== e.pointerId) return;
+            const moving = drag.moving || Math.abs(e.clientY - drag.startY) >= DRAG_START;
+            if (moving) setDrag({ ...drag, moving, slot: slotAt(e.clientY) });
+          },
+          onPointerUp: (e) => {
+            // The click that ends a drag comes in the same task, if it
+            // reaches a header at all (a moved section can lose it), so
+            // the flag that swallows it never outlives this release.
+            setTimeout(() => {
+              dragged.current = false;
+            }, 0);
+            if (drag === null || drag.pointer !== e.pointerId) return;
+            setDrag(null);
+            if (!drag.moving) return;
+            dragged.current = true;
+            const end = slotAt(e.clientY);
+            if (!dropChangesNothing(shown, drag.id, end)) save(drag.id, dropAt(sections.order, shown, drag.id, end));
+          },
+          onPointerCancel: () => {
+            dragged.current = false;
+            setDrag(null);
+          },
+        },
+        cancel: () => {
+          if (drag?.moving !== true) return false;
+          dragged.current = true;
+          setDrag(null);
+          return true;
+        },
+        swallowClick: () => {
+          const was = dragged.current;
+          dragged.current = false;
+          return was;
+        },
+      },
+    };
+  };
+
+  return (
+    <div ref={list} className={`ow-details__sections${drag?.moving === true ? " ow-details__sections--dragging" : ""}`}>
+      {shown.map((id) => (
+        <Section key={id} id={id} open={sections.isOpen(id)} onToggle={() => sections.toggle(id)} moves={movesFor(id)}>
+          {children(id)}
+        </Section>
+      ))}
+      <p className="ow-visually-hidden" role="status">
+        {said}
+      </p>
+    </div>
+  );
+}
+
 /** The panel's body for one photo. Keyed by the photo, so its local state starts again for each. */
-function Body({ detail, sections }: { detail: PhotoDetail; sections: ReturnType<typeof useSections> }) {
+function Body({ detail, sections }: { detail: PhotoDetail; sections: Sections }) {
   const disabledReason = useAlbumStore((s) => (s.status === null ? null : viewOnlyReason(s.status)));
   const saver = useInfoSaver(detail.id);
   return (
@@ -267,11 +523,9 @@ function Body({ detail, sections }: { detail: PhotoDetail; sections: ReturnType<
       <ScoreCard id={detail.id} revision={detail.revision} starred={detail.star} />
       {disabledReason !== null && <p className="ow-details__note">{t.viewOnlyNote}</p>}
       {saver.error !== null && <p className="ow-details__note ow-details__note--error">{saver.error}</p>}
-      {SECTION_IDS.filter((id) => sectionShown(id, detail)).map((id) => (
-        <Section key={id} id={id} open={sections.isOpen(id)} onToggle={() => sections.toggle(id)}>
-          <SectionBody id={id} detail={detail} disabledReason={disabledReason} saver={saver} />
-        </Section>
-      ))}
+      <SectionList detail={detail} sections={sections}>
+        {(id) => <SectionBody id={id} detail={detail} disabledReason={disabledReason} saver={saver} />}
+      </SectionList>
     </div>
   );
 }

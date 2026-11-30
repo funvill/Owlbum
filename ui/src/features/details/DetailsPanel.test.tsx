@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setApi } from "../../api";
 import type { PhotoDetail } from "../../api/bindings/PhotoDetail";
@@ -14,6 +14,7 @@ import { useSettingsStore } from "../app";
 import { resetGrid, useGridStore } from "../grid";
 import { resetMapFocus, useMapFocus } from "../map";
 import { DetailsPanel, type CurrentPhoto } from "./DetailsPanel";
+import { SECTION_IDS } from "./sections";
 
 const initialAlbum = useAlbumStore.getState();
 
@@ -452,5 +453,124 @@ describe("DetailsPanel", () => {
     expect(screen.getByText("Bob")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Notes" })).toHaveValue("Tower");
     expect(screen.queryByRole("textbox", { name: "Description" })).toBeNull();
+  });
+
+  describe("section order", () => {
+    /** The section headers, top to bottom. */
+    const headers = () =>
+      [...panel().querySelectorAll(".ow-details__toggle")].map((b) => b.textContent);
+
+    const saved = (fake: FakeApi) =>
+      calls(fake, "app_settings_set")
+        .map((c) => (c.args as { patch: Record<string, unknown> }).patch["sections.order"] as string[] | undefined)
+        .filter((o) => o !== undefined);
+
+    it("shows the sections in the order of the setting, the missing ones after", async () => {
+      useSettingsStore.setState({
+        settings: { ...structuredClone(defaultSettings), "sections.order": ["notes", "histogram"] },
+      });
+      setup({ id: 1 });
+      await screen.findByText("Taken");
+      expect(headers().slice(0, 4)).toEqual(["Notes", "Histogram", "Photo", "Camera"]);
+      expect(headers().at(-1)).toBe("EXIF");
+    });
+
+    it("moves a focused header with Alt+Down and Alt+Up, keeps its focus and saves the order", async () => {
+      const { fake } = setup({ id: 1 });
+      await screen.findByText("Taken");
+      section("Photo").focus();
+      await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
+      expect(headers().slice(0, 2)).toEqual(["Camera", "Photo"]);
+      expect(section("Photo")).toHaveFocus();
+      expect(within(panel()).getByText(/^Photo moved to 2 of/)).toHaveAttribute("role", "status");
+      await waitFor(() => expect(saved(fake).at(-1)).toEqual(["camera", "photo", "whatsinit", "histogram", "place", "people", "date", "notes", "exif"]));
+
+      await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
+      expect(headers()[0]).toBe("Photo");
+      expect(section("Photo")).toHaveFocus();
+      // Already at the top: nothing more is saved.
+      const count = saved(fake).length;
+      await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
+      expect(saved(fake)).toHaveLength(count);
+      expect(section("Photo")).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("moves past a section the photo does not show, saving every section", async () => {
+      const { fake } = setup(
+        { id: 5 },
+        { photo_detail: ({ id }) => fakeDetail(id, { kind: "video", format: "mp4", duration_ms: 1000 }) },
+      );
+      await screen.findByText("Taken");
+      section("Camera").focus();
+      await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
+      expect(headers().indexOf("Camera")).toBe(headers().indexOf("Place") + 1);
+      await waitFor(() =>
+        expect(saved(fake).at(-1)).toEqual(["photo", "whatsinit", "place", "camera", "histogram", "people", "date", "notes", "exif"]),
+      );
+    });
+
+    it("moves a section and resets the order from the header's menu", async () => {
+      const { fake } = setup({ id: 1 });
+      await screen.findByText("Taken");
+      fireEvent.contextMenu(section("Photo"), { clientX: 30, clientY: 40 });
+      const menu = screen.getByRole("menu", { name: "Photo section" });
+      expect(within(menu).getByRole("menuitem", { name: /Move up/ })).toHaveAttribute("aria-disabled", "true");
+      expect(within(menu).getByRole("menuitem", { name: /Reset order/ })).toHaveAttribute("aria-disabled", "true");
+      await userEvent.click(within(menu).getByRole("menuitem", { name: /Move down/ }));
+      expect(headers().slice(0, 2)).toEqual(["Camera", "Photo"]);
+
+      fireEvent.contextMenu(section("Photo"), { clientX: 30, clientY: 80 });
+      await userEvent.click(screen.getByRole("menuitem", { name: /Reset order/ }));
+      expect(headers().slice(0, 2)).toEqual(["Photo", "Camera"]);
+      await waitFor(() => expect(saved(fake).at(-1)).toEqual([...SECTION_IDS]));
+    });
+
+    it("drags a header to a new place, drawing the drop line, without folding it", async () => {
+      const { fake } = setup({ id: 1 });
+      await screen.findByText("Taken");
+      // Each section 100 px tall, one under the other.
+      panel()
+        .querySelectorAll<HTMLElement>("[data-section]")
+        .forEach((el, i) => {
+          el.getBoundingClientRect = () => ({ top: i * 100, bottom: i * 100 + 100, height: 100, left: 0, right: 300, width: 300, x: 0, y: i * 100, toJSON() {} });
+        });
+      const notes = section("Notes");
+      const from = headers().indexOf("Notes") * 100 + 10;
+      fireEvent.pointerDown(notes, { button: 0, pointerId: 1, clientY: from });
+      fireEvent.pointerMove(notes, { pointerId: 1, clientY: from - 2 });
+      expect(panel().querySelector(".ow-details__section--drop-before")).toBeNull();
+      fireEvent.pointerMove(notes, { pointerId: 1, clientY: 20 });
+      expect(panel().querySelector('[data-section="photo"]')).toHaveClass("ow-details__section--drop-before");
+      fireEvent.pointerUp(notes, { pointerId: 1, clientY: 20 });
+      fireEvent.click(notes);
+      expect(headers()[0]).toBe("Notes");
+      expect(section("Notes")).toHaveAttribute("aria-expanded", "true");
+      expect(panel().querySelector(".ow-details__section--drop-before")).toBeNull();
+      await waitFor(() => expect(saved(fake).at(-1)?.[0]).toBe("notes"));
+    });
+
+    it("folds on the next click when the click that ends a drag never reached a header", async () => {
+      setup({ id: 1 });
+      await screen.findByText("Taken");
+      const notes = section("Notes");
+      fireEvent.pointerDown(notes, { button: 0, pointerId: 1, clientY: 500 });
+      fireEvent.pointerMove(notes, { pointerId: 1, clientY: 0 });
+      fireEvent.pointerUp(notes, { pointerId: 1, clientY: 0 });
+      await act(() => new Promise((r) => setTimeout(r, 0)));
+      await userEvent.click(section("Camera"));
+      expect(section("Camera")).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("leaves the order when Escape ends a drag", async () => {
+      const { fake } = setup({ id: 1 });
+      await screen.findByText("Taken");
+      const notes = section("Notes");
+      fireEvent.pointerDown(notes, { button: 0, pointerId: 1, clientY: 500 });
+      fireEvent.pointerMove(notes, { pointerId: 1, clientY: 0 });
+      fireEvent.keyDown(notes, { key: "Escape" });
+      fireEvent.pointerUp(notes, { pointerId: 1, clientY: 0 });
+      expect(headers()[0]).toBe("Photo");
+      expect(saved(fake)).toEqual([]);
+    });
   });
 });

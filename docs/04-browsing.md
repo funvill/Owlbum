@@ -778,6 +778,14 @@ The panel shows the current photo. With no current photo the column is an empty 
 
 Each section has a header button with a chevron (down when open, right when folded) and `aria-expanded`. All are open by default. The state is kept in the setting `sections`, a JSON object `{ [id]: boolean }`; a missing id counts as open. A folded section renders nothing, so a folded Histogram costs nothing.
 
+The owner puts the sections in their own order (owner's feedback on 0.2.2, #266). The order is kept in the setting `sections.order`, a list of section ids; the table below gives the default order. A section a later version adds goes at the end until it is moved.
+
+- **Drag.** Press a section's header and move the pointer at least 4 px: the section fades and a 2 px line in the accent colour shows, in the gap above or below a section, where it will land (no line where the drop would change nothing). Letting go there moves it and saves the order; the click that ends a drag does not fold the section. Escape ends the drag and leaves the order as it was.
+- **Menu.** Right-clicking a header (or Shift+F10 on it) opens a menu: **Move up** (Alt+↑), **Move down** (Alt+↓) and, after a rule, **Reset order**, which puts the default order back. Move up is disabled on the top section, Move down on the bottom one and Reset order when the order is already the default, each with its reason as a tooltip.
+- **Keys.** Alt+Up and Alt+Down on a focused header move its section one place. The header keeps focus, and a status line reads out the new place ("Notes moved to 2 of 8").
+
+A move counts only the sections shown for this photo: on a video, Move down on Camera passes the hidden Histogram. The saved order always holds every section.
+
 | id | Title | Content |
 |---|---|---|
 | `photo` | Photo | The fact rows below. |

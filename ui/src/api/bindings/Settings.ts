@@ -47,6 +47,13 @@ thumb_size: number,
  */
 sections: { [key in string]: boolean }, 
 /**
+ * The details sections in the order the panel shows them (owner's
+ * feedback on 0.2.2, issue 266). Always every id of [`SECTION_IDS`],
+ * each once: reading drops unknown ids and repeats and adds the
+ * missing ones at the end, in the default order.
+ */
+"sections.order": Array<string>, 
+/**
  * The view for an album with no saved session.
  */
 view: SettingsView, 

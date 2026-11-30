@@ -24,6 +24,20 @@ export const detailsText = {
     exif: "EXIF",
   },
 
+  // Moving a section (owner's feedback on 0.2.2, issue 266): drag its
+  // header, or use its right-click menu or Alt+Up and Alt+Down.
+  sectionMenu: (title: string) => `${title} section`,
+  moveUp: "Move up",
+  moveDown: "Move down",
+  moveUpKeys: "Alt+↑",
+  moveDownKeys: "Alt+↓",
+  resetOrder: "Reset order",
+  atTop: "This section is already at the top",
+  atBottom: "This section is already at the bottom",
+  inDefaultOrder: "The sections are already in the default order",
+  /** Read out after a move, as the header keeps focus. */
+  movedTo: (title: string, place: number, count: number) => `${title} moved to ${place} of ${count}`,
+
   // Fact rows
   taken: "Taken",
   size: "Size",

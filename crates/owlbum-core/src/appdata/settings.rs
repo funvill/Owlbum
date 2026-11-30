@@ -140,6 +140,12 @@ pub struct Settings {
     /// Which details sections are folded: section id to open (true) or
     /// folded (false). A missing id counts as open.
     pub sections: BTreeMap<String, bool>,
+    /// The details sections in the order the panel shows them (owner's
+    /// feedback on 0.2.2, issue 266). Always every id of [`SECTION_IDS`],
+    /// each once: reading drops unknown ids and repeats and adds the
+    /// missing ones at the end, in the default order.
+    #[serde(rename = "sections.order")]
+    pub sections_order: Vec<String>,
     /// The view for an album with no saved session.
     pub view: SettingsView,
     /// The timeline's unit, or null until the user picks one.
@@ -217,6 +223,7 @@ impl Default for Settings {
             panel_grid_place: GridPlace::Left,
             panel_strip_height: 200,
             sections: BTreeMap::new(),
+            sections_order: SECTION_IDS.iter().map(|&id| id.to_owned()).collect(),
             view: SettingsView::Grid,
             timeline_unit: None,
             stack_similar: true,
@@ -260,6 +267,7 @@ pub const KEYS: &[(&str, Check)] = &[
         v.as_object()
             .is_some_and(|m| m.values().all(Value::is_boolean))
     }),
+    ("sections.order", section_order),
     ("view", |v| one_of(v, &["grid", "timeline", "map"])),
     ("timeline_unit", |v| {
         v.is_null() || one_of(v, &["day", "month"])
@@ -292,6 +300,59 @@ pub const KEYS: &[(&str, Check)] = &[
     }),
     ("edit.presets", preset::valid_list),
 ];
+
+/// Every details section, in the default order (docs/04-browsing.md,
+/// "Sections"). The page keeps the same list in
+/// `ui/src/features/details/sections.ts`.
+pub const SECTION_IDS: &[&str] = &[
+    "photo",
+    "whatsinit",
+    "camera",
+    "histogram",
+    "place",
+    "people",
+    "date",
+    "notes",
+    "exif",
+];
+
+/// The key of the section order: read through [`clean_section_order`].
+const SECTION_ORDER: &str = "sections.order";
+
+/// A section order the owner can save: section ids only, each at most
+/// once. Missing ids are allowed; reading adds them.
+fn section_order(v: &Value) -> bool {
+    let Some(list) = v.as_array() else {
+        return false;
+    };
+    let mut seen = Vec::with_capacity(list.len());
+    list.iter().all(|id| {
+        id.as_str().is_some_and(|id| {
+            let fresh = SECTION_IDS.contains(&id) && !seen.contains(&id);
+            seen.push(id);
+            fresh
+        })
+    })
+}
+
+/// A stored section order made whole: unknown ids and repeats dropped,
+/// then every missing id added at the end in the default order, so a
+/// section added by a later version still shows. A value that is not a
+/// list reads as the default order.
+fn clean_section_order(v: &Value) -> Value {
+    let mut order: Vec<&str> = Vec::with_capacity(SECTION_IDS.len());
+    for id in v.as_array().into_iter().flatten().filter_map(Value::as_str) {
+        if SECTION_IDS.contains(&id) && !order.contains(&id) {
+            order.push(id);
+        }
+    }
+    for id in SECTION_IDS {
+        if !order.contains(id) {
+            order.push(id);
+        }
+    }
+    Value::from(order)
+}
 
 /// The key of the owner's presets: read one by one, so one bad preset is
 /// dropped and the rest are kept.
@@ -362,6 +423,8 @@ pub fn get(conn: &Connection) -> AppResult<Settings> {
         let value = serde_json::from_str::<Value>(&text).map(|v| {
             if key == PRESETS {
                 preset::clean_list(&v)
+            } else if key == SECTION_ORDER {
+                clean_section_order(&v)
             } else {
                 v
             }
@@ -446,6 +509,7 @@ mod tests {
                 "panel.grid_place": "left",
                 "panel.strip_height": 200,
                 "sections": {},
+                "sections.order": ["photo", "whatsinit", "camera", "histogram", "place", "people", "date", "notes", "exif"],
                 "view": "grid",
                 "timeline_unit": null,
                 "stack_similar": true,
@@ -634,6 +698,10 @@ mod tests {
             ("panel.strip_height", json!(0)),
             ("sections", json!({ "histogram": "no" })),
             ("sections", json!(["histogram"])),
+            ("sections.order", json!({ "notes": 0 })),
+            ("sections.order", json!(["notes", "lunch"])),
+            ("sections.order", json!(["notes", "notes"])),
+            ("sections.order", json!(["notes", 3])),
             ("view", json!("list")),
             ("timeline_unit", json!("auto")),
             ("stack_similar", json!(1)),
@@ -698,6 +766,62 @@ mod tests {
         let s = get(&c).unwrap();
         assert_eq!(s.thumb_size, 200);
         assert_eq!(s.view, SettingsView::Grid);
+    }
+
+    #[test]
+    fn the_section_order_is_saved_and_missing_sections_are_added_in_default_order() {
+        let c = conn();
+        let s = set(
+            &c,
+            &patch(json!({ "sections.order": ["notes", "histogram"] })),
+        )
+        .unwrap();
+        assert_eq!(
+            s.sections_order,
+            [
+                "notes",
+                "histogram",
+                "photo",
+                "whatsinit",
+                "camera",
+                "place",
+                "people",
+                "date",
+                "exif"
+            ]
+        );
+        assert_eq!(get(&c).unwrap(), s);
+    }
+
+    #[test]
+    fn a_stored_section_order_with_unknown_ids_or_repeats_is_cleaned_not_dropped() {
+        let c = conn();
+        c.execute(
+            "INSERT INTO settings (key, value) VALUES ('sections.order', ?1)",
+            [r#"["exif", "gone", "exif", 7, "notes"]"#],
+        )
+        .unwrap();
+        let s = get(&c).unwrap();
+        assert_eq!(&s.sections_order[..3], ["exif", "notes", "photo"]);
+        assert_eq!(s.sections_order.len(), SECTION_IDS.len());
+        c.execute(
+            "UPDATE settings SET value = '\"photo\"' WHERE key = 'sections.order'",
+            [],
+        )
+        .unwrap();
+        assert_eq!(
+            get(&c).unwrap().sections_order,
+            Settings::default().sections_order
+        );
+    }
+
+    #[test]
+    fn the_section_ids_match_the_page() {
+        let page = include_str!("../../../../ui/src/features/details/sections.ts");
+        let start = page.find("const SECTION_IDS").unwrap();
+        let list = &page[start..page[start..].find("];").unwrap() + start];
+        let ids: Vec<&str> = list.split('"').skip(1).step_by(2).collect();
+        assert_eq!(ids, SECTION_IDS);
     }
 
     #[test]

@@ -130,10 +130,49 @@
   font: var(--text-sm);
 }
 
+.ow-details__sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
 .ow-details__section {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+
+/* Dragging a section by its header (owner's feedback on 0.2.2, issue 266):
+   the header shows it can be dragged, the dragged section fades, and a line
+   in the gap above or below a section shows where it will land. */
+.ow-details__sections--dragging,
+.ow-details__sections--dragging .ow-details__toggle {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.ow-details__section--dragging {
+  opacity: 0.5;
+}
+
+.ow-details__section--drop-before::before,
+.ow-details__section--drop-after::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.ow-details__section--drop-before::before {
+  top: calc((var(--space-5) + var(--space-1)) / -2);
+}
+
+.ow-details__section--drop-after::after {
+  bottom: calc((var(--space-5) + var(--space-1)) / -2);
 }
 
 .ow-details__heading {

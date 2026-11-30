@@ -192,7 +192,10 @@ const LOOPBACK: [&str; 3] = ["localhost", "127.0.0.1", "[::1]"];
 /// to show.
 pub fn check_url(text: &str) -> Result<String, String> {
     let t = text.trim();
-    if t.is_empty() || t.chars().any(|c| c.is_control() || c.is_whitespace() || c == '\\') {
+    if t.is_empty()
+        || t.chars()
+            .any(|c| c.is_control() || c.is_whitespace() || c == '\\')
+    {
         return Err(words::LOCAL_URL_BAD.to_owned());
     }
     let whole = if t.contains("://") {
@@ -427,11 +430,15 @@ fn run_command(
     };
     // A program that left a child behind holding the pipes: its output
     // never ends. The reader threads are left to finish on their own.
-    let wait = deadline.remaining().clamp(Duration::from_millis(200), Duration::from_secs(2));
+    let wait = deadline
+        .remaining()
+        .clamp(Duration::from_millis(200), Duration::from_secs(2));
     let stdout = out
         .recv_timeout(wait)
         .map_err(|_| Failure::Failed(words::PROGRAM_OUTPUT_OPEN.to_owned()))?;
-    let stderr = err.recv_timeout(Duration::from_millis(200)).unwrap_or_default();
+    let stderr = err
+        .recv_timeout(Duration::from_millis(200))
+        .unwrap_or_default();
     drop(temp);
     if !status.success() {
         return Err(Failure::Failed(words::program_failed(
@@ -479,9 +486,7 @@ fn fill_json(v: &mut Value, image: &str, path: &str, name: &str) {
             }
         }
         Value::Array(a) => a.iter_mut().for_each(|x| fill_json(x, image, path, name)),
-        Value::Object(o) => o
-            .values_mut()
-            .for_each(|x| fill_json(x, image, path, name)),
+        Value::Object(o) => o.values_mut().for_each(|x| fill_json(x, image, path, name)),
         _ => {}
     }
 }
@@ -595,7 +600,10 @@ fn post(url: &str, body: String, limit: Duration) -> Result<String, Failure> {
         .read_to_end(&mut bytes)
         .map_err(|e| Failure::Failed(words::endpoint_unreachable(&e.to_string())))?;
     if !(200..300).contains(&status) {
-        return Err(Failure::Failed(words::endpoint_status(status, &tail(&bytes))));
+        return Err(Failure::Failed(words::endpoint_status(
+            status,
+            &tail(&bytes),
+        )));
     }
     if bytes.len() > MAX_REPLY {
         return Err(Failure::Failed(words::PROGRAM_TOO_MUCH.to_owned()));
@@ -630,7 +638,8 @@ pub fn parse_reply(raw: &str, scoring: &Scoring) -> Result<ProgramReply, String>
     if raw.len() > MAX_REPLY {
         return Err(words::PROGRAM_TOO_MUCH.to_owned());
     }
-    let v: Value = serde_json::from_str(raw.trim()).map_err(|_| words::REPLY_NOT_JSON.to_owned())?;
+    let v: Value =
+        serde_json::from_str(raw.trim()).map_err(|_| words::REPLY_NOT_JSON.to_owned())?;
     let v = unwrap_server(v);
     let o = v
         .as_object()
@@ -699,7 +708,9 @@ pub fn scoring(threshold: Option<f32>, max_labels: Option<u32>) -> Scoring {
 /// A tagger's time limit.
 pub fn time_limit(seconds: Option<u32>) -> Duration {
     Duration::from_secs(u64::from(
-        seconds.unwrap_or(DEFAULT_TIME_LIMIT).clamp(1, MAX_TIME_LIMIT),
+        seconds
+            .unwrap_or(DEFAULT_TIME_LIMIT)
+            .clamp(1, MAX_TIME_LIMIT),
     ))
 }
 
@@ -714,8 +725,14 @@ mod tests {
     #[test]
     fn only_loopback_addresses_are_allowed() {
         for (given, want) in [
-            ("http://localhost:11434/api/generate", "http://localhost:11434/api/generate"),
-            ("localhost:11434/api/generate", "http://localhost:11434/api/generate"),
+            (
+                "http://localhost:11434/api/generate",
+                "http://localhost:11434/api/generate",
+            ),
+            (
+                "localhost:11434/api/generate",
+                "http://localhost:11434/api/generate",
+            ),
             ("HTTP://LocalHost", "http://localhost/"),
             ("http://127.0.0.1:8080?x=1", "http://127.0.0.1:8080?x=1"),
             ("http://[::1]:9000/tag", "http://[::1]:9000/tag"),
@@ -802,7 +819,11 @@ mod tests {
         )
         .unwrap();
         assert_eq!(r.text.as_deref(), Some("A heron."));
-        let labels: Vec<_> = r.labels.iter().map(|l| (l.label.as_str(), l.score)).collect();
+        let labels: Vec<_> = r
+            .labels
+            .iter()
+            .map(|l| (l.label.as_str(), l.score))
+            .collect();
         assert_eq!(labels, [("bird", 1.0), ("great blue heron", 0.9)]);
 
         let r = parse_reply(r#"{"labels": [{"label": "a", "score": 0.1}, {"label": "b", "score": 0.6}, {"label": "c", "score": 0.8}]}"#, &scoring(Some(0.5), Some(1))).unwrap();
@@ -816,17 +837,29 @@ mod tests {
             (r#"{"text": 3}"#, words::REPLY_TEXT.to_owned()),
             (r#"{"labels": "a"}"#, words::REPLY_LABELS.to_owned()),
             (r#"{"labels": ["a", 2]}"#, words::reply_label(2)),
-            (r#"{"labels": [{"label": "a", "score": 1.5}]}"#, words::reply_label(1)),
+            (
+                r#"{"labels": [{"label": "a", "score": 1.5}]}"#,
+                words::reply_label(1),
+            ),
             (r#"{"labels": [{"score": 0.5}]}"#, words::reply_label(1)),
-            (r#"{"text": "  ", "labels": []}"#, words::REPLY_EMPTY.to_owned()),
+            (
+                r#"{"text": "  ", "labels": []}"#,
+                words::REPLY_EMPTY.to_owned(),
+            ),
             ("{}", words::REPLY_EMPTY.to_owned()),
         ] {
             assert_eq!(parse_reply(bad, &keep_all()), Err(says), "{bad}");
         }
         let many = format!(r#"{{"labels": [{}]}}"#, vec!["\"a\""; 1001].join(","));
-        assert_eq!(parse_reply(&many, &keep_all()), Err(words::REPLY_TOO_MANY.to_owned()));
+        assert_eq!(
+            parse_reply(&many, &keep_all()),
+            Err(words::REPLY_TOO_MANY.to_owned())
+        );
         let long = format!(r#"{{"text": "{}"}}"#, "x".repeat(5000));
-        assert_eq!(parse_reply(&long, &keep_all()).unwrap().text.unwrap().len(), MAX_TEXT);
+        assert_eq!(
+            parse_reply(&long, &keep_all()).unwrap().text.unwrap().len(),
+            MAX_TEXT
+        );
     }
 
     #[test]
@@ -836,9 +869,15 @@ mod tests {
         assert_eq!(r.text.as_deref(), Some("A dog."));
         assert_eq!(r.labels[0].label, "dog");
         let plain = r#"{"response": "A dog on a beach.", "done": true}"#;
-        assert_eq!(parse_reply(plain, &keep_all()).unwrap().text.as_deref(), Some("A dog on a beach."));
+        assert_eq!(
+            parse_reply(plain, &keep_all()).unwrap().text.as_deref(),
+            Some("A dog on a beach.")
+        );
         let chat = r#"{"message": {"role": "assistant", "content": "{\"labels\": [\"cat\"]}"}}"#;
-        assert_eq!(parse_reply(chat, &keep_all()).unwrap().labels[0].label, "cat");
+        assert_eq!(
+            parse_reply(chat, &keep_all()).unwrap().labels[0].label,
+            "cat"
+        );
     }
 
     #[test]
@@ -872,7 +911,10 @@ mod tests {
         let v: Value = serde_json::from_str(&body).unwrap();
         assert_eq!(v["model"], "llava");
         assert_eq!(v["prompt"], "Name a b.jpg at /photos/a b.jpg");
-        assert!(v["images"][0].as_str().unwrap().starts_with("/9j/"), "a base64 JPEG");
+        assert!(
+            v["images"][0].as_str().unwrap().starts_with("/9j/"),
+            "a base64 JPEG"
+        );
         let plain: Value = serde_json::from_str(&request_body(None, &input).unwrap()).unwrap();
         assert_eq!(plain["name"], "a b.jpg");
         assert!(plain["image"].as_str().unwrap().starts_with("/9j/"));
@@ -1070,7 +1112,11 @@ mod endpoint_tests {
         let elsewhere = Server::start(ok(r#"{"text": "should not be asked"}"#));
         let to = format!("{}/x", elsewhere.url);
         let server = Server::start(move |_, _| {
-            (302, vec![("Location".to_owned(), to.clone())], String::new())
+            (
+                302,
+                vec![("Location".to_owned(), to.clone())],
+                String::new(),
+            )
         });
         let rgb = RgbImage::new(8, 8);
         let e = run(

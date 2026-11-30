@@ -1029,7 +1029,10 @@ impl Tagging {
         };
         let path = work.pictures.path(id);
         let Some(program) = d.options.program.as_ref() else {
-            return Err(AppError::new(ErrorCode::TaggerInvalid, words::PROGRAM_NEEDED));
+            return Err(AppError::new(
+                ErrorCode::TaggerInvalid,
+                words::PROGRAM_NEEDED,
+            ));
         };
         let input = local::Input {
             rgb: &rgb,

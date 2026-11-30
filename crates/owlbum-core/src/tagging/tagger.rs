@@ -686,7 +686,10 @@ mod tests {
         let mut back = draft("Back", Method::Describe, "fake-describe-small");
         back.options = ok.options.clone();
         let other = check(&back, &[], &cat).unwrap();
-        assert_eq!((other.options.program, other.options.time_limit), (None, None));
+        assert_eq!(
+            (other.options.program, other.options.time_limit),
+            (None, None)
+        );
     }
 
     #[test]

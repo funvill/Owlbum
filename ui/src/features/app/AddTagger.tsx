@@ -132,7 +132,12 @@ export function AddTagger({ state, onAddModel, onAdded, onClose }: AddTaggerProp
     if (form === null) return null;
     const found = formProblems(form, []);
     const own = { ...(found.program !== undefined ? { program: found.program } : {}), ...(found.time_limit !== undefined ? { time_limit: found.time_limit } : {}) };
-    setProblems((p) => ({ ...without(without(p, "program"), "time_limit"), ...own }));
+    setProblems((p) => {
+      const rest = { ...p };
+      delete rest.program;
+      delete rest.time_limit;
+      return { ...rest, ...own };
+    });
     return Object.keys(own).length > 0 ? null : draftOf(form);
   };
 

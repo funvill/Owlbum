@@ -56,7 +56,11 @@ fn the_program_gets_the_path_as_one_argument_and_its_reply_is_read() {
     let r = run_on(&command(&["reply", "{path}"]), &path, TEN).unwrap();
     let name = path.file_name().unwrap().to_string_lossy();
     assert_eq!(r.text, Some(format!("A photo called {name}.")));
-    let labels: Vec<_> = r.labels.iter().map(|l| (l.label.as_str(), l.score)).collect();
+    let labels: Vec<_> = r
+        .labels
+        .iter()
+        .map(|l| (l.label.as_str(), l.score))
+        .collect();
     assert_eq!(labels, [("fixture", 1.0), ("second label", 0.75)]);
 }
 

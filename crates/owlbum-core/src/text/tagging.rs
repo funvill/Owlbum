@@ -181,8 +181,7 @@ pub const PROGRAM_EMPTY: &str = "Give the program to run.";
 pub const PROGRAM_ARGS: &str =
     "A program can have at most 50 arguments, each at most 4,096 characters.";
 pub const PROGRAM_TIME_LIMIT: &str = "The time limit must be from 1 to 600 seconds.";
-pub const PROGRAM_BODY: &str =
-    "The request body must be JSON of at most 64 KB, for example with \"{image}\" where the photo goes.";
+pub const PROGRAM_BODY: &str = "The request body must be JSON of at most 64 KB, for example with \"{image}\" where the photo goes.";
 pub const LOCAL_URL_SCHEME: &str =
     "Use an http:// address on this computer, such as http://localhost:11434/api/generate.";
 pub const LOCAL_URL_BAD: &str = "That is not an address Owlbum can use.";
@@ -202,7 +201,10 @@ pub fn program_not_started(program: &str, reason: &str) -> String {
 /// The program ended with an error code; `said` is the end of what it
 /// wrote to stderr.
 pub fn program_failed(code: Option<i32>, said: &str) -> String {
-    let code = code.map_or_else(|| "was stopped".to_owned(), |c| format!("ended with code {c}"));
+    let code = code.map_or_else(
+        || "was stopped".to_owned(),
+        |c| format!("ended with code {c}"),
+    );
     if said.is_empty() {
         format!("The program {code}.")
     } else {
@@ -213,9 +215,9 @@ pub fn program_failed(code: Option<i32>, said: &str) -> String {
 pub const PROGRAM_OUTPUT_OPEN: &str = "The program ended, but its output did not.";
 pub const PROGRAM_TOO_MUCH: &str = "The reply is larger than 1 MB.";
 pub const PROGRAM_TIMEOUT: &str = "The program took longer than its time limit.";
-pub const PROGRAM_NEEDS_PATH: &str = "This photo's file can't be found, so {path} has nothing to name.";
-pub const ENDPOINT_REDIRECT: &str =
-    "The address answered with a redirect. Owlbum does not follow redirects; give the final address.";
+pub const PROGRAM_NEEDS_PATH: &str =
+    "This photo's file can't be found, so {path} has nothing to name.";
+pub const ENDPOINT_REDIRECT: &str = "The address answered with a redirect. Owlbum does not follow redirects; give the final address.";
 
 /// The local address could not be reached.
 pub fn endpoint_unreachable(reason: &str) -> String {

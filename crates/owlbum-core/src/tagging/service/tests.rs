@@ -1888,7 +1888,10 @@ fn a_local_program_tags_every_photo_without_the_model_runtime() {
     d.options.threshold = Some(0.5);
     let list = fx.tagging.add_tagger(&d).unwrap();
     let t = &list.taggers[0];
-    assert_eq!((t.method, t.model_id.as_deref()), (Method::LocalProgram, None));
+    assert_eq!(
+        (t.method, t.model_id.as_deref()),
+        (Method::LocalProgram, None)
+    );
     let id = t.id.clone();
     assert!(id.starts_with("t-"));
     fx.open();
@@ -1910,8 +1913,7 @@ fn a_local_program_tags_every_photo_without_the_model_runtime() {
 
 #[test]
 fn a_failing_local_program_stops_after_three_losses() {
-    let server =
-        local::test_server::Server::start(|_, _| (500, Vec::new(), "no model".to_owned()));
+    let server = local::test_server::Server::start(|_, _| (500, Vec::new(), "no model".to_owned()));
     let mut fx = Fx::new(&["a.jpg", "b.jpg", "c.jpg", "d.jpg", "e.jpg"]);
     let list = fx
         .tagging
@@ -1981,7 +1983,11 @@ fn a_local_program_runs_beside_models_when_the_model_runtime_will_not_start() {
         std::thread::sleep(Duration::from_millis(10));
     }
     let s = runtime.status();
-    assert_eq!(s.not_working, [tagger::KEYWORDS_ID], "only the model's tagger");
+    assert_eq!(
+        s.not_working,
+        [tagger::KEYWORDS_ID],
+        "only the model's tagger"
+    );
     assert_eq!(s.problem, None, "the Local program keeps running");
     runtime.shutdown();
     runtime.attach(None);

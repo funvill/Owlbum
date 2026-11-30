@@ -9,6 +9,8 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-11-29
+
 ### Added
 
 - The photo menu has a **Filter** item with a submenu of ways to show
@@ -549,7 +551,8 @@ The first test build: milestones 0 (foundation), 1 (browse) and 2
   text search, undo, and Tidy.
 - Timeline and map views, and reopening where you were.
 
-[Unreleased]: https://github.com/funvill/Owlbum/compare/460f83e...HEAD
+[Unreleased]: https://github.com/funvill/Owlbum/compare/6b54429...HEAD
+[0.2.2]: https://github.com/funvill/Owlbum/tree/6b54429
 [0.2.1]: https://github.com/funvill/Owlbum/tree/460f83e
 [0.2.0]: https://github.com/funvill/Owlbum/releases/tag/v0.2.0
 [0.1.7]: https://github.com/funvill/Owlbum/tree/f0e5ed1

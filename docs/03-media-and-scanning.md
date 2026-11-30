@@ -482,7 +482,7 @@ Rows still gone after move matching are set `missing = 1`. This is done **only**
 - rows whose file was listed as online-only;
 - any row, when the walk's root could not be read (an unplugged drive must not mark an album missing).
 
-After the last write the scanner emits the final `scan_progress` and starts the **warm pass**: at lowest priority it makes the small thumbnail (only the small one, through the same fast path as the page, see On demand) for any row in scope that has none in the cache (after the cache was pruned or app data deleted). It finds them from `cache_entries` in one query, not by testing files. The warm pass is not part of the progress count and stops on cancel and when another scan is asked for.
+After the last write the scanner emits the final `scan_progress` and starts the **warm pass**: at lowest priority it makes the small thumbnail (only the small one, through the same fast path as the page, see On demand) for any row in scope that has none in the cache (after the cache was pruned or app data deleted). It finds them from `cache_entries` in one query, not by testing files. The warm pass is not part of the progress count and stops on cancel and when another scan is asked for. Nor does it count as scanning: `AlbumStatus.scanning` is false from the moment the finished `scan_progress` is sent (unless another scan waits), so the page, which reads the status again on that event, does not keep its reading bar up while the warm pass runs (owner's feedback on 0.2.4, #299). Tidy and the tagging runtime still wait for the warm pass to end.
 
 ### `scan_version`
 

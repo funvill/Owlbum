@@ -42,7 +42,8 @@ lock_host: string | null,
  */
 conflict_file: string | null, 
 /**
- * A scan is running or waiting.
+ * A scan is running or waiting, until its finished `scan_progress`;
+ * the warm pass after it does not count.
  */
 scanning: boolean, 
 /**

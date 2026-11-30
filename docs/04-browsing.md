@@ -1246,7 +1246,7 @@ type AlbumStatus = {
   in_memory: boolean;        // true when there is no database file and nothing is saved (a read_only folder with no album)
   lock_host: string | null;  // the other computer, for 'locked' and 'chosen'
   conflict_file: string | null;
-  scanning: boolean;
+  scanning: boolean;         // a scan is asked for or running, until its finished scan_progress; the warm pass after it does not count (#299)
   photos: number;            // photos in the scope that are not missing and could be read, hidden ones included
   unsupported: { count: number; labels: string[] };   // files recognised but not supported; they have no row
   unreadable: number;        // rows in the scope with a scan_error

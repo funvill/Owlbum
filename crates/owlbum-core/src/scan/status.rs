@@ -42,7 +42,8 @@ pub struct AlbumStatus {
     pub lock_host: Option<String>,
     /// A sync tool's copy of the database beside it, by file name.
     pub conflict_file: Option<String>,
-    /// A scan is running or waiting.
+    /// A scan is running or waiting, until its finished `scan_progress`;
+    /// the warm pass after it does not count.
     pub scanning: bool,
     /// Photos in the scope that are not missing and could be read, hidden
     /// ones included.
@@ -79,7 +80,7 @@ impl AlbumStatus {
             in_memory: safety.in_memory,
             lock_host: safety.lock_host,
             conflict_file: safety.conflict_file,
-            scanning: scanner.is_running(),
+            scanning: scanner.is_scanning(),
             photos: u32::try_from(album.index().len()).unwrap_or(u32::MAX),
             unsupported: UnsupportedSummary {
                 count: report.unsupported.iter().map(|u| u.count).sum(),

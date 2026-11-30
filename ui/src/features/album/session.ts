@@ -397,6 +397,10 @@ export const useAlbumStore = create<AlbumState>()((set, get) => {
       }
       const call = ++openCalls;
       const finishedBefore = scansFinished;
+      // A bar the last album's scan was about to show is not this album's
+      // (issue 299): it would stay up with no event to end it.
+      if (lateScanTimer !== null) clearTimeout(lateScanTimer);
+      lateScanTimer = null;
       set({
         opening: { path, name: folderName(path) },
         question: null,

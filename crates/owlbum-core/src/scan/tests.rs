@@ -941,8 +941,92 @@ fn the_report_answers_while_the_passes_still_run() {
         .expect("the pixels pass starts");
     assert!(scanner.is_running());
     assert_eq!(scanner.report().nested_album_count, 1);
+    let status = AlbumStatus::of(&scanner, watch::WatchState::Starting).unwrap();
+    assert!(
+        status.scanning,
+        "the album is scanning while the passes run"
+    );
     release.send(()).unwrap();
     scanner.wait();
+}
+
+/// An emitter that holds the scan thread on the scan's finished
+/// `scan_progress` until told to go on.
+struct HoldsAtFinish {
+    entered: Mutex<std::sync::mpsc::Sender<()>>,
+    release: Mutex<std::sync::mpsc::Receiver<()>>,
+}
+
+impl Emitter for HoldsAtFinish {
+    fn emit_json(&self, name: &'static str, payload: Value) {
+        if name == "scan_progress" && payload["finished"] == Value::Bool(true) {
+            let _ = self.entered.lock().unwrap().send(());
+            let _ = self
+                .release
+                .lock()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(30));
+        }
+    }
+}
+
+#[test]
+fn the_album_is_not_scanning_once_the_finished_progress_is_sent() {
+    // Owner's feedback on 0.2.4 (issue 299): the page reads
+    // `album_status` after the finished `scan_progress` and must not be
+    // told a scan still runs, or "Rescanning the folder…" stays up. The
+    // scan thread is held on that event, before the warm pass, while it
+    // still counts as running.
+    let mut fx = Fx::empty();
+    picture(&fx.path("a.png"), 1);
+    let (entered_tx, entered) = std::sync::mpsc::channel();
+    let (release, release_rx) = std::sync::mpsc::channel();
+    let mut env = fx.env.clone();
+    env.emitter = Arc::new(HoldsAtFinish {
+        entered: Mutex::new(entered_tx),
+        release: Mutex::new(release_rx),
+    });
+    let scanner = Scanner::new(fx.take_album(), env);
+    scanner.request(Request::default());
+    entered
+        .recv_timeout(Duration::from_secs(30))
+        .expect("the scan finishes");
+    assert!(scanner.is_running(), "the scan thread has not ended yet");
+    let status = AlbumStatus::of(&scanner, watch::WatchState::Starting).unwrap();
+    assert!(!status.scanning, "the finished event has gone out");
+    assert_eq!(status.scan.phase, ScanPhase::Idle);
+    release.send(()).unwrap();
+    scanner.wait();
+}
+
+#[test]
+fn a_scan_waiting_to_run_counts_as_scanning() {
+    // A scan asked for counts from the request, before its thread takes
+    // it up, so a first open says "Scanning the folder…" at once.
+    let mut fx = Fx::empty();
+    picture(&fx.path("a.png"), 1);
+    let (entered_tx, entered) = std::sync::mpsc::channel();
+    let (release, release_rx) = std::sync::mpsc::channel();
+    let mut env = fx.env.clone();
+    env.emitter = Arc::new(HoldsAtFinish {
+        entered: Mutex::new(entered_tx),
+        release: Mutex::new(release_rx),
+    });
+    let scanner = Scanner::new(fx.take_album(), env);
+    scanner.request(Request::default());
+    entered
+        .recv_timeout(Duration::from_secs(30))
+        .expect("the scan finishes");
+    // Asked for while the first scan's thread is still held: it waits.
+    scanner.request(Request::default());
+    let status = AlbumStatus::of(&scanner, watch::WatchState::Starting).unwrap();
+    assert!(status.scanning, "a scan waits to run");
+    // One release for each scan's finished event.
+    release.send(()).unwrap();
+    release.send(()).unwrap();
+    scanner.wait();
+    let status = AlbumStatus::of(&scanner, watch::WatchState::Starting).unwrap();
+    assert!(!status.scanning);
 }
 
 #[test]

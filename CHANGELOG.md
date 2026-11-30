@@ -19,6 +19,14 @@ the window's title shows the version that is running.
   work. The bar's x hides it for that folder until Owlbum starts again,
   and pauses tagging if it was running (issue 299).
 
+### Fixed
+
+- "Rescanning the folder…" no longer stays up after a small folder's
+  scan has ended. When the scan finished before the folder was open, the
+  bar was kept while thumbnails were still being made, and nothing took
+  it down again; it also could come back from the folder open before
+  (issue 299).
+
 ## [0.2.4] - 2026-11-30
 
 ### Added

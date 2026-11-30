@@ -171,9 +171,20 @@ impl Scanner {
         self.last().unwrap_or_default()
     }
 
-    /// True while a scan runs.
+    /// True while the scan thread runs: a scan, the warm pass after it,
+    /// or one waiting to run. Tidy and tagging wait for all of it.
     pub fn is_running(&self) -> bool {
         self.shared.state().running
+    }
+
+    /// True while a scan is asked for or runs, until its finished
+    /// `scan_progress` is sent: `AlbumStatus.scanning`. The warm pass
+    /// after a scan does not count, so the page, which reads the status
+    /// again when that event arrives, never keeps its reading bar up
+    /// after the scan ended (owner's feedback on 0.2.4, #299).
+    pub fn is_scanning(&self) -> bool {
+        let state = self.shared.state();
+        state.pending.is_some() || self.shared.progress.is_running()
     }
 
     /// The last finished scan's summary.
@@ -291,6 +302,9 @@ fn scan_loop(shared: &Shared) {
             match state.pending.take() {
                 Some(r) if !state.closed => {
                     shared.cancel.store(false, Ordering::SeqCst);
+                    // Under the lock that took the request, so
+                    // `is_scanning` has no gap before the scan starts.
+                    shared.progress.begin();
                     r
                 }
                 _ => {

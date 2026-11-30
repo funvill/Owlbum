@@ -709,6 +709,32 @@ describe("reading bar", () => {
     }
   });
 
+  it("does not bring back the last album's scan after another folder opens (issue 299)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let folder = "D:\\Trip";
+      const fake = await shell({
+        album_open: ({ path }) => {
+          folder = path;
+          return { status: fakeStatus(path, { scanning: false, photos: 4 }), session: null };
+        },
+        album_status: () => fakeStatus(folder, { scanning: false, photos: 4 }),
+      });
+      act(() => fake.emit("open_folder", { path: "D:\\Trip", photo: null }));
+      await screen.findByRole("region", { name: albumText.photosRegion });
+      // A watch rescan of the first folder starts; its bar waits a second…
+      act(() => fake.emit("scan_progress", progress({ phase: "walking" })));
+      // …and another folder, whose scan has ended, opens before then.
+      await act(async () => useAlbumStore.getState().openFolder("D:\\Small"));
+      await waitFor(() => expect(useAlbumStore.getState().status?.folder).toBe("D:\\Small"));
+      act(() => vi.advanceTimersByTime(LATE_SCAN_SHOW_MS * 2));
+      expect(useAlbumStore.getState().reading).toBeNull();
+      expect(screen.queryByRole("progressbar")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("says Rescanning the folder for a later scan (issue 228)", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

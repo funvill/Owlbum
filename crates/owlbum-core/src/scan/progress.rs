@@ -80,6 +80,12 @@ impl Progress {
         }
     }
 
+    /// A scan is about to start: [`Self::is_running`] is true from here,
+    /// before [`Self::start`] sends anything.
+    pub fn begin(&self) {
+        self.running.store(true, Ordering::SeqCst);
+    }
+
     /// A scan starts: counts to 0, phase `walking`.
     pub fn start(&self) {
         self.found.store(0, Ordering::SeqCst);
@@ -134,7 +140,9 @@ impl Progress {
         }
     }
 
-    /// True while a scan runs.
+    /// True while a scan runs: from [`Self::begin`] or [`Self::start`]
+    /// until [`Self::finish`], which clears it before it sends the last
+    /// event.
     pub fn is_running(&self) -> bool {
         self.running.load(Ordering::SeqCst)
     }

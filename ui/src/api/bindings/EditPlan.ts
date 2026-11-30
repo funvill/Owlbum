@@ -2,6 +2,7 @@
 import type { ColourMatrix } from "./ColourMatrix";
 import type { PlanCrop } from "./PlanCrop";
 import type { PlanSize } from "./PlanSize";
+import type { ToneTable } from "./ToneTable";
 
 /**
  * How to draw one edit of one photo, in whole pixels.
@@ -36,6 +37,10 @@ crop: PlanCrop,
  */
 out: PlanSize, 
 /**
- * None when light and colour change nothing.
+ * None when the colour step changes nothing.
  */
-colour: ColourMatrix | null, };
+colour: ColourMatrix | null, 
+/**
+ * None when the tone step changes nothing. Applied before `colour`.
+ */
+tone: ToneTable | null, };

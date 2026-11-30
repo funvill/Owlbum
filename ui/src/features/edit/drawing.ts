@@ -18,9 +18,28 @@ export interface Drawn {
   height: number;
   /** The `<img>`'s CSS transform. */
   transform: string;
-  /** The colour filter's `values`; null without a colour change. */
+  /** The `feColorMatrix`'s `values`; null without a colour change. */
   filter: string | null;
+  /** The `tableValues` of the `feFuncR`, `feFuncG` and `feFuncB`; null without a tone change. */
+  tone: string | null;
 }
+
+/** The filter of a plan: the tone table, then the colour matrix, each null when it changes nothing. */
+export interface PlanFilter {
+  matrix: string | null;
+  tone: string | null;
+}
+
+/** The SVG attribute strings of a plan's tone table and colour matrix. */
+export function planFilter(plan: EditPlan): PlanFilter {
+  return {
+    matrix: plan.colour === null ? null : plan.colour.svg.map((v) => String(v)).join(" "),
+    tone: plan.tone === null ? null : plan.tone.values.map((v) => String(v)).join(" "),
+  };
+}
+
+/** True when the plan is drawn through an SVG filter (a tone or colour change). */
+export const hasFilter = (plan: EditPlan) => plan.colour !== null || plan.tone !== null;
 
 /** Rounds to four decimal places, half away from zero as Rust does, with no `-0`. */
 export function round4(v: number): number {
@@ -46,7 +65,8 @@ export function drawPlan(plan: EditPlan, boxW: number, boxH: number, fit: Fit): 
     width: round4(width),
     height: round4(height),
     transform,
-    filter: plan.colour === null ? null : plan.colour.svg.map((v) => String(v)).join(" "),
+    filter: planFilter(plan).matrix,
+    tone: planFilter(plan).tone,
   };
 }
 
@@ -62,7 +82,7 @@ const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.char
  */
 export function editedHtml(plan: EditPlan, src: string, boxW: number, boxH: number, fit: Fit): string {
   const d = drawPlan(plan, boxW, boxH, fit);
-  const filter = d.filter === null ? "" : `filter:url(#${filterId(plan.key)});`;
+  const filter = hasFilter(plan) ? `filter:url(#${filterId(plan.key)});` : "";
   return (
     `<div class="ow-edited" data-edit-key="${escapeHtml(plan.key)}" ` +
     `style="width:${d.outerW}px;height:${d.outerH}px;overflow:hidden;position:relative">` +

@@ -20,6 +20,7 @@ export function fakePlan(w = 4032, h = 3024, rotate = 0, changes: Partial<EditPl
     crop: { left: 0, top: 0, width: out.w, height: out.h },
     out,
     colour: null,
+    tone: null,
     ...changes,
   };
 }
@@ -30,7 +31,16 @@ export const FAKE_IDENTITY: PhotoEdit = {
   flip: false,
   straighten: 0,
   crop: { x: 0, y: 0, w: 1, h: 1 },
-  colour: { brightness: 0, contrast: 0, saturation: 0, warmth: 0 },
+  colour: { brightness: 0, contrast: 0, saturation: 0, warmth: 0, tint: 0, mono: "off" },
+  tone: {
+    exposure: 0,
+    highlights: 0,
+    shadows: 0,
+    whites: 0,
+    blacks: 0,
+    levels: { black: 0, white: 1, gamma: 1 },
+    curve: [],
+  },
 };
 
 /**
@@ -43,7 +53,7 @@ export const editHandlers: AreaHandlers<EditCommands> = {
     if (op === "flip") return { ...edit, flip: !edit.flip, rotate: (360 - edit.rotate) % 360 };
     return { ...edit, rotate: (edit.rotate + (op === "rotate_right" ? 90 : 270)) % 360 };
   },
-  edit_auto: () => ({ brightness: 12, contrast: 8, saturation: 0, warmth: -5 }),
+  edit_auto: () => ({ brightness: 12, contrast: 8, saturation: 0, warmth: -5, tint: 0, mono: "off" }),
   edit_set: ({ edit }) => ({ changed: true, plan: edit === null ? null : fakePlan(4032, 3024, edit.rotate), revision: 2 }),
   edit_turn: ({ photo_ids }) => ({ changed: photo_ids, skipped: 0, revision: 2 }),
   edit_revert: ({ photo_ids }) => ({ changed: photo_ids, revision: 2 }),

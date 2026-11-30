@@ -17,12 +17,20 @@ the window's title shows the version that is running.
   shape, starred or not, and, in their own submenus, each person,
   keyword and object on it. A choice adds to the filter you already
   have, and its chip takes it off again.
+- Edit mode has new sliders. **Light**: Exposure, Contrast, Highlights,
+  Shadows, Whites, Blacks and Brightness. **Colour**: Warmth, Tint and
+  Saturation, and a **Colour / B&W / Sepia** choice. Tiles, the preview,
+  the viewer, the map and saved files all show them the same way. Edits
+  made before keep their look and are not drawn again.
 
 ### Changed
 
 - Esc on the review screen first sends a zoomed-in or zoomed-out preview
   back to fit, as it already did in the full-screen viewer; the next Esc
   selects only the current photo, as before.
+- An album edited with this build and opened in 0.2.1 shows its edits
+  without exposure, highlights, shadows, whites, blacks, tint or
+  black-and-white, and saving there writes them that way.
 
 ## [0.2.1] - 2026-11-28
 

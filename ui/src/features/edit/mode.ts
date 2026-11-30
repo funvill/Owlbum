@@ -12,8 +12,10 @@ import { api, toAppError } from "../../api";
 import type { Colour } from "../../api/bindings/Colour";
 import type { CropRect } from "../../api/bindings/CropRect";
 import type { EditPlan } from "../../api/bindings/EditPlan";
+import type { Mono } from "../../api/bindings/Mono";
 import type { PhotoEdit } from "../../api/bindings/PhotoEdit";
 import type { Row } from "../../api/bindings/Row";
+import type { Tone } from "../../api/bindings/Tone";
 import type { TurnOp } from "../../api/bindings/TurnOp";
 import { showToast } from "../../controls/toastQueue";
 import { setEditing } from "../../keys";
@@ -30,8 +32,23 @@ export const IDENTITY: PhotoEdit = {
   flip: false,
   straighten: 0,
   crop: { x: 0, y: 0, w: 1, h: 1 },
-  colour: { brightness: 0, contrast: 0, saturation: 0, warmth: 0 },
+  colour: { brightness: 0, contrast: 0, saturation: 0, warmth: 0, tint: 0, mono: "off" },
+  tone: {
+    exposure: 0,
+    highlights: 0,
+    shadows: 0,
+    whites: 0,
+    blacks: 0,
+    levels: { black: 0, white: 1, gamma: 1 },
+    curve: [],
+  },
 };
+
+/** The colour step's sliders. */
+export type ColourSlider = "brightness" | "contrast" | "saturation" | "warmth" | "tint";
+
+/** The tone step's sliders (the levels and the curve have their own controls). */
+export type ToneSlider = Exclude<keyof Tone, "levels" | "curve">;
 
 export interface EditModeState {
   /** The photo being edited; null while edit mode is closed. */
@@ -221,8 +238,17 @@ export function setStraighten(straighten: number): void {
   change({ straighten });
 }
 
-export function setColour(field: keyof Colour, value: number): void {
+export function setColour(field: ColourSlider, value: number): void {
   change({ colour: { ...useEditStore.getState().draft.colour, [field]: value } });
+}
+
+export function setTone(field: ToneSlider, value: number): void {
+  change({ tone: { ...useEditStore.getState().draft.tone, [field]: value } });
+}
+
+/** Colour, black and white, or sepia. */
+export function setMono(mono: Mono): void {
+  change({ colour: { ...useEditStore.getState().draft.colour, mono } });
 }
 
 export function setCrop(crop: CropRect): void {
@@ -256,13 +282,18 @@ export function resetDraft(): void {
   change({ ...IDENTITY }, { aspect: "free", swapped: false });
 }
 
-/** Auto: the four colour sliders from `edit_auto`; the rest of the draft is kept. */
+/**
+ * Auto: brightness, contrast, saturation and warmth from `edit_auto`; the
+ * rest of the draft, tint and mono included, is kept.
+ */
 export async function autoColour(): Promise<void> {
   const id = useEditStore.getState().photoId;
   if (id === null) return;
   try {
-    const colour = await api().invoke("edit_auto", { photo_id: id });
-    if (useEditStore.getState().photoId === id) change({ colour });
+    const auto: Colour = await api().invoke("edit_auto", { photo_id: id });
+    if (useEditStore.getState().photoId !== id) return;
+    const { brightness, contrast, saturation, warmth } = auto;
+    change({ colour: { ...useEditStore.getState().draft.colour, brightness, contrast, saturation, warmth } });
   } catch {
     showToast({ kind: "error", message: t.autoFailed });
   }

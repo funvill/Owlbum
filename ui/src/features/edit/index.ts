@@ -37,6 +37,8 @@ export {
   resetDraft,
   resetEditMode,
   setColour,
+  setMono,
+  setTone,
   setCrop,
   setStraighten,
   swapAspect,

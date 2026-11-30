@@ -174,9 +174,49 @@ describe("The toolbar", () => {
     fireEvent.change(slider("Straighten"), { target: { value: "-3" } });
     fireEvent.click(screen.getByRole("button", { name: "Auto" }));
     await waitFor(() => expect(slider("Brightness").value).toBe("12"));
-    expect(useEditStore.getState().draft.colour).toEqual({ brightness: 12, contrast: 8, saturation: 0, warmth: -5 });
+    expect(useEditStore.getState().draft.colour).toEqual({ brightness: 12, contrast: 8, saturation: 0, warmth: -5, tint: 0, mono: "off" });
     expect(useEditStore.getState().draft.straighten).toBe(-3);
     expect(screen.getByText("-5")).toBeInTheDocument();
+  });
+
+  it("Auto keeps tint, mono and the tone", async () => {
+    await edit(1);
+    fireEvent.change(slider("Tint"), { target: { value: "15" } });
+    fireEvent.change(slider("Exposure"), { target: { value: "-20" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Sepia" }));
+    fireEvent.click(screen.getByRole("button", { name: "Auto" }));
+    await waitFor(() => expect(slider("Brightness").value).toBe("12"));
+    const draft = useEditStore.getState().draft;
+    expect(draft.colour).toMatchObject({ brightness: 12, tint: 15, mono: "sepia" });
+    expect(draft.tone.exposure).toBe(-20);
+  });
+
+  it("the light and colour sliders set the tone and colour steps", async () => {
+    await edit(1);
+    fireEvent.change(slider("Exposure"), { target: { value: "40" } });
+    await waitFor(() => expect((calls("edit_plan").at(-1) as { edit: PhotoEdit }).edit.tone.exposure).toBe(40));
+    for (const [label, field] of [
+      ["Exposure", "exposure"],
+      ["Highlights", "highlights"],
+      ["Shadows", "shadows"],
+      ["Whites", "whites"],
+      ["Blacks", "blacks"],
+    ] as const) {
+      fireEvent.change(slider(label), { target: { value: "25" } });
+      expect(useEditStore.getState().draft.tone[field]).toBe(25);
+      fireEvent.doubleClick(slider(label));
+      expect(useEditStore.getState().draft.tone[field]).toBe(0);
+    }
+    fireEvent.change(slider("Tint"), { target: { value: "-30" } });
+    expect(useEditStore.getState().draft.colour.tint).toBe(-30);
+    expect(screen.getByRole("radio", { name: "Colour" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "B&W" }));
+    expect(useEditStore.getState().draft.colour.mono).toBe("bw");
+    await waitFor(() => expect((calls("edit_plan").at(-1) as { edit: PhotoEdit }).edit.colour.mono).toBe("bw"));
+    // Light comes first, in the owner's order.
+    const light = within(screen.getByRole("group", { name: "Light" }));
+    const labels = light.getAllByRole("slider").map((i) => (i as HTMLInputElement).labels?.[0]?.textContent);
+    expect(labels).toEqual(["Exposure", "Contrast", "Highlights", "Shadows", "Whites", "Blacks", "Brightness"]);
   });
 
   it("a failed Auto says so and changes nothing", async () => {

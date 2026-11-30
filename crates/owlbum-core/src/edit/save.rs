@@ -513,7 +513,7 @@ fn finish(
     let sample = keys::sample(path).map_err(not_read)?;
     let mtime = walk::mtime_ms(&meta);
     let thumb_key = keys::thumb_key(album.db().album_id(), &sample.file_key, mtime);
-    let saved = *saved;
+    let saved = saved.clone();
     let key = record_key(id);
     album.write_photos(move |tx, touched| {
         let failed = sqlite_error(text::album::WRITING_DATABASE);

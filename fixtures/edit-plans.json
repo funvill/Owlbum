@@ -8,7 +8,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -19,13 +21,27 @@
       },
       "flip": false,
       "rotate": 0,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 133.3333,
       "outer_h": 133.3333,
       "outer_w": 200.0,
+      "tone": null,
       "transform": "translate(100px, 66.6667px) rotate(0deg) translate(-100px, -66.6667px)",
       "width": 200.0
     },
@@ -57,7 +73,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -69,7 +86,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -80,13 +99,27 @@
       },
       "flip": false,
       "rotate": 0,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 200.0,
       "outer_h": 200.0,
       "outer_w": 300.0,
+      "tone": null,
       "transform": "translate(150px, 100px) rotate(0deg) translate(-150px, -100px)",
       "width": 300.0
     },
@@ -118,7 +151,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -130,7 +164,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -141,13 +177,27 @@
       },
       "flip": false,
       "rotate": 0,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 360.0,
       "outer_h": 360.0,
       "outer_w": 540.0,
+      "tone": null,
       "transform": "translate(270px, 180px) rotate(0deg) translate(-270px, -180px)",
       "width": 540.0
     },
@@ -179,7 +229,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -191,7 +242,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -202,13 +255,27 @@
       },
       "flip": false,
       "rotate": 0,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 426.6667,
       "outer_h": 426.6667,
       "outer_w": 640.0,
+      "tone": null,
       "transform": "translate(320px, 213.3333px) rotate(0deg) translate(-320px, -213.3333px)",
       "width": 640.0
     },
@@ -240,7 +307,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -252,7 +320,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -263,13 +333,27 @@
       },
       "flip": false,
       "rotate": 90,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 133.3333,
       "outer_h": 200.0,
       "outer_w": 133.3333,
+      "tone": null,
       "transform": "translate(66.6667px, 100px) rotate(90deg) translate(-100px, -66.6667px)",
       "width": 200.0
     },
@@ -301,7 +385,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -313,7 +398,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -324,13 +411,27 @@
       },
       "flip": false,
       "rotate": 90,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 200.0,
       "outer_h": 300.0,
       "outer_w": 200.0,
+      "tone": null,
       "transform": "translate(100px, 150px) rotate(90deg) translate(-150px, -100px)",
       "width": 300.0
     },
@@ -362,7 +463,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -374,7 +476,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -385,13 +489,27 @@
       },
       "flip": false,
       "rotate": 90,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 240.0,
       "outer_h": 360.0,
       "outer_w": 240.0,
+      "tone": null,
       "transform": "translate(120px, 180px) rotate(90deg) translate(-180px, -120px)",
       "width": 360.0
     },
@@ -423,7 +541,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -435,7 +554,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -446,13 +567,27 @@
       },
       "flip": false,
       "rotate": 90,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 640.0,
       "outer_h": 960.0,
       "outer_w": 640.0,
+      "tone": null,
       "transform": "translate(320px, 480px) rotate(90deg) translate(-480px, -320px)",
       "width": 960.0
     },
@@ -484,7 +619,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -496,7 +632,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -507,13 +645,27 @@
       },
       "flip": false,
       "rotate": 180,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 133.3333,
       "outer_h": 133.3333,
       "outer_w": 200.0,
+      "tone": null,
       "transform": "translate(100px, 66.6667px) rotate(180deg) translate(-100px, -66.6667px)",
       "width": 200.0
     },
@@ -545,7 +697,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -557,7 +710,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -568,13 +723,27 @@
       },
       "flip": false,
       "rotate": 180,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 200.0,
       "outer_h": 200.0,
       "outer_w": 300.0,
+      "tone": null,
       "transform": "translate(150px, 100px) rotate(180deg) translate(-150px, -100px)",
       "width": 300.0
     },
@@ -606,7 +775,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -618,7 +788,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -629,13 +801,27 @@
       },
       "flip": false,
       "rotate": 180,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 360.0,
       "outer_h": 360.0,
       "outer_w": 540.0,
+      "tone": null,
       "transform": "translate(270px, 180px) rotate(180deg) translate(-270px, -180px)",
       "width": 540.0
     },
@@ -667,7 +853,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -679,7 +866,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -690,13 +879,27 @@
       },
       "flip": false,
       "rotate": 180,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 426.6667,
       "outer_h": 426.6667,
       "outer_w": 640.0,
+      "tone": null,
       "transform": "translate(320px, 213.3333px) rotate(180deg) translate(-320px, -213.3333px)",
       "width": 640.0
     },
@@ -728,7 +931,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -740,7 +944,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -751,13 +957,27 @@
       },
       "flip": false,
       "rotate": 270,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 133.3333,
       "outer_h": 200.0,
       "outer_w": 133.3333,
+      "tone": null,
       "transform": "translate(66.6667px, 100px) rotate(270deg) translate(-100px, -66.6667px)",
       "width": 200.0
     },
@@ -789,7 +1009,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -801,7 +1022,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -812,13 +1035,27 @@
       },
       "flip": false,
       "rotate": 270,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 200.0,
       "outer_h": 300.0,
       "outer_w": 200.0,
+      "tone": null,
       "transform": "translate(100px, 150px) rotate(270deg) translate(-150px, -100px)",
       "width": 300.0
     },
@@ -850,7 +1087,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -862,7 +1100,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -873,13 +1113,27 @@
       },
       "flip": false,
       "rotate": 270,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 240.0,
       "outer_h": 360.0,
       "outer_w": 240.0,
+      "tone": null,
       "transform": "translate(120px, 180px) rotate(270deg) translate(-180px, -120px)",
       "width": 360.0
     },
@@ -911,7 +1165,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -923,7 +1178,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -934,13 +1191,27 @@
       },
       "flip": false,
       "rotate": 270,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 640.0,
       "outer_h": 960.0,
       "outer_w": 640.0,
+      "tone": null,
       "transform": "translate(320px, 480px) rotate(270deg) translate(-480px, -320px)",
       "width": 960.0
     },
@@ -972,7 +1243,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -984,7 +1256,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -995,13 +1269,27 @@
       },
       "flip": true,
       "rotate": 0,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 133.3333,
       "outer_h": 133.3333,
       "outer_w": 200.0,
+      "tone": null,
       "transform": "translate(100px, 66.6667px) rotate(0deg) scaleX(-1) translate(-100px, -66.6667px)",
       "width": 200.0
     },
@@ -1033,7 +1321,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -1045,7 +1334,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -1056,13 +1347,27 @@
       },
       "flip": true,
       "rotate": 0,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 200.0,
       "outer_h": 200.0,
       "outer_w": 300.0,
+      "tone": null,
       "transform": "translate(150px, 100px) rotate(0deg) scaleX(-1) translate(-150px, -100px)",
       "width": 300.0
     },
@@ -1094,7 +1399,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -1106,7 +1412,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -1117,13 +1425,27 @@
       },
       "flip": true,
       "rotate": 0,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 360.0,
       "outer_h": 360.0,
       "outer_w": 540.0,
+      "tone": null,
       "transform": "translate(270px, 180px) rotate(0deg) scaleX(-1) translate(-270px, -180px)",
       "width": 540.0
     },
@@ -1155,7 +1477,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -1167,7 +1490,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -1178,13 +1503,27 @@
       },
       "flip": true,
       "rotate": 0,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 426.6667,
       "outer_h": 426.6667,
       "outer_w": 640.0,
+      "tone": null,
       "transform": "translate(320px, 213.3333px) rotate(0deg) scaleX(-1) translate(-320px, -213.3333px)",
       "width": 640.0
     },
@@ -1216,7 +1555,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -1228,7 +1568,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -1239,13 +1581,27 @@
       },
       "flip": true,
       "rotate": 90,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 150.0,
       "outer_h": 200.0,
       "outer_w": 150.0,
+      "tone": null,
       "transform": "translate(75px, 100px) rotate(90deg) scaleX(-1) translate(-100px, -75px)",
       "width": 200.0
     },
@@ -1277,7 +1633,8 @@
       "pic": {
         "h": 3024,
         "w": 4032
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -1289,7 +1646,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -1300,13 +1659,27 @@
       },
       "flip": true,
       "rotate": 90,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 200.0,
       "outer_h": 266.6667,
       "outer_w": 200.0,
+      "tone": null,
       "transform": "translate(100px, 133.3333px) rotate(90deg) scaleX(-1) translate(-133.3333px, -100px)",
       "width": 266.6667
     },
@@ -1338,7 +1711,8 @@
       "pic": {
         "h": 3024,
         "w": 4032
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -1350,7 +1724,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -1361,13 +1737,27 @@
       },
       "flip": true,
       "rotate": 90,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 270.0,
       "outer_h": 360.0,
       "outer_w": 270.0,
+      "tone": null,
       "transform": "translate(135px, 180px) rotate(90deg) scaleX(-1) translate(-180px, -135px)",
       "width": 360.0
     },
@@ -1399,7 +1789,8 @@
       "pic": {
         "h": 3024,
         "w": 4032
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -1411,7 +1802,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -1422,13 +1815,27 @@
       },
       "flip": true,
       "rotate": 90,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 640.0,
       "outer_h": 853.3333,
       "outer_w": 640.0,
+      "tone": null,
       "transform": "translate(320px, 426.6667px) rotate(90deg) scaleX(-1) translate(-426.6667px, -320px)",
       "width": 853.3333
     },
@@ -1460,7 +1867,8 @@
       "pic": {
         "h": 3024,
         "w": 4032
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -1472,7 +1880,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -1483,13 +1893,27 @@
       },
       "flip": false,
       "rotate": 0,
-      "straighten": -2.5
+      "straighten": -2.5,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 141.9446,
       "outer_h": 133.357,
       "outer_w": 200.0,
+      "tone": null,
       "transform": "translate(100px, 66.6785px) rotate(-2.5deg) translate(-106.4585px, -70.9723px)",
       "width": 212.917
     },
@@ -1521,7 +1945,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -1533,7 +1958,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -1544,13 +1971,27 @@
       },
       "flip": false,
       "rotate": 0,
-      "straighten": -2.5
+      "straighten": -2.5,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 212.8792,
       "outer_h": 200.0,
       "outer_w": 299.9468,
+      "tone": null,
       "transform": "translate(149.9734px, 100px) rotate(-2.5deg) translate(-159.6594px, -106.4396px)",
       "width": 319.3188
     },
@@ -1582,7 +2023,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -1594,7 +2036,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -1605,13 +2049,27 @@
       },
       "flip": false,
       "rotate": 0,
-      "straighten": -2.5
+      "straighten": -2.5,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 383.1825,
       "outer_h": 360.0,
       "outer_w": 539.9042,
+      "tone": null,
       "transform": "translate(269.9521px, 180px) rotate(-2.5deg) translate(-287.3869px, -191.5913px)",
       "width": 574.7738
     },
@@ -1643,7 +2101,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -1655,7 +2114,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -1666,13 +2127,27 @@
       },
       "flip": false,
       "rotate": 0,
-      "straighten": -2.5
+      "straighten": -2.5,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 454.2229,
       "outer_h": 426.7424,
       "outer_w": 640.0,
+      "tone": null,
       "transform": "translate(320px, 213.3712px) rotate(-2.5deg) translate(-340.6671px, -227.1114px)",
       "width": 681.3343
     },
@@ -1704,7 +2179,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -1716,7 +2192,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -1727,13 +2205,27 @@
       },
       "flip": false,
       "rotate": 0,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 187.5,
       "outer_h": 168.75,
       "outer_w": 200.0,
+      "tone": null,
       "transform": "translate(100px, 84.375px) rotate(0deg) translate(-125px, -93.75px)",
       "width": 250.0
     },
@@ -1765,7 +2257,8 @@
       "pic": {
         "h": 1200,
         "w": 1600
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -1777,7 +2270,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -1788,13 +2283,27 @@
       },
       "flip": false,
       "rotate": 0,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 222.2222,
       "outer_h": 200.0,
       "outer_w": 237.037,
+      "tone": null,
       "transform": "translate(118.5185px, 100px) rotate(0deg) translate(-148.1481px, -111.1111px)",
       "width": 296.2963
     },
@@ -1826,7 +2335,8 @@
       "pic": {
         "h": 1200,
         "w": 1600
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -1838,7 +2348,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -1849,13 +2361,27 @@
       },
       "flip": false,
       "rotate": 0,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 400.0,
       "outer_h": 360.0,
       "outer_w": 426.6667,
+      "tone": null,
       "transform": "translate(213.3333px, 180px) rotate(0deg) translate(-266.6667px, -200px)",
       "width": 533.3333
     },
@@ -1887,7 +2413,8 @@
       "pic": {
         "h": 1200,
         "w": 1600
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -1899,7 +2426,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -1910,13 +2439,27 @@
       },
       "flip": false,
       "rotate": 0,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 600.0,
       "outer_h": 540.0,
       "outer_w": 640.0,
+      "tone": null,
       "transform": "translate(320px, 270px) rotate(0deg) translate(-400px, -300px)",
       "width": 800.0
     },
@@ -1948,7 +2491,8 @@
       "pic": {
         "h": 1200,
         "w": 1600
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -1960,7 +2504,9 @@
       "colour": {
         "brightness": 10.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": -20.0,
+        "tint": 0.0,
         "warmth": 5.0
       },
       "crop": {
@@ -1971,13 +2517,27 @@
       },
       "flip": false,
       "rotate": 90,
-      "straighten": -2.5
+      "straighten": -2.5,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": "0.848839 0.144113 0.014548 0 0.0403 0.04252 0.94304 0.01444 0 0.04 0.042201 0.141967 0.808332 0 0.0397 0 0 0 1 0",
       "height": 157.7287,
       "outer_h": 200.0,
       "outer_w": 118.5331,
+      "tone": null,
       "transform": "translate(59.2666px, 100px) rotate(87.5deg) translate(-118.2965px, -78.8644px)",
       "width": 236.5931
     },
@@ -2048,7 +2608,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -2060,7 +2621,9 @@
       "colour": {
         "brightness": 10.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": -20.0,
+        "tint": 0.0,
         "warmth": 5.0
       },
       "crop": {
@@ -2071,13 +2634,27 @@
       },
       "flip": false,
       "rotate": 90,
-      "straighten": -2.5
+      "straighten": -2.5,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": "0.848839 0.144113 0.014548 0 0.0403 0.04252 0.94304 0.01444 0 0.04 0.042201 0.141967 0.808332 0 0.0397 0 0 0 1 0",
       "height": 266.1344,
       "outer_h": 337.4584,
       "outer_w": 200.0,
+      "tone": null,
       "transform": "translate(100px, 168.7292px) rotate(87.5deg) translate(-199.6008px, -133.0672px)",
       "width": 399.2016
     },
@@ -2148,7 +2725,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -2160,7 +2738,9 @@
       "colour": {
         "brightness": 10.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": -20.0,
+        "tint": 0.0,
         "warmth": 5.0
       },
       "crop": {
@@ -2171,13 +2751,27 @@
       },
       "flip": false,
       "rotate": 90,
-      "straighten": -2.5
+      "straighten": -2.5,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": "0.848839 0.144113 0.014548 0 0.0403 0.04252 0.94304 0.01444 0 0.04 0.042201 0.141967 0.808332 0 0.0397 0 0 0 1 0",
       "height": 283.9117,
       "outer_h": 360.0,
       "outer_w": 213.3596,
+      "tone": null,
       "transform": "translate(106.6798px, 180px) rotate(87.5deg) translate(-212.9338px, -141.9558px)",
       "width": 425.8675
     },
@@ -2248,7 +2842,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -2260,7 +2855,9 @@
       "colour": {
         "brightness": 10.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": -20.0,
+        "tint": 0.0,
         "warmth": 5.0
       },
       "crop": {
@@ -2271,13 +2868,27 @@
       },
       "flip": false,
       "rotate": 90,
-      "straighten": -2.5
+      "straighten": -2.5,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": "0.848839 0.144113 0.014548 0 0.0403 0.04252 0.94304 0.01444 0 0.04 0.042201 0.141967 0.808332 0 0.0397 0 0 0 1 0",
       "height": 851.6301,
       "outer_h": 1079.8669,
       "outer_w": 640.0,
+      "tone": null,
       "transform": "translate(320px, 539.9335px) rotate(87.5deg) translate(-638.7226px, -425.815px)",
       "width": 1277.4451
     },
@@ -2348,7 +2959,8 @@
       "pic": {
         "h": 2000,
         "w": 3000
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -2360,7 +2972,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 35.0,
+        "mono": "off",
         "saturation": 40.0,
+        "tint": 0.0,
         "warmth": -30.0
       },
       "crop": {
@@ -2371,13 +2985,27 @@
       },
       "flip": false,
       "rotate": 0,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": "1.695312 -0.368829 -0.037234 0 -0.167125 -0.114804 1.503792 -0.038988 0 -0.175 -0.11997 -0.403587 1.934308 0 -0.182875 0 0 0 1 0",
       "height": 133.2031,
       "outer_h": 133.2031,
       "outer_w": 200.0,
+      "tone": null,
       "transform": "translate(100px, 66.6016px) rotate(0deg) translate(-100px, -66.6016px)",
       "width": 200.0
     },
@@ -2448,7 +3076,8 @@
       "pic": {
         "h": 341,
         "w": 512
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -2460,7 +3089,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 35.0,
+        "mono": "off",
         "saturation": 40.0,
+        "tint": 0.0,
         "warmth": -30.0
       },
       "crop": {
@@ -2471,13 +3102,27 @@
       },
       "flip": false,
       "rotate": 0,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": "1.695312 -0.368829 -0.037234 0 -0.167125 -0.114804 1.503792 -0.038988 0 -0.175 -0.11997 -0.403587 1.934308 0 -0.182875 0 0 0 1 0",
       "height": 200.0,
       "outer_h": 200.0,
       "outer_w": 300.2933,
+      "tone": null,
       "transform": "translate(150.1466px, 100px) rotate(0deg) translate(-150.1466px, -100px)",
       "width": 300.2933
     },
@@ -2548,7 +3193,8 @@
       "pic": {
         "h": 341,
         "w": 512
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -2560,7 +3206,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 35.0,
+        "mono": "off",
         "saturation": 40.0,
+        "tint": 0.0,
         "warmth": -30.0
       },
       "crop": {
@@ -2571,13 +3219,27 @@
       },
       "flip": false,
       "rotate": 0,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": "1.695312 -0.368829 -0.037234 0 -0.167125 -0.114804 1.503792 -0.038988 0 -0.175 -0.11997 -0.403587 1.934308 0 -0.182875 0 0 0 1 0",
       "height": 360.0,
       "outer_h": 360.0,
       "outer_w": 540.5279,
+      "tone": null,
       "transform": "translate(270.2639px, 180px) rotate(0deg) translate(-270.2639px, -180px)",
       "width": 540.5279
     },
@@ -2648,7 +3310,8 @@
       "pic": {
         "h": 341,
         "w": 512
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -2660,7 +3323,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 35.0,
+        "mono": "off",
         "saturation": 40.0,
+        "tint": 0.0,
         "warmth": -30.0
       },
       "crop": {
@@ -2671,13 +3336,27 @@
       },
       "flip": false,
       "rotate": 0,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": "1.695312 -0.368829 -0.037234 0 -0.167125 -0.114804 1.503792 -0.038988 0 -0.175 -0.11997 -0.403587 1.934308 0 -0.182875 0 0 0 1 0",
       "height": 426.25,
       "outer_h": 426.25,
       "outer_w": 640.0,
+      "tone": null,
       "transform": "translate(320px, 213.125px) rotate(0deg) translate(-320px, -213.125px)",
       "width": 640.0
     },
@@ -2748,7 +3427,8 @@
       "pic": {
         "h": 341,
         "w": 512
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -2760,7 +3440,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -2771,13 +3453,27 @@
       },
       "flip": false,
       "rotate": 0,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 16000.0,
       "outer_h": 200.0,
       "outer_w": 200.0,
+      "tone": null,
       "transform": "translate(-11800px, 8000px) rotate(0deg) translate(-12000px, -8000px)",
       "width": 24000.0
     },
@@ -2809,7 +3505,8 @@
       "pic": {
         "h": 80,
         "w": 120
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -2821,7 +3518,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -2832,13 +3531,27 @@
       },
       "flip": false,
       "rotate": 0,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 16000.0,
       "outer_h": 200.0,
       "outer_w": 200.0,
+      "tone": null,
       "transform": "translate(-11800px, 8000px) rotate(0deg) translate(-12000px, -8000px)",
       "width": 24000.0
     },
@@ -2870,7 +3583,8 @@
       "pic": {
         "h": 80,
         "w": 120
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -2882,7 +3596,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -2893,13 +3609,27 @@
       },
       "flip": false,
       "rotate": 0,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 28800.0,
       "outer_h": 360.0,
       "outer_w": 360.0,
+      "tone": null,
       "transform": "translate(-21240px, 14400px) rotate(0deg) translate(-21600px, -14400px)",
       "width": 43200.0
     },
@@ -2931,7 +3661,8 @@
       "pic": {
         "h": 80,
         "w": 120
-      }
+      },
+      "tone": null
     }
   },
   {
@@ -2943,7 +3674,9 @@
       "colour": {
         "brightness": 0.0,
         "contrast": 0.0,
+        "mono": "off",
         "saturation": 0.0,
+        "tint": 0.0,
         "warmth": 0.0
       },
       "crop": {
@@ -2954,13 +3687,27 @@
       },
       "flip": false,
       "rotate": 0,
-      "straighten": 0.0
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
     },
     "expect": {
       "filter": null,
       "height": 51200.0,
       "outer_h": 640.0,
       "outer_w": 640.0,
+      "tone": null,
       "transform": "translate(-37760px, 25600px) rotate(0deg) translate(-38400px, -25600px)",
       "width": 76800.0
     },
@@ -2992,6 +3739,4123 @@
       "pic": {
         "h": 80,
         "w": 120
+      },
+      "tone": null
+    }
+  },
+  {
+    "box": {
+      "h": 200.0,
+      "w": 200.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 0.0,
+        "mono": "off",
+        "saturation": 0.0,
+        "tint": 0.0,
+        "warmth": 0.0
+      },
+      "crop": {
+        "h": 1.0,
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "flip": false,
+      "rotate": 0,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 50.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
+    },
+    "expect": {
+      "filter": null,
+      "height": 133.3333,
+      "outer_h": 133.3333,
+      "outer_w": 200.0,
+      "tone": "0 0.03125 0.0625 0.09375 0.125 0.15625 0.1875 0.21875 0.25 0.28125 0.3125 0.34375 0.375 0.40625 0.4375 0.46875 0.5 0.53125 0.5625 0.59375 0.625 0.65625 0.6875 0.71875 0.75 0.78125 0.8125 0.84375 0.875 0.90625 0.9375 0.96875 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1",
+      "transform": "translate(100px, 66.6667px) rotate(0deg) translate(-100px, -66.6667px)",
+      "width": 200.0
+    },
+    "fit": "contain",
+    "name": "exposure",
+    "photo": {
+      "h": 2000,
+      "w": 3000
+    },
+    "plan": {
+      "angle": 0.0,
+      "colour": null,
+      "crop": {
+        "height": 2000,
+        "left": 0,
+        "top": 0,
+        "width": 3000
+      },
+      "flip": false,
+      "frame": {
+        "h": 2000,
+        "w": 3000
+      },
+      "key": "w835ex",
+      "out": {
+        "h": 2000,
+        "w": 3000
+      },
+      "pic": {
+        "h": 2000,
+        "w": 3000
+      },
+      "tone": {
+        "values": [
+          0.0,
+          0.03125,
+          0.0625,
+          0.09375,
+          0.125,
+          0.15625,
+          0.1875,
+          0.21875,
+          0.25,
+          0.28125,
+          0.3125,
+          0.34375,
+          0.375,
+          0.40625,
+          0.4375,
+          0.46875,
+          0.5,
+          0.53125,
+          0.5625,
+          0.59375,
+          0.625,
+          0.65625,
+          0.6875,
+          0.71875,
+          0.75,
+          0.78125,
+          0.8125,
+          0.84375,
+          0.875,
+          0.90625,
+          0.9375,
+          0.96875,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    }
+  },
+  {
+    "box": {
+      "h": 200.0,
+      "w": 200.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 0.0,
+        "mono": "off",
+        "saturation": 0.0,
+        "tint": 0.0,
+        "warmth": 0.0
+      },
+      "crop": {
+        "h": 1.0,
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "flip": false,
+      "rotate": 0,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 50.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
+    },
+    "expect": {
+      "filter": null,
+      "height": 200.0,
+      "outer_h": 200.0,
+      "outer_w": 300.0,
+      "tone": "0 0.03125 0.0625 0.09375 0.125 0.15625 0.1875 0.21875 0.25 0.28125 0.3125 0.34375 0.375 0.40625 0.4375 0.46875 0.5 0.53125 0.5625 0.59375 0.625 0.65625 0.6875 0.71875 0.75 0.78125 0.8125 0.84375 0.875 0.90625 0.9375 0.96875 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1",
+      "transform": "translate(150px, 100px) rotate(0deg) translate(-150px, -100px)",
+      "width": 300.0
+    },
+    "fit": "cover",
+    "name": "exposure",
+    "photo": {
+      "h": 2000,
+      "w": 3000
+    },
+    "plan": {
+      "angle": 0.0,
+      "colour": null,
+      "crop": {
+        "height": 2000,
+        "left": 0,
+        "top": 0,
+        "width": 3000
+      },
+      "flip": false,
+      "frame": {
+        "h": 2000,
+        "w": 3000
+      },
+      "key": "w835ex",
+      "out": {
+        "h": 2000,
+        "w": 3000
+      },
+      "pic": {
+        "h": 2000,
+        "w": 3000
+      },
+      "tone": {
+        "values": [
+          0.0,
+          0.03125,
+          0.0625,
+          0.09375,
+          0.125,
+          0.15625,
+          0.1875,
+          0.21875,
+          0.25,
+          0.28125,
+          0.3125,
+          0.34375,
+          0.375,
+          0.40625,
+          0.4375,
+          0.46875,
+          0.5,
+          0.53125,
+          0.5625,
+          0.59375,
+          0.625,
+          0.65625,
+          0.6875,
+          0.71875,
+          0.75,
+          0.78125,
+          0.8125,
+          0.84375,
+          0.875,
+          0.90625,
+          0.9375,
+          0.96875,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    }
+  },
+  {
+    "box": {
+      "h": 360.0,
+      "w": 640.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 0.0,
+        "mono": "off",
+        "saturation": 0.0,
+        "tint": 0.0,
+        "warmth": 0.0
+      },
+      "crop": {
+        "h": 1.0,
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "flip": false,
+      "rotate": 0,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 50.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
+    },
+    "expect": {
+      "filter": null,
+      "height": 360.0,
+      "outer_h": 360.0,
+      "outer_w": 540.0,
+      "tone": "0 0.03125 0.0625 0.09375 0.125 0.15625 0.1875 0.21875 0.25 0.28125 0.3125 0.34375 0.375 0.40625 0.4375 0.46875 0.5 0.53125 0.5625 0.59375 0.625 0.65625 0.6875 0.71875 0.75 0.78125 0.8125 0.84375 0.875 0.90625 0.9375 0.96875 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1",
+      "transform": "translate(270px, 180px) rotate(0deg) translate(-270px, -180px)",
+      "width": 540.0
+    },
+    "fit": "contain",
+    "name": "exposure",
+    "photo": {
+      "h": 2000,
+      "w": 3000
+    },
+    "plan": {
+      "angle": 0.0,
+      "colour": null,
+      "crop": {
+        "height": 2000,
+        "left": 0,
+        "top": 0,
+        "width": 3000
+      },
+      "flip": false,
+      "frame": {
+        "h": 2000,
+        "w": 3000
+      },
+      "key": "w835ex",
+      "out": {
+        "h": 2000,
+        "w": 3000
+      },
+      "pic": {
+        "h": 2000,
+        "w": 3000
+      },
+      "tone": {
+        "values": [
+          0.0,
+          0.03125,
+          0.0625,
+          0.09375,
+          0.125,
+          0.15625,
+          0.1875,
+          0.21875,
+          0.25,
+          0.28125,
+          0.3125,
+          0.34375,
+          0.375,
+          0.40625,
+          0.4375,
+          0.46875,
+          0.5,
+          0.53125,
+          0.5625,
+          0.59375,
+          0.625,
+          0.65625,
+          0.6875,
+          0.71875,
+          0.75,
+          0.78125,
+          0.8125,
+          0.84375,
+          0.875,
+          0.90625,
+          0.9375,
+          0.96875,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    }
+  },
+  {
+    "box": {
+      "h": 360.0,
+      "w": 640.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 0.0,
+        "mono": "off",
+        "saturation": 0.0,
+        "tint": 0.0,
+        "warmth": 0.0
+      },
+      "crop": {
+        "h": 1.0,
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "flip": false,
+      "rotate": 0,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 50.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
+    },
+    "expect": {
+      "filter": null,
+      "height": 426.6667,
+      "outer_h": 426.6667,
+      "outer_w": 640.0,
+      "tone": "0 0.03125 0.0625 0.09375 0.125 0.15625 0.1875 0.21875 0.25 0.28125 0.3125 0.34375 0.375 0.40625 0.4375 0.46875 0.5 0.53125 0.5625 0.59375 0.625 0.65625 0.6875 0.71875 0.75 0.78125 0.8125 0.84375 0.875 0.90625 0.9375 0.96875 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1",
+      "transform": "translate(320px, 213.3333px) rotate(0deg) translate(-320px, -213.3333px)",
+      "width": 640.0
+    },
+    "fit": "cover",
+    "name": "exposure",
+    "photo": {
+      "h": 2000,
+      "w": 3000
+    },
+    "plan": {
+      "angle": 0.0,
+      "colour": null,
+      "crop": {
+        "height": 2000,
+        "left": 0,
+        "top": 0,
+        "width": 3000
+      },
+      "flip": false,
+      "frame": {
+        "h": 2000,
+        "w": 3000
+      },
+      "key": "w835ex",
+      "out": {
+        "h": 2000,
+        "w": 3000
+      },
+      "pic": {
+        "h": 2000,
+        "w": 3000
+      },
+      "tone": {
+        "values": [
+          0.0,
+          0.03125,
+          0.0625,
+          0.09375,
+          0.125,
+          0.15625,
+          0.1875,
+          0.21875,
+          0.25,
+          0.28125,
+          0.3125,
+          0.34375,
+          0.375,
+          0.40625,
+          0.4375,
+          0.46875,
+          0.5,
+          0.53125,
+          0.5625,
+          0.59375,
+          0.625,
+          0.65625,
+          0.6875,
+          0.71875,
+          0.75,
+          0.78125,
+          0.8125,
+          0.84375,
+          0.875,
+          0.90625,
+          0.9375,
+          0.96875,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    }
+  },
+  {
+    "box": {
+      "h": 200.0,
+      "w": 200.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 0.0,
+        "mono": "off",
+        "saturation": 0.0,
+        "tint": 0.0,
+        "warmth": 0.0
+      },
+      "crop": {
+        "h": 1.0,
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "flip": false,
+      "rotate": 0,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [
+          [
+            0.0,
+            0.05
+          ],
+          [
+            0.25,
+            0.18
+          ],
+          [
+            0.75,
+            0.85
+          ],
+          [
+            1.0,
+            0.97
+          ]
+        ],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
+    },
+    "expect": {
+      "filter": null,
+      "height": 133.3333,
+      "outer_h": 133.3333,
+      "outer_w": 200.0,
+      "tone": "0.05 0.05775 0.064849 0.071447 0.077695 0.083743 0.089741 0.095839 0.102188 0.108936 0.116235 0.124235 0.133086 0.142938 0.15394 0.166245 0.18 0.195129 0.211401 0.228741 0.24707 0.266313 0.286392 0.30723 0.32875 0.350876 0.37353 0.396636 0.420117 0.443896 0.467896 0.492039 0.51625 0.540451 0.564565 0.588516 0.612227 0.63562 0.658618 0.681146 0.703125 0.724479 0.745132 0.765005 0.784023 0.802109 0.819185 0.835174 0.85 0.863405 0.875288 0.885806 0.895117 0.903378 0.910747 0.917381 0.923438 0.929074 0.934448 0.939717 0.945039 0.950571 0.95647 0.962894 0.97",
+      "transform": "translate(100px, 66.6667px) rotate(0deg) translate(-100px, -66.6667px)",
+      "width": 200.0
+    },
+    "fit": "contain",
+    "name": "curve",
+    "photo": {
+      "h": 2000,
+      "w": 3000
+    },
+    "plan": {
+      "angle": 0.0,
+      "colour": null,
+      "crop": {
+        "height": 2000,
+        "left": 0,
+        "top": 0,
+        "width": 3000
+      },
+      "flip": false,
+      "frame": {
+        "h": 2000,
+        "w": 3000
+      },
+      "key": "1i3bai7",
+      "out": {
+        "h": 2000,
+        "w": 3000
+      },
+      "pic": {
+        "h": 2000,
+        "w": 3000
+      },
+      "tone": {
+        "values": [
+          0.05,
+          0.05775,
+          0.064849,
+          0.071447,
+          0.077695,
+          0.083743,
+          0.089741,
+          0.095839,
+          0.102188,
+          0.108936,
+          0.116235,
+          0.124235,
+          0.133086,
+          0.142938,
+          0.15394,
+          0.166245,
+          0.18,
+          0.195129,
+          0.211401,
+          0.228741,
+          0.24707,
+          0.266313,
+          0.286392,
+          0.30723,
+          0.32875,
+          0.350876,
+          0.37353,
+          0.396636,
+          0.420117,
+          0.443896,
+          0.467896,
+          0.492039,
+          0.51625,
+          0.540451,
+          0.564565,
+          0.588516,
+          0.612227,
+          0.63562,
+          0.658618,
+          0.681146,
+          0.703125,
+          0.724479,
+          0.745132,
+          0.765005,
+          0.784023,
+          0.802109,
+          0.819185,
+          0.835174,
+          0.85,
+          0.863405,
+          0.875288,
+          0.885806,
+          0.895117,
+          0.903378,
+          0.910747,
+          0.917381,
+          0.923438,
+          0.929074,
+          0.934448,
+          0.939717,
+          0.945039,
+          0.950571,
+          0.95647,
+          0.962894,
+          0.97
+        ]
+      }
+    }
+  },
+  {
+    "box": {
+      "h": 200.0,
+      "w": 200.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 0.0,
+        "mono": "off",
+        "saturation": 0.0,
+        "tint": 0.0,
+        "warmth": 0.0
+      },
+      "crop": {
+        "h": 1.0,
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "flip": false,
+      "rotate": 0,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [
+          [
+            0.0,
+            0.05
+          ],
+          [
+            0.25,
+            0.18
+          ],
+          [
+            0.75,
+            0.85
+          ],
+          [
+            1.0,
+            0.97
+          ]
+        ],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
+    },
+    "expect": {
+      "filter": null,
+      "height": 200.0,
+      "outer_h": 200.0,
+      "outer_w": 300.0,
+      "tone": "0.05 0.05775 0.064849 0.071447 0.077695 0.083743 0.089741 0.095839 0.102188 0.108936 0.116235 0.124235 0.133086 0.142938 0.15394 0.166245 0.18 0.195129 0.211401 0.228741 0.24707 0.266313 0.286392 0.30723 0.32875 0.350876 0.37353 0.396636 0.420117 0.443896 0.467896 0.492039 0.51625 0.540451 0.564565 0.588516 0.612227 0.63562 0.658618 0.681146 0.703125 0.724479 0.745132 0.765005 0.784023 0.802109 0.819185 0.835174 0.85 0.863405 0.875288 0.885806 0.895117 0.903378 0.910747 0.917381 0.923438 0.929074 0.934448 0.939717 0.945039 0.950571 0.95647 0.962894 0.97",
+      "transform": "translate(150px, 100px) rotate(0deg) translate(-150px, -100px)",
+      "width": 300.0
+    },
+    "fit": "cover",
+    "name": "curve",
+    "photo": {
+      "h": 2000,
+      "w": 3000
+    },
+    "plan": {
+      "angle": 0.0,
+      "colour": null,
+      "crop": {
+        "height": 2000,
+        "left": 0,
+        "top": 0,
+        "width": 3000
+      },
+      "flip": false,
+      "frame": {
+        "h": 2000,
+        "w": 3000
+      },
+      "key": "1i3bai7",
+      "out": {
+        "h": 2000,
+        "w": 3000
+      },
+      "pic": {
+        "h": 2000,
+        "w": 3000
+      },
+      "tone": {
+        "values": [
+          0.05,
+          0.05775,
+          0.064849,
+          0.071447,
+          0.077695,
+          0.083743,
+          0.089741,
+          0.095839,
+          0.102188,
+          0.108936,
+          0.116235,
+          0.124235,
+          0.133086,
+          0.142938,
+          0.15394,
+          0.166245,
+          0.18,
+          0.195129,
+          0.211401,
+          0.228741,
+          0.24707,
+          0.266313,
+          0.286392,
+          0.30723,
+          0.32875,
+          0.350876,
+          0.37353,
+          0.396636,
+          0.420117,
+          0.443896,
+          0.467896,
+          0.492039,
+          0.51625,
+          0.540451,
+          0.564565,
+          0.588516,
+          0.612227,
+          0.63562,
+          0.658618,
+          0.681146,
+          0.703125,
+          0.724479,
+          0.745132,
+          0.765005,
+          0.784023,
+          0.802109,
+          0.819185,
+          0.835174,
+          0.85,
+          0.863405,
+          0.875288,
+          0.885806,
+          0.895117,
+          0.903378,
+          0.910747,
+          0.917381,
+          0.923438,
+          0.929074,
+          0.934448,
+          0.939717,
+          0.945039,
+          0.950571,
+          0.95647,
+          0.962894,
+          0.97
+        ]
+      }
+    }
+  },
+  {
+    "box": {
+      "h": 360.0,
+      "w": 640.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 0.0,
+        "mono": "off",
+        "saturation": 0.0,
+        "tint": 0.0,
+        "warmth": 0.0
+      },
+      "crop": {
+        "h": 1.0,
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "flip": false,
+      "rotate": 0,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [
+          [
+            0.0,
+            0.05
+          ],
+          [
+            0.25,
+            0.18
+          ],
+          [
+            0.75,
+            0.85
+          ],
+          [
+            1.0,
+            0.97
+          ]
+        ],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
+    },
+    "expect": {
+      "filter": null,
+      "height": 360.0,
+      "outer_h": 360.0,
+      "outer_w": 540.0,
+      "tone": "0.05 0.05775 0.064849 0.071447 0.077695 0.083743 0.089741 0.095839 0.102188 0.108936 0.116235 0.124235 0.133086 0.142938 0.15394 0.166245 0.18 0.195129 0.211401 0.228741 0.24707 0.266313 0.286392 0.30723 0.32875 0.350876 0.37353 0.396636 0.420117 0.443896 0.467896 0.492039 0.51625 0.540451 0.564565 0.588516 0.612227 0.63562 0.658618 0.681146 0.703125 0.724479 0.745132 0.765005 0.784023 0.802109 0.819185 0.835174 0.85 0.863405 0.875288 0.885806 0.895117 0.903378 0.910747 0.917381 0.923438 0.929074 0.934448 0.939717 0.945039 0.950571 0.95647 0.962894 0.97",
+      "transform": "translate(270px, 180px) rotate(0deg) translate(-270px, -180px)",
+      "width": 540.0
+    },
+    "fit": "contain",
+    "name": "curve",
+    "photo": {
+      "h": 2000,
+      "w": 3000
+    },
+    "plan": {
+      "angle": 0.0,
+      "colour": null,
+      "crop": {
+        "height": 2000,
+        "left": 0,
+        "top": 0,
+        "width": 3000
+      },
+      "flip": false,
+      "frame": {
+        "h": 2000,
+        "w": 3000
+      },
+      "key": "1i3bai7",
+      "out": {
+        "h": 2000,
+        "w": 3000
+      },
+      "pic": {
+        "h": 2000,
+        "w": 3000
+      },
+      "tone": {
+        "values": [
+          0.05,
+          0.05775,
+          0.064849,
+          0.071447,
+          0.077695,
+          0.083743,
+          0.089741,
+          0.095839,
+          0.102188,
+          0.108936,
+          0.116235,
+          0.124235,
+          0.133086,
+          0.142938,
+          0.15394,
+          0.166245,
+          0.18,
+          0.195129,
+          0.211401,
+          0.228741,
+          0.24707,
+          0.266313,
+          0.286392,
+          0.30723,
+          0.32875,
+          0.350876,
+          0.37353,
+          0.396636,
+          0.420117,
+          0.443896,
+          0.467896,
+          0.492039,
+          0.51625,
+          0.540451,
+          0.564565,
+          0.588516,
+          0.612227,
+          0.63562,
+          0.658618,
+          0.681146,
+          0.703125,
+          0.724479,
+          0.745132,
+          0.765005,
+          0.784023,
+          0.802109,
+          0.819185,
+          0.835174,
+          0.85,
+          0.863405,
+          0.875288,
+          0.885806,
+          0.895117,
+          0.903378,
+          0.910747,
+          0.917381,
+          0.923438,
+          0.929074,
+          0.934448,
+          0.939717,
+          0.945039,
+          0.950571,
+          0.95647,
+          0.962894,
+          0.97
+        ]
+      }
+    }
+  },
+  {
+    "box": {
+      "h": 360.0,
+      "w": 640.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 0.0,
+        "mono": "off",
+        "saturation": 0.0,
+        "tint": 0.0,
+        "warmth": 0.0
+      },
+      "crop": {
+        "h": 1.0,
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "flip": false,
+      "rotate": 0,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [
+          [
+            0.0,
+            0.05
+          ],
+          [
+            0.25,
+            0.18
+          ],
+          [
+            0.75,
+            0.85
+          ],
+          [
+            1.0,
+            0.97
+          ]
+        ],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
+    },
+    "expect": {
+      "filter": null,
+      "height": 426.6667,
+      "outer_h": 426.6667,
+      "outer_w": 640.0,
+      "tone": "0.05 0.05775 0.064849 0.071447 0.077695 0.083743 0.089741 0.095839 0.102188 0.108936 0.116235 0.124235 0.133086 0.142938 0.15394 0.166245 0.18 0.195129 0.211401 0.228741 0.24707 0.266313 0.286392 0.30723 0.32875 0.350876 0.37353 0.396636 0.420117 0.443896 0.467896 0.492039 0.51625 0.540451 0.564565 0.588516 0.612227 0.63562 0.658618 0.681146 0.703125 0.724479 0.745132 0.765005 0.784023 0.802109 0.819185 0.835174 0.85 0.863405 0.875288 0.885806 0.895117 0.903378 0.910747 0.917381 0.923438 0.929074 0.934448 0.939717 0.945039 0.950571 0.95647 0.962894 0.97",
+      "transform": "translate(320px, 213.3333px) rotate(0deg) translate(-320px, -213.3333px)",
+      "width": 640.0
+    },
+    "fit": "cover",
+    "name": "curve",
+    "photo": {
+      "h": 2000,
+      "w": 3000
+    },
+    "plan": {
+      "angle": 0.0,
+      "colour": null,
+      "crop": {
+        "height": 2000,
+        "left": 0,
+        "top": 0,
+        "width": 3000
+      },
+      "flip": false,
+      "frame": {
+        "h": 2000,
+        "w": 3000
+      },
+      "key": "1i3bai7",
+      "out": {
+        "h": 2000,
+        "w": 3000
+      },
+      "pic": {
+        "h": 2000,
+        "w": 3000
+      },
+      "tone": {
+        "values": [
+          0.05,
+          0.05775,
+          0.064849,
+          0.071447,
+          0.077695,
+          0.083743,
+          0.089741,
+          0.095839,
+          0.102188,
+          0.108936,
+          0.116235,
+          0.124235,
+          0.133086,
+          0.142938,
+          0.15394,
+          0.166245,
+          0.18,
+          0.195129,
+          0.211401,
+          0.228741,
+          0.24707,
+          0.266313,
+          0.286392,
+          0.30723,
+          0.32875,
+          0.350876,
+          0.37353,
+          0.396636,
+          0.420117,
+          0.443896,
+          0.467896,
+          0.492039,
+          0.51625,
+          0.540451,
+          0.564565,
+          0.588516,
+          0.612227,
+          0.63562,
+          0.658618,
+          0.681146,
+          0.703125,
+          0.724479,
+          0.745132,
+          0.765005,
+          0.784023,
+          0.802109,
+          0.819185,
+          0.835174,
+          0.85,
+          0.863405,
+          0.875288,
+          0.885806,
+          0.895117,
+          0.903378,
+          0.910747,
+          0.917381,
+          0.923438,
+          0.929074,
+          0.934448,
+          0.939717,
+          0.945039,
+          0.950571,
+          0.95647,
+          0.962894,
+          0.97
+        ]
+      }
+    }
+  },
+  {
+    "box": {
+      "h": 200.0,
+      "w": 200.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 0.0,
+        "mono": "off",
+        "saturation": 0.0,
+        "tint": 0.0,
+        "warmth": 0.0
+      },
+      "crop": {
+        "h": 1.0,
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "flip": false,
+      "rotate": 0,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.1,
+          "gamma": 1.4,
+          "white": 0.9
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
+    },
+    "expect": {
+      "filter": null,
+      "height": 150.0,
+      "outer_h": 150.0,
+      "outer_w": 200.0,
+      "tone": "0 0 0 0 0 0 0 0.041747 0.084119 0.118988 0.150125 0.178851 0.205832 0.231463 0.256003 0.279635 0.302493 0.324679 0.346274 0.367343 0.387939 0.408106 0.427883 0.4473 0.466385 0.485163 0.503655 0.521879 0.539851 0.557588 0.575101 0.592404 0.609507 0.62642 0.643152 0.659712 0.676107 0.692345 0.708432 0.724374 0.740176 0.755845 0.771385 0.786801 0.802097 0.817277 0.832346 0.847306 0.86216 0.876914 0.891568 0.906127 0.920593 0.934969 0.949256 0.963459 0.977578 0.991615 1 1 1 1 1 1 1",
+      "transform": "translate(100px, 75px) rotate(0deg) translate(-100px, -75px)",
+      "width": 200.0
+    },
+    "fit": "contain",
+    "name": "levels",
+    "photo": {
+      "h": 1200,
+      "w": 1600
+    },
+    "plan": {
+      "angle": 0.0,
+      "colour": null,
+      "crop": {
+        "height": 1200,
+        "left": 0,
+        "top": 0,
+        "width": 1600
+      },
+      "flip": false,
+      "frame": {
+        "h": 1200,
+        "w": 1600
+      },
+      "key": "ealo05",
+      "out": {
+        "h": 1200,
+        "w": 1600
+      },
+      "pic": {
+        "h": 1200,
+        "w": 1600
+      },
+      "tone": {
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.041747,
+          0.084119,
+          0.118988,
+          0.150125,
+          0.178851,
+          0.205832,
+          0.231463,
+          0.256003,
+          0.279635,
+          0.302493,
+          0.324679,
+          0.346274,
+          0.367343,
+          0.387939,
+          0.408106,
+          0.427883,
+          0.4473,
+          0.466385,
+          0.485163,
+          0.503655,
+          0.521879,
+          0.539851,
+          0.557588,
+          0.575101,
+          0.592404,
+          0.609507,
+          0.62642,
+          0.643152,
+          0.659712,
+          0.676107,
+          0.692345,
+          0.708432,
+          0.724374,
+          0.740176,
+          0.755845,
+          0.771385,
+          0.786801,
+          0.802097,
+          0.817277,
+          0.832346,
+          0.847306,
+          0.86216,
+          0.876914,
+          0.891568,
+          0.906127,
+          0.920593,
+          0.934969,
+          0.949256,
+          0.963459,
+          0.977578,
+          0.991615,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    }
+  },
+  {
+    "box": {
+      "h": 200.0,
+      "w": 200.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 0.0,
+        "mono": "off",
+        "saturation": 0.0,
+        "tint": 0.0,
+        "warmth": 0.0
+      },
+      "crop": {
+        "h": 1.0,
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "flip": false,
+      "rotate": 0,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.1,
+          "gamma": 1.4,
+          "white": 0.9
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
+    },
+    "expect": {
+      "filter": null,
+      "height": 200.0,
+      "outer_h": 200.0,
+      "outer_w": 266.6667,
+      "tone": "0 0 0 0 0 0 0 0.041747 0.084119 0.118988 0.150125 0.178851 0.205832 0.231463 0.256003 0.279635 0.302493 0.324679 0.346274 0.367343 0.387939 0.408106 0.427883 0.4473 0.466385 0.485163 0.503655 0.521879 0.539851 0.557588 0.575101 0.592404 0.609507 0.62642 0.643152 0.659712 0.676107 0.692345 0.708432 0.724374 0.740176 0.755845 0.771385 0.786801 0.802097 0.817277 0.832346 0.847306 0.86216 0.876914 0.891568 0.906127 0.920593 0.934969 0.949256 0.963459 0.977578 0.991615 1 1 1 1 1 1 1",
+      "transform": "translate(133.3333px, 100px) rotate(0deg) translate(-133.3333px, -100px)",
+      "width": 266.6667
+    },
+    "fit": "cover",
+    "name": "levels",
+    "photo": {
+      "h": 1200,
+      "w": 1600
+    },
+    "plan": {
+      "angle": 0.0,
+      "colour": null,
+      "crop": {
+        "height": 1200,
+        "left": 0,
+        "top": 0,
+        "width": 1600
+      },
+      "flip": false,
+      "frame": {
+        "h": 1200,
+        "w": 1600
+      },
+      "key": "ealo05",
+      "out": {
+        "h": 1200,
+        "w": 1600
+      },
+      "pic": {
+        "h": 1200,
+        "w": 1600
+      },
+      "tone": {
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.041747,
+          0.084119,
+          0.118988,
+          0.150125,
+          0.178851,
+          0.205832,
+          0.231463,
+          0.256003,
+          0.279635,
+          0.302493,
+          0.324679,
+          0.346274,
+          0.367343,
+          0.387939,
+          0.408106,
+          0.427883,
+          0.4473,
+          0.466385,
+          0.485163,
+          0.503655,
+          0.521879,
+          0.539851,
+          0.557588,
+          0.575101,
+          0.592404,
+          0.609507,
+          0.62642,
+          0.643152,
+          0.659712,
+          0.676107,
+          0.692345,
+          0.708432,
+          0.724374,
+          0.740176,
+          0.755845,
+          0.771385,
+          0.786801,
+          0.802097,
+          0.817277,
+          0.832346,
+          0.847306,
+          0.86216,
+          0.876914,
+          0.891568,
+          0.906127,
+          0.920593,
+          0.934969,
+          0.949256,
+          0.963459,
+          0.977578,
+          0.991615,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    }
+  },
+  {
+    "box": {
+      "h": 360.0,
+      "w": 640.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 0.0,
+        "mono": "off",
+        "saturation": 0.0,
+        "tint": 0.0,
+        "warmth": 0.0
+      },
+      "crop": {
+        "h": 1.0,
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "flip": false,
+      "rotate": 0,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.1,
+          "gamma": 1.4,
+          "white": 0.9
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
+    },
+    "expect": {
+      "filter": null,
+      "height": 360.0,
+      "outer_h": 360.0,
+      "outer_w": 480.0,
+      "tone": "0 0 0 0 0 0 0 0.041747 0.084119 0.118988 0.150125 0.178851 0.205832 0.231463 0.256003 0.279635 0.302493 0.324679 0.346274 0.367343 0.387939 0.408106 0.427883 0.4473 0.466385 0.485163 0.503655 0.521879 0.539851 0.557588 0.575101 0.592404 0.609507 0.62642 0.643152 0.659712 0.676107 0.692345 0.708432 0.724374 0.740176 0.755845 0.771385 0.786801 0.802097 0.817277 0.832346 0.847306 0.86216 0.876914 0.891568 0.906127 0.920593 0.934969 0.949256 0.963459 0.977578 0.991615 1 1 1 1 1 1 1",
+      "transform": "translate(240px, 180px) rotate(0deg) translate(-240px, -180px)",
+      "width": 480.0
+    },
+    "fit": "contain",
+    "name": "levels",
+    "photo": {
+      "h": 1200,
+      "w": 1600
+    },
+    "plan": {
+      "angle": 0.0,
+      "colour": null,
+      "crop": {
+        "height": 1200,
+        "left": 0,
+        "top": 0,
+        "width": 1600
+      },
+      "flip": false,
+      "frame": {
+        "h": 1200,
+        "w": 1600
+      },
+      "key": "ealo05",
+      "out": {
+        "h": 1200,
+        "w": 1600
+      },
+      "pic": {
+        "h": 1200,
+        "w": 1600
+      },
+      "tone": {
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.041747,
+          0.084119,
+          0.118988,
+          0.150125,
+          0.178851,
+          0.205832,
+          0.231463,
+          0.256003,
+          0.279635,
+          0.302493,
+          0.324679,
+          0.346274,
+          0.367343,
+          0.387939,
+          0.408106,
+          0.427883,
+          0.4473,
+          0.466385,
+          0.485163,
+          0.503655,
+          0.521879,
+          0.539851,
+          0.557588,
+          0.575101,
+          0.592404,
+          0.609507,
+          0.62642,
+          0.643152,
+          0.659712,
+          0.676107,
+          0.692345,
+          0.708432,
+          0.724374,
+          0.740176,
+          0.755845,
+          0.771385,
+          0.786801,
+          0.802097,
+          0.817277,
+          0.832346,
+          0.847306,
+          0.86216,
+          0.876914,
+          0.891568,
+          0.906127,
+          0.920593,
+          0.934969,
+          0.949256,
+          0.963459,
+          0.977578,
+          0.991615,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    }
+  },
+  {
+    "box": {
+      "h": 360.0,
+      "w": 640.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 0.0,
+        "mono": "off",
+        "saturation": 0.0,
+        "tint": 0.0,
+        "warmth": 0.0
+      },
+      "crop": {
+        "h": 1.0,
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "flip": false,
+      "rotate": 0,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.1,
+          "gamma": 1.4,
+          "white": 0.9
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
+    },
+    "expect": {
+      "filter": null,
+      "height": 480.0,
+      "outer_h": 480.0,
+      "outer_w": 640.0,
+      "tone": "0 0 0 0 0 0 0 0.041747 0.084119 0.118988 0.150125 0.178851 0.205832 0.231463 0.256003 0.279635 0.302493 0.324679 0.346274 0.367343 0.387939 0.408106 0.427883 0.4473 0.466385 0.485163 0.503655 0.521879 0.539851 0.557588 0.575101 0.592404 0.609507 0.62642 0.643152 0.659712 0.676107 0.692345 0.708432 0.724374 0.740176 0.755845 0.771385 0.786801 0.802097 0.817277 0.832346 0.847306 0.86216 0.876914 0.891568 0.906127 0.920593 0.934969 0.949256 0.963459 0.977578 0.991615 1 1 1 1 1 1 1",
+      "transform": "translate(320px, 240px) rotate(0deg) translate(-320px, -240px)",
+      "width": 640.0
+    },
+    "fit": "cover",
+    "name": "levels",
+    "photo": {
+      "h": 1200,
+      "w": 1600
+    },
+    "plan": {
+      "angle": 0.0,
+      "colour": null,
+      "crop": {
+        "height": 1200,
+        "left": 0,
+        "top": 0,
+        "width": 1600
+      },
+      "flip": false,
+      "frame": {
+        "h": 1200,
+        "w": 1600
+      },
+      "key": "ealo05",
+      "out": {
+        "h": 1200,
+        "w": 1600
+      },
+      "pic": {
+        "h": 1200,
+        "w": 1600
+      },
+      "tone": {
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.041747,
+          0.084119,
+          0.118988,
+          0.150125,
+          0.178851,
+          0.205832,
+          0.231463,
+          0.256003,
+          0.279635,
+          0.302493,
+          0.324679,
+          0.346274,
+          0.367343,
+          0.387939,
+          0.408106,
+          0.427883,
+          0.4473,
+          0.466385,
+          0.485163,
+          0.503655,
+          0.521879,
+          0.539851,
+          0.557588,
+          0.575101,
+          0.592404,
+          0.609507,
+          0.62642,
+          0.643152,
+          0.659712,
+          0.676107,
+          0.692345,
+          0.708432,
+          0.724374,
+          0.740176,
+          0.755845,
+          0.771385,
+          0.786801,
+          0.802097,
+          0.817277,
+          0.832346,
+          0.847306,
+          0.86216,
+          0.876914,
+          0.891568,
+          0.906127,
+          0.920593,
+          0.934969,
+          0.949256,
+          0.963459,
+          0.977578,
+          0.991615,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    }
+  },
+  {
+    "box": {
+      "h": 200.0,
+      "w": 200.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 0.0,
+        "mono": "off",
+        "saturation": 0.0,
+        "tint": 0.0,
+        "warmth": 0.0
+      },
+      "crop": {
+        "h": 1.0,
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "flip": false,
+      "rotate": 0,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": -15.0,
+        "curve": [],
+        "exposure": -20.0,
+        "highlights": -60.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 45.0,
+        "whites": 20.0
+      }
+    },
+    "expect": {
+      "filter": null,
+      "height": 133.3333,
+      "outer_h": 133.3333,
+      "outer_w": 200.0,
+      "tone": "0 0 0 0.00164 0.019902 0.037498 0.054473 0.07087 0.086727 0.102082 0.116968 0.13142 0.145466 0.159136 0.172457 0.185455 0.198152 0.210571 0.222733 0.234659 0.246366 0.257872 0.269194 0.280348 0.291348 0.302209 0.312944 0.323565 0.334085 0.344515 0.354866 0.36515 0.375375 0.385553 0.395693 0.405805 0.415896 0.425977 0.436056 0.446142 0.456242 0.466367 0.476524 0.486721 0.496968 0.507272 0.517643 0.528088 0.538617 0.549239 0.559963 0.570798 0.581753 0.59284 0.604066 0.615444 0.626983 0.638695 0.650591 0.662683 0.674983 0.687503 0.700257 0.713259 0.726522",
+      "transform": "translate(100px, 66.6667px) rotate(0deg) translate(-100px, -66.6667px)",
+      "width": 200.0
+    },
+    "fit": "contain",
+    "name": "light sliders",
+    "photo": {
+      "h": 2000,
+      "w": 3000
+    },
+    "plan": {
+      "angle": 0.0,
+      "colour": null,
+      "crop": {
+        "height": 2000,
+        "left": 0,
+        "top": 0,
+        "width": 3000
+      },
+      "flip": false,
+      "frame": {
+        "h": 2000,
+        "w": 3000
+      },
+      "key": "17x65nu",
+      "out": {
+        "h": 2000,
+        "w": 3000
+      },
+      "pic": {
+        "h": 2000,
+        "w": 3000
+      },
+      "tone": {
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.00164,
+          0.019902,
+          0.037498,
+          0.054473,
+          0.07087,
+          0.086727,
+          0.102082,
+          0.116968,
+          0.13142,
+          0.145466,
+          0.159136,
+          0.172457,
+          0.185455,
+          0.198152,
+          0.210571,
+          0.222733,
+          0.234659,
+          0.246366,
+          0.257872,
+          0.269194,
+          0.280348,
+          0.291348,
+          0.302209,
+          0.312944,
+          0.323565,
+          0.334085,
+          0.344515,
+          0.354866,
+          0.36515,
+          0.375375,
+          0.385553,
+          0.395693,
+          0.405805,
+          0.415896,
+          0.425977,
+          0.436056,
+          0.446142,
+          0.456242,
+          0.466367,
+          0.476524,
+          0.486721,
+          0.496968,
+          0.507272,
+          0.517643,
+          0.528088,
+          0.538617,
+          0.549239,
+          0.559963,
+          0.570798,
+          0.581753,
+          0.59284,
+          0.604066,
+          0.615444,
+          0.626983,
+          0.638695,
+          0.650591,
+          0.662683,
+          0.674983,
+          0.687503,
+          0.700257,
+          0.713259,
+          0.726522
+        ]
+      }
+    }
+  },
+  {
+    "box": {
+      "h": 200.0,
+      "w": 200.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 0.0,
+        "mono": "off",
+        "saturation": 0.0,
+        "tint": 0.0,
+        "warmth": 0.0
+      },
+      "crop": {
+        "h": 1.0,
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "flip": false,
+      "rotate": 0,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": -15.0,
+        "curve": [],
+        "exposure": -20.0,
+        "highlights": -60.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 45.0,
+        "whites": 20.0
+      }
+    },
+    "expect": {
+      "filter": null,
+      "height": 200.0,
+      "outer_h": 200.0,
+      "outer_w": 300.0,
+      "tone": "0 0 0 0.00164 0.019902 0.037498 0.054473 0.07087 0.086727 0.102082 0.116968 0.13142 0.145466 0.159136 0.172457 0.185455 0.198152 0.210571 0.222733 0.234659 0.246366 0.257872 0.269194 0.280348 0.291348 0.302209 0.312944 0.323565 0.334085 0.344515 0.354866 0.36515 0.375375 0.385553 0.395693 0.405805 0.415896 0.425977 0.436056 0.446142 0.456242 0.466367 0.476524 0.486721 0.496968 0.507272 0.517643 0.528088 0.538617 0.549239 0.559963 0.570798 0.581753 0.59284 0.604066 0.615444 0.626983 0.638695 0.650591 0.662683 0.674983 0.687503 0.700257 0.713259 0.726522",
+      "transform": "translate(150px, 100px) rotate(0deg) translate(-150px, -100px)",
+      "width": 300.0
+    },
+    "fit": "cover",
+    "name": "light sliders",
+    "photo": {
+      "h": 2000,
+      "w": 3000
+    },
+    "plan": {
+      "angle": 0.0,
+      "colour": null,
+      "crop": {
+        "height": 2000,
+        "left": 0,
+        "top": 0,
+        "width": 3000
+      },
+      "flip": false,
+      "frame": {
+        "h": 2000,
+        "w": 3000
+      },
+      "key": "17x65nu",
+      "out": {
+        "h": 2000,
+        "w": 3000
+      },
+      "pic": {
+        "h": 2000,
+        "w": 3000
+      },
+      "tone": {
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.00164,
+          0.019902,
+          0.037498,
+          0.054473,
+          0.07087,
+          0.086727,
+          0.102082,
+          0.116968,
+          0.13142,
+          0.145466,
+          0.159136,
+          0.172457,
+          0.185455,
+          0.198152,
+          0.210571,
+          0.222733,
+          0.234659,
+          0.246366,
+          0.257872,
+          0.269194,
+          0.280348,
+          0.291348,
+          0.302209,
+          0.312944,
+          0.323565,
+          0.334085,
+          0.344515,
+          0.354866,
+          0.36515,
+          0.375375,
+          0.385553,
+          0.395693,
+          0.405805,
+          0.415896,
+          0.425977,
+          0.436056,
+          0.446142,
+          0.456242,
+          0.466367,
+          0.476524,
+          0.486721,
+          0.496968,
+          0.507272,
+          0.517643,
+          0.528088,
+          0.538617,
+          0.549239,
+          0.559963,
+          0.570798,
+          0.581753,
+          0.59284,
+          0.604066,
+          0.615444,
+          0.626983,
+          0.638695,
+          0.650591,
+          0.662683,
+          0.674983,
+          0.687503,
+          0.700257,
+          0.713259,
+          0.726522
+        ]
+      }
+    }
+  },
+  {
+    "box": {
+      "h": 360.0,
+      "w": 640.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 0.0,
+        "mono": "off",
+        "saturation": 0.0,
+        "tint": 0.0,
+        "warmth": 0.0
+      },
+      "crop": {
+        "h": 1.0,
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "flip": false,
+      "rotate": 0,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": -15.0,
+        "curve": [],
+        "exposure": -20.0,
+        "highlights": -60.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 45.0,
+        "whites": 20.0
+      }
+    },
+    "expect": {
+      "filter": null,
+      "height": 360.0,
+      "outer_h": 360.0,
+      "outer_w": 540.0,
+      "tone": "0 0 0 0.00164 0.019902 0.037498 0.054473 0.07087 0.086727 0.102082 0.116968 0.13142 0.145466 0.159136 0.172457 0.185455 0.198152 0.210571 0.222733 0.234659 0.246366 0.257872 0.269194 0.280348 0.291348 0.302209 0.312944 0.323565 0.334085 0.344515 0.354866 0.36515 0.375375 0.385553 0.395693 0.405805 0.415896 0.425977 0.436056 0.446142 0.456242 0.466367 0.476524 0.486721 0.496968 0.507272 0.517643 0.528088 0.538617 0.549239 0.559963 0.570798 0.581753 0.59284 0.604066 0.615444 0.626983 0.638695 0.650591 0.662683 0.674983 0.687503 0.700257 0.713259 0.726522",
+      "transform": "translate(270px, 180px) rotate(0deg) translate(-270px, -180px)",
+      "width": 540.0
+    },
+    "fit": "contain",
+    "name": "light sliders",
+    "photo": {
+      "h": 2000,
+      "w": 3000
+    },
+    "plan": {
+      "angle": 0.0,
+      "colour": null,
+      "crop": {
+        "height": 2000,
+        "left": 0,
+        "top": 0,
+        "width": 3000
+      },
+      "flip": false,
+      "frame": {
+        "h": 2000,
+        "w": 3000
+      },
+      "key": "17x65nu",
+      "out": {
+        "h": 2000,
+        "w": 3000
+      },
+      "pic": {
+        "h": 2000,
+        "w": 3000
+      },
+      "tone": {
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.00164,
+          0.019902,
+          0.037498,
+          0.054473,
+          0.07087,
+          0.086727,
+          0.102082,
+          0.116968,
+          0.13142,
+          0.145466,
+          0.159136,
+          0.172457,
+          0.185455,
+          0.198152,
+          0.210571,
+          0.222733,
+          0.234659,
+          0.246366,
+          0.257872,
+          0.269194,
+          0.280348,
+          0.291348,
+          0.302209,
+          0.312944,
+          0.323565,
+          0.334085,
+          0.344515,
+          0.354866,
+          0.36515,
+          0.375375,
+          0.385553,
+          0.395693,
+          0.405805,
+          0.415896,
+          0.425977,
+          0.436056,
+          0.446142,
+          0.456242,
+          0.466367,
+          0.476524,
+          0.486721,
+          0.496968,
+          0.507272,
+          0.517643,
+          0.528088,
+          0.538617,
+          0.549239,
+          0.559963,
+          0.570798,
+          0.581753,
+          0.59284,
+          0.604066,
+          0.615444,
+          0.626983,
+          0.638695,
+          0.650591,
+          0.662683,
+          0.674983,
+          0.687503,
+          0.700257,
+          0.713259,
+          0.726522
+        ]
+      }
+    }
+  },
+  {
+    "box": {
+      "h": 360.0,
+      "w": 640.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 0.0,
+        "mono": "off",
+        "saturation": 0.0,
+        "tint": 0.0,
+        "warmth": 0.0
+      },
+      "crop": {
+        "h": 1.0,
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "flip": false,
+      "rotate": 0,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": -15.0,
+        "curve": [],
+        "exposure": -20.0,
+        "highlights": -60.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 45.0,
+        "whites": 20.0
+      }
+    },
+    "expect": {
+      "filter": null,
+      "height": 426.6667,
+      "outer_h": 426.6667,
+      "outer_w": 640.0,
+      "tone": "0 0 0 0.00164 0.019902 0.037498 0.054473 0.07087 0.086727 0.102082 0.116968 0.13142 0.145466 0.159136 0.172457 0.185455 0.198152 0.210571 0.222733 0.234659 0.246366 0.257872 0.269194 0.280348 0.291348 0.302209 0.312944 0.323565 0.334085 0.344515 0.354866 0.36515 0.375375 0.385553 0.395693 0.405805 0.415896 0.425977 0.436056 0.446142 0.456242 0.466367 0.476524 0.486721 0.496968 0.507272 0.517643 0.528088 0.538617 0.549239 0.559963 0.570798 0.581753 0.59284 0.604066 0.615444 0.626983 0.638695 0.650591 0.662683 0.674983 0.687503 0.700257 0.713259 0.726522",
+      "transform": "translate(320px, 213.3333px) rotate(0deg) translate(-320px, -213.3333px)",
+      "width": 640.0
+    },
+    "fit": "cover",
+    "name": "light sliders",
+    "photo": {
+      "h": 2000,
+      "w": 3000
+    },
+    "plan": {
+      "angle": 0.0,
+      "colour": null,
+      "crop": {
+        "height": 2000,
+        "left": 0,
+        "top": 0,
+        "width": 3000
+      },
+      "flip": false,
+      "frame": {
+        "h": 2000,
+        "w": 3000
+      },
+      "key": "17x65nu",
+      "out": {
+        "h": 2000,
+        "w": 3000
+      },
+      "pic": {
+        "h": 2000,
+        "w": 3000
+      },
+      "tone": {
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.00164,
+          0.019902,
+          0.037498,
+          0.054473,
+          0.07087,
+          0.086727,
+          0.102082,
+          0.116968,
+          0.13142,
+          0.145466,
+          0.159136,
+          0.172457,
+          0.185455,
+          0.198152,
+          0.210571,
+          0.222733,
+          0.234659,
+          0.246366,
+          0.257872,
+          0.269194,
+          0.280348,
+          0.291348,
+          0.302209,
+          0.312944,
+          0.323565,
+          0.334085,
+          0.344515,
+          0.354866,
+          0.36515,
+          0.375375,
+          0.385553,
+          0.395693,
+          0.405805,
+          0.415896,
+          0.425977,
+          0.436056,
+          0.446142,
+          0.456242,
+          0.466367,
+          0.476524,
+          0.486721,
+          0.496968,
+          0.507272,
+          0.517643,
+          0.528088,
+          0.538617,
+          0.549239,
+          0.559963,
+          0.570798,
+          0.581753,
+          0.59284,
+          0.604066,
+          0.615444,
+          0.626983,
+          0.638695,
+          0.650591,
+          0.662683,
+          0.674983,
+          0.687503,
+          0.700257,
+          0.713259,
+          0.726522
+        ]
+      }
+    }
+  },
+  {
+    "box": {
+      "h": 200.0,
+      "w": 200.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 0.0,
+        "mono": "off",
+        "saturation": 0.0,
+        "tint": 40.0,
+        "warmth": 0.0
+      },
+      "crop": {
+        "h": 1.0,
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "flip": false,
+      "rotate": 0,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
+    },
+    "expect": {
+      "filter": "1 0 0 0 0 0 0.94 0 0 0 0 0 1 0 0 0 0 0 1 0",
+      "height": 133.2031,
+      "outer_h": 133.2031,
+      "outer_w": 200.0,
+      "tone": null,
+      "transform": "translate(100px, 66.6016px) rotate(0deg) translate(-100px, -66.6016px)",
+      "width": 200.0
+    },
+    "fit": "contain",
+    "name": "tint",
+    "photo": {
+      "h": 341,
+      "w": 512
+    },
+    "plan": {
+      "angle": 0.0,
+      "colour": {
+        "m": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.94,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "svg": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.94,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "crop": {
+        "height": 341,
+        "left": 0,
+        "top": 0,
+        "width": 512
+      },
+      "flip": false,
+      "frame": {
+        "h": 341,
+        "w": 512
+      },
+      "key": "1x9g4o",
+      "out": {
+        "h": 341,
+        "w": 512
+      },
+      "pic": {
+        "h": 341,
+        "w": 512
+      },
+      "tone": null
+    }
+  },
+  {
+    "box": {
+      "h": 200.0,
+      "w": 200.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 0.0,
+        "mono": "off",
+        "saturation": 0.0,
+        "tint": 40.0,
+        "warmth": 0.0
+      },
+      "crop": {
+        "h": 1.0,
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "flip": false,
+      "rotate": 0,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
+    },
+    "expect": {
+      "filter": "1 0 0 0 0 0 0.94 0 0 0 0 0 1 0 0 0 0 0 1 0",
+      "height": 200.0,
+      "outer_h": 200.0,
+      "outer_w": 300.2933,
+      "tone": null,
+      "transform": "translate(150.1466px, 100px) rotate(0deg) translate(-150.1466px, -100px)",
+      "width": 300.2933
+    },
+    "fit": "cover",
+    "name": "tint",
+    "photo": {
+      "h": 341,
+      "w": 512
+    },
+    "plan": {
+      "angle": 0.0,
+      "colour": {
+        "m": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.94,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "svg": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.94,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "crop": {
+        "height": 341,
+        "left": 0,
+        "top": 0,
+        "width": 512
+      },
+      "flip": false,
+      "frame": {
+        "h": 341,
+        "w": 512
+      },
+      "key": "1x9g4o",
+      "out": {
+        "h": 341,
+        "w": 512
+      },
+      "pic": {
+        "h": 341,
+        "w": 512
+      },
+      "tone": null
+    }
+  },
+  {
+    "box": {
+      "h": 360.0,
+      "w": 640.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 0.0,
+        "mono": "off",
+        "saturation": 0.0,
+        "tint": 40.0,
+        "warmth": 0.0
+      },
+      "crop": {
+        "h": 1.0,
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "flip": false,
+      "rotate": 0,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
+    },
+    "expect": {
+      "filter": "1 0 0 0 0 0 0.94 0 0 0 0 0 1 0 0 0 0 0 1 0",
+      "height": 360.0,
+      "outer_h": 360.0,
+      "outer_w": 540.5279,
+      "tone": null,
+      "transform": "translate(270.2639px, 180px) rotate(0deg) translate(-270.2639px, -180px)",
+      "width": 540.5279
+    },
+    "fit": "contain",
+    "name": "tint",
+    "photo": {
+      "h": 341,
+      "w": 512
+    },
+    "plan": {
+      "angle": 0.0,
+      "colour": {
+        "m": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.94,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "svg": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.94,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "crop": {
+        "height": 341,
+        "left": 0,
+        "top": 0,
+        "width": 512
+      },
+      "flip": false,
+      "frame": {
+        "h": 341,
+        "w": 512
+      },
+      "key": "1x9g4o",
+      "out": {
+        "h": 341,
+        "w": 512
+      },
+      "pic": {
+        "h": 341,
+        "w": 512
+      },
+      "tone": null
+    }
+  },
+  {
+    "box": {
+      "h": 360.0,
+      "w": 640.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 0.0,
+        "mono": "off",
+        "saturation": 0.0,
+        "tint": 40.0,
+        "warmth": 0.0
+      },
+      "crop": {
+        "h": 1.0,
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "flip": false,
+      "rotate": 0,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
+    },
+    "expect": {
+      "filter": "1 0 0 0 0 0 0.94 0 0 0 0 0 1 0 0 0 0 0 1 0",
+      "height": 426.25,
+      "outer_h": 426.25,
+      "outer_w": 640.0,
+      "tone": null,
+      "transform": "translate(320px, 213.125px) rotate(0deg) translate(-320px, -213.125px)",
+      "width": 640.0
+    },
+    "fit": "cover",
+    "name": "tint",
+    "photo": {
+      "h": 341,
+      "w": 512
+    },
+    "plan": {
+      "angle": 0.0,
+      "colour": {
+        "m": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.94,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "svg": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.94,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "crop": {
+        "height": 341,
+        "left": 0,
+        "top": 0,
+        "width": 512
+      },
+      "flip": false,
+      "frame": {
+        "h": 341,
+        "w": 512
+      },
+      "key": "1x9g4o",
+      "out": {
+        "h": 341,
+        "w": 512
+      },
+      "pic": {
+        "h": 341,
+        "w": 512
+      },
+      "tone": null
+    }
+  },
+  {
+    "box": {
+      "h": 200.0,
+      "w": 200.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 20.0,
+        "mono": "bw",
+        "saturation": 0.0,
+        "tint": 0.0,
+        "warmth": 0.0
+      },
+      "crop": {
+        "h": 1.0,
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "flip": false,
+      "rotate": 0,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
+    },
+    "expect": {
+      "filter": "0.25512 0.85824 0.08664 0 -0.1 0.25512 0.85824 0.08664 0 -0.1 0.25512 0.85824 0.08664 0 -0.1 0 0 0 1 0",
+      "height": 133.3333,
+      "outer_h": 133.3333,
+      "outer_w": 200.0,
+      "tone": null,
+      "transform": "translate(100px, 66.6667px) rotate(0deg) translate(-100px, -66.6667px)",
+      "width": 200.0
+    },
+    "fit": "contain",
+    "name": "black and white",
+    "photo": {
+      "h": 2000,
+      "w": 3000
+    },
+    "plan": {
+      "angle": 0.0,
+      "colour": {
+        "m": [
+          0.25512,
+          0.8582399999999999,
+          0.08664,
+          0.25512,
+          0.8582399999999999,
+          0.08664,
+          0.25512,
+          0.8582399999999999,
+          0.08664
+        ],
+        "offset": [
+          -0.09999999999999998,
+          -0.09999999999999998,
+          -0.09999999999999998
+        ],
+        "svg": [
+          0.25512,
+          0.85824,
+          0.08664,
+          0.0,
+          -0.1,
+          0.25512,
+          0.85824,
+          0.08664,
+          0.0,
+          -0.1,
+          0.25512,
+          0.85824,
+          0.08664,
+          0.0,
+          -0.1,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "crop": {
+        "height": 2000,
+        "left": 0,
+        "top": 0,
+        "width": 3000
+      },
+      "flip": false,
+      "frame": {
+        "h": 2000,
+        "w": 3000
+      },
+      "key": "q73lxr",
+      "out": {
+        "h": 2000,
+        "w": 3000
+      },
+      "pic": {
+        "h": 2000,
+        "w": 3000
+      },
+      "tone": null
+    }
+  },
+  {
+    "box": {
+      "h": 200.0,
+      "w": 200.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 20.0,
+        "mono": "bw",
+        "saturation": 0.0,
+        "tint": 0.0,
+        "warmth": 0.0
+      },
+      "crop": {
+        "h": 1.0,
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "flip": false,
+      "rotate": 0,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
+    },
+    "expect": {
+      "filter": "0.25512 0.85824 0.08664 0 -0.1 0.25512 0.85824 0.08664 0 -0.1 0.25512 0.85824 0.08664 0 -0.1 0 0 0 1 0",
+      "height": 200.0,
+      "outer_h": 200.0,
+      "outer_w": 300.0,
+      "tone": null,
+      "transform": "translate(150px, 100px) rotate(0deg) translate(-150px, -100px)",
+      "width": 300.0
+    },
+    "fit": "cover",
+    "name": "black and white",
+    "photo": {
+      "h": 2000,
+      "w": 3000
+    },
+    "plan": {
+      "angle": 0.0,
+      "colour": {
+        "m": [
+          0.25512,
+          0.8582399999999999,
+          0.08664,
+          0.25512,
+          0.8582399999999999,
+          0.08664,
+          0.25512,
+          0.8582399999999999,
+          0.08664
+        ],
+        "offset": [
+          -0.09999999999999998,
+          -0.09999999999999998,
+          -0.09999999999999998
+        ],
+        "svg": [
+          0.25512,
+          0.85824,
+          0.08664,
+          0.0,
+          -0.1,
+          0.25512,
+          0.85824,
+          0.08664,
+          0.0,
+          -0.1,
+          0.25512,
+          0.85824,
+          0.08664,
+          0.0,
+          -0.1,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "crop": {
+        "height": 2000,
+        "left": 0,
+        "top": 0,
+        "width": 3000
+      },
+      "flip": false,
+      "frame": {
+        "h": 2000,
+        "w": 3000
+      },
+      "key": "q73lxr",
+      "out": {
+        "h": 2000,
+        "w": 3000
+      },
+      "pic": {
+        "h": 2000,
+        "w": 3000
+      },
+      "tone": null
+    }
+  },
+  {
+    "box": {
+      "h": 360.0,
+      "w": 640.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 20.0,
+        "mono": "bw",
+        "saturation": 0.0,
+        "tint": 0.0,
+        "warmth": 0.0
+      },
+      "crop": {
+        "h": 1.0,
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "flip": false,
+      "rotate": 0,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
+    },
+    "expect": {
+      "filter": "0.25512 0.85824 0.08664 0 -0.1 0.25512 0.85824 0.08664 0 -0.1 0.25512 0.85824 0.08664 0 -0.1 0 0 0 1 0",
+      "height": 360.0,
+      "outer_h": 360.0,
+      "outer_w": 540.0,
+      "tone": null,
+      "transform": "translate(270px, 180px) rotate(0deg) translate(-270px, -180px)",
+      "width": 540.0
+    },
+    "fit": "contain",
+    "name": "black and white",
+    "photo": {
+      "h": 2000,
+      "w": 3000
+    },
+    "plan": {
+      "angle": 0.0,
+      "colour": {
+        "m": [
+          0.25512,
+          0.8582399999999999,
+          0.08664,
+          0.25512,
+          0.8582399999999999,
+          0.08664,
+          0.25512,
+          0.8582399999999999,
+          0.08664
+        ],
+        "offset": [
+          -0.09999999999999998,
+          -0.09999999999999998,
+          -0.09999999999999998
+        ],
+        "svg": [
+          0.25512,
+          0.85824,
+          0.08664,
+          0.0,
+          -0.1,
+          0.25512,
+          0.85824,
+          0.08664,
+          0.0,
+          -0.1,
+          0.25512,
+          0.85824,
+          0.08664,
+          0.0,
+          -0.1,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "crop": {
+        "height": 2000,
+        "left": 0,
+        "top": 0,
+        "width": 3000
+      },
+      "flip": false,
+      "frame": {
+        "h": 2000,
+        "w": 3000
+      },
+      "key": "q73lxr",
+      "out": {
+        "h": 2000,
+        "w": 3000
+      },
+      "pic": {
+        "h": 2000,
+        "w": 3000
+      },
+      "tone": null
+    }
+  },
+  {
+    "box": {
+      "h": 360.0,
+      "w": 640.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 20.0,
+        "mono": "bw",
+        "saturation": 0.0,
+        "tint": 0.0,
+        "warmth": 0.0
+      },
+      "crop": {
+        "h": 1.0,
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0
+      },
+      "flip": false,
+      "rotate": 0,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [],
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 0.0,
+        "whites": 0.0
+      }
+    },
+    "expect": {
+      "filter": "0.25512 0.85824 0.08664 0 -0.1 0.25512 0.85824 0.08664 0 -0.1 0.25512 0.85824 0.08664 0 -0.1 0 0 0 1 0",
+      "height": 426.6667,
+      "outer_h": 426.6667,
+      "outer_w": 640.0,
+      "tone": null,
+      "transform": "translate(320px, 213.3333px) rotate(0deg) translate(-320px, -213.3333px)",
+      "width": 640.0
+    },
+    "fit": "cover",
+    "name": "black and white",
+    "photo": {
+      "h": 2000,
+      "w": 3000
+    },
+    "plan": {
+      "angle": 0.0,
+      "colour": {
+        "m": [
+          0.25512,
+          0.8582399999999999,
+          0.08664,
+          0.25512,
+          0.8582399999999999,
+          0.08664,
+          0.25512,
+          0.8582399999999999,
+          0.08664
+        ],
+        "offset": [
+          -0.09999999999999998,
+          -0.09999999999999998,
+          -0.09999999999999998
+        ],
+        "svg": [
+          0.25512,
+          0.85824,
+          0.08664,
+          0.0,
+          -0.1,
+          0.25512,
+          0.85824,
+          0.08664,
+          0.0,
+          -0.1,
+          0.25512,
+          0.85824,
+          0.08664,
+          0.0,
+          -0.1,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "crop": {
+        "height": 2000,
+        "left": 0,
+        "top": 0,
+        "width": 3000
+      },
+      "flip": false,
+      "frame": {
+        "h": 2000,
+        "w": 3000
+      },
+      "key": "q73lxr",
+      "out": {
+        "h": 2000,
+        "w": 3000
+      },
+      "pic": {
+        "h": 2000,
+        "w": 3000
+      },
+      "tone": null
+    }
+  },
+  {
+    "box": {
+      "h": 200.0,
+      "w": 200.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 0.0,
+        "mono": "sepia",
+        "saturation": 0.0,
+        "tint": -15.0,
+        "warmth": 10.0
+      },
+      "crop": {
+        "h": 0.9,
+        "w": 0.8,
+        "x": 0.1,
+        "y": 0.05
+      },
+      "flip": false,
+      "rotate": 90,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [
+          [
+            0.3,
+            0.25
+          ],
+          [
+            0.7,
+            0.78
+          ]
+        ],
+        "exposure": 15.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 30.0,
+        "whites": 0.0
+      }
+    },
+    "expect": {
+      "filter": "0.215789 0.731292 0.071117 0 0 0.192052 0.65085 0.063294 0 0 0.155368 0.52653 0.051204 0 0 0 0 0 1 0",
+      "height": 148.1481,
+      "outer_h": 200.0,
+      "outer_w": 118.5185,
+      "tone": "0 0.020195 0.039299 0.057591 0.075327 0.092735 0.110025 0.127387 0.144995 0.163005 0.18156 0.200791 0.220819 0.241753 0.263733 0.286875 0.311002 0.335929 0.361489 0.387524 0.413892 0.440459 0.4671 0.493701 0.520152 0.546351 0.572202 0.597612 0.622491 0.646754 0.670314 0.693089 0.714994 0.735944 0.755855 0.774637 0.79223 0.808725 0.824236 0.83887 0.852737 0.865943 0.878595 0.890802 0.902675 0.914327 0.925875 0.93744 0.949151 0.961139 0.973546 0.986522 1 1 1 1 1 1 1 1 1 1 1 1 1",
+      "transform": "translate(59.2593px, 100px) rotate(90deg) translate(-111.1111px, -74.0741px)",
+      "width": 222.2222
+    },
+    "fit": "contain",
+    "name": "sepia with tone and crop",
+    "photo": {
+      "h": 2000,
+      "w": 3000
+    },
+    "plan": {
+      "angle": 90.0,
+      "colour": {
+        "m": [
+          0.21578899999999998,
+          0.7312919999999999,
+          0.071117,
+          0.19205220999999997,
+          0.65084988,
+          0.06329413,
+          0.15536808,
+          0.5265302399999999,
+          0.05120424
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "svg": [
+          0.215789,
+          0.731292,
+          0.071117,
+          0.0,
+          0.0,
+          0.192052,
+          0.65085,
+          0.063294,
+          0.0,
+          0.0,
+          0.155368,
+          0.52653,
+          0.051204,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "crop": {
+        "height": 2700,
+        "left": 200,
+        "top": 150,
+        "width": 1600
+      },
+      "flip": false,
+      "frame": {
+        "h": 3000,
+        "w": 2000
+      },
+      "key": "ewe8at",
+      "out": {
+        "h": 2700,
+        "w": 1600
+      },
+      "pic": {
+        "h": 2000,
+        "w": 3000
+      },
+      "tone": {
+        "values": [
+          0.0,
+          0.020195,
+          0.039299,
+          0.057591,
+          0.075327,
+          0.092735,
+          0.110025,
+          0.127387,
+          0.144995,
+          0.163005,
+          0.18156,
+          0.200791,
+          0.220819,
+          0.241753,
+          0.263733,
+          0.286875,
+          0.311002,
+          0.335929,
+          0.361489,
+          0.387524,
+          0.413892,
+          0.440459,
+          0.4671,
+          0.493701,
+          0.520152,
+          0.546351,
+          0.572202,
+          0.597612,
+          0.622491,
+          0.646754,
+          0.670314,
+          0.693089,
+          0.714994,
+          0.735944,
+          0.755855,
+          0.774637,
+          0.79223,
+          0.808725,
+          0.824236,
+          0.83887,
+          0.852737,
+          0.865943,
+          0.878595,
+          0.890802,
+          0.902675,
+          0.914327,
+          0.925875,
+          0.93744,
+          0.949151,
+          0.961139,
+          0.973546,
+          0.986522,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    }
+  },
+  {
+    "box": {
+      "h": 200.0,
+      "w": 200.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 0.0,
+        "mono": "sepia",
+        "saturation": 0.0,
+        "tint": -15.0,
+        "warmth": 10.0
+      },
+      "crop": {
+        "h": 0.9,
+        "w": 0.8,
+        "x": 0.1,
+        "y": 0.05
+      },
+      "flip": false,
+      "rotate": 90,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [
+          [
+            0.3,
+            0.25
+          ],
+          [
+            0.7,
+            0.78
+          ]
+        ],
+        "exposure": 15.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 30.0,
+        "whites": 0.0
+      }
+    },
+    "expect": {
+      "filter": "0.215789 0.731292 0.071117 0 0 0.192052 0.65085 0.063294 0 0 0.155368 0.52653 0.051204 0 0 0 0 0 1 0",
+      "height": 250.0,
+      "outer_h": 337.5,
+      "outer_w": 200.0,
+      "tone": "0 0.020195 0.039299 0.057591 0.075327 0.092735 0.110025 0.127387 0.144995 0.163005 0.18156 0.200791 0.220819 0.241753 0.263733 0.286875 0.311002 0.335929 0.361489 0.387524 0.413892 0.440459 0.4671 0.493701 0.520152 0.546351 0.572202 0.597612 0.622491 0.646754 0.670314 0.693089 0.714994 0.735944 0.755855 0.774637 0.79223 0.808725 0.824236 0.83887 0.852737 0.865943 0.878595 0.890802 0.902675 0.914327 0.925875 0.93744 0.949151 0.961139 0.973546 0.986522 1 1 1 1 1 1 1 1 1 1 1 1 1",
+      "transform": "translate(100px, 168.75px) rotate(90deg) translate(-187.5px, -125px)",
+      "width": 375.0
+    },
+    "fit": "cover",
+    "name": "sepia with tone and crop",
+    "photo": {
+      "h": 2000,
+      "w": 3000
+    },
+    "plan": {
+      "angle": 90.0,
+      "colour": {
+        "m": [
+          0.21578899999999998,
+          0.7312919999999999,
+          0.071117,
+          0.19205220999999997,
+          0.65084988,
+          0.06329413,
+          0.15536808,
+          0.5265302399999999,
+          0.05120424
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "svg": [
+          0.215789,
+          0.731292,
+          0.071117,
+          0.0,
+          0.0,
+          0.192052,
+          0.65085,
+          0.063294,
+          0.0,
+          0.0,
+          0.155368,
+          0.52653,
+          0.051204,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "crop": {
+        "height": 2700,
+        "left": 200,
+        "top": 150,
+        "width": 1600
+      },
+      "flip": false,
+      "frame": {
+        "h": 3000,
+        "w": 2000
+      },
+      "key": "ewe8at",
+      "out": {
+        "h": 2700,
+        "w": 1600
+      },
+      "pic": {
+        "h": 2000,
+        "w": 3000
+      },
+      "tone": {
+        "values": [
+          0.0,
+          0.020195,
+          0.039299,
+          0.057591,
+          0.075327,
+          0.092735,
+          0.110025,
+          0.127387,
+          0.144995,
+          0.163005,
+          0.18156,
+          0.200791,
+          0.220819,
+          0.241753,
+          0.263733,
+          0.286875,
+          0.311002,
+          0.335929,
+          0.361489,
+          0.387524,
+          0.413892,
+          0.440459,
+          0.4671,
+          0.493701,
+          0.520152,
+          0.546351,
+          0.572202,
+          0.597612,
+          0.622491,
+          0.646754,
+          0.670314,
+          0.693089,
+          0.714994,
+          0.735944,
+          0.755855,
+          0.774637,
+          0.79223,
+          0.808725,
+          0.824236,
+          0.83887,
+          0.852737,
+          0.865943,
+          0.878595,
+          0.890802,
+          0.902675,
+          0.914327,
+          0.925875,
+          0.93744,
+          0.949151,
+          0.961139,
+          0.973546,
+          0.986522,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    }
+  },
+  {
+    "box": {
+      "h": 360.0,
+      "w": 640.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 0.0,
+        "mono": "sepia",
+        "saturation": 0.0,
+        "tint": -15.0,
+        "warmth": 10.0
+      },
+      "crop": {
+        "h": 0.9,
+        "w": 0.8,
+        "x": 0.1,
+        "y": 0.05
+      },
+      "flip": false,
+      "rotate": 90,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [
+          [
+            0.3,
+            0.25
+          ],
+          [
+            0.7,
+            0.78
+          ]
+        ],
+        "exposure": 15.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 30.0,
+        "whites": 0.0
+      }
+    },
+    "expect": {
+      "filter": "0.215789 0.731292 0.071117 0 0 0.192052 0.65085 0.063294 0 0 0.155368 0.52653 0.051204 0 0 0 0 0 1 0",
+      "height": 266.6667,
+      "outer_h": 360.0,
+      "outer_w": 213.3333,
+      "tone": "0 0.020195 0.039299 0.057591 0.075327 0.092735 0.110025 0.127387 0.144995 0.163005 0.18156 0.200791 0.220819 0.241753 0.263733 0.286875 0.311002 0.335929 0.361489 0.387524 0.413892 0.440459 0.4671 0.493701 0.520152 0.546351 0.572202 0.597612 0.622491 0.646754 0.670314 0.693089 0.714994 0.735944 0.755855 0.774637 0.79223 0.808725 0.824236 0.83887 0.852737 0.865943 0.878595 0.890802 0.902675 0.914327 0.925875 0.93744 0.949151 0.961139 0.973546 0.986522 1 1 1 1 1 1 1 1 1 1 1 1 1",
+      "transform": "translate(106.6667px, 180px) rotate(90deg) translate(-200px, -133.3333px)",
+      "width": 400.0
+    },
+    "fit": "contain",
+    "name": "sepia with tone and crop",
+    "photo": {
+      "h": 2000,
+      "w": 3000
+    },
+    "plan": {
+      "angle": 90.0,
+      "colour": {
+        "m": [
+          0.21578899999999998,
+          0.7312919999999999,
+          0.071117,
+          0.19205220999999997,
+          0.65084988,
+          0.06329413,
+          0.15536808,
+          0.5265302399999999,
+          0.05120424
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "svg": [
+          0.215789,
+          0.731292,
+          0.071117,
+          0.0,
+          0.0,
+          0.192052,
+          0.65085,
+          0.063294,
+          0.0,
+          0.0,
+          0.155368,
+          0.52653,
+          0.051204,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "crop": {
+        "height": 2700,
+        "left": 200,
+        "top": 150,
+        "width": 1600
+      },
+      "flip": false,
+      "frame": {
+        "h": 3000,
+        "w": 2000
+      },
+      "key": "ewe8at",
+      "out": {
+        "h": 2700,
+        "w": 1600
+      },
+      "pic": {
+        "h": 2000,
+        "w": 3000
+      },
+      "tone": {
+        "values": [
+          0.0,
+          0.020195,
+          0.039299,
+          0.057591,
+          0.075327,
+          0.092735,
+          0.110025,
+          0.127387,
+          0.144995,
+          0.163005,
+          0.18156,
+          0.200791,
+          0.220819,
+          0.241753,
+          0.263733,
+          0.286875,
+          0.311002,
+          0.335929,
+          0.361489,
+          0.387524,
+          0.413892,
+          0.440459,
+          0.4671,
+          0.493701,
+          0.520152,
+          0.546351,
+          0.572202,
+          0.597612,
+          0.622491,
+          0.646754,
+          0.670314,
+          0.693089,
+          0.714994,
+          0.735944,
+          0.755855,
+          0.774637,
+          0.79223,
+          0.808725,
+          0.824236,
+          0.83887,
+          0.852737,
+          0.865943,
+          0.878595,
+          0.890802,
+          0.902675,
+          0.914327,
+          0.925875,
+          0.93744,
+          0.949151,
+          0.961139,
+          0.973546,
+          0.986522,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    }
+  },
+  {
+    "box": {
+      "h": 360.0,
+      "w": 640.0
+    },
+    "edit": {
+      "colour": {
+        "brightness": 0.0,
+        "contrast": 0.0,
+        "mono": "sepia",
+        "saturation": 0.0,
+        "tint": -15.0,
+        "warmth": 10.0
+      },
+      "crop": {
+        "h": 0.9,
+        "w": 0.8,
+        "x": 0.1,
+        "y": 0.05
+      },
+      "flip": false,
+      "rotate": 90,
+      "straighten": 0.0,
+      "tone": {
+        "blacks": 0.0,
+        "curve": [
+          [
+            0.3,
+            0.25
+          ],
+          [
+            0.7,
+            0.78
+          ]
+        ],
+        "exposure": 15.0,
+        "highlights": 0.0,
+        "levels": {
+          "black": 0.0,
+          "gamma": 1.0,
+          "white": 1.0
+        },
+        "shadows": 30.0,
+        "whites": 0.0
+      }
+    },
+    "expect": {
+      "filter": "0.215789 0.731292 0.071117 0 0 0.192052 0.65085 0.063294 0 0 0.155368 0.52653 0.051204 0 0 0 0 0 1 0",
+      "height": 800.0,
+      "outer_h": 1080.0,
+      "outer_w": 640.0,
+      "tone": "0 0.020195 0.039299 0.057591 0.075327 0.092735 0.110025 0.127387 0.144995 0.163005 0.18156 0.200791 0.220819 0.241753 0.263733 0.286875 0.311002 0.335929 0.361489 0.387524 0.413892 0.440459 0.4671 0.493701 0.520152 0.546351 0.572202 0.597612 0.622491 0.646754 0.670314 0.693089 0.714994 0.735944 0.755855 0.774637 0.79223 0.808725 0.824236 0.83887 0.852737 0.865943 0.878595 0.890802 0.902675 0.914327 0.925875 0.93744 0.949151 0.961139 0.973546 0.986522 1 1 1 1 1 1 1 1 1 1 1 1 1",
+      "transform": "translate(320px, 540px) rotate(90deg) translate(-600px, -400px)",
+      "width": 1200.0
+    },
+    "fit": "cover",
+    "name": "sepia with tone and crop",
+    "photo": {
+      "h": 2000,
+      "w": 3000
+    },
+    "plan": {
+      "angle": 90.0,
+      "colour": {
+        "m": [
+          0.21578899999999998,
+          0.7312919999999999,
+          0.071117,
+          0.19205220999999997,
+          0.65084988,
+          0.06329413,
+          0.15536808,
+          0.5265302399999999,
+          0.05120424
+        ],
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "svg": [
+          0.215789,
+          0.731292,
+          0.071117,
+          0.0,
+          0.0,
+          0.192052,
+          0.65085,
+          0.063294,
+          0.0,
+          0.0,
+          0.155368,
+          0.52653,
+          0.051204,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "crop": {
+        "height": 2700,
+        "left": 200,
+        "top": 150,
+        "width": 1600
+      },
+      "flip": false,
+      "frame": {
+        "h": 3000,
+        "w": 2000
+      },
+      "key": "ewe8at",
+      "out": {
+        "h": 2700,
+        "w": 1600
+      },
+      "pic": {
+        "h": 2000,
+        "w": 3000
+      },
+      "tone": {
+        "values": [
+          0.0,
+          0.020195,
+          0.039299,
+          0.057591,
+          0.075327,
+          0.092735,
+          0.110025,
+          0.127387,
+          0.144995,
+          0.163005,
+          0.18156,
+          0.200791,
+          0.220819,
+          0.241753,
+          0.263733,
+          0.286875,
+          0.311002,
+          0.335929,
+          0.361489,
+          0.387524,
+          0.413892,
+          0.440459,
+          0.4671,
+          0.493701,
+          0.520152,
+          0.546351,
+          0.572202,
+          0.597612,
+          0.622491,
+          0.646754,
+          0.670314,
+          0.693089,
+          0.714994,
+          0.735944,
+          0.755855,
+          0.774637,
+          0.79223,
+          0.808725,
+          0.824236,
+          0.83887,
+          0.852737,
+          0.865943,
+          0.878595,
+          0.890802,
+          0.902675,
+          0.914327,
+          0.925875,
+          0.93744,
+          0.949151,
+          0.961139,
+          0.973546,
+          0.986522,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
       }
     }
   }

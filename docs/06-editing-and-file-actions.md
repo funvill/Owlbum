@@ -18,7 +18,7 @@ It builds on [Architecture](01-architecture.md) and [Data](02-data.md). Selectio
 
 ### `PhotoEdit`
 
-An edit is five things, applied in a fixed order to the **upright** photo (the photo after its EXIF orientation has been applied; `photos.width` and `photos.height` describe it).
+An edit is six things, applied in a fixed order to the **upright** photo (the photo after its EXIF orientation has been applied; `photos.width` and `photos.height` describe it).
 
 | Step | Field | Type and range | Meaning |
 |---|---|---|---|
@@ -26,7 +26,8 @@ An edit is five things, applied in a fixed order to the **upright** photo (the p
 | 2 | `rotate` | 0, 90, 180 or 270 | Turn clockwise by quarter turns, in degrees. |
 | 3 | `straighten` | number, −45 to 45 | Turn clockwise by this many more degrees about the centre, then keep the **frame**: the largest centred rectangle with the step 2 aspect ratio that lies wholly inside the turned picture. |
 | 4 | `crop` | `{ x, y, w, h }`, fractions 0 to 1 | Cut this rectangle out of the frame. |
-| 5 | `colour` | `{ brightness, contrast, saturation, warmth }`, each −100 to 100 | Change light and colour. 0 changes nothing. |
+| 5 | `tone` | `{ exposure, highlights, shadows, whites, blacks }`, each −100 to 100; `levels { black, white, gamma }`; `curve` | Change light: one curve, the same for R, G and B. See [Tone](#tone). 0, levels `{0, 1, 1}` and an empty curve change nothing. |
+| 6 | `colour` | `{ brightness, contrast, saturation, warmth, tint }`, each −100 to 100; `mono` `off`, `bw` or `sepia` | Change light and colour: one matrix. See [Colour](#colour). 0 and `off` change nothing. |
 
 A vertical flip is a horizontal flip plus a 180° turn, so the model has no separate field for it.
 
@@ -37,20 +38,42 @@ pub struct PhotoEdit {
     pub straighten: f64,      // degrees clockwise, -45..=45
     pub crop: CropRect,       // fractions of the frame
     pub colour: Colour,
+    pub tone: Tone,
 }
 pub struct CropRect { pub x: f64, pub y: f64, pub w: f64, pub h: f64 }
-pub struct Colour { pub brightness: f64, pub contrast: f64, pub saturation: f64, pub warmth: f64 }
+pub struct Colour {           // each -100..=100, 0 changes nothing
+    pub brightness: f64, pub contrast: f64, pub saturation: f64, pub warmth: f64,
+    pub tint: f64,            // + magenta, - green
+    pub mono: Mono,
+}
+pub enum Mono { Off, Bw, Sepia }   // stored as "off" | "bw" | "sepia"
+pub struct Tone {
+    pub exposure: f64,        // -100..=100: two stops either way
+    pub highlights: f64, pub shadows: f64, pub whites: f64, pub blacks: f64,   // -100..=100
+    pub levels: Levels,
+    pub curve: Vec<[f64; 2]>, // points in 0..1, x strictly increasing; empty = identity
+}
+pub struct Levels { pub black: f64, pub white: f64, pub gamma: f64 }   // input black and white 0..1, gamma 0.1..=10
 
-pub const IDENTITY: PhotoEdit = /* rotate 0, flip false, straighten 0, crop {0, 0, 1, 1}, colour all 0 */;
+pub const IDENTITY: PhotoEdit = /* rotate 0, flip false, straighten 0, crop {0, 0, 1, 1}, colour all 0 and mono off,
+                                   tone all 0, levels {0, 1, 1}, empty curve */;
 ```
+
+Tone, tint and mono came with issue 252 (the owner's request after the editor review in 0.2.1).
 
 ### Stored form
 
 `photos.edit` holds the edit as JSON, or NULL for none. Owlbum always writes every field, with numbers rounded to four decimal places:
 
 ```json
-{"rotate":90,"flip":false,"straighten":-2.5,"crop":{"x":0.1,"y":0.05,"w":0.8,"h":0.9},"colour":{"brightness":10,"contrast":0,"saturation":-20,"warmth":5}}
+{"rotate":90,"flip":false,"straighten":-2.5,"crop":{"x":0.1,"y":0.05,"w":0.8,"h":0.9},
+ "colour":{"brightness":10,"contrast":0,"saturation":-20,"warmth":5,"tint":0,"mono":"off"},
+ "tone":{"exposure":0,"highlights":0,"shadows":0,"whites":0,"blacks":0,"levels":{"black":0,"white":1,"gamma":1},"curve":[]}}
 ```
+
+(One line in the database; broken here to fit.) An edit stored before issue 252 has no `tint`, `mono` or `tone`; it reads with those at their defaults and keeps its key.
+
+**Compatibility with 0.2.1 (decided: accepted).** 0.2.1 drops fields it does not know. An album edited by a later build and opened in 0.2.1 shows its edits without tone, tint or mono, and Save in 0.2.1 writes them that way. The album version is not bumped for this, since that would open every such album view-only in 0.2.1, and the owner is the only user of these test builds.
 
 ### Parsing, validation and clamping
 
@@ -63,17 +86,18 @@ pub const IDENTITY: PhotoEdit = /* rotate 0, flip false, straighten 0, crop {0, 
 | `flip` | Optional, default false. Present and not a boolean: invalid. |
 | `straighten` | Optional, default 0. Present and not a finite number: invalid. Otherwise clamped to [−45, 45]. |
 | `crop` | Optional, default the full frame. Present and not an object with finite `x`, `y`, `w`, `h`: invalid. Otherwise `w` and `h` are clamped to [0.01, 1], then `x` to [0, 1 − w] and `y` to [0, 1 − h]. |
-| `colour` | Optional, default all 0. Not an object: all 0. Each of the four fields: a finite number is clamped to [−100, 100]; anything else is 0. |
+| `colour` | Optional, default all 0 and mono off. Not an object: the default. Each of the five numbers: a finite number is clamped to [−100, 100]; anything else is 0. `mono` other than `"bw"` or `"sepia"` is `off`. |
+| `tone` | Optional, default identity. Not an object: identity. Never makes the edit invalid. Each of the five numbers as in `colour`. `levels` not an object: `{0, 1, 1}`; otherwise `black` is clamped to [0, 0.98], `white` to [black + 0.02, 1] and `gamma` to [0.1, 10], a missing or non-finite one taking its default. `curve`: the first 16 points are kept; if any is not a pair of finite numbers in [0, 1], or the x values do not strictly increase, the curve is empty. A curve of just the two corners `[[0,0],[1,1]]` is stored empty, so identity has one form. |
 | Other fields | Dropped. |
 
 An invalid edit read from the database is treated as NULL and logged once per photo. An invalid edit sent by the page answers `edit_invalid`.
 
 ### Identity and equality
 
-- `is_identity(e)` is true when `rotate` is 0, `flip` is false, `straighten` is 0, all four colour values are 0, and the crop is within 1e-4 of `{0, 0, 1, 1}`.
-- `same_edit(a, b)` is true when `rotate` and `flip` are equal and every number is within 1e-4. No edit counts as identity.
+- `is_identity(e)` is true when `rotate` is 0, `flip` is false, `straighten` is 0, the colour and tone change nothing (every number 0, mono off, levels `{0, 1, 1}`, an empty curve), and the crop is within 1e-4 of `{0, 0, 1, 1}`.
+- `same_edit(a, b)` is true when `rotate`, `flip`, `mono` and the number of curve points are equal and every number is within 1e-4. No edit counts as identity.
 - An identity edit is never stored. Writing one stores NULL (see [Data](02-data.md)).
-- `edit_key(e)` is the 32-bit FNV-1a hash, in base 36, of the text `rotate,flip,straighten,x,y,w,h,brightness,contrast,saturation,warmth`, with `flip` as 0 or 1 and each other number written as `round(v × 10000)`. Equal edits share a key. The page uses it to share colour filters and to key drawn images.
+- `edit_key(e)` is the 32-bit FNV-1a hash, in base 36, of the text `rotate,flip,straighten,x,y,w,h,brightness,contrast,saturation,warmth`, with `flip` as 0 or 1 and each other number written as `round(v × 10000)`. When tint, mono or tone change anything, the text goes on with `;tint,mono,exposure,highlights,shadows,whites,blacks,black,white,gamma,n` and then `,x,y` for each of the curve's `n` points, with mono as 0, 1 or 2. So an edit with those at their defaults keeps the key it had before they existed, and no thumbnail is made again. Equal edits share a key. The page uses it to share colour filters and to key drawn images.
 
 ### Geometry
 
@@ -165,9 +189,44 @@ fit_crop_to_aspect(crop, ratio, frame):
 | Smallest output | 1 pixel each way | `edit_plan` |
 | Tolerance for "the same" | 1e-4 | Rust |
 
+### Tone
+
+Light and colour are **two steps, always in this order**, on sRGB-encoded values from 0 to 1: first the tone step, then the colour step ([Colour](#colour)). Exposure is in the tone step, so highlights, whites and the curve act on the exposed values.
+
+The tone step is **one lookup table**, the same for R, G and B. `tone_value(tone, v)` folds exposure, levels, whites and blacks, shadows and highlights, and the curve into one function `t(v)`:
+
+```text
+t(v):
+    v = v × 2^(exposure / 50)                              // ±100 is ±2 stops
+    v = clamp((v − black) / (white − black), 0, 1) ^ (1 / gamma)   // levels
+    lo = 0.25 × blacks / 100,  hi = 1 + 0.25 × whites / 100
+    v = clamp(lo + v × (hi − lo), 0, 1)                    // whites and blacks: a straight stretch
+    v = v + (shadows / 100) × v × (1 − v)²                 // shadows: weighted to the dark end
+    v = v + (highlights / 100) × v² × (1 − v)              // highlights: weighted to the light end
+    v = curve(v)                                           // when the curve is not empty
+    return clamp(v, 0, 1)
+```
+
+Shadows and highlights keep 0 and 1 fixed and never reverse the order of two values at any setting from −100 to 100 (their slope stays at or above 0). The curve is a monotone cubic (Fritsch–Carlson) through its points; when the first point is right of 0 the corner (0, 0) is added, and when the last is left of 1 the corner (1, 1), so a curve of one point bends the line through the corners.
+
+`tone_table(tone)` is None when the tone changes nothing. Otherwise it is **65 values**, `t(i / 64)` for `i = 0..=64`, each clamped to [0, 1] and rounded to six decimal places. A value goes through the table by the SVG `feComponentTransfer` type `table` rule exactly: with `n = 64`, `k = min(floor(v × n), n − 1)`, `out = T[k] + (v × n − k) × (T[k + 1] − T[k])`.
+
+| Check | Result |
+|---|---|
+| Everything at its default | No table. |
+| Exposure +50 | A gain of 2: 0.25 becomes 0.5, 0.75 clips to 1. Exposure −50 halves. |
+| Levels black 0.1 | 0.1 becomes 0, 0.55 becomes 0.5. |
+| Levels white 0.9 | 0.9 becomes 1. |
+| Levels gamma 2 | 0.25 becomes 0.5. |
+| Whites +100 / −100 | 0.8 becomes 1 / 1 becomes 0.75. |
+| Blacks +100 / −100 | 0 becomes 0.25 / 0.2 becomes 0. |
+| Shadows +100 | 1/3 rises by 4/27 (to about 0.48); 0 and 1 stay. |
+| Highlights −100 | 2/3 falls by 4/27 (to about 0.52); 0 and 1 stay. |
+| Curve `[[0.25, 0.4], [0.75, 0.9]]` | Passes through both points and the corners. |
+
 ### Colour
 
-The four sliders become **one 3×3 matrix plus an offset**, computed by one pure function. It works on sRGB-encoded values from 0 to 1. The order is brightness, contrast, saturation, warmth.
+The colour sliders become **one 3×3 matrix plus an offset**, computed by one pure function. It works on sRGB-encoded values from 0 to 1, after the tone step. The order is brightness, contrast, saturation, warmth, tint, mono.
 
 ```text
 colour_matrix(c):
@@ -175,14 +234,20 @@ colour_matrix(c):
     k = max(0, 1 + c.contrast / 100)          // contrast scales about 0.5
     s = 1 + c.saturation / 100                // 0 is grey, 2 is double
     w = c.warmth / 100
-    warm = [ 1 + 0.15·w,  1,  1 − 0.15·w ]    // red up and blue down when warm
+    t = c.tint / 100
+    scale = [ 1 + 0.15·w,  1 − 0.15·t,  1 − 0.15·w ]   // red up and blue down when warm; green down for magenta
     L    = [ 0.2126, 0.7152, 0.0722 ]         // Rec. 709 luma
 
     for row r in 0..3, column j in 0..3:
-        m[r][j] = warm[r] × k × ( (1 − s) × L[j] + (s when r = j, else 0) )
+        m[r][j] = scale[r] × k × ( (1 − s) × L[j] + (s when r = j, else 0) )
 
     o = k × b + 0.5 × (1 − k)
-    offset[r] = warm[r] × o
+    offset[r] = scale[r] × o
+
+    mono bw or sepia:                         // every row becomes the luma of the rows before it
+        g[j] = Σr L[r] × m[r][j],  go = Σr L[r] × offset[r]
+        tone = [1, 1, 1] for bw, SEPIA = [1, 0.89, 0.72] for sepia
+        m[r][j] = tone[r] × g[j],  offset[r] = tone[r] × go
 
     values closer to 0 than 1e-12 are written as 0
     return { m (9 numbers, row-major), offset (3 numbers) }
@@ -191,15 +256,20 @@ apply:  out = clamp(m · in + offset, 0, 1)        per pixel, alpha untouched
 8-bit:  out8 = clamp(round(out × 255), 0, 255)
 ```
 
-This is the same as doing the four steps one after another: `v + b`, then `k × (v − 0.5) + 0.5`, then the saturation mix (whose rows add up to 1, so a grey stays grey), then the per-channel warmth scale.
+This is the same as doing the steps one after another: `v + b`, then `k × (v − 0.5) + 0.5`, then the saturation mix (whose rows add up to 1, so a grey stays grey), then the per-channel warmth and tint scale, then the grey (and sepia's tint). With tint 0 and mono off the matrix is exactly the one Owlbum made before issue 252.
+
+**Both steps together.** `apply_light(plan, rgb)` puts each channel through the tone table, then the matrix, in f64 with **no rounding to 8 bits between them**, and clamps to [0, 1]. The renderer, `preview_reference` and the colour exactness test all call this one function. In Chromium (WebView2 is the same engine) the table follows the rule above within 1 level, and table-then-matrix matches this unrounded maths within 1 level (measured for issue 252: 191 of 256 levels exact, against 186 with rounding between the steps).
 
 | Check | Result |
 |---|---|
-| All four 0 | The identity matrix and a zero offset. |
+| All 0, mono off | The identity matrix and a zero offset. |
 | Brightness +50 | Offset `[0.2, 0.2, 0.2]`, identity matrix. |
 | Contrast −100 | A zero matrix and offset `[0.5, 0.5, 0.5]`: flat mid-grey. |
 | Saturation −100 | Every row is `[0.2126, 0.7152, 0.0722]`. |
 | Warmth +100 | Red row × 1.15, blue row × 0.85. |
+| Tint +100 | Green row × 0.85. |
+| B&W | Every row is `[0.2126, 0.7152, 0.0722]`; with warmth as well, the result is still grey. |
+| Sepia | White becomes `[1, 0.89, 0.72]`. |
 
 The plan also carries the matrix as the 20 numbers of an SVG `feColorMatrix` of type `matrix`, each rounded to six decimal places:
 
@@ -209,7 +279,7 @@ m0 m1 m2 0 o0   m3 m4 m5 0 o1   m6 m7 m8 0 o2   0 0 0 1 0
 
 ### Auto
 
-`auto_colour(stats)` sets all four sliders from the photo's own statistics. The statistics are the mean and standard deviation of each of R, G and B, in levels from 0 to 255, measured on the photo's medium thumbnail (sRGB, the whole upright photo, with no edit applied). If the thumbnail is missing it is made first. The whole photo is used, not the crop, so Auto gives the same answer before and after cropping.
+`auto_colour(stats)` sets brightness, contrast, saturation and warmth from the photo's own statistics (tint, mono and the tone step are left as they are; Auto's use of them is issue 254). The statistics are the mean and standard deviation of each of R, G and B, in levels from 0 to 255, measured on the photo's medium thumbnail (sRGB, the whole upright photo, with no edit applied). If the thumbnail is missing it is made first. The whole photo is used, not the crop, so Auto gives the same answer before and after cropping.
 
 ```text
 auto_colour({ mean: [r, g, b], stdev: [sr, sg, sb] }):
@@ -240,7 +310,7 @@ The page does not contain the model. It asks Rust for an **edit plan** and appli
 | Owned by Rust | Owned by the page |
 |---|---|
 | Parsing, clamping, identity and equality | The draft edit while edit mode is open |
-| `straighten_scale`, `edit_plan`, `colour_matrix`, `auto_colour` | Pointer geometry for the crop box: `resize_crop` and `fit_crop_to_aspect` |
+| `straighten_scale`, `edit_plan`, `tone_table`, `colour_matrix`, `auto_colour` | Pointer geometry for the crop box: `resize_crop` and `fit_crop_to_aspect` |
 | `rotate_left`, `rotate_right`, `flip` | Multiplying plan numbers by a fit factor |
 | Rendering | Slider positions and the aspect choice |
 
@@ -253,7 +323,9 @@ The page's crop geometry only produces a candidate crop in fractions. It cannot 
 | Tiles, preview, viewer | A `Row` (defined in [Organising](05-organising.md#query_run)) and the detail record carry `edit_plan`, the plan for the stored edit, or null. No extra call is made per photo. |
 | Edit mode | `edit_plan(photo_id, edit, whole)` returns the plan for a draft. With `whole` set, the crop is ignored, so the plan shows the whole frame. |
 
-In edit mode the page calls `edit_plan` when the draft's turn, flip, straighten or colour changes. At most one call is in flight; if the draft changes again meanwhile, only the newest draft is asked for next. Dragging the crop box makes no call, because the stage shows the whole frame and the box is placed in fractions of it. A plan is arithmetic only and answers in well under a millisecond.
+The plan's `colour` is the matrix (or null) and its `tone` is `{ values }`, the 65 numbers of the tone table (or null). Both ride on every `Row`; 65 numbers at six decimals is the most a plan adds.
+
+In edit mode the page calls `edit_plan` when the draft's turn, flip, straighten, tone or colour changes. At most one call is in flight; if the draft changes again meanwhile, only the newest draft is asked for next. Dragging the crop box makes no call, because the stage shows the whole frame and the box is placed in fractions of it. A plan is arithmetic only and answers in well under a millisecond.
 
 ### How the page draws a plan
 
@@ -272,20 +344,20 @@ outer element:  width out.w × f, height out.h × f, overflow hidden, position r
                     rotate( angle deg )
                     scaleX(−1)                                   // only when flip
                     translate( −width / 2 px,  −height / 2 px )
-                filter = url(#owlbum-colour-<key>)               // only when colour is not null
+                filter = url(#owlbum-colour-<key>)               // only when colour or tone is not null
 ```
 
 All numbers are rounded to four decimal places, with no `-0`. The image source is a thumbnail or the full-size upright picture; both are upright and have the photo's shape, so the same plan fits either.
 
-The colour filter is an SVG filter with one `feColorMatrix` of type `matrix` whose `values` are the plan's 20 numbers. The filter must carry `color-interpolation-filters="sRGB"`. Without it the browser applies the matrix in linear light and the preview no longer matches the file. Filters live in one hidden SVG at the page root, one per distinct key in use. CSS filter functions such as `brightness()` and `contrast()` are never used, because their maths is different.
+The filter is an SVG filter with, in this order, an `feComponentTransfer` holding an `feFuncR`, `feFuncG` and `feFuncB` of type `table` whose `tableValues` are the plan's 65 tone numbers (only when `tone` is not null), then one `feColorMatrix` of type `matrix` whose `values` are the plan's 20 colour numbers (only when `colour` is not null). A colour-only edit's filter is exactly what it was before issue 252. The filter must carry `color-interpolation-filters="sRGB"`. Without it the browser applies the matrix in linear light and the preview no longer matches the file. Filters live in one hidden SVG at the page root, one per distinct key in use. CSS filter functions such as `brightness()` and `contrast()` are never used, because their maths is different.
 
 ### The test that pins agreement
 
 Three tests together pin "what you see is what gets saved".
 
-1. **Shared plan fixtures.** A Rust test (`owlbum-core`, `edit::fixtures`; run it with `OWLBUM_UPDATE_FIXTURES=1` to write the file again after a deliberate change) writes `fixtures/edit-plans.json`: a list of edits, photo sizes and boxes, each with its plan, the expected `<img>` width, height and transform text, and the expected filter values. The file is committed. The Rust test fails when the model's output differs from the file. A page test reads the same file and asserts that `EditedImage` produces exactly those strings.
-2. **Reference preview.** `owlbum-core` has `preview_reference(plan, thumbnail, box)`, a small Rust interpreter of the drawing rules above: the same affine transform with bilinear sampling, then the matrix on 8-bit sRGB values. A Rust test renders each fixture edit twice, once with the renderer at full size scaled down to the box, and once with `preview_reference` on the medium thumbnail. They must agree within a mean absolute difference of 2 levels per channel, with at most 1% of pixels differing by more than 12 levels.
-3. **Colour exactness.** For a flat-colour fixture and each fixture colour edit, the renderer's output pixel must be within 1 level per channel of `apply` on the input colour for PNG, and within 3 levels for JPEG.
+1. **Shared plan fixtures.** A Rust test (`owlbum-core`, `edit::fixtures`; run it with `OWLBUM_UPDATE_FIXTURES=1` to write the file again after a deliberate change) writes `fixtures/edit-plans.json`: a list of edits, photo sizes and boxes, each with its plan, the expected `<img>` width, height and transform text, and the expected matrix values (`filter`) and tone table values (`tone`). Its edits include tone (exposure, a curve, levels, the light sliders), tint, B&W and sepia; the entries from before issue 252 keep their keys, plans and filter strings (they only gain the new fields at their defaults), and a Rust test pins those keys and strings. The file is committed. The Rust test fails when the model's output differs from the file. A page test reads the same file and asserts that `EditedImage` produces exactly those strings.
+2. **Reference preview.** `owlbum-core` has `preview_reference(plan, thumbnail, box)`, a small Rust interpreter of the drawing rules above: the same affine transform with bilinear sampling, then `apply_light` (the tone table, then the matrix) on 8-bit sRGB values. A Rust test renders each fixture edit twice, once with the renderer at full size scaled down to the box, and once with `preview_reference` on the medium thumbnail. They must agree within a mean absolute difference of 2 levels per channel, with at most 1% of pixels differing by more than 12 levels.
+3. **Colour exactness.** For a flat-colour fixture and each fixture edit with a tone or colour change, the renderer's output pixel must be within 1 level per channel of `apply_light` on the input colour for PNG, and within 3 levels for JPEG.
 
 As built (#150), tests 2 and 3 are in `owlbum_core::edit::reference`. Test 2 renders a smooth generated scene (a blurred `scene` fixture) at a quarter of each fixture's photo size, with a thumbnail that keeps the medium thumbnail's share of the photo (1600 of 3000), so it runs in seconds; `preview_reference` draws the contained box only.
 
@@ -382,11 +454,13 @@ Edit mode edits one photo inside the preview pane. It opens with the E key, the 
 | **Rotate left**, **Rotate right** (tooltips "Rotate left ([)" and "Rotate right (])") | `rotate_left` or `rotate_right` on the draft. For 4:5, 3:2 and 16:9 the swap state flips too, so the box turns with the photo. |
 | **Flip** (tooltip "Flip horizontally") | `flip` on the draft. |
 | **Straighten** | A slider from −45 to 45 in steps of 0.5, followed by the value as "+2.5°", "-3°" or "0°". The crop stays in fractions of the frame. |
-| **Brightness**, **Contrast**, **Saturation**, **Warmth** | Sliders from −100 to 100 in steps of 1, each followed by its value as "+10", "-20" or "0". |
+| **Light** group | Sliders **Exposure**, **Contrast**, **Highlights**, **Shadows**, **Whites**, **Blacks**, **Brightness**, in that order. Exposure, Highlights, Shadows, Whites and Blacks set the tone step; Contrast and Brightness the colour step. |
+| **Colour** group | Sliders **Warmth**, **Tint**, **Saturation**, then a segmented control **Colour / B&W / Sepia** (label "Colour, black and white or sepia") for mono. |
+| Light and colour sliders | From −100 to 100 in steps of 1, each followed by its value as "+10", "-20" or "0". The Levels and Curve controls are issue 253. |
 | Any slider | A double-click resets it to 0. Its tooltip is "Double-click to reset". Arrow keys move it by one step while it has focus. |
-| **Auto** (tooltip "Set light and colour from the photo") | Calls `edit_auto` and sets all four colour sliders. The other parts of the draft are kept. A failure shows "Couldn't work out Auto for this photo." and changes nothing. |
+| **Auto** (tooltip "Set light and colour from the photo") | Calls `edit_auto` and sets Brightness, Contrast, Saturation and Warmth. The other parts of the draft, tint, mono and tone included, are kept. A failure shows "Couldn't work out Auto for this photo." and changes nothing. |
 | **Before** | Press and hold to see the original. See [Before and after](#before-and-after). |
-| **Reset** | Returns the draft to identity, Free, not swapped. This clears colour too. |
+| **Reset** | Returns the draft to identity, Free, not swapped. This clears tone and colour too. |
 | **Cancel** (tooltip "Esc") | Leaves edit mode. The stored edit is as it was before editing began. |
 | **Done** (primary, tooltip "Enter") | Leaves edit mode and stores the draft. |
 

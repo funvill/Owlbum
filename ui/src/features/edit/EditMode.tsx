@@ -16,9 +16,9 @@ import {
   type RefObject,
 } from "react";
 import { thumbUrl } from "../../api";
-import type { Colour } from "../../api/bindings/Colour";
 import type { CropRect } from "../../api/bindings/CropRect";
 import type { EditPlan } from "../../api/bindings/EditPlan";
+import type { Mono } from "../../api/bindings/Mono";
 import { Button, IconButton, Segmented, Slider, Tooltip } from "../../controls";
 import { matchKey, primaryKey } from "../../keys";
 import { editText as t } from "../../text/edit";
@@ -34,10 +34,14 @@ import {
   resetDraft,
   setColour,
   setCrop,
+  setMono,
   setStraighten,
+  setTone,
   swapAspect,
   transformDraft,
   useEditStore,
+  type ColourSlider,
+  type ToneSlider,
 } from "./mode";
 import "./EditMode.css";
 
@@ -236,7 +240,21 @@ function EditSlider({
   );
 }
 
-const COLOURS: (keyof Colour)[] = ["brightness", "contrast", "saturation", "warmth"];
+/** The Light group's sliders, in order: tone sliders and two of the colour step's. */
+const LIGHT: ({ tone: ToneSlider } | { colour: ColourSlider })[] = [
+  { tone: "exposure" },
+  { colour: "contrast" },
+  { tone: "highlights" },
+  { tone: "shadows" },
+  { tone: "whites" },
+  { tone: "blacks" },
+  { colour: "brightness" },
+];
+
+/** The Colour group's sliders, in order, before the mono control. */
+const COLOURS: ColourSlider[] = ["warmth", "tint", "saturation"];
+
+const MONOS: Mono[] = ["off", "bw", "sepia"];
 
 function EditToolbar() {
   const draft = useEditStore((s) => s.draft);
@@ -268,10 +286,43 @@ function EditToolbar() {
       <div className="ow-edit__row">
         <EditSlider label={t.straighten} value={draft.straighten} min={-45} max={45} step={0.5} format={t.degrees} onChange={setStraighten} />
       </div>
-      <div className="ow-edit__row ow-edit__row--colour">
+      <div className="ow-edit__row ow-edit__row--colour" role="group" aria-label={t.light}>
+        {LIGHT.map((s) =>
+          "tone" in s ? (
+            <EditSlider
+              key={s.tone}
+              label={t[s.tone]}
+              value={draft.tone[s.tone]}
+              min={-100}
+              max={100}
+              step={1}
+              format={t.amount}
+              onChange={(v) => setTone(s.tone, v)}
+            />
+          ) : (
+            <EditSlider
+              key={s.colour}
+              label={t[s.colour]}
+              value={draft.colour[s.colour]}
+              min={-100}
+              max={100}
+              step={1}
+              format={t.amount}
+              onChange={(v) => setColour(s.colour, v)}
+            />
+          ),
+        )}
+      </div>
+      <div className="ow-edit__row ow-edit__row--colour" role="group" aria-label={t.colour}>
         {COLOURS.map((c) => (
           <EditSlider key={c} label={t[c]} value={draft.colour[c]} min={-100} max={100} step={1} format={t.amount} onChange={(v) => setColour(c, v)} />
         ))}
+        <Segmented
+          label={t.mono}
+          value={draft.colour.mono}
+          options={MONOS.map((m) => ({ value: m, label: t.monos[m] }))}
+          onChange={(v) => setMono(v as Mono)}
+        />
       </div>
       <div className="ow-edit__row ow-edit__row--actions">
         <Tooltip text={t.autoTooltip}>

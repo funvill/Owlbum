@@ -101,7 +101,7 @@ fn a_stored_edit_comes_with_its_plan() {
         rotate: 90,
         ..crate::edit::IDENTITY
     };
-    crate::edit::store::set(&album, id, Some(edit)).unwrap();
+    crate::edit::store::set(&album, id, Some(edit.clone())).unwrap();
     let d = detail(&album, id).unwrap();
     assert_eq!(d.edit, Some(edit));
     assert_eq!(d.edit_plan.map(|p| p.out.w), Some(3024));

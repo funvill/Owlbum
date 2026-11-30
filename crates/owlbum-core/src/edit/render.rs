@@ -19,7 +19,7 @@ use image::codecs::png::PngEncoder;
 
 use super::metadata::{self, Changes, JPEG_EXIF_MAX, Kept};
 use super::model::PhotoEdit;
-use super::plan::{EditPlan, apply_colour, edit_plan};
+use super::plan::{EditPlan, apply_light, edit_plan};
 use crate::error::{AppError, AppResult, ErrorCode};
 use crate::media::colour;
 use crate::media::{Layout, MediaFormat, Pixels, Samples, SaveFormat, SourcePixels};
@@ -181,9 +181,9 @@ pub fn render_rgba<T: Sample>(w: u32, h: u32, src: &[T], edit: &PhotoEdit) -> (E
         }
     }
     drop(turned);
-    if let Some(cm) = &plan.colour {
+    if plan.changes_light() {
         for p in px.as_chunks_mut::<4>().0.iter_mut() {
-            let out = apply_colour(cm, [p[0], p[1], p[2]].map(|v| v.to_f64() / T::MAX));
+            let out = apply_light(&plan, [p[0], p[1], p[2]].map(|v| v.to_f64() / T::MAX));
             for i in 0..3 {
                 p[i] = T::from_f64(out[i] * T::MAX);
             }
@@ -438,9 +438,7 @@ fn to_rgba<T: Sample>(layout: Layout, samples: Vec<T>, opaque: T) -> Vec<T> {
 /// Renders a decoded source by the colour-profile rules of docs/06
 /// ("Colour profiles"), at the source's own depth.
 fn render_source<'k>(src: SourcePixels, edit: &PhotoEdit, kept: &'k Kept) -> Rendered<'k> {
-    let colour_change = edit_plan(src.width, src.height, edit, false)
-        .colour
-        .is_some();
+    let colour_change = edit_plan(src.width, src.height, edit, false).changes_light();
     let icc = src.icc;
     // With no colour change an RGB profile is kept and the pixels stay in
     // it. Otherwise (a colour change, or a grey or other profile that

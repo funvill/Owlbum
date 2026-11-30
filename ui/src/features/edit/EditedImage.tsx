@@ -5,7 +5,7 @@
 
 import type { CSSProperties, ReactEventHandler } from "react";
 import type { EditPlan } from "../../api/bindings/EditPlan";
-import { drawPlan, filterId, type Fit } from "./drawing";
+import { drawPlan, filterId, hasFilter, planFilter, type Fit } from "./drawing";
 import { useColourFilter } from "./filters";
 
 export interface EditedImageProps {
@@ -35,15 +35,15 @@ export function editedStyles(plan: EditPlan, boxW: number, boxH: number, fit: Fi
       height: d.height,
       maxWidth: "none",
       transform: d.transform,
-      ...(d.filter === null ? {} : { filter: `url(#${filterId(plan.key)})` }),
+      ...(hasFilter(plan) ? { filter: `url(#${filterId(plan.key)})` } : {}),
     },
   };
 }
 
-/** An edited picture: the plan applied with a CSS transform and an SVG colour filter. */
+/** An edited picture: the plan applied with a CSS transform and an SVG tone and colour filter. */
 export function EditedImage({ plan, src, boxW, boxH, fit, className, imgClassName, onLoad, onError }: EditedImageProps) {
-  const filter = plan.colour === null ? null : plan.colour.svg.map((v) => String(v)).join(" ");
-  useColourFilter(filter === null ? null : plan.key, filter);
+  const filter = planFilter(plan);
+  useColourFilter(plan.key, filter.matrix, filter.tone);
   const style = editedStyles(plan, boxW, boxH, fit);
   return (
     <div className={["ow-edited", className].filter(Boolean).join(" ")} style={style.outer} data-edit-key={plan.key}>

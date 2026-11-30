@@ -11,7 +11,7 @@ import type { MapPoint } from "../../api/bindings/MapPoint";
 import { thumbUrl } from "../../api/media";
 import { formatNumber } from "../../text/i18n/locale";
 import { mapText } from "../../text/map";
-import { editedHtml } from "../edit/drawing";
+import { editedHtml, hasFilter, planFilter } from "../edit/drawing";
 import { holdColourFilter } from "../edit/filters";
 import { diffPoints } from "./points";
 
@@ -232,8 +232,11 @@ export class PhotoMap {
       if (ev !== undefined) this.events.onMenu?.(p[0], { x: ev.clientX, y: ev.clientY });
     });
     this.markers.set(p[0], marker);
-    const colour = p[5]?.colour ?? null;
-    if (p[5] && colour !== null) this.filters.set(p[0], holdColourFilter(p[5].key, colour.svg.map(String).join(" ")));
+    const plan = p[5];
+    if (plan && hasFilter(plan)) {
+      const f = planFilter(plan);
+      this.filters.set(p[0], holdColourFilter(plan.key, f.matrix, f.tone));
+    }
     return marker;
   }
 

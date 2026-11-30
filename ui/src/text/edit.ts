@@ -39,10 +39,26 @@ export const editText = {
   rotateRight: "Rotate right",
   flip: "Flip horizontally",
   straighten: "Straighten",
+  /** The slider groups (issue 252). */
+  light: "Light",
+  colour: "Colour",
+  exposure: "Exposure",
+  highlights: "Highlights",
+  shadows: "Shadows",
+  whites: "Whites",
+  blacks: "Blacks",
   brightness: "Brightness",
   contrast: "Contrast",
   saturation: "Saturation",
   warmth: "Warmth",
+  tint: "Tint",
+  /** The mono control: colour, black and white, or sepia. */
+  mono: "Colour, black and white or sepia",
+  monos: {
+    off: "Colour",
+    bw: "B&W",
+    sepia: "Sepia",
+  },
   resetSlider: "Double-click to reset",
   /** A slider's value: "+2.5°", "-3°", "0°"; "+10", "-20", "0". */
   degrees: (v: number) => `${signed(v)}°`,

@@ -20,6 +20,7 @@ import type { EditPlan } from "../../api/bindings/EditPlan";
 import type { KeyId } from "../../keys";
 import { previewText } from "../../text/preview";
 import { editedStyles } from "../edit/EditedImage";
+import { planFilter } from "../edit/drawing";
 import { useColourFilter } from "../edit/filters";
 import { MiniMap } from "./MiniMap";
 import {
@@ -165,8 +166,8 @@ export function ZoomStage({
   // An edit gives the stage the edited picture's shape and size.
   const aspect = plan === null ? photoAspect : plan.out.w / plan.out.h;
   const original = plan === null || photoOriginal === null ? photoOriginal : { width: plan.out.w, height: plan.out.h };
-  const filterValues = plan?.colour?.svg.map((v) => String(v)).join(" ") ?? null;
-  useColourFilter(filterValues === null ? null : (plan?.key ?? null), filterValues);
+  const filter = plan === null ? null : planFilter(plan);
+  useColourFilter(plan?.key ?? null, filter?.matrix ?? null, filter?.tone ?? null);
 
   const fitted = fittedSize(stage, { width: aspect > 0 ? aspect : 1, height: 1 });
   const shown = view ?? fitView(stage, fitted);

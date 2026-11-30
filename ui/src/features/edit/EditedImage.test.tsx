@@ -13,7 +13,15 @@ interface Fixture {
   box: { w: number; h: number };
   fit: Fit;
   plan: EditPlan;
-  expect: { outer_w: number; outer_h: number; width: number; height: number; transform: string; filter: string | null };
+  expect: {
+    outer_w: number;
+    outer_h: number;
+    width: number;
+    height: number;
+    transform: string;
+    filter: string | null;
+    tone: string | null;
+  };
 }
 
 const fixtures = JSON.parse(
@@ -37,6 +45,7 @@ describe("EditedImage", () => {
         height: f.expect.height,
         transform: f.expect.transform,
         filter: f.expect.filter,
+        tone: f.expect.tone,
       });
       const { container, unmount } = render(
         <>
@@ -61,15 +70,36 @@ describe("EditedImage", () => {
       expect(outer.style.width).toBe(css("width", `${f.expect.outer_w}px`));
       expect(outer.style.overflow).toBe("hidden");
       const filter = container.querySelector(`filter#${filterId(f.plan.key)}`);
-      if (f.expect.filter === null) {
+      if (f.expect.filter === null && f.expect.tone === null) {
         expect(img.style.filter).toBe("");
         expect(filter).toBeNull();
       } else {
         expect(img.style.filter.replace(/"/g, "")).toBe(`url(#${filterId(f.plan.key)})`);
         expect(filter).not.toBeNull();
         expect(filter!.getAttribute("color-interpolation-filters")).toBe("sRGB");
-        expect(filter!.querySelector("feColorMatrix")!.getAttribute("values")).toBe(f.expect.filter);
-        expect(filter!.querySelector("feColorMatrix")!.getAttribute("type")).toBe("matrix");
+        const steps = [...filter!.children].map((c) => c.tagName);
+        const matrix = filter!.querySelector("feColorMatrix");
+        if (f.expect.filter === null) {
+          expect(matrix).toBeNull();
+        } else {
+          expect(matrix!.getAttribute("values")).toBe(f.expect.filter);
+          expect(matrix!.getAttribute("type")).toBe("matrix");
+        }
+        const transfer = filter!.querySelector("feComponentTransfer");
+        if (f.expect.tone === null) {
+          expect(transfer).toBeNull();
+          expect(steps).toEqual(["feColorMatrix"]);
+        } else {
+          // The tone table first, the same for R, G and B, then the matrix.
+          expect(steps[0]).toBe("feComponentTransfer");
+          const funcs = [...transfer!.children];
+          expect(funcs.map((c) => c.tagName)).toEqual(["feFuncR", "feFuncG", "feFuncB"]);
+          for (const fn of funcs) {
+            expect(fn.getAttribute("type")).toBe("table");
+            expect(fn.getAttribute("tableValues")).toBe(f.expect.tone);
+          }
+          expect(f.expect.tone.split(" ")).toHaveLength(65);
+        }
       }
       unmount();
     },

@@ -4,10 +4,11 @@
 //!
 //! It draws a plan as the browser does: the thumbnail scaled to the
 //! `<img>` box, moved by the same CSS transform as `EditedImage` with
-//! bilinear sampling, clipped by the outer box, then the colour matrix on
-//! the 8-bit sRGB values (`color-interpolation-filters="sRGB"`).
+//! bilinear sampling, clipped by the outer box, then the tone table and
+//! the colour matrix on the 8-bit sRGB values
+//! (`color-interpolation-filters="sRGB"`), with no rounding between them.
 
-use super::plan::{EditPlan, apply_colour};
+use super::plan::{EditPlan, apply_light};
 use crate::media::Pixels;
 
 /// Draws `plan` from `thumbnail` (upright, any size with the photo's
@@ -47,9 +48,9 @@ pub fn preview_reference(plan: &EditPlan, thumbnail: &Pixels, box_w: f64, box_h:
             rgba.extend(v.map(to_u8));
         }
     }
-    if let Some(cm) = &plan.colour {
+    if plan.changes_light() {
         for p in rgba.as_chunks_mut::<4>().0.iter_mut() {
-            let out = apply_colour(cm, [p[0], p[1], p[2]].map(|v| f64::from(v) / 255.0));
+            let out = apply_light(plan, [p[0], p[1], p[2]].map(|v| f64::from(v) / 255.0));
             for i in 0..3 {
                 p[i] = to_u8(out[i] * 255.0);
             }
@@ -200,7 +201,7 @@ mod tests {
         let format = format_of("flat.png").unwrap();
         let mut edits: Vec<(String, PhotoEdit)> = cases()
             .into_iter()
-            .filter(|(_, e, _)| e.colour != Colour::NONE)
+            .filter(|(_, e, _)| edit_plan(32, 24, e, false).changes_light())
             .map(|(n, e, _)| (n.to_owned(), e))
             .collect();
         edits.push((
@@ -211,15 +212,14 @@ mod tests {
                     contrast: -20.0,
                     saturation: 0.0,
                     warmth: 25.0,
+                    ..Colour::NONE
                 },
                 ..IDENTITY
             },
         ));
         for (name, edit) in edits {
-            let cm = edit_plan(32, 24, &edit, false)
-                .colour
-                .expect("a colour edit");
-            let want = apply_colour(&cm, base.map(|v| f64::from(v) / 255.0)).map(|v| v * 255.0);
+            let plan = edit_plan(32, 24, &edit, false);
+            let want = apply_light(&plan, base.map(|v| f64::from(v) / 255.0)).map(|v| v * 255.0);
             for (target, tolerance) in [(SaveFormat::Png, 1.0), (SaveFormat::Jpeg, 3.0)] {
                 let out = tmp.path().join("out");
                 render_edit(&src, format, &edit, target, &out).unwrap();

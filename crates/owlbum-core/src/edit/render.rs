@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use image::ImageEncoder;
 use image::codecs::png::PngEncoder;
 
-use super::metadata::{self, Changes, JPEG_EXIF_MAX, Kept};
+use super::metadata::{self, Changes, JPEG_EXIF_MAX, Kept, TagOverride};
 use super::model::PhotoEdit;
 use super::plan::{EditPlan, apply_light, edit_plan};
 use crate::error::{AppError, AppResult, ErrorCode};
@@ -491,18 +491,20 @@ fn render_source<'k>(src: SourcePixels, edit: &PhotoEdit, kept: &'k Kept) -> Ren
 
 /// `render_edit(source, edit, target_format, out_path)`: decodes `source`
 /// at full size and its own depth through its format's handler, renders
-/// `edit`, encodes it as `target` with the original's metadata and writes
-/// `out_path`. Answers the written width and height. Runs on the blocking
-/// pool; the page never calls it directly.
+/// `edit`, encodes it as `target` with the original's metadata (and the
+/// EXIF values typed in the album, `overrides`) and writes `out_path`.
+/// Answers the written width and height. Runs on the blocking pool; the
+/// page never calls it directly.
 pub fn render_edit(
     source: &Path,
     format: &MediaFormat,
     edit: &PhotoEdit,
     target: SaveFormat,
     out_path: &Path,
+    overrides: &[TagOverride],
 ) -> AppResult<(u32, u32)> {
     let picture = decode(source, format)?;
-    let kept = metadata::read(source);
+    let kept = metadata::read(source).with_overrides(overrides.to_vec());
     let rendered = render_source(picture, edit, &kept);
     let size = (rendered.width, rendered.height);
     let bytes = encode_rendered(&rendered, target)?;

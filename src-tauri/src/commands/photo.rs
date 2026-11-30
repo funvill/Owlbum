@@ -16,7 +16,7 @@ use tauri::{AppHandle, Manager, Runtime, State};
 
 area! {
     prefix: "photo",
-    commands: [photo_detail, photo_exif, photo_find, photo_histogram, photo_set_info, photo_nudge, photo_score],
+    commands: [photo_detail, photo_exif, photo_find, photo_histogram, photo_set_exif, photo_set_info, photo_nudge, photo_score],
     events: [],
 }
 
@@ -106,6 +106,36 @@ command! {
         let scanner = app.state::<Session>().queries()?.0;
         let changed = off_main(text::album::WRITING_DATABASE, move || {
             typed::set_info(scanner.album(), ids, patch)
+        })
+        .await?;
+        if !changed.changed.is_empty() {
+            let _ = crate::events::emit(
+                &app,
+                &AlbumChanged {
+                    revision: changed.revision,
+                    reason: ChangeReason::Info,
+                    rekeyed: Vec::new(),
+                },
+            );
+        }
+        Ok(changed)
+    }
+}
+
+command! {
+    /// Keeps `value` as photo `id`'s value of the EXIF tag `group`/`tag`
+    /// in the album, or with null goes back to the file's value
+    /// (docs/04-browsing.md, "Editing an EXIF value"). The file is not
+    /// touched; the value is written when the photo is saved. The date
+    /// taken (DateTimeOriginal) is the typed date of `photo_set_info`.
+    /// Answers as `photo_set_info` and sends `album_changed` with reason
+    /// `info` when it changed. Errors: `view_only`, `photo_not_found`,
+    /// `invalid_exif`, `invalid_date`.
+    pub async fn photo_set_exif<R: Runtime>(id: i64, group: String, tag: u16, value: Option<String>; app: AppHandle<R>) -> InfoChanged {
+        let scanner = app.state::<Session>().queries()?.0;
+        let changed = off_main(text::album::WRITING_DATABASE, move || {
+            let open = scanner.open();
+            exif_list::photo_set_exif(open.album, open.overlay, id, &group, tag, value)
         })
         .await?;
         if !changed.changed.is_empty() {

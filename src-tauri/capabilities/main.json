@@ -94,6 +94,7 @@
     "allow-photo-histogram",
     "allow-photo-nudge",
     "allow-photo-score",
+    "allow-photo-set-exif",
     "allow-photo-set-info",
     "allow-query-facets",
     "allow-query-ids",

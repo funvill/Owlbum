@@ -76,6 +76,7 @@ The checks run in this order, and a view-only open writes nothing in the album f
 |---|---|---|
 | 1 | `0001_initial.sql` | The schema below. |
 | 2 | `0002_notes_take_description.sql` | Owner's feedback, #208: the typed Description and Notes became one field, Notes. Each photo's non-blank typed `description` is folded into `notes` once (the description, a blank line, then the notes; or the description alone), `description` is set to NULL, and those photos' `search` entries are written again. The `description` column stays, always NULL from then on; the model's description in `tags` is untouched. Like every migration it runs after the day's backup copy, so the old values are in that backup. |
+| 3 | `0003_exif_overrides.sql` | Owner's feedback on 0.2.3, #280: the new table `photo_exif_overrides` for EXIF values typed in the details panel ([EXIF section](04-browsing.md#editing-an-exif-value)). Nothing else changes. |
 
 ```sql
 CREATE TABLE meta (
@@ -171,6 +172,14 @@ CREATE TABLE photo_labels (             -- one row per keyword or object, for ex
   PRIMARY KEY (kind, label, photo_id)
 ) WITHOUT ROWID;
 
+CREATE TABLE photo_exif_overrides (     -- EXIF values typed in the details panel (version 3, #280)
+  photo_id INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
+  grp      TEXT    NOT NULL,             -- the tag's group: 'Image' or 'Exif'
+  tag      INTEGER NOT NULL,             -- the tag's number, such as 0x013b (Artist)
+  value    TEXT    NOT NULL,             -- the value as the panel shows it
+  PRIMARY KEY (photo_id, grp, tag)
+) WITHOUT ROWID;
+
 CREATE VIRTUAL TABLE search USING fts5(
   file_name, description, notes, people, place, tag_description, keywords, objects,
   content='', contentless_delete=1, prefix='2 3',
@@ -186,6 +195,7 @@ Rules:
 - **Effective values.** The date shown and sorted by is `date_override`, else `captured_at`. The place is `loc_lat`/`loc_lon` when both are set, else the GPS pair.
 - **Booleans** are 0 or 1. **Empty text** is stored as NULL, never `''`.
 - **`edit`** is never an identity edit; an edit that changes nothing is stored as NULL.
+- **`photo_exif_overrides`** holds only tags on the EXIF allow-list ([Browsing](04-browsing.md#editing-an-exif-value)) and never a value equal to the file's; the date taken is `date_override`, never a row here. A row stays until the user goes back to the file's value or the photo's row is deleted: once a save has written the value into the file, the two agree and the panel no longer shows the row as changed.
 - **`score_adjust`** is an integer with absolute value at most 100,000.
 - **Vectors** are checked on write: `length(vector) = dim * 4`, `dim` equals the model's `dim` in the catalogue, and every value is finite. Search by meaning ignores vectors whose `dim` differs from the query's.
 - **Tag rows.** An empty `objects` or `keywords` list is stored as NULL. A `done` keywords row and its `vectors` row are written in one transaction. A `done` describe row may have a NULL description.

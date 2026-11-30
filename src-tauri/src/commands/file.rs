@@ -491,7 +491,13 @@ command! {
             let items: Vec<CopySource> = targets
                 .photos
                 .iter()
-                .map(|t| CopySource::of(t, files::stored_edit(open.album, t.photo.id)))
+                .map(|t| {
+                    CopySource::of(
+                        t,
+                        files::stored_edit(open.album, t.photo.id),
+                        owlbum_core::info::exif_edit::overrides_of(open.album, t.photo.id),
+                    )
+                })
                 .collect();
             copies::save_copies(&items, &options, &stop, &|p| {
                 let _ = crate::events::emit(&emit_to, &p);

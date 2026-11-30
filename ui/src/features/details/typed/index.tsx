@@ -89,7 +89,7 @@ function Label({ htmlFor, text, field, saver }: { htmlFor?: string; text: string
   );
 }
 
-function FieldError({ id, message }: { id: string; message: string | null }) {
+export function FieldError({ id, message }: { id: string; message: string | null }) {
   if (message === null) return null;
   return (
     <p id={id} className="ow-field__error">

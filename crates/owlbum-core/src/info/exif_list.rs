@@ -9,8 +9,12 @@
 //! such as JPEG XL), the file's own media handler is asked for its EXIF
 //! instead, through Owlbum's small reader, so a tag the scan used is never
 //! missing here. The tags of the thumbnail IFD (IFD 1) describe the
-//! embedded thumbnail, not the photo, and are left out. Nothing is stored;
-//! the file is read each time the section asks.
+//! embedded thumbnail, not the photo, and are left out. The file is read
+//! each time the section asks.
+//!
+//! Each row says whether its value can be changed and how, or why not
+//! (issue 280, [`exif_edit`]). A value typed in the album is shown in
+//! place of the file's, which the row keeps in `file_value`.
 
 use std::path::Path;
 use std::sync::Mutex;
@@ -20,11 +24,15 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::album::Album;
-use crate::error::AppResult;
+use crate::edit::metadata;
+use crate::error::{AppError, AppResult, ErrorCode};
 use crate::info::detail::photo_detail;
+use crate::info::exif_edit::{self, ExifEdit, ExifLock, Kind};
+use crate::info::typed::InfoChanged;
 use crate::media::exif::{Dir, Value};
 use crate::media::format_by_id;
 use crate::scan::memory::Overlay;
+use crate::text;
 
 #[cfg(test)]
 mod tests;
@@ -42,16 +50,85 @@ pub struct ExifField {
     /// The tag's EXIF name, such as `ExposureTime`, or `Tag 0x1234` for
     /// one with no name.
     pub name: String,
+    /// The tag's number, such as 0x829a.
+    pub tag: u16,
     /// The value as text: numbers, `1/200` for a ratio, text as written,
-    /// and bytes that are not text in hex.
+    /// and bytes that are not text in hex. A value typed in the album
+    /// shows here in place of the file's.
     pub value: String,
+    /// How the value can be changed; null when it cannot, and `lock` says
+    /// why.
+    pub edit: Option<ExifEdit>,
+    pub lock: Option<ExifLock>,
+    /// The file's own value when `value` is one typed in the album (the
+    /// row is "changed"); null otherwise.
+    pub file_value: Option<String>,
 }
 
-/// `photo_exif`: the EXIF tags of photo `id`'s file, in file order. Empty
-/// when the file has none. `photo_not_found` as for `photo_detail`.
+impl ExifField {
+    fn new(group: &str, name: String, tag: u16, value: String, fits: bool, writable: bool) -> Self {
+        let (edit, lock) = exif_edit::rule(group, tag, fits, writable);
+        Self {
+            group: group.to_owned(),
+            name,
+            tag,
+            value,
+            edit,
+            lock,
+            file_value: None,
+        }
+    }
+}
+
+/// `photo_exif`: the EXIF tags of photo `id`'s file, in file order, with
+/// the values typed in the album in place of the file's. Empty when the
+/// file has none. `photo_not_found` as for `photo_detail`.
 pub fn photo_exif(album: &Album, overlay: &Mutex<Overlay>, id: i64) -> AppResult<Vec<ExifField>> {
     let detail = photo_detail(album, overlay, id)?;
-    Ok(exif_fields(Path::new(&detail.abs_path), &detail.format))
+    let mut fields = exif_fields(Path::new(&detail.abs_path), &detail.format);
+    let stored = album.db().read(move |conn| exif_edit::stored(conn, id))?;
+    for f in &mut fields {
+        let typed = match f.edit {
+            None => None,
+            // The date taken is the typed date, in the form the section
+            // shows dates.
+            Some(ExifEdit::Date) => detail.date.typed.as_ref().map(|d| d.replace('T', " ")),
+            Some(_) => stored.get(&(f.group.clone(), f.tag)).cloned(),
+        };
+        if let Some(typed) = typed {
+            // A date read with its offset compares on the date and time.
+            let same =
+                f.value == typed || (f.edit == Some(ExifEdit::Date) && f.value.starts_with(&typed));
+            if !same {
+                f.file_value = Some(std::mem::replace(&mut f.value, typed));
+            }
+        }
+    }
+    Ok(fields)
+}
+
+/// `photo_set_exif(id, group, tag, value)`: keeps `value` as photo `id`'s
+/// value of the tag, or with null goes back to the file's value
+/// ([`exif_edit::set_exif`]). Only a tag the file has, and whose row can be
+/// changed, is accepted; otherwise `invalid_exif`.
+pub fn photo_set_exif(
+    album: &Album,
+    overlay: &Mutex<Overlay>,
+    id: i64,
+    group: &str,
+    tag: u16,
+    value: Option<String>,
+) -> AppResult<InfoChanged> {
+    if album.is_view_only() {
+        return Err(AppError::new(ErrorCode::ViewOnly, text::photo::VIEW_ONLY));
+    }
+    let detail = photo_detail(album, overlay, id)?;
+    let fields = exif_fields(Path::new(&detail.abs_path), &detail.format);
+    let field = fields
+        .iter()
+        .find(|f| f.group == group && f.tag == tag && f.edit.is_some())
+        .ok_or_else(|| AppError::new(ErrorCode::InvalidExif, text::photo::EXIF_NOT_EDITABLE))?;
+    exif_edit::set_exif(album, id, group, tag, &field.value, value)
 }
 
 /// The EXIF tags of the file at `path`, whose registry format id is
@@ -68,19 +145,39 @@ fn read_with_nom_exif(path: &Path) -> Vec<ExifField> {
     let Ok(iter) = nom_exif::read_exif_iter(path) else {
         return Vec::new();
     };
+    let writable = metadata::can_write_exif(path);
     iter.filter(|e| e.ifd() != IfdIndex::THUMBNAIL)
         .filter_map(|e| {
             let value = e.value()?;
             let tag = e.tag();
+            let code = tag.code();
             let name = match tag.tag() {
                 Some(t) => t.name().to_owned(),
-                None => code_name(tag.code()),
+                None => code_name(code),
             };
-            Some(ExifField {
-                group: kind_name(e.ifd_kind()).to_owned(),
-                name,
-                value: cut(entry_text(value)),
-            })
+            let group = kind_name(e.ifd_kind());
+            let comment = match value {
+                EntryValue::Undefined(b) if code == 0x9286 => exif_edit::comment_text(b),
+                _ => None,
+            };
+            let text = comment.clone().unwrap_or_else(|| entry_text(value));
+            let whole = text.chars().count() <= MAX_CHARS;
+            let fits = whole
+                && match exif_edit::editable(group, code).map(|e| e.kind) {
+                    Some(Kind::Text) => matches!(value, EntryValue::Text(_)),
+                    Some(Kind::Comment) => comment.is_some(),
+                    Some(Kind::Date) => matches!(
+                        value,
+                        EntryValue::Text(_)
+                            | EntryValue::NaiveDateTime(_)
+                            | EntryValue::DateTime(_)
+                    ),
+                    Some(Kind::Short) => matches!(value, EntryValue::U16(_)),
+                    Some(Kind::Rational) => matches!(value, EntryValue::URational(_)),
+                    Some(Kind::SRational) => matches!(value, EntryValue::IRational(_)),
+                    None => false,
+                };
+            Some(ExifField::new(group, name, code, cut(text), fits, writable))
         })
         .collect()
 }
@@ -100,12 +197,17 @@ fn read_with_handler(path: &Path, format: &str) -> Vec<ExifField> {
                 Dir::Exif => ("Exif", IfdKind::Exif),
                 Dir::Gps => ("GPS", IfdKind::Gps),
             };
-            ExifField {
-                group: group.to_owned(),
-                name: ExifTag::from_code_in(kind, *code)
+            // Owlbum writes no EXIF into the formats only this reader
+            // reads, so no row can be changed.
+            ExifField::new(
+                group,
+                ExifTag::from_code_in(kind, *code)
                     .map_or_else(|| code_name(*code), |t| t.name().to_owned()),
-                value: cut(value_text(value)),
-            }
+                *code,
+                cut(value_text(value)),
+                false,
+                false,
+            )
         })
         .collect()
 }

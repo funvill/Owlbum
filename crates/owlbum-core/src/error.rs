@@ -60,6 +60,9 @@ pub enum ErrorCode {
     Internal,
     /// `photo_set_info`: a typed date that is not a real date and time.
     InvalidDate,
+    /// `photo_set_exif`: a tag that cannot be changed, or a value that
+    /// breaks its rules.
+    InvalidExif,
     /// `photo_set_info`: a typed place out of range.
     InvalidLocation,
     /// No album is open.

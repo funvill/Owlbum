@@ -4,6 +4,8 @@
 pub mod country;
 /// One photo's details for the details panel (`photo_detail`, #23).
 pub mod detail;
+/// EXIF values typed in the album (`photo_set_exif`, issue 280).
+pub mod exif_edit;
 /// Every EXIF tag of a photo's file (`photo_exif`, owner's feedback #167).
 pub mod exif_list;
 /// One photo's histogram (`photo_histogram`, #23).

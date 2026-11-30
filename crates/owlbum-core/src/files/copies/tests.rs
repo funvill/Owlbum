@@ -62,6 +62,7 @@ impl Setup {
             format: format_by_id(format),
             animated: false,
             edit: None,
+            overrides: Vec::new(),
         }
     }
 
@@ -486,4 +487,54 @@ fn every_format_value_reads_back_and_old_settings_still_load() {
     assert_eq!(old.format, CopyFormat::Jpeg);
     assert_eq!(old.quality, 80);
     assert_eq!(old.max_mb, 20);
+}
+
+fn typed_model() -> Vec<crate::edit::metadata::TagOverride> {
+    use crate::edit::metadata::{TagDir, TagOverride, TagValue};
+    vec![TagOverride {
+        dir: TagDir::Main,
+        tag: 0x0110,
+        value: TagValue::Ascii("Hoot 8".into()),
+    }]
+}
+
+#[test]
+fn typed_exif_values_reach_a_copy_without_drawing_it_again() {
+    let s = Setup::new();
+    let bytes = encode::jpeg(&owlbum_fixtures::picture::quadrants(40, 30), 90, &camera());
+    let mut item = s.photo("a.jpg", "jpeg", &bytes);
+    item.overrides = typed_model();
+    assert_eq!(run(&[item], &s.opts(CopyMode::Changed)).saved, 1);
+
+    let copy = fs::read(s.out().join("a.jpg")).unwrap();
+    assert_ne!(copy, bytes, "not an exact copy");
+    let after = Tags::parse(&exif_of(&copy).unwrap()).unwrap();
+    assert_eq!(after.text(Dir::Main, 0x0110), Some("Hoot 8"));
+    assert_eq!(after.text(Dir::Main, 0x010f), Some("Owlcam"));
+    // The compressed pixels are the original's, byte for byte.
+    assert_eq!(&copy[copy.len() - 200..], &bytes[bytes.len() - 200..]);
+}
+
+#[test]
+fn typed_exif_values_go_with_location_removed_but_not_with_all_metadata_removed() {
+    let s = Setup::new();
+    let bytes = encode::jpeg(&owlbum_fixtures::picture::quadrants(40, 30), 90, &camera());
+    let mut item = s.photo("a.jpg", "jpeg", &bytes);
+    item.overrides = typed_model();
+    let opts = CopyOptions {
+        metadata: CopyMetadata::NoLocation,
+        ..s.opts(CopyMode::Changed)
+    };
+    run(&[item.clone()], &opts);
+    let copy = fs::read(s.out().join("a.jpg")).unwrap();
+    let after = Tags::parse(&exif_of(&copy).unwrap()).unwrap();
+    assert_eq!(after.text(Dir::Main, 0x0110), Some("Hoot 8"));
+    assert!(after.tags().iter().all(|(d, _, _)| *d != Dir::Gps));
+
+    let opts = CopyOptions {
+        metadata: CopyMetadata::None,
+        ..s.opts(CopyMode::Changed)
+    };
+    run(&[item], &opts);
+    assert_eq!(exif_of(&fs::read(s.out().join("a (2).jpg")).unwrap()), None);
 }

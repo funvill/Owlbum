@@ -20,6 +20,7 @@ use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::metadata::TagOverride;
 use super::model::{PhotoEdit, same_edit, stored_value};
 use super::render::render_edit;
 use super::store::{not_editable, read_stored};
@@ -219,7 +220,15 @@ impl crate::events::Event for SaveProgress {
 
 /// Renders an edit into a file: [`render_edit`] normally.
 pub type RenderFn<'a> = &'a (
-        dyn Fn(&Path, &MediaFormat, &PhotoEdit, SaveFormat, &Path) -> AppResult<(u32, u32)> + Sync
+        dyn Fn(
+    &Path,
+    &MediaFormat,
+    &PhotoEdit,
+    SaveFormat,
+    &Path,
+    &[TagOverride],
+) -> AppResult<(u32, u32)>
+            + Sync
     );
 
 /// What saving needs from the shell. Tests give stand-ins.
@@ -245,8 +254,9 @@ fn real_render(
     edit: &PhotoEdit,
     target: SaveFormat,
     out: &Path,
+    overrides: &[TagOverride],
 ) -> AppResult<(u32, u32)> {
-    render_edit(source, format, edit, target, out)
+    render_edit(source, format, edit, target, out, overrides)
 }
 
 impl<'a> SaveEnv<'a> {
@@ -352,6 +362,8 @@ struct Photo {
     edit: Option<PhotoEdit>,
     file_key: String,
     not_editable: Option<&'static str>,
+    /// The EXIF values typed in the album, written into the saved file.
+    overrides: Vec<TagOverride>,
 }
 
 fn gone() -> AppError {
@@ -389,6 +401,7 @@ fn load(album: &Album, id: i64) -> AppResult<Photo> {
         edit: read_stored(id, edit.as_deref()).filter(|e| stored_value(e).is_some()),
         file_key,
         not_editable: not_editable(&kind, duration),
+        overrides: crate::info::exif_edit::overrides_of(album, id),
     })
 }
 
@@ -591,7 +604,15 @@ pub fn save_one(album: &Album, env: &SaveEnv<'_>, id: i64) -> AppResult<bool> {
     // 3. Render.
     let target = photo.format.caps.save_as;
     let render = render_path(env, target)?;
-    let size = (env.render)(&path, photo.format, &edit, target, &render).inspect_err(|_| {
+    let size = (env.render)(
+        &path,
+        photo.format,
+        &edit,
+        target,
+        &render,
+        &photo.overrides,
+    )
+    .inspect_err(|_| {
         let _ = fs::remove_file(&render);
     })?;
 

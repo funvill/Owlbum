@@ -18,7 +18,7 @@ use ts_rs::TS;
 
 use super::{FileFailure, Target};
 use crate::edit::PhotoEdit;
-use crate::edit::metadata::{self, Kept};
+use crate::edit::metadata::{self, Kept, TagOverride};
 use crate::edit::render::{self, CopySpec};
 use crate::error::{AppError, AppResult, ErrorCode};
 use crate::media::{MediaFormat, MediaKind, SaveFormat};
@@ -148,11 +148,14 @@ pub struct CopySource {
     pub animated: bool,
     /// The stored edit.
     pub edit: Option<PhotoEdit>,
+    /// The EXIF values typed in the album (issue 280), written into a copy
+    /// that keeps its metadata.
+    pub overrides: Vec<TagOverride>,
 }
 
 impl CopySource {
-    /// The photo of `target` with its stored edit.
-    pub fn of(target: &Target, edit: Option<PhotoEdit>) -> Self {
+    /// The photo of `target` with its stored edit and typed EXIF values.
+    pub fn of(target: &Target, edit: Option<PhotoEdit>, overrides: Vec<TagOverride>) -> Self {
         Self {
             path: target.photo.path.clone(),
             name: target.name.clone(),
@@ -161,6 +164,7 @@ impl CopySource {
             format: target.photo.format,
             animated: target.photo.duration_ms.is_some(),
             edit,
+            overrides,
         }
     }
 }
@@ -289,6 +293,18 @@ enum Outcome {
     Skipped,
 }
 
+/// `item`'s file with its EXIF block rewritten with the typed values of
+/// `kept`, every other byte as it was. None when it cannot be done in
+/// place (no block to replace, a TIFF-structured file) or the result is
+/// over `max_bytes`: the copy is then drawn and encoded instead.
+fn with_typed_exif(item: &CopySource, kept: &Kept, max_bytes: Option<u64>) -> Option<Vec<u8>> {
+    let block = kept.exif_overridden()?;
+    let bytes = fs::read(&item.path).ok()?;
+    let out = metadata::replace_exif(&bytes, &block)?;
+    let fits = max_bytes.is_none_or(|m| u64::try_from(out.len()).is_ok_and(|n| n <= m));
+    fits.then_some(out)
+}
+
 /// Copies one photo by `opts` into `dir`.
 fn copy_one(item: &CopySource, opts: &CopyOptions, dir: &Path) -> Result<Outcome, String> {
     let meta = fs::metadata(&item.path).map_err(|e| e.to_string())?;
@@ -313,14 +329,27 @@ fn copy_one(item: &CopySource, opts: &CopyOptions, dir: &Path) -> Result<Outcome
         && !too_big
         && same_format
         && opts.metadata == CopyMetadata::Keep;
-    if unchanged {
-        return copy_exact(item, dir, modified).map(Outcome::Saved);
-    }
     let kept = match opts.metadata {
-        CopyMetadata::Keep => metadata::read(&item.path),
-        CopyMetadata::NoLocation => metadata::read(&item.path).without_location(),
+        CopyMetadata::Keep => metadata::read(&item.path).with_overrides(item.overrides.clone()),
+        CopyMetadata::NoLocation => metadata::read(&item.path)
+            .without_location()
+            .with_overrides(item.overrides.clone()),
         CopyMetadata::None => Kept::default(),
     };
+    if unchanged {
+        if !kept.has_overrides() {
+            return copy_exact(item, dir, modified).map(Outcome::Saved);
+        }
+        // Only the typed EXIF values change: the original's bytes with its
+        // EXIF block replaced, the pixels untouched (issue 280).
+        if let Some(bytes) = with_typed_exif(item, &kept, max_bytes) {
+            let (stem, ext) = split_name(&item.name);
+            return write_new(dir, stem, ext, modified, &|out| {
+                io::Write::write_all(out, &bytes)
+            })
+            .map(Outcome::Saved);
+        }
+    }
     let identity = PhotoEdit::default();
     let spec = CopySpec {
         edit: edit.unwrap_or(&identity),

@@ -75,6 +75,21 @@ export const detailsText = {
   // EXIF (owner's feedback, issue 167)
   noExif: "No EXIF data in this file",
   exifFailed: "The EXIF data could not be read.",
+  /** The pen button on an EXIF row that can be changed (owner's feedback on 0.2.3, issue 280). */
+  editExif: (name: string) => `Change ${name}`,
+  exifValue: (name: string) => `${name} value`,
+  exifChangedTooltip: (fileValue: string) =>
+    `Changed in this album. The file still has "${fileValue}"; saving the photo writes the new value into it.`,
+  useFileValue: "Use the file's value",
+  /** Why an EXIF row has no pen, after its name in the name's tooltip. */
+  exifLock: {
+    structure: "Owlbum does not change this: it describes how the file is stored.",
+    date: "Owlbum does not change this date. The date taken is changed on the Taken row.",
+    place: "The place is changed in the Place section.",
+    format: "Owlbum cannot write EXIF into this kind of file.",
+    value: "This value is not one plain text or number, so it cannot be changed here.",
+    other: "Owlbum does not change this tag.",
+  },
 
   // Histogram
   histogramLabel: "Histogram of brightness and the red, green and blue channels",

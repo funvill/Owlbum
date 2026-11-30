@@ -8,7 +8,8 @@
 // order by dragging a header, or with its menu or Alt+Up and Alt+Down
 // (issue 266). Taken is changed in place with the pen button on its row;
 // the Date and time section that held the box was taken out (owner's
-// feedback on 0.2.3, issue 278).
+// feedback on 0.2.3, issue 278). EXIF values change in place the same way
+// (issue 280, ExifFacts.tsx).
 //
 // The panel holds no current photo of its own. The page's one current
 // photo (the grid's, settled by every `query_run`) is passed in, so the
@@ -16,7 +17,6 @@
 
 import {
   Fragment,
-  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -26,8 +26,6 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
-import { api } from "../../api";
-import type { ExifField } from "../../api/bindings/ExifField";
 import type { PhotoDetail } from "../../api/bindings/PhotoDetail";
 import { Button, IconButton, Menu, Pill, Tooltip, type MenuEntry } from "../../controls";
 import { Icon } from "../../icons";
@@ -38,6 +36,7 @@ import { showOnMap } from "../map/focus";
 import { PickPlaceButton } from "../map/PlacePicker";
 import { ScoreCard } from "../organise/ScoreCard";
 import { Copyable } from "./copy";
+import { ExifFacts } from "./ExifFacts";
 import { cameraRows, factRows, formatCoordinates, locationText, type FactRow } from "./facts";
 import { HistogramSection } from "./HistogramChart";
 import {
@@ -332,41 +331,6 @@ function PhotoFacts({
   );
 }
 
-/**
- * The EXIF section: every tag the file carries, in file order, read with
- * `photo_exif` while the section is open (a folded section reads nothing).
- */
-function ExifFacts({ id, revision }: { id: number; revision: number }) {
-  const [state, setState] = useState<{ id: number; fields: ExifField[] | null } | null>(null);
-  useEffect(() => {
-    let live = true;
-    api()
-      .invoke("photo_exif", { id })
-      .then((fields) => live && setState({ id, fields }))
-      .catch(() => live && setState({ id, fields: null }));
-    return () => {
-      live = false;
-    };
-  }, [id, revision]);
-  if (state === null || state.id !== id) return null;
-  if (state.fields === null) return <p className="ow-details__muted">{t.exifFailed}</p>;
-  if (state.fields.length === 0) return <p className="ow-details__muted">{t.noExif}</p>;
-  return (
-    <dl className="ow-details__rows ow-details__exif">
-      {state.fields.map((f, i) => (
-        <Fragment key={`${i}:${f.group}:${f.name}`}>
-          <dt className="ow-details__label" title={`${f.name} (${f.group})`}>
-            {f.name}
-          </dt>
-          <dd className="ow-details__value ow-selectable">
-            <Copyable label={f.name} text={f.value} />
-          </dd>
-        </Fragment>
-      ))}
-    </dl>
-  );
-}
-
 function CameraFacts({ detail }: { detail: PhotoDetail }) {
   const rows = cameraRows(detail.camera);
   if (rows.length === 0) return <p className="ow-details__muted">{t.noCamera}</p>;
@@ -439,7 +403,7 @@ function SectionBody({
     case "notes":
       return <NotesFields {...typed} />;
     case "exif":
-      return <ExifFacts id={detail.id} revision={detail.revision} />;
+      return <ExifFacts {...typed} />;
   }
 }
 

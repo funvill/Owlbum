@@ -47,9 +47,11 @@
   opacity: 1;
 }
 
-/* The Taken row (issue 278): the value, or the date and time editor, then
-   the "Use the camera's date" link and the Saved status. */
+/* The Taken row (issue 278) and an EXIF row (issue 280): the value, or its
+   editor, then the link back to the camera's or file's value and the
+   Saved status or error. */
 .ow-details__taken,
+.ow-details__exif-editor,
 .ow-typed__date-editor {
   display: flex;
   flex-direction: column;

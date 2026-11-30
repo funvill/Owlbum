@@ -191,12 +191,13 @@ fn a_render_that_fails_changes_nothing() {
     let id = f.photo("a.png");
     f.flip(id);
     let bin = bin_into(f.bin_dir());
-    let fail = |_: &Path, _: &MediaFormat, _: &PhotoEdit, _: SaveFormat, _: &Path| {
-        Err(AppError::new(
-            ErrorCode::EditRenderFailed,
-            text::edit::render_failed("broken"),
-        ))
-    };
+    let fail =
+        |_: &Path, _: &MediaFormat, _: &PhotoEdit, _: SaveFormat, _: &Path, _: &[TagOverride]| {
+            Err(AppError::new(
+                ErrorCode::EditRenderFailed,
+                text::edit::render_failed("broken"),
+            ))
+        };
     let e = save_one(
         &f.album,
         &SaveEnv {
@@ -370,8 +371,13 @@ fn a_later_change_is_kept_and_reported() {
     let bin = bin_into(f.bin_dir());
     let album = &f.album;
     // The edit changes while the render runs.
-    let render = |s: &Path, fmt: &MediaFormat, e: &PhotoEdit, t: SaveFormat, o: &Path| {
-        let out = render_edit(s, fmt, e, t, o);
+    let render = |s: &Path,
+                  fmt: &MediaFormat,
+                  e: &PhotoEdit,
+                  t: SaveFormat,
+                  o: &Path,
+                  ov: &[TagOverride]| {
+        let out = render_edit(s, fmt, e, t, o, ov);
         store::turn(album, vec![id], crate::edit::TurnOp::RotateRight).unwrap();
         out
     };

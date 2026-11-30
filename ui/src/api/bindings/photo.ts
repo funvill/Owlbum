@@ -16,6 +16,7 @@ export type PhotoCommands = {
   photo_histogram: { args: { id: number }; result: Histogram };
   photo_nudge: { args: { ids: Array<number>; delta: number }; result: Nudged };
   photo_score: { args: { id: number }; result: ScoreBreakdown };
+  photo_set_exif: { args: { id: number; group: string; tag: number; value: string | null }; result: InfoChanged };
   photo_set_info: { args: { ids: Array<number>; patch: InfoPatch }; result: InfoChanged };
 };
 

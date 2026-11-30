@@ -151,7 +151,7 @@ fn render_edit_writes_a_file_through_a_temporary() {
         ..IDENTITY
     };
     assert_eq!(
-        render_edit(&src, format, &e, SaveFormat::Jpeg, &out).unwrap(),
+        render_edit(&src, format, &e, SaveFormat::Jpeg, &out, &[]).unwrap(),
         (20, 40)
     );
     let back = image::open(&out).unwrap().to_rgb8();
@@ -159,7 +159,7 @@ fn render_edit_writes_a_file_through_a_temporary() {
     let files: Vec<_> = fs::read_dir(tmp.path()).unwrap().collect();
     assert_eq!(files.len(), 2, "no temporary left behind");
     let png_out = tmp.path().join("out.png");
-    render_edit(&src, format, &e, SaveFormat::Png, &png_out).unwrap();
+    render_edit(&src, format, &e, SaveFormat::Png, &png_out, &[]).unwrap();
     assert_eq!(
         image::open(&png_out).unwrap().to_rgb8().get_pixel(0, 0).0,
         [255, 0, 0]
@@ -218,7 +218,7 @@ mod file {
         let src = tmp.path().join(name);
         fs::write(&src, bytes).unwrap();
         let out = tmp.path().join("out");
-        let size = render_edit(&src, format_of(name).unwrap(), e, target, &out).unwrap();
+        let size = render_edit(&src, format_of(name).unwrap(), e, target, &out, &[]).unwrap();
         assert_eq!(fs::read(&src).unwrap(), bytes, "the source is unchanged");
         (fs::read(out).unwrap(), size)
     }

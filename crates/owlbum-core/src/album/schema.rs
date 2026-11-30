@@ -34,6 +34,10 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 2,
         sql: include_str!("migrations/0002_notes_take_description.sql"),
     },
+    Migration {
+        version: 3,
+        sql: include_str!("migrations/0003_exif_overrides.sql"),
+    },
 ];
 
 /// The newest schema version this program knows.
@@ -202,7 +206,7 @@ mod tests {
         for (i, m) in MIGRATIONS.iter().enumerate() {
             assert_eq!(m.version as usize, i + 1);
         }
-        assert_eq!(CURRENT_VERSION, 2);
+        assert_eq!(CURRENT_VERSION, 3);
     }
 
     #[test]
@@ -212,16 +216,17 @@ mod tests {
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 2,
+                version: 3,
                 from: 0
             }
         );
-        assert_eq!(version(&conn).unwrap(), 2);
+        assert_eq!(version(&conn).unwrap(), 3);
         assert_eq!(
             table_names(&conn),
             [
                 "meta",
                 "people",
+                "photo_exif_overrides",
                 "photo_labels",
                 "photo_people",
                 "photos",
@@ -265,30 +270,31 @@ mod tests {
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 2,
-                from: 2
+                version: 3,
+                from: 3
             }
         );
     }
 
     #[test]
     fn later_migrations_run_in_order_and_keep_the_meta_rows() {
-        const V3: &[Migration] = &[
+        const NEXT: &[Migration] = &[
             MIGRATIONS[0],
             MIGRATIONS[1],
+            MIGRATIONS[2],
             Migration {
-                version: 3,
+                version: 4,
                 sql: "ALTER TABLE photos ADD COLUMN extra TEXT;",
             },
         ];
         let mut conn = Connection::open_in_memory().unwrap();
         migrate_with(&mut conn, MIGRATIONS, fixed_meta).unwrap();
-        let state = migrate_with(&mut conn, V3, || panic!("not asked")).unwrap();
+        let state = migrate_with(&mut conn, NEXT, || panic!("not asked")).unwrap();
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 3,
-                from: 2
+                version: 4,
+                from: 3
             }
         );
         conn.prepare("SELECT extra FROM photos").unwrap();
@@ -347,7 +353,7 @@ mod tests {
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 2,
+                version: 3,
                 from: 1
             }
         );

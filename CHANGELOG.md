@@ -13,12 +13,23 @@ the window's title shows the version that is running.
 
 - Save as… can turn the copies into PNG or lossless WebP as well as
   JPEG. Choosing a format saves changed copies (issue 279).
+- EXIF values can be changed in the details panel's EXIF section. Point
+  at a row such as Artist, Copyright, Model, the lens or the exposure and
+  click the pencil; Enter saves and Esc puts the value back. The new value
+  is kept in the album and marked "changed", with "Use the file's value"
+  to go back. The photo file only changes when it is saved: when its edit
+  is saved into the file, or in Save as copies that keep their metadata.
+  Rows that cannot be changed say why. DateTimeOriginal is the date taken,
+  the same as the Taken row (issue 280).
 - Owlbum's app data folder has a `README.md` that says what each file and
   folder in it is, and whether it is safe to delete. Owlbum writes it
   again at the next start if it is missing.
 
 ### Changed
 
+- A typed date taken is now written into the file as DateTimeOriginal
+  when the photo's edit is saved into the file, and into Save as copies
+  that keep their metadata (issue 280).
 - The Save as… dialog is wider and split into sections: Where, What to
   save, Size, Format and quality, and Metadata. What does not apply to
   original files is greyed out with the reason, JPEG quality shows only

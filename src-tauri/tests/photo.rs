@@ -160,6 +160,36 @@ fn a_trip_photo_answers_its_details() {
     );
     assert!(exif.iter().any(|t| t.group == "GPS"), "{exif:?}");
 
+    // A typed EXIF value is kept in the album; the file is not touched
+    // (issue 280).
+    let file = fixture.root.join("day1").join("lake.jpg");
+    let before = std::fs::read(&file).unwrap();
+    let changed = invoke(
+        &f.window,
+        "photo_set_exif",
+        json!({ "id": id, "group": "Image", "tag": 0x0110, "value": "Hoot 8" }),
+    )
+    .unwrap();
+    assert_eq!(
+        changed.deserialize::<serde_json::Value>().unwrap()["changed"],
+        json!([id])
+    );
+    let exif: Vec<ExifField> = invoke(&f.window, "photo_exif", json!({ "id": id }))
+        .unwrap()
+        .deserialize()
+        .unwrap();
+    let model = exif.iter().find(|t| t.name == "Model").unwrap();
+    assert_eq!(model.value, "Hoot 8");
+    assert_eq!(model.file_value.as_deref(), Some("Fixture One"));
+    assert_eq!(std::fs::read(&file).unwrap(), before);
+    let err = invoke(
+        &f.window,
+        "photo_set_exif",
+        json!({ "id": id, "group": "Image", "tag": 0x0112, "value": "1" }),
+    )
+    .unwrap_err();
+    assert_eq!(err["code"], "invalid_exif");
+
     let err = f.detail(987_654).unwrap_err();
     assert_eq!(err["code"], "photo_not_found");
     let err = invoke(&f.window, "photo_exif", json!({ "id": 987_654 })).unwrap_err();

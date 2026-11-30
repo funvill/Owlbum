@@ -222,7 +222,7 @@ mod tests {
             let want = apply_light(&plan, base.map(|v| f64::from(v) / 255.0)).map(|v| v * 255.0);
             for (target, tolerance) in [(SaveFormat::Png, 1.0), (SaveFormat::Jpeg, 3.0)] {
                 let out = tmp.path().join("out");
-                render_edit(&src, format, &edit, target, &out).unwrap();
+                render_edit(&src, format, &edit, target, &out, &[]).unwrap();
                 let img = image::load_from_memory(&fs::read(&out).unwrap())
                     .unwrap()
                     .to_rgb8();

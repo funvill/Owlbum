@@ -100,11 +100,13 @@ export function fakeScore(changes: Partial<ScoreBreakdown> = {}): ScoreBreakdown
 /** The EXIF tags of a fake photo, as `photo_exif` lists them. */
 export function fakeExif(): ExifField[] {
   return [
-    { group: "Image", name: "Make", value: "Owlbum" },
-    { group: "Image", name: "Model", value: "Fixture One" },
-    { group: "Exif", name: "ExposureTime", value: "1/250" },
-    { group: "Exif", name: "FNumber", value: "56/10" },
-    { group: "GPS", name: "GPSLatitudeRef", value: "N" },
+    { group: "Image", name: "Make", tag: 0x010f, value: "Owlbum", edit: "text", lock: null, file_value: null },
+    { group: "Image", name: "Model", tag: 0x0110, value: "Fixture One", edit: "text", lock: null, file_value: null },
+    { group: "Image", name: "Orientation", tag: 0x0112, value: "1", edit: null, lock: "structure", file_value: null },
+    { group: "Exif", name: "ExposureTime", tag: 0x829a, value: "1/250", edit: "number", lock: null, file_value: null },
+    { group: "Exif", name: "FNumber", tag: 0x829d, value: "56/10", edit: "number", lock: null, file_value: null },
+    { group: "Exif", name: "DateTimeOriginal", tag: 0x9003, value: "2024-06-12 14:03:00", edit: "date", lock: null, file_value: null },
+    { group: "GPS", name: "GPSLatitudeRef", tag: 0x0001, value: "N", edit: null, lock: "place", file_value: null },
   ];
 }
 
@@ -115,6 +117,7 @@ export const photoHandlers: AreaHandlers<PhotoCommands> = {
   // A picture handed over by its path is not in the fake album.
   photo_find: () => null,
   photo_histogram: () => fakeHistogram(),
+  photo_set_exif: ({ id }) => ({ changed: [id], revision: 2 }),
   photo_set_info: ({ ids }) => ({ changed: ids, revision: 2 }),
   photo_nudge: ({ ids }) => ({ changed: ids, total: 55, revision: 2 }),
   photo_score: () => fakeScore(),

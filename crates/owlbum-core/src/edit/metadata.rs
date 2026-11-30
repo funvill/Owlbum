@@ -16,6 +16,9 @@
 //!   tags, the Exif IFD (without the maker note, whose offsets cannot be
 //!   moved) and the GPS IFD are copied into a fresh block. A kept-in-place
 //!   block too large for a JPEG segment is made compact too.
+//!
+//! Either way, the EXIF values typed in the details panel (issue 280) are
+//! written over the file's: [`Kept::with_overrides`].
 
 use std::fs;
 use std::io::{Cursor, Read, Seek, SeekFrom};
@@ -28,6 +31,79 @@ pub struct Kept {
     exif: Option<Exif>,
     /// The original's XMP packet, unchanged.
     pub xmp: Option<Vec<u8>>,
+    /// Tag values written over the original's (issue 280).
+    overrides: Vec<TagOverride>,
+}
+
+/// The IFD a tag of [`TagOverride`] sits in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TagDir {
+    /// IFD 0, EXIF's `Image` group.
+    Main,
+    /// The Exif IFD.
+    Exif,
+}
+
+/// A value written over a tag, in the tag's own EXIF type.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TagValue {
+    /// ASCII (type 2), ending in NUL. Text that is not ASCII is written as
+    /// UTF-8, as most programs do.
+    Ascii(String),
+    /// UserComment: UNDEFINED, with the `ASCII` character code, or
+    /// `UNICODE` and UTF-16 in the block's byte order.
+    Comment(String),
+    /// One SHORT.
+    Short(u16),
+    /// One RATIONAL.
+    Rational(u32, u32),
+    /// One SRATIONAL.
+    SRational(i32, i32),
+}
+
+/// One tag's value typed in the album, written into a saved file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TagOverride {
+    pub dir: TagDir,
+    pub tag: u16,
+    pub value: TagValue,
+}
+
+impl TagValue {
+    /// The entry's type, count and value bytes in byte order `o`.
+    fn encode(&self, o: Order) -> Option<(u16, u32, Vec<u8>)> {
+        let (kind, bytes) = match self {
+            TagValue::Ascii(s) => {
+                let mut b: Vec<u8> = s.bytes().filter(|&c| c != 0).collect();
+                b.push(0);
+                (2, b)
+            }
+            TagValue::Comment(s) => {
+                let mut b = Vec::with_capacity(8 + s.len() * 2);
+                if s.is_ascii() {
+                    b.extend(b"ASCII\0\0\0");
+                    b.extend(s.bytes());
+                } else {
+                    b.extend(b"UNICODE\0");
+                    for u in s.encode_utf16() {
+                        b.extend(o.put16(u));
+                    }
+                }
+                (7, b)
+            }
+            TagValue::Short(v) => (SHORT, o.put16(*v).to_vec()),
+            TagValue::Rational(n, d) => (5, [o.put32(*n), o.put32(*d)].concat()),
+            TagValue::SRational(n, d) => (
+                10,
+                [o.put32(n.cast_unsigned()), o.put32(d.cast_unsigned())].concat(),
+            ),
+        };
+        let count = match kind {
+            SHORT | 5 | 10 => 1,
+            _ => u32::try_from(bytes.len()).ok()?,
+        };
+        Some((kind, count, bytes))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -131,7 +207,21 @@ pub fn read(file: &Path) -> Kept {
     Kept {
         exif: exif.filter(|b| is_tiff(b)).map(Exif::Block),
         xmp,
+        overrides: Vec::new(),
     }
+}
+
+/// True when Owlbum can carry `file`'s EXIF into a file it writes: a JPEG,
+/// PNG or WebP, or a TIFF-structured file. Reads the first 12 bytes.
+pub fn can_write_exif(file: &Path) -> bool {
+    let mut head = [0u8; 12];
+    let read = fs::File::open(file).and_then(|mut f| f.read_exact(&mut head));
+    read.is_ok()
+        && (head.starts_with(b"II")
+            || head.starts_with(b"MM")
+            || head.starts_with(&[0xff, 0xd8])
+            || head.starts_with(b"\x89PNG")
+            || (head.starts_with(b"RIFF") && &head[8..12] == b"WEBP"))
 }
 
 fn is_tiff(b: &[u8]) -> bool {
@@ -144,24 +234,52 @@ impl Kept {
         self.exif.is_none() && self.xmp.is_none()
     }
 
+    /// The same metadata with `overrides` written over the EXIF block's
+    /// values. An override only reaches a file that has an EXIF block.
+    #[must_use]
+    pub fn with_overrides(mut self, overrides: Vec<TagOverride>) -> Kept {
+        self.overrides = overrides;
+        self
+    }
+
+    /// True when an override would change the EXIF block.
+    pub fn has_overrides(&self) -> bool {
+        self.exif.is_some() && !self.overrides.is_empty()
+    }
+
+    /// The original's block with only the overrides written, for a copy
+    /// whose pixels are the original's: Orientation, the size tags and the
+    /// embedded thumbnail stay. None unless the block came from a JPEG,
+    /// PNG or WebP.
+    pub fn exif_overridden(&self) -> Option<Vec<u8>> {
+        match self.exif.as_ref()? {
+            Exif::Block(block) => rewrite_in_place(block, None, &self.overrides),
+            Exif::Compact(_) => None,
+        }
+    }
+
     /// The EXIF block for the edited file, rewritten for `changes`, at
     /// most `limit` bytes. None when the original has none, or when even a
     /// compact block does not fit.
     pub fn exif_for(&self, changes: Changes, limit: usize) -> Option<Vec<u8>> {
         match self.exif.as_ref()? {
             Exif::Block(block) => {
-                if let Some(out) = rewrite_in_place(block, changes)
+                if let Some(out) = rewrite_in_place(block, Some(changes), &self.overrides)
                     && out.len() <= limit
                 {
                     return Some(out);
                 }
                 let tree = compact_from(&mut Cursor::new(block))?.exif?;
                 match tree {
-                    Exif::Compact(t) => t.write(changes).filter(|b| b.len() <= limit),
+                    Exif::Compact(t) => t
+                        .write(changes, &self.overrides)
+                        .filter(|b| b.len() <= limit),
                     Exif::Block(_) => None,
                 }
             }
-            Exif::Compact(t) => t.write(changes).filter(|b| b.len() <= limit),
+            Exif::Compact(t) => t
+                .write(changes, &self.overrides)
+                .filter(|b| b.len() <= limit),
         }
     }
 
@@ -186,6 +304,9 @@ impl Kept {
         Kept {
             exif,
             xmp: self.xmp.clone().filter(|x| !names_a_place(x)),
+            // No override is a place: GPS tags are changed in the Place
+            // section, never here.
+            overrides: self.overrides.clone(),
         }
     }
 }
@@ -462,6 +583,14 @@ fn set(entries: &mut Vec<Raw>, o: Order, tag: u16, kind: u16, v: u32) {
     }
 }
 
+/// Puts `e` in the sorted list, over an entry of the same tag.
+fn put(entries: &mut Vec<Raw>, e: Raw) {
+    match entries.binary_search_by_key(&e.tag, |x| x.tag) {
+        Ok(i) => entries[i] = e,
+        Err(i) => entries.insert(i, e),
+    }
+}
+
 /// Sets `tag` only when it is already there.
 fn replace(entries: &mut [Raw], o: Order, tag: u16, v: u32) {
     if let Some(e) = entries.iter_mut().find(|e| e.tag == tag) {
@@ -501,8 +630,14 @@ fn push_ifd(out: &mut Vec<u8>, o: Order, entries: &[Raw], next: u32) -> Option<u
     Some(at)
 }
 
-/// The block with a new IFD 0 and Exif IFD appended (see the module notes).
-fn rewrite_in_place(block: &[u8], c: Changes) -> Option<Vec<u8>> {
+/// The block with a new IFD 0 and Exif IFD appended (see the module notes)
+/// and the overrides' values. Without `c` (a copy of the same pixels) the
+/// orientation, size tags and thumbnail are left as they are.
+fn rewrite_in_place(
+    block: &[u8],
+    c: Option<Changes>,
+    overrides: &[TagOverride],
+) -> Option<Vec<u8>> {
     let mut r = Cursor::new(block);
     let (o, ifd0_at) = order_of(&mut r)?;
     let (mut ifd0, ifd1_at) = read_ifd(&mut r, o, ifd0_at)?;
@@ -513,7 +648,8 @@ fn rewrite_in_place(block: &[u8], c: Changes) -> Option<Vec<u8>> {
     };
     let mut out = block.to_vec();
     // The embedded thumbnail: cleared, or cut off when it ends the block.
-    if ifd1_at != 0
+    if c.is_some()
+        && ifd1_at != 0
         && let Some((ifd1, _)) = read_ifd(&mut r, o, ifd1_at)
         && let (Some(off), Some(len)) = (
             ifd1.iter().find(|e| e.tag == TAG_THUMB_OFFSET),
@@ -530,13 +666,42 @@ fn rewrite_in_place(block: &[u8], c: Changes) -> Option<Vec<u8>> {
     }
     ifd0.sort_by_key(|e| e.tag);
     exif.sort_by_key(|e| e.tag);
-    set(&mut ifd0, o, TAG_ORIENTATION, SHORT, 1);
-    replace(&mut ifd0, o, TAG_IMAGE_WIDTH, c.width);
-    replace(&mut ifd0, o, TAG_IMAGE_LENGTH, c.height);
-    exif_changes(o, &mut exif, c);
+    if let Some(c) = c {
+        set(&mut ifd0, o, TAG_ORIENTATION, SHORT, 1);
+        replace(&mut ifd0, o, TAG_IMAGE_WIDTH, c.width);
+        replace(&mut ifd0, o, TAG_IMAGE_LENGTH, c.height);
+        exif_changes(o, &mut exif, c);
+    }
+    for ov in overrides {
+        let (kind, count, bytes) = ov.value.encode(o)?;
+        let field = if bytes.len() <= 4 {
+            let mut f = [0u8; 4];
+            f[..bytes.len()].copy_from_slice(&bytes);
+            f
+        } else {
+            if out.len() % 2 == 1 {
+                out.push(0);
+            }
+            let at = u32::try_from(out.len()).ok()?;
+            out.extend(&bytes);
+            o.put32(at)
+        };
+        let e = Raw {
+            tag: ov.tag,
+            kind,
+            count,
+            field,
+        };
+        match ov.dir {
+            TagDir::Main => put(&mut ifd0, e),
+            TagDir::Exif => put(&mut exif, e),
+        }
+    }
+    // The thumbnail stays linked when the pixels do not change.
+    let next = if c.is_some() { 0 } else { ifd1_at };
     let new_exif = push_ifd(&mut out, o, &exif, 0)?;
     set(&mut ifd0, o, TAG_EXIF_IFD, LONG, new_exif);
-    let new_ifd0 = push_ifd(&mut out, o, &ifd0, 0)?;
+    let new_ifd0 = push_ifd(&mut out, o, &ifd0, next)?;
     out[4..8].copy_from_slice(&o.put32(new_ifd0));
     Some(out)
 }
@@ -616,13 +781,14 @@ fn compact_from<R: Read + Seek>(r: &mut R) -> Option<Kept> {
     Some(Kept {
         exif: (!empty).then_some(Exif::Compact(tree)),
         xmp,
+        overrides: Vec::new(),
     })
 }
 
 impl Tree {
     /// A fresh block: header, IFD 0, Exif IFD, GPS IFD, each followed by
-    /// its values.
-    fn write(&self, c: Changes) -> Option<Vec<u8>> {
+    /// its values, with the overrides' values written over the tree's.
+    fn write(&self, c: Changes, overrides: &[TagOverride]) -> Option<Vec<u8>> {
         let o = self.order;
         let mut out = Vec::new();
         out.extend(if o.le { b"II*\0" } else { b"MM\0*" });
@@ -645,6 +811,19 @@ impl Tree {
         upsert(&mut exif, entry(TAG_PIXEL_Y, LONG, c.height));
         if c.srgb {
             upsert(&mut exif, entry(TAG_COLOR_SPACE, SHORT, 1));
+        }
+        for ov in overrides {
+            let (kind, count, value) = ov.value.encode(o)?;
+            let e = Entry {
+                tag: ov.tag,
+                kind,
+                count,
+                value,
+            };
+            match ov.dir {
+                TagDir::Main => upsert(&mut ifd0, e),
+                TagDir::Exif => upsert(&mut exif, e),
+            }
         }
         // Pointers are placeholders until the sub-IFDs are written.
         upsert(&mut ifd0, entry(TAG_EXIF_IFD, LONG, 0));
@@ -758,6 +937,100 @@ pub fn png_with_xmp(png: Vec<u8>, xmp: &[u8]) -> Vec<u8> {
     out.extend(crc32(&[b"iTXt", &data]).to_be_bytes());
     out.extend_from_slice(&png[AFTER_IHDR..]);
     out
+}
+
+/// `bytes` (a JPEG, PNG or WebP) with its EXIF block replaced by `block`,
+/// every other byte as it was: how a copy of unchanged pixels gets the
+/// typed EXIF values (issue 280). None when the file has no EXIF block to
+/// replace or the block does not fit.
+pub fn replace_exif(bytes: &[u8], block: &[u8]) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(bytes.len() + block.len() + 16);
+    if bytes.starts_with(&[0xff, 0xd8]) {
+        let (at, len) = jpeg_exif_segment(bytes)?;
+        let seg_len = u16::try_from(block.len() + 8).ok()?;
+        out.extend_from_slice(&bytes[..at]);
+        out.extend([0xff, 0xe1]);
+        out.extend(seg_len.to_be_bytes());
+        out.extend(b"Exif\0\0");
+        out.extend_from_slice(block);
+        out.extend_from_slice(&bytes[at + 2 + len..]);
+    } else if bytes.starts_with(b"\x89PNG") {
+        let (at, len) = chunk_at(bytes, 8, b"eXIf", false)?;
+        let n = u32::try_from(block.len()).ok()?;
+        out.extend_from_slice(&bytes[..at]);
+        out.extend(n.to_be_bytes());
+        out.extend(b"eXIf");
+        out.extend_from_slice(block);
+        out.extend(crc32(&[b"eXIf", block]).to_be_bytes());
+        out.extend_from_slice(&bytes[at + 12 + len..]);
+    } else if bytes.len() >= 12 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WEBP" {
+        let (at, len) = chunk_at(bytes, 12, b"EXIF", true)?;
+        let n = u32::try_from(block.len()).ok()?;
+        out.extend_from_slice(&bytes[..at]);
+        out.extend(b"EXIF");
+        out.extend(n.to_le_bytes());
+        out.extend_from_slice(block);
+        if block.len() % 2 == 1 {
+            out.push(0);
+        }
+        out.extend_from_slice(&bytes[at + 8 + len + (len & 1)..]);
+        let riff = u32::try_from(out.len() - 8).ok()?;
+        out[4..8].copy_from_slice(&riff.to_le_bytes());
+    } else {
+        return None;
+    }
+    Some(out)
+}
+
+/// Where a JPEG's first EXIF APP1 segment starts, and its length field.
+fn jpeg_exif_segment(b: &[u8]) -> Option<(usize, usize)> {
+    let mut at = 2;
+    while at + 4 <= b.len() {
+        if b[at] != 0xff {
+            return None;
+        }
+        let marker = b[at + 1];
+        if marker == 0xff {
+            at += 1;
+            continue;
+        }
+        if marker == 0xd8 || marker == 0x01 || (0xd0..=0xd7).contains(&marker) {
+            at += 2;
+            continue;
+        }
+        if marker == 0xda || marker == 0xd9 {
+            return None;
+        }
+        let len = usize::from(u16::from_be_bytes([b[at + 2], b[at + 3]]));
+        let data = b.get(at + 4..at + 2 + len)?;
+        if marker == 0xe1 && data.starts_with(b"Exif\0\0") {
+            return Some((at, len));
+        }
+        at += 2 + len.max(2);
+    }
+    None
+}
+
+/// Where the first chunk of `kind` starts, and its data length, in a PNG
+/// (big-endian length first, a CRC after) or a RIFF file (type first,
+/// little-endian length, padded to even).
+fn chunk_at(b: &[u8], mut at: usize, kind: &[u8; 4], riff: bool) -> Option<(usize, usize)> {
+    while at + 8 <= b.len() {
+        let (k, len) = if riff {
+            let l = u32::from_le_bytes([b[at + 4], b[at + 5], b[at + 6], b[at + 7]]);
+            (&b[at..at + 4], l as usize)
+        } else {
+            let l = u32::from_be_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]]);
+            (&b[at + 4..at + 8], l as usize)
+        };
+        let tail = if riff { len & 1 } else { 4 };
+        b.get(at + 8..at + 8 + len + tail)?;
+        if k == kind {
+            return Some((at, len));
+        }
+        at += 8 + len + tail;
+    }
+    None
 }
 
 /// The XMP packet of a PNG, JPEG or WebP in memory, for tests and checks.

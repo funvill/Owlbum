@@ -1,8 +1,8 @@
 //! Save copies of photos into a folder (docs/06-editing-and-file-actions.md,
-//! "Save copies"; owner's feedback, issue 238): exact copies of the
-//! originals, or changed copies (edits drawn, made smaller, kept under a
-//! size, turned into JPEG, metadata removed). Nothing in the album changes
-//! and no file is ever replaced.
+//! "Save copies"; owner's feedback, issues 238 and 279): exact copies of
+//! the originals, or changed copies (edits drawn, made smaller, kept under
+//! a size, turned into JPEG, PNG or WebP, metadata removed). Nothing in the
+//! album changes and no file is ever replaced.
 //!
 //! Everything here works on paths, so it runs on temp files in `cargo
 //! test`; the shell resolves the photos and sends the progress.
@@ -45,6 +45,22 @@ pub enum CopyFormat {
     #[default]
     Keep,
     Jpeg,
+    /// PNG, in 16 bits when the photo has them and is not made smaller.
+    Png,
+    /// Lossless WebP, as an edit saved into a WebP file.
+    Webp,
+}
+
+impl CopyFormat {
+    /// The format written, or `None` for the photo's own.
+    pub fn written(self) -> Option<SaveFormat> {
+        match self {
+            CopyFormat::Keep => None,
+            CopyFormat::Jpeg => Some(SaveFormat::Jpeg),
+            CopyFormat::Png => Some(SaveFormat::Png),
+            CopyFormat::Webp => Some(SaveFormat::Webp),
+        }
+    }
 }
 
 /// The metadata of a changed copy.
@@ -285,10 +301,10 @@ fn copy_one(item: &CopySource, opts: &CopyOptions, dir: &Path) -> Result<Outcome
         _ => return Ok(Outcome::Skipped),
     };
     let edit = if opts.edits { item.edit.as_ref() } else { None };
-    let target = match opts.format {
-        CopyFormat::Keep => written_as(format).unwrap_or(format.caps.save_as),
-        CopyFormat::Jpeg => SaveFormat::Jpeg,
-    };
+    let target = opts
+        .format
+        .written()
+        .unwrap_or_else(|| written_as(format).unwrap_or(format.caps.save_as));
     let max_bytes = opts.max_bytes();
     let too_big = max_bytes.is_some_and(|m| meta.len() > m);
     let same_format = written_as(format) == Some(target);

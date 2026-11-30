@@ -12,11 +12,12 @@ function group(n: number): string {
 export const copiesText = {
   /** The photo menu item, for one photo or many. */
   menuItem: "Save as…",
-  menuTooltip: "Save copies in a folder: the originals, smaller, or without their metadata",
+  menuTooltip: "Save copies in a folder: the originals, smaller, in another format, or without their metadata",
   /** The dialog's title. */
   titleOne: (name: string) => `Save a copy of ${name}`,
   titleMany: (n: number) => `Save copies of ${group(n)} photos`,
-  folder: "Folder",
+  /** The sections, each with a heading and a line under it (issue 279). */
+  where: "Where",
   noFolder: "No folder chosen",
   choose: "Choose…",
   chooseFolderFirst: "Choose a folder for the copies",
@@ -24,23 +25,57 @@ export const copiesText = {
   original: "Original files, unchanged",
   originalHelp: "Exact copies of the files, videos included.",
   changed: "Changed copies",
-  changedHelp: "Videos and animated pictures are skipped.",
+  changedHelp: "Made by the choices below. Videos and animated pictures are skipped.",
   edits: "Apply my edits",
   editsHelp: "Crop, turn and colour changes made in Owlbum",
+  /** Why a section is greyed out while Original files is chosen. */
+  onlyChanged: "Original files are copied exactly. Choose Changed copies to change them.",
+  size: "Size",
+  sizeFull: "Full size, no file size limit",
   resize: "Make them smaller",
+  resizeHelp: "A picture that is already smaller is never enlarged.",
   longEdge: "Longest side in pixels",
   limit: "Keep each file under a size",
   maxMb: "Largest file size in MB",
-  limitHelp: "Lowers the JPEG quality, then makes the picture smaller, until it fits.",
+  /** How a size limit is met, by the format chosen. */
+  limitHelp: {
+    keep: "A JPEG copy loses quality first; any copy is then made smaller, until it fits.",
+    jpeg: "Lowers the JPEG quality, then makes the picture smaller, until it fits.",
+    png: "Makes the picture smaller until it fits.",
+    webp: "Makes the picture smaller until it fits.",
+  },
+  formatSection: "Format and quality",
   format: "Format",
-  formatKeep: "Same as the photo where possible",
-  formatJpeg: "JPEG",
-  quality: "JPEG quality (50 to 100)",
+  /** The Format choices and the line under the list for each. */
+  formats: { keep: "Same as the photo", jpeg: "JPEG", png: "PNG", webp: "WebP (lossless)" },
+  formatHelp: {
+    keep: "JPEG, PNG and WebP stay as they are. RAW and JPEG XL become JPEG; TIFF, BMP and GIF become PNG.",
+    jpeg: "The smallest files. Transparency becomes white.",
+    png: "Lossless. Keeps transparency, and 16-bit colour unless the picture is made smaller.",
+    webp: "Lossless. Keeps transparency. Files can be larger than JPEG.",
+  },
+  formatMakesChanged: "Choosing a format saves changed copies.",
+  quality: "JPEG quality",
+  qualityHelp: "50 to 100. Used for the copies saved as JPEG.",
   metadata: "Metadata",
   metadataKeep: "Keep all",
   metadataNoLocation: "Remove location only",
   metadataNone: "Remove all (EXIF, XMP, IPTC)",
+  metadataHelp: "The colour profile is always kept.",
   outOfRange: (lo: number, hi: number) => `A whole number from ${group(lo)} to ${group(hi)}`,
+  /** Save's tooltip while a number is wrong: the field, then what it needs. */
+  fieldOutOfRange: (field: string, lo: number, hi: number) =>
+    `${field}: a whole number from ${group(lo)} to ${group(hi)}`,
+  /** The line above the buttons: what Save will write. */
+  summaryOriginal: (n: number) => (n === 1 ? "1 exact copy" : `${group(n)} exact copies, videos included`),
+  summaryChanged: (n: number, format: string, parts: string[]) =>
+    [`${n === 1 ? "1 photo" : `${group(n)} photos`} → ${format}`, ...parts].join(", "),
+  summaryOwnFormat: "their own format",
+  summaryLongEdge: (px: number) => `longest side ${group(px)} px`,
+  summaryUnder: (mb: number) => `under ${group(mb)} MB`,
+  summaryNoEdits: "without edits",
+  summaryNoLocation: "location removed",
+  summaryNoMetadata: "metadata removed",
   cancel: "Cancel",
   save: "Save",
   /** The bar under the top bar while copies are saved. */

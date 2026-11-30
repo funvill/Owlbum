@@ -1,0 +1,71 @@
+/* The Save as… dialog (docs/06-editing-and-file-actions.md, "Save copies"):
+   five sections in two columns, one column on a narrow window. */
+
+.ow-copies {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+  align-items: start;
+}
+
+@media (max-width: 760px) {
+  .ow-copies {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ow-copies__column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.ow-copies__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ow-copies__section:disabled {
+  color: var(--muted);
+}
+
+.ow-copies__heading {
+  padding: 0;
+  font: var(--text-md);
+  font-weight: var(--weight-heading);
+}
+
+.ow-copies__note {
+  font: var(--text-sm);
+  color: var(--muted);
+}
+
+.ow-copies__folder {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.ow-copies__path {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel-2);
+  overflow-wrap: anywhere;
+}
+
+/* The line before Cancel and Save: what Save will write. */
+.ow-copies__summary {
+  flex: 1;
+  align-self: center;
+  min-width: 0;
+  font: var(--text-sm);
+  color: var(--muted);
+}

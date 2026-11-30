@@ -394,3 +394,96 @@ fn numbered_names_go_before_the_extension() {
     assert_eq!(split_name(".hidden"), (".hidden", ""));
     assert_eq!(split_name("noext"), ("noext", ""));
 }
+
+#[test]
+fn png_and_webp_copies_take_their_extension_and_keep_the_metadata() {
+    let s = Setup::new();
+    let bytes = encode::jpeg(&owlbum_fixtures::picture::quadrants(40, 30), 90, &camera());
+    let item = s.photo("IMG_1.JPG", "jpeg", &bytes);
+    for (format, name, magic) in [
+        (CopyFormat::Png, "IMG_1.png", &b"\x89PNG"[..]),
+        (CopyFormat::Webp, "IMG_1.webp", &b"RIFF"[..]),
+    ] {
+        let opts = CopyOptions {
+            format,
+            ..s.opts(CopyMode::Changed)
+        };
+        assert_eq!(run(std::slice::from_ref(&item), &opts).saved, 1);
+        let copy = fs::read(s.out().join(name)).unwrap();
+        assert!(copy.starts_with(magic), "{name} is written as {format:?}");
+        assert_eq!(size_of(&copy), (40, 30));
+        let tags = Tags::parse(&exif_of(&copy).expect("EXIF kept")).unwrap();
+        assert_eq!(tags.text(Dir::Main, 0x010f), Some("Owlcam"));
+    }
+}
+
+#[test]
+fn a_png_copy_of_a_16_bit_png_keeps_16_bits() {
+    let s = Setup::new();
+    let item = s.photo(
+        "deep.png",
+        "png",
+        &encode::png_rgb16(&owlbum_fixtures::picture::quadrants(20, 10)),
+    );
+    let opts = CopyOptions {
+        format: CopyFormat::Png,
+        metadata: CopyMetadata::None,
+        ..s.opts(CopyMode::Changed)
+    };
+    assert_eq!(run(&[item], &opts).saved, 1);
+    let copy = fs::read(s.out().join("deep.png")).unwrap();
+    let img = image::load_from_memory(&copy).unwrap();
+    assert_eq!(img.color(), image::ColorType::Rgb16);
+}
+
+#[test]
+fn the_chosen_format_of_a_photo_already_in_it_copies_it_exactly() {
+    let s = Setup::new();
+    let bytes = encode::png_rgb(&owlbum_fixtures::picture::quadrants(8, 8));
+    let item = s.photo("a.PNG", "png", &bytes);
+    let opts = CopyOptions {
+        format: CopyFormat::Png,
+        ..s.opts(CopyMode::Changed)
+    };
+    assert_eq!(run(&[item], &opts).saved, 1);
+    assert_eq!(fs::read(s.out().join("a.PNG")).unwrap(), bytes);
+}
+
+#[test]
+fn a_size_limit_on_webp_makes_the_picture_smaller() {
+    let s = Setup::new();
+    let item = s.photo("n.png", "png", &encode::png_rgb(&noise(300, 200)));
+    let limit = 40_000u64;
+    let kept = Kept::default();
+    let spec = CopySpec {
+        edit: &PhotoEdit::default(),
+        target: SaveFormat::Webp,
+        quality: 90,
+        long_edge: None,
+        max_bytes: Some(limit),
+        kept: &kept,
+    };
+    let small = render::render_copy(&item.path, item.format.unwrap(), &spec).unwrap();
+    assert!(small.starts_with(b"RIFF"));
+    assert!(small.len() as u64 <= limit, "{} bytes", small.len());
+    let (w, h) = size_of(&small);
+    assert!(w < 300 && h < 200, "made smaller: {w}x{h}");
+}
+
+#[test]
+fn every_format_value_reads_back_and_old_settings_still_load() {
+    for (format, text) in [
+        (CopyFormat::Keep, "keep"),
+        (CopyFormat::Jpeg, "jpeg"),
+        (CopyFormat::Png, "png"),
+        (CopyFormat::Webp, "webp"),
+    ] {
+        assert_eq!(serde_json::to_value(format).unwrap(), text);
+    }
+    // A value saved before issue 279.
+    let old: CopyOptions =
+        serde_json::from_str(r#"{ "mode": "changed", "format": "jpeg", "quality": 80 }"#).unwrap();
+    assert_eq!(old.format, CopyFormat::Jpeg);
+    assert_eq!(old.quality, 80);
+    assert_eq!(old.max_mb, 20);
+}

@@ -3,4 +3,4 @@
 /**
  * The format of a changed copy.
  */
-export type CopyFormat = "keep" | "jpeg";
+export type CopyFormat = "keep" | "jpeg" | "png" | "webp";

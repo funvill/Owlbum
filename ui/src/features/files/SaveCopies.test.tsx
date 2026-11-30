@@ -136,7 +136,7 @@ describe("the Save as… dialog", () => {
     setup({ folder: "D:/Out" });
     await show(2);
     const dialog = await openDialog(1);
-    expect(within(dialog).queryByRole("checkbox", { name: /Make them smaller/ })).toBeNull();
+    expect(within(dialog).getByRole("checkbox", { name: /Make them smaller/ })).toBeDisabled();
     fireEvent.click(within(dialog).getByRole("radio", { name: /Changed copies/ }));
     fireEvent.click(within(dialog).getByRole("checkbox", { name: /Make them smaller/ }));
     fireEvent.change(within(dialog).getByRole("spinbutton", { name: /Longest side/ }), { target: { value: "3000" } });
@@ -180,6 +180,93 @@ describe("the Save as… dialog", () => {
     fireEvent.change(within(dialog).getByRole("spinbutton", { name: /JPEG quality/ }), { target: { value: "20" } });
     expect(within(dialog).getAllByText("A whole number from 50 to 100").length).toBeGreaterThan(0);
     expect(within(dialog).getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
+    // PNG writes no JPEG: the quality is hidden and no longer checked.
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Format" }), { target: { value: "png" } });
+    expect(within(dialog).queryByRole("spinbutton", { name: /JPEG quality/ })).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Save" })).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("greys out what does not apply to original files, and says why", async () => {
+    setup({ folder: "D:/Out" });
+    await show(2);
+    const dialog = await openDialog(1);
+    const why = "Original files are copied exactly. Choose Changed copies to change them.";
+    for (const name of ["Size", "Metadata"]) {
+      const section = within(dialog).getByRole("group", { name });
+      expect(section).toBeDisabled();
+      expect(section).toHaveAccessibleDescription(why);
+    }
+    expect(within(dialog).getByRole("checkbox", { name: /Apply my edits/ })).toBeDisabled();
+    expect(within(dialog).getByRole("radio", { name: /Remove all/ })).toBeDisabled();
+    expect(within(dialog).queryByRole("spinbutton", { name: /JPEG quality/ })).toBeNull();
+    expect(within(dialog).getByTestId("copies-summary")).toHaveTextContent("1 exact copy");
+
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Changed copies/ }));
+    expect(within(dialog).getByRole("group", { name: "Size" })).toBeEnabled();
+    expect(within(dialog).getByRole("checkbox", { name: /Apply my edits/ })).toBeEnabled();
+  });
+
+  it("choosing a format makes changed copies in it, and the summary says what is written", async () => {
+    setup({ folder: "D:/Out" });
+    await show(1, [2]);
+    const dialog = await openDialog(0);
+    expect(within(dialog).getByRole("combobox", { name: "Format" })).toBeEnabled();
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Format" }), { target: { value: "png" } });
+    expect(within(dialog).getByRole("radio", { name: /Changed copies/ })).toBeChecked();
+    expect(within(dialog).getByRole("group", { name: "Format and quality" })).toHaveAccessibleDescription(
+      "Lossless. Keeps transparency, and 16-bit colour unless the picture is made smaller.",
+    );
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Make them smaller/ }));
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Keep each file under/ }));
+    // The size limit says how PNG meets it.
+    expect(within(dialog).getByRole("checkbox", { name: /Keep each file under/ })).toHaveAccessibleDescription(
+      "Makes the picture smaller until it fits.",
+    );
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Remove location only/ }));
+    expect(within(dialog).getByTestId("copies-summary")).toHaveTextContent(
+      "2 photos → PNG, longest side 2,048 px, under 20 MB, location removed",
+    );
+    expect(within(dialog).getByRole("group", { name: "Size" })).toHaveAccessibleDescription("longest side 2,048 px, under 20 MB");
+    expect(within(dialog).getByRole("button", { name: "Save" })).toHaveAccessibleDescription(
+      "2 photos → PNG, longest side 2,048 px, under 20 MB, location removed",
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(callsOf("file_save_copies")).toHaveLength(1));
+    expect(callsOf("file_save_copies")[0]).toMatchObject({
+      options: { mode: "changed", format: "png", resize: true, limit: true, metadata: "no_location" },
+    });
+  });
+
+  it("original files are always in their own format", async () => {
+    // A value remembered before issue 279 could hold both.
+    setup({ folder: "D:/Out", mode: "original", format: "jpeg" });
+    await show(2);
+    const dialog = await openDialog(1);
+    const format = within(dialog).getByRole("combobox", { name: "Format" });
+    expect(format).toHaveValue("keep");
+    fireEvent.change(format, { target: { value: "webp" } });
+    expect(within(dialog).getByRole("radio", { name: /Changed copies/ })).toBeChecked();
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Original files/ }));
+    expect(format).toHaveValue("keep");
+    expect(within(dialog).getByRole("button", { name: "Save" })).toHaveAccessibleDescription("1 exact copy");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(callsOf("file_save_copies")).toHaveLength(1));
+    expect(callsOf("file_save_copies")[0]).toMatchObject({ options: { mode: "original", format: "keep" } });
+  });
+
+  it("offers every format", async () => {
+    setup({ folder: "D:/Out", mode: "changed", format: "webp" });
+    await show(2);
+    const dialog = await openDialog(1);
+    const select = within(dialog).getByRole("combobox", { name: "Format" });
+    expect(select).toHaveValue("webp");
+    expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "Same as the photo",
+      "JPEG",
+      "PNG",
+      "WebP (lossless)",
+    ]);
+    expect(within(dialog).queryByRole("spinbutton", { name: /JPEG quality/ })).toBeNull();
   });
 
   it("Cancel saves nothing", async () => {

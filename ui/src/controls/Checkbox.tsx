@@ -65,6 +65,8 @@ interface RadioGroupProps {
   value: string;
   options: RadioOption[];
   onChange: (value: string) => void;
+  /** Keeps the label for screen readers only, under a heading that says it. */
+  hideLabel?: boolean;
 }
 
 /**
@@ -72,12 +74,12 @@ interface RadioGroupProps {
  * description under a label where there is one. Arrow keys move between the
  * choices, as the browser does for radio buttons.
  */
-export function RadioGroup({ label, value, options, onChange }: RadioGroupProps) {
+export function RadioGroup({ label, value, options, onChange, hideLabel = false }: RadioGroupProps) {
   const name = useId();
   const labelId = `${name}-label`;
   return (
     <div role="radiogroup" aria-labelledby={labelId} className="ow-radio-group">
-      <span id={labelId} className="ow-radio-group__label">
+      <span id={labelId} className={hideLabel ? "ow-visually-hidden" : "ow-radio-group__label"}>
         {label}
       </span>
       {options.map((option) => {

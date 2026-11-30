@@ -11,12 +11,20 @@ the window's title shows the version that is running.
 
 ### Added
 
+- Save as… can turn the copies into PNG or lossless WebP as well as
+  JPEG. Choosing a format saves changed copies (issue 279).
 - Owlbum's app data folder has a `README.md` that says what each file and
   folder in it is, and whether it is safe to delete. Owlbum writes it
   again at the next start if it is missing.
 
 ### Changed
 
+- The Save as… dialog is wider and split into sections: Where, What to
+  save, Size, Format and quality, and Metadata. What does not apply to
+  original files is greyed out with the reason, JPEG quality shows only
+  when a copy can be a JPEG, and a line by the buttons says what will be
+  written. A click beside the dialog no longer drops changed choices
+  (issue 279).
 - Leaving edit mode with Esc or Cancel after changing the photo now asks
   "Discard your changes to this photo?" first, with **Keep editing** and
   **Discard**. With no changes it still leaves at once.

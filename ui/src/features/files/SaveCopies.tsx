@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { create } from "zustand";
 import { api, toAppError } from "../../api";
 import type { CopiesProgress } from "../../api/bindings/CopiesProgress";
@@ -8,6 +8,7 @@ import { Button, Checkbox, Dialog, ProgressBar, RadioGroup, SelectField, TextFie
 import { showToast } from "../../controls/toastQueue";
 import { copiesText as t } from "../../text/copies";
 import { useSettingsStore } from "../app/settings";
+import "./SaveCopies.css";
 
 // The photo menu's Save as… (docs/06-editing-and-file-actions.md, "Save
 // copies"; owner's feedback, issue 238): a dialog of choices, remembered
@@ -127,25 +128,106 @@ function close(): void {
   useCopiesStore.setState({ asking: null });
 }
 
+type Format = CopyOptions["format"];
+const FORMATS: readonly Format[] = ["keep", "jpeg", "png", "webp"];
+const isFormat = (v: string): v is Format => (FORMATS as readonly string[]).includes(v);
+
+/** Whether a JPEG can be written: JPEG chosen, or the photo's own format in changed copies. */
+function jpegCan(o: CopyOptions): boolean {
+  return o.format === "jpeg" || (o.format === "keep" && o.mode === "changed");
+}
+
+/** The line above the buttons: what Save will write (issue 279). */
+export function copiesSummary(o: CopyOptions, count: number): string {
+  if (o.mode === "original") return t.summaryOriginal(count);
+  const parts: string[] = [];
+  if (!o.edits) parts.push(t.summaryNoEdits);
+  if (o.resize) parts.push(t.summaryLongEdge(o.long_edge));
+  if (o.limit) parts.push(t.summaryUnder(o.max_mb));
+  if (o.metadata === "no_location") parts.push(t.summaryNoLocation);
+  if (o.metadata === "none") parts.push(t.summaryNoMetadata);
+  const format = o.format === "keep" ? t.summaryOwnFormat : t.formats[o.format];
+  return t.summaryChanged(count, format, parts);
+}
+
+interface SectionProps {
+  title: string;
+  /** The line under the heading. */
+  note?: string | undefined;
+  /** Why the section does not apply; it is greyed out and skipped by Tab. */
+  disabledReason?: string | undefined;
+  children: ReactNode;
+}
+
+/** A section of the dialog: a heading, a line under it, and its controls. */
+function Section({ title, note, disabledReason, children }: SectionProps) {
+  const noteId = useId();
+  const line = disabledReason ?? note;
+  return (
+    <fieldset
+      className="ow-copies__section"
+      disabled={disabledReason !== undefined}
+      aria-describedby={line !== undefined ? noteId : undefined}
+    >
+      <legend className="ow-copies__heading">{title}</legend>
+      {line !== undefined && (
+        <p id={noteId} className="ow-copies__note">
+          {line}
+        </p>
+      )}
+      {children}
+    </fieldset>
+  );
+}
+
 function CopiesForm({ asking }: { asking: Asking }) {
   const remembered = useSettingsStore((s) => s.settings?.save_copies) ?? COPY_DEFAULTS;
-  const [o, setO] = useState<CopyOptions>(() => ({ ...COPY_DEFAULTS, ...remembered }));
+  // Original files are written in their own format, whatever was remembered.
+  const [o, setO] = useState<CopyOptions>(() => {
+    const start = { ...COPY_DEFAULTS, ...remembered };
+    return start.mode === "original" ? { ...start, format: "keep" } : start;
+  });
   const [numbers, setNumbers] = useState<Record<NumberKey, string>>(() => ({
     long_edge: String(o.long_edge),
     max_mb: String(o.max_mb),
     quality: String(o.quality),
   }));
-  const set = (patch: Partial<CopyOptions>) => setO((now) => ({ ...now, ...patch }));
+  // Once a choice changes, a click beside the dialog no longer drops it.
+  const [dirty, setDirty] = useState(false);
+  const summaryId = useId();
+  const set = (patch: Partial<CopyOptions>) => {
+    setDirty(true);
+    setO((now) => ({ ...now, ...patch }));
+  };
+  const setNumber = (key: NumberKey, v: string) => {
+    setDirty(true);
+    setNumbers((n) => ({ ...n, [key]: v }));
+  };
   const changed = o.mode === "changed";
+  const jpeg = jpegCan(o);
   const used: Record<NumberKey, boolean> = {
     long_edge: changed && o.resize,
     max_mb: changed && o.limit,
-    quality: changed,
+    quality: changed && jpeg,
   };
+  const labels: Record<NumberKey, string> = { long_edge: t.longEdge, max_mb: t.maxMb, quality: t.quality };
+  const bad = (key: NumberKey) => used[key] && numberIn(numbers[key], key) === null;
   const errorOf = (key: NumberKey): string | undefined =>
-    used[key] && numberIn(numbers[key], key) === null ? t.outOfRange(RANGES[key][0], RANGES[key][1]) : undefined;
-  const firstError = (Object.keys(RANGES) as NumberKey[]).map(errorOf).find((e) => e !== undefined);
-  const blocked = o.folder === null ? t.chooseFolderFirst : firstError;
+    bad(key) ? t.outOfRange(RANGES[key][0], RANGES[key][1]) : undefined;
+  const firstBad = (Object.keys(RANGES) as NumberKey[]).find(bad);
+  const blocked =
+    o.folder === null
+      ? t.chooseFolderFirst
+      : firstBad !== undefined
+        ? t.fieldOutOfRange(labels[firstBad], RANGES[firstBad][0], RANGES[firstBad][1])
+        : undefined;
+  const options: CopyOptions = {
+    ...o,
+    long_edge: numberIn(numbers.long_edge, "long_edge") ?? o.long_edge,
+    max_mb: numberIn(numbers.max_mb, "max_mb") ?? o.max_mb,
+    quality: numberIn(numbers.quality, "quality") ?? o.quality,
+  };
+  const onlyChanged = changed ? undefined : t.onlyChanged;
 
   const choose = async () => {
     try {
@@ -157,12 +239,6 @@ function CopiesForm({ asking }: { asking: Asking }) {
   };
 
   const save = () => {
-    const options: CopyOptions = {
-      ...o,
-      long_edge: numberIn(numbers.long_edge, "long_edge") ?? o.long_edge,
-      max_mb: numberIn(numbers.max_mb, "max_mb") ?? o.max_mb,
-      quality: numberIn(numbers.quality, "quality") ?? o.quality,
-    };
     close();
     void useSettingsStore
       .getState()
@@ -171,83 +247,121 @@ function CopiesForm({ asking }: { asking: Asking }) {
     void saveCopies(asking.ids, options);
   };
 
-  const numberField = (key: NumberKey, label: string) => (
+  const numberField = (key: NumberKey) => (
     <TextField
-      label={label}
+      label={labels[key]}
       type="number"
       inputMode="numeric"
       min={RANGES[key][0]}
       max={RANGES[key][1]}
       value={numbers[key]}
       error={errorOf(key)}
-      onChange={(v) => setNumbers((n) => ({ ...n, [key]: v }))}
+      onChange={(v) => setNumber(key, v)}
     />
   );
+
+  const sizeParts = [
+    o.resize ? t.summaryLongEdge(options.long_edge) : null,
+    o.limit ? t.summaryUnder(options.max_mb) : null,
+  ].filter((p) => p !== null);
+  const sizeNote = sizeParts.length > 0 ? sizeParts.join(", ") : t.sizeFull;
 
   return (
     <Dialog
       open
+      size="xl"
+      dirty={dirty}
       title={asking.ids.length === 1 ? t.titleOne(asking.name) : t.titleMany(asking.ids.length)}
       onClose={close}
       actions={
         <>
+          <p id={summaryId} className="ow-copies__summary" data-testid="copies-summary">
+            {copiesSummary(options, asking.ids.length)}
+          </p>
           <Button onClick={close}>{t.cancel}</Button>
-          <Button kind="primary" disabledReason={blocked} onClick={save}>
+          <Button kind="primary" disabledReason={blocked} aria-describedby={summaryId} onClick={save}>
             {t.save}
           </Button>
         </>
       }
     >
-      <div className="ow-field">
-        <span className="ow-field__label">{t.folder}</span>
-        <p data-testid="copies-folder">{o.folder ?? t.noFolder}</p>
-        <Button size="sm" icon="folder" onClick={() => void choose()}>
-          {t.choose}
-        </Button>
+      <div className="ow-copies">
+        <div className="ow-copies__column">
+          <Section title={t.where}>
+            <div className="ow-copies__folder">
+              <p className="ow-copies__path" data-testid="copies-folder">
+                {o.folder ?? t.noFolder}
+              </p>
+              <Button size="sm" icon="folder" onClick={() => void choose()}>
+                {t.choose}
+              </Button>
+            </div>
+          </Section>
+          <Section title={t.what}>
+            <RadioGroup
+              label={t.what}
+              hideLabel
+              value={o.mode}
+              onChange={(v) => set(v === "changed" ? { mode: v } : { mode: "original", format: "keep" })}
+              options={[
+                { value: "original", label: t.original, description: t.originalHelp },
+                { value: "changed", label: t.changed, description: t.changedHelp },
+              ]}
+            />
+            <Checkbox
+              label={t.edits}
+              description={changed ? t.editsHelp : t.onlyChanged}
+              disabled={!changed}
+              checked={o.edits}
+              onChange={(edits) => set({ edits })}
+            />
+          </Section>
+          <Section title={t.size} note={sizeNote} disabledReason={onlyChanged}>
+            <Checkbox label={t.resize} description={t.resizeHelp} checked={o.resize} onChange={(resize) => set({ resize })} />
+            {o.resize && numberField("long_edge")}
+            <Checkbox
+              label={t.limit}
+              description={t.limitHelp[o.format]}
+              checked={o.limit}
+              onChange={(limit) => set({ limit })}
+            />
+            {o.limit && numberField("max_mb")}
+          </Section>
+        </div>
+        <div className="ow-copies__column">
+          <Section title={t.formatSection} note={changed ? t.formatHelp[o.format] : t.formatMakesChanged}>
+            <SelectField
+              label={t.format}
+              value={o.format}
+              onChange={(v) => {
+                if (!isFormat(v)) return;
+                // A new format means a changed file.
+                set(v === "keep" ? { format: v } : { format: v, mode: "changed" });
+              }}
+              options={FORMATS.map((f) => ({ value: f, label: t.formats[f] }))}
+            />
+            {changed && jpeg && (
+              <>
+                {numberField("quality")}
+                <p className="ow-copies__note">{t.qualityHelp}</p>
+              </>
+            )}
+          </Section>
+          <Section title={t.metadata} note={t.metadataHelp} disabledReason={onlyChanged}>
+            <RadioGroup
+              label={t.metadata}
+              hideLabel
+              value={o.metadata}
+              onChange={(v) => set({ metadata: v === "no_location" || v === "none" ? v : "keep" })}
+              options={[
+                { value: "keep", label: t.metadataKeep },
+                { value: "no_location", label: t.metadataNoLocation },
+                { value: "none", label: t.metadataNone },
+              ]}
+            />
+          </Section>
+        </div>
       </div>
-      <RadioGroup
-        label={t.what}
-        value={o.mode}
-        onChange={(v) => set({ mode: v === "changed" ? "changed" : "original" })}
-        options={[
-          { value: "original", label: t.original, description: t.originalHelp },
-          { value: "changed", label: t.changed, description: t.changedHelp },
-        ]}
-      />
-      {changed && (
-        <>
-          <Checkbox label={t.edits} description={t.editsHelp} checked={o.edits} onChange={(edits) => set({ edits })} />
-          <Checkbox label={t.resize} checked={o.resize} onChange={(resize) => set({ resize })} />
-          {o.resize && numberField("long_edge", t.longEdge)}
-          <Checkbox
-            label={t.limit}
-            description={t.limitHelp}
-            checked={o.limit}
-            onChange={(limit) => set({ limit })}
-          />
-          {o.limit && numberField("max_mb", t.maxMb)}
-          <SelectField
-            label={t.format}
-            value={o.format}
-            onChange={(v) => set({ format: v === "jpeg" ? "jpeg" : "keep" })}
-            options={[
-              { value: "keep", label: t.formatKeep },
-              { value: "jpeg", label: t.formatJpeg },
-            ]}
-          />
-          {numberField("quality", t.quality)}
-          <RadioGroup
-            label={t.metadata}
-            value={o.metadata}
-            onChange={(v) => set({ metadata: v === "no_location" || v === "none" ? v : "keep" })}
-            options={[
-              { value: "keep", label: t.metadataKeep },
-              { value: "no_location", label: t.metadataNoLocation },
-              { value: "none", label: t.metadataNone },
-            ]}
-          />
-        </>
-      )}
     </Dialog>
   );
 }

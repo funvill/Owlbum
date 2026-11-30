@@ -736,6 +736,11 @@ mod tests {
         "crates/owlbum-core/src/edit/save/tests.rs",
         // Save copies tests make one file of each format they copy.
         "crates/owlbum-core/src/files/copies/tests.rs",
+        // The Save as… dialog's Format choices are the values of
+        // `CopyFormat` ("keep", "jpeg", "png", "webp"), not extensions.
+        "ui/src/features/files/SaveCopies.tsx",
+        "ui/src/features/files/SaveCopies.test.tsx",
+        "ui/src/text/copies.ts",
     ];
 
     fn known_extensions() -> HashSet<String> {

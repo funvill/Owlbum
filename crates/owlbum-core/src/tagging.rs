@@ -2,6 +2,7 @@
 //! downloads and their checks, the runtime that runs the models, the queue
 //! that tags the open album, and the results it stores.
 //!
+//! - [`tagger`]: the list of taggers the user builds, kept on this computer.
 //! - [`catalogue`], [`vocabulary`]: what can be installed, compiled in.
 //! - [`hosts`], [`download`], [`install`]: getting a model onto the disk
 //!   and knowing it is sound.
@@ -35,6 +36,7 @@ pub mod results;
 pub mod runtime;
 pub mod service;
 pub mod store;
+pub mod tagger;
 pub mod tags;
 pub mod vocabulary;
 pub mod zeroshot;

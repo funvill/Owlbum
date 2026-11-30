@@ -12,7 +12,7 @@ use image::imageops::FilterType;
 use sha2::{Digest, Sha256};
 
 use super::classify::{MAX_SPECIES, Resize, Spec};
-use super::results::{KeywordScore, LOGIT_SCALE, dot};
+use super::results::{self, KeywordScore};
 
 /// The species list: every bird species and every insect species with a
 /// common name, from TreeOfLife-200M (CC0-1.0) with GBIF common names.
@@ -123,38 +123,16 @@ pub fn species(
     share: f32,
     cosine: f32,
 ) -> Vec<KeywordScore> {
-    let n = vocab.len().min(labels.len());
-    if n == 0 {
-        return Vec::new();
-    }
-    let sims: Vec<f32> = vocab[..n].iter().map(|w| dot(v, w)).collect();
-    let top = sims.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-    let exps: Vec<f64> = sims
-        .iter()
-        .map(|s| f64::from(LOGIT_SCALE * (s - top)).exp())
-        .collect();
-    let sum: f64 = exps.iter().sum::<f64>().max(f64::MIN_POSITIVE);
-    let mut order: Vec<(usize, f32)> = exps
-        .iter()
-        .enumerate()
-        .map(|(i, e)| (i, (e / sum) as f32))
-        .filter(|&(i, p)| p.is_finite() && p >= share && sims[i] >= cosine)
-        .collect();
-    order.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-    let mut out: Vec<KeywordScore> = Vec::new();
-    for (i, score) in order {
-        if labels[i].is_empty() || out.iter().any(|k| k.label == labels[i]) {
-            continue;
-        }
-        out.push(KeywordScore {
-            label: labels[i].to_owned(),
-            score,
-        });
-        if out.len() == MAX_SPECIES {
-            break;
-        }
-    }
-    out
+    results::matches(
+        v,
+        vocab,
+        labels,
+        &results::Scoring {
+            threshold: share,
+            floor: Some(cosine),
+            max: MAX_SPECIES,
+        },
+    )
 }
 
 /// One text's token ids made exactly `len` long: cut (keeping the end

@@ -96,6 +96,11 @@ pub enum ErrorCode {
     HfSearchFailed,
     /// Custom models: the repository is not one Owlbum can run.
     ModelNotUsable,
+    /// Taggers (docs/07-tagging.md, "Taggers"): a tagger that cannot be
+    /// saved as given; `details.field` names what is wrong.
+    TaggerInvalid,
+    /// Taggers: no tagger has that id.
+    NoSuchTagger,
     /// `file_trash` could not run at all; per-file failures are in its
     /// reply.
     TrashFailed,

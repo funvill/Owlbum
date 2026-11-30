@@ -19,10 +19,11 @@ use ort::session::{RunOptions, Session};
 use ort::value::Tensor;
 use tokenizers::Tokenizer;
 
-use super::backend::{BackendError, Deadline, TagBackend, TagImage, TextEmbedder};
-use super::catalogue::{Family, ModelChoice, Part};
+use super::backend::{BackendError, Deadline, TagBackend, TagImage, TextEmbedder, Words};
+use super::catalogue::{Family, ModelChoice};
 use super::classify::{self, Spec};
-use super::results::{self, Described, KeywordScore, Keyworded};
+use super::results::{self, Described, KeywordScore, Keyworded, Scoring};
+use super::vocabulary::VOCABULARY;
 use super::zeroshot;
 
 static LIBRARY: OnceLock<PathBuf> = OnceLock::new();
@@ -398,6 +399,9 @@ struct Clip {
     pre: Preprocess,
     words: Vec<String>,
     vocab: Vec<Vec<f32>>,
+    /// Taggers' own word lists and their vectors, embedded at first use
+    /// and kept while the model is loaded.
+    own: HashMap<Vec<String>, Vec<Vec<f32>>>,
 }
 
 impl Clip {
@@ -441,14 +445,66 @@ impl Clip {
             pre,
             words: vocabulary.iter().map(|w| (*w).to_owned()).collect(),
             vocab,
+            own: HashMap::new(),
         })
     }
 
-    fn keywords(
+    /// The vectors of a tagger's own words, embedded once.
+    fn own_vectors(
         &mut self,
+        words: &[String],
+        deadline: &Deadline,
+    ) -> Result<&Vec<Vec<f32>>, BackendError> {
+        if !self.own.contains_key(words) {
+            let mut vs = Vec::with_capacity(words.len());
+            for batch in words.chunks(64) {
+                deadline.check()?;
+                let prompts: Vec<String> =
+                    batch.iter().map(|w| format!("a photo of {w}")).collect();
+                vs.extend(self.text.embed_batch(&prompts, deadline)?);
+            }
+            // A few lists at most are in use; drop the rest.
+            if self.own.len() >= 8 {
+                self.own.clear();
+            }
+            self.own.insert(words.to_vec(), vs);
+        }
+        Ok(&self.own[words])
+    }
+
+    fn match_words(
+        &mut self,
+        list: &Words<'_>,
+        scoring: &Scoring,
         image: &TagImage,
         deadline: &Deadline,
     ) -> Result<Keyworded, BackendError> {
+        let v = self.picture(image, deadline)?;
+        let keywords = match list {
+            Words::Keywords => {
+                let words: Vec<&str> = self.words.iter().map(String::as_str).collect();
+                results::matches(&v, &self.vocab, &words, scoring)
+            }
+            Words::Own(own) => {
+                let vocab = self.own_vectors(own, deadline)?;
+                let words: Vec<&str> = own.iter().map(String::as_str).collect();
+                results::matches(&v, vocab, &words, scoring)
+            }
+            Words::Species => {
+                return Err(BackendError::Photo(format!(
+                    "{} has no species list",
+                    self.model.id
+                )));
+            }
+        };
+        Ok(Keyworded {
+            keywords,
+            vector: v,
+        })
+    }
+
+    /// The picture's unit vector.
+    fn picture(&mut self, image: &TagImage, deadline: &Deadline) -> Result<Vec<f32>, BackendError> {
         let (shape, data) = self.pre.tensor(image.rgb);
         let input = Tensor::from_array((shape, data)).map_err(lost)?;
         let dog = Watchdog::start(deadline)?;
@@ -456,14 +512,7 @@ impl Clip {
             .vision
             .run_with_options(ort::inputs!["pixel_values" => input], &dog.options)
             .map_err(run_err(deadline))?;
-        let v = results::unit(extract(&out, "image_embeds")?.data);
-        let words: Vec<&str> = self.words.iter().map(String::as_str).collect();
-        let threshold = self.model.keyword_threshold.unwrap_or(1.0);
-        let keywords = results::keywords(&v, &self.vocab, &words, threshold);
-        Ok(Keyworded {
-            keywords,
-            vector: v,
-        })
+        Ok(results::unit(extract(&out, "image_embeds")?.data))
     }
 }
 
@@ -775,14 +824,13 @@ fn choose(row: &[f32], banned: &[u32], pick: Pick, rng: &mut u64) -> u32 {
 /// A custom image classifier (docs/07-tagging.md, "Custom models"): one
 /// session, one picture in, one score for each label out.
 struct Classifier {
-    model: &'static ModelChoice,
     session: Session,
     input: String,
     spec: Spec,
 }
 
 impl Classifier {
-    fn load(model: &'static ModelChoice, dir: &Path, threads: usize) -> Result<Self, BackendError> {
+    fn load(model: &ModelChoice, dir: &Path, threads: usize) -> Result<Self, BackendError> {
         let onnx =
             super::custom::onnx_file(model).ok_or_else(|| load_err("it has no ONNX file"))?;
         let config = read_json(dir, super::hf::CONFIG)?;
@@ -810,15 +858,15 @@ impl Classifier {
         classify::check_shapes(&mut spec, &shape(i), &shape(o)).map_err(load_err)?;
         let input = i.name().to_owned();
         Ok(Self {
-            model,
             session,
             input,
             spec,
         })
     }
 
-    fn species(
+    fn classify(
         &mut self,
+        scoring: &Scoring,
         image: &TagImage,
         deadline: &Deadline,
     ) -> Result<Vec<KeywordScore>, BackendError> {
@@ -830,11 +878,12 @@ impl Classifier {
             .run_with_options(ort::inputs![self.input.as_str() => input], &dog.options)
             .map_err(run_err(deadline))?;
         let (_, logits) = out[0].try_extract_tensor::<f32>().map_err(lost)?;
-        let threshold = self
-            .model
-            .keyword_threshold
-            .unwrap_or(classify::SPECIES_THRESHOLD);
-        Ok(classify::species(&self.spec, logits, threshold))
+        Ok(classify::top_labels(
+            &self.spec,
+            logits,
+            scoring.threshold,
+            scoring.max,
+        ))
     }
 }
 
@@ -856,7 +905,6 @@ fn element(o: &ort::value::Outlet) -> Option<ort::value::TensorElementType> {
 /// "Custom models", layout (b)): its image encoder, and the unit vectors of
 /// the species list, made once by its text encoder and cached.
 struct ClipSpecies {
-    model: &'static ModelChoice,
     vision: Session,
     input: String,
     spec: Spec,
@@ -914,7 +962,6 @@ impl ClipSpecies {
             None => embed_list(model, dir, text_file, threads, &prompts, dim, deadline)?,
         };
         Ok(Self {
-            model,
             vision,
             input,
             spec,
@@ -925,6 +972,7 @@ impl ClipSpecies {
 
     fn species(
         &mut self,
+        scoring: &Scoring,
         image: &TagImage,
         deadline: &Deadline,
     ) -> Result<Vec<KeywordScore>, BackendError> {
@@ -937,17 +985,7 @@ impl ClipSpecies {
             .map_err(run_err(deadline))?;
         let (_, v) = out[0].try_extract_tensor::<f32>().map_err(lost)?;
         let v = results::unit(v.to_vec());
-        Ok(zeroshot::species(
-            &v,
-            &self.vocab,
-            &self.labels,
-            self.model
-                .keyword_threshold
-                .unwrap_or(zeroshot::SHARE_THRESHOLD),
-            self.model
-                .meaning_threshold
-                .unwrap_or(zeroshot::COSINE_FLOOR),
-        ))
+        Ok(results::matches(&v, &self.vocab, &self.labels, scoring))
     }
 }
 
@@ -1023,39 +1061,25 @@ fn embed_list(
     zeroshot::vectors(dir, prompts, dim, &mut embed, &go_on)
 }
 
-/// What fills the species slot.
-enum SpeciesRunner {
+/// A loaded model, by its method's runner.
+enum Runner {
+    /// Boxed: by far the largest.
+    Florence(Box<Florence>),
+    Clip(Clip),
     Classifier(Classifier),
-    Clip(ClipSpecies),
-}
-
-impl SpeciesRunner {
-    fn id(&self) -> &'static str {
-        match self {
-            SpeciesRunner::Classifier(c) => c.model.id,
-            SpeciesRunner::Clip(c) => c.model.id,
-        }
-    }
-
-    fn species(
-        &mut self,
-        image: &TagImage,
-        deadline: &Deadline,
-    ) -> Result<Vec<KeywordScore>, BackendError> {
-        match self {
-            SpeciesRunner::Classifier(c) => c.species(image, deadline),
-            SpeciesRunner::Clip(c) => c.species(image, deadline),
-        }
-    }
+    ClipSpecies(ClipSpecies),
 }
 
 // --------------------------------------------------------------- backend --
 
-/// Runs the real models.
+/// Runs the real models. Each model is loaded once, whatever number of
+/// taggers use it.
 pub struct OnnxBackend {
-    describe: Option<(&'static ModelChoice, Florence)>,
-    keywords: Option<Clip>,
-    species: Option<SpeciesRunner>,
+    runners: Vec<(&'static ModelChoice, Runner)>,
+}
+
+fn not_loaded(model: &str) -> BackendError {
+    BackendError::Lost(format!("{model} is not loaded"))
 }
 
 impl OnnxBackend {
@@ -1063,28 +1087,35 @@ impl OnnxBackend {
     pub fn new() -> Result<Self, String> {
         environment()?;
         Ok(Self {
-            describe: None,
-            keywords: None,
-            species: None,
+            runners: Vec::new(),
         })
     }
 
-    fn florence(&mut self) -> Result<&mut Florence, BackendError> {
-        self.describe
-            .as_mut()
-            .map(|(_, f)| f)
-            .ok_or_else(|| BackendError::Lost("no describe model is loaded".into()))
+    fn runner(&mut self, model: &str) -> Result<&mut Runner, BackendError> {
+        self.runners
+            .iter_mut()
+            .find(|(m, _)| m.id == model)
+            .map(|(_, r)| r)
+            .ok_or_else(|| not_loaded(model))
+    }
+
+    fn florence(&mut self, model: &str) -> Result<&mut Florence, BackendError> {
+        match self.runner(model)? {
+            Runner::Florence(f) => Ok(f),
+            _ => Err(BackendError::Lost(format!("{model} does not describe"))),
+        }
     }
 
     /// A caption with any picking, for the prototype and the real-model
     /// tests.
     pub fn caption_with(
         &mut self,
+        model: &str,
         image: &TagImage,
         pick: Pick,
         deadline: &Deadline,
     ) -> Result<String, BackendError> {
-        let f = self.florence()?;
+        let f = self.florence(model)?;
         let dog = Watchdog::start(deadline)?;
         let features = f.features(image.rgb, &dog, deadline)?;
         let raw = f.task(
@@ -1105,52 +1136,37 @@ impl TagBackend for OnnxBackend {
         model: &'static ModelChoice,
         dir: &Path,
         threads: usize,
-        vocabulary: &[&str],
         deadline: &Deadline,
     ) -> Result<(), BackendError> {
-        match model.part {
-            Part::Describe => {
-                self.describe = None;
-                self.describe = Some((model, Florence::load(dir, threads)?));
+        self.unload(model.id);
+        let runner = match model.family {
+            Family::Florence2 => Runner::Florence(Box::new(Florence::load(dir, threads)?)),
+            Family::Clip => Runner::Clip(Clip::load(model, dir, threads, VOCABULARY, deadline)?),
+            Family::Classifier => Runner::Classifier(Classifier::load(model, dir, threads)?),
+            Family::ClipSpecies => {
+                Runner::ClipSpecies(ClipSpecies::load(model, dir, threads, deadline)?)
             }
-            Part::Keywords => {
-                self.keywords = None;
-                self.keywords = Some(Clip::load(model, dir, threads, vocabulary, deadline)?);
-            }
-            Part::Species => {
-                self.species = None;
-                self.species = Some(if model.family == Family::ClipSpecies {
-                    SpeciesRunner::Clip(ClipSpecies::load(model, dir, threads, deadline)?)
-                } else {
-                    SpeciesRunner::Classifier(Classifier::load(model, dir, threads)?)
-                });
-            }
-        }
+            Family::Fake => return Err(load_err("a fake model cannot run here")),
+        };
+        self.runners.push((model, runner));
         Ok(())
     }
 
-    fn unload(&mut self, part: Part) {
-        match part {
-            Part::Describe => self.describe = None,
-            Part::Keywords => self.keywords = None,
-            Part::Species => self.species = None,
-        }
+    fn unload(&mut self, model: &str) {
+        self.runners.retain(|(m, _)| m.id != model);
     }
 
-    fn loaded(&self, part: Part) -> Option<&'static str> {
-        match part {
-            Part::Describe => self.describe.as_ref().map(|(m, _)| m.id),
-            Part::Keywords => self.keywords.as_ref().map(|c| c.model.id),
-            Part::Species => self.species.as_ref().map(SpeciesRunner::id),
-        }
+    fn loaded(&self) -> Vec<&'static str> {
+        self.runners.iter().map(|(m, _)| m.id).collect()
     }
 
     fn describe(
         &mut self,
+        model: &str,
         image: &TagImage,
         deadline: &Deadline,
     ) -> Result<Described, BackendError> {
-        let f = self.florence()?;
+        let f = self.florence(model)?;
         let dog = Watchdog::start(deadline)?;
         let features = f.features(image.rgb, &dog, deadline)?;
         let caption = f.task(
@@ -1168,42 +1184,60 @@ impl TagBackend for OnnxBackend {
         })
     }
 
-    fn caption(&mut self, image: &TagImage, deadline: &Deadline) -> Result<String, BackendError> {
-        self.caption_with(image, SAMPLED, deadline)
+    fn caption(
+        &mut self,
+        model: &str,
+        image: &TagImage,
+        deadline: &Deadline,
+    ) -> Result<String, BackendError> {
+        self.caption_with(model, image, SAMPLED, deadline)
     }
 
-    fn keywords(
+    fn match_words(
         &mut self,
+        model: &str,
+        words: &Words<'_>,
+        scoring: &Scoring,
         image: &TagImage,
         deadline: &Deadline,
     ) -> Result<Keyworded, BackendError> {
-        self.keywords
-            .as_mut()
-            .ok_or_else(|| BackendError::Lost("no keywords model is loaded".into()))?
-            .keywords(image, deadline)
+        match self.runner(model)? {
+            Runner::Clip(c) => c.match_words(words, scoring, image, deadline),
+            Runner::ClipSpecies(c) if *words == Words::Species => Ok(Keyworded {
+                keywords: c.species(scoring, image, deadline)?,
+                vector: Vec::new(),
+            }),
+            _ => Err(BackendError::Photo(format!(
+                "{model} cannot match that word list"
+            ))),
+        }
     }
 
-    fn species(
+    fn classify(
         &mut self,
+        model: &str,
+        scoring: &Scoring,
         image: &TagImage,
         deadline: &Deadline,
     ) -> Result<Vec<KeywordScore>, BackendError> {
-        self.species
-            .as_mut()
-            .ok_or_else(|| BackendError::Lost("no species model is loaded".into()))?
-            .species(image, deadline)
+        match self.runner(model)? {
+            Runner::Classifier(c) => c.classify(scoring, image, deadline),
+            _ => Err(BackendError::Lost(format!("{model} is not a classifier"))),
+        }
     }
 
-    fn text_embedder(&self) -> Option<Arc<dyn TextEmbedder>> {
-        self.keywords
-            .as_ref()
-            .map(|c| Arc::clone(&c.text) as Arc<dyn TextEmbedder>)
+    fn text_embedder(&self, model: &str) -> Option<Arc<dyn TextEmbedder>> {
+        self.runners.iter().find_map(|(m, r)| match r {
+            Runner::Clip(c) if m.id == model => Some(Arc::clone(&c.text) as Arc<dyn TextEmbedder>),
+            _ => None,
+        })
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tagging::catalogue::Method;
 
     #[test]
     fn the_version_is_read_from_the_build_info() {
@@ -1292,15 +1326,19 @@ mod tests {
         )));
         let mut b = OnnxBackend::new().expect("ONNX Runtime starts");
         let long = Deadline::after(Duration::from_secs(120));
-        b.load(m, &dir, default_threads(), &[], &long)
-            .expect("loads");
+        b.load(m, &dir, default_threads(), &long).expect("loads");
         let rgb = image::open(&photo).expect("the photo reads").to_rgb8();
         let img = TagImage {
             rgb: &rgb,
             name: "photo.jpg",
         };
+        let scoring = Scoring {
+            threshold: classify::SPECIES_THRESHOLD,
+            floor: None,
+            max: classify::MAX_SPECIES,
+        };
         let t = std::time::Instant::now();
-        let species = b.species(&img, &long).expect("runs");
+        let species = b.classify(m.id, &scoring, &img, &long).expect("runs");
         println!("species in {:?}: {species:?}", t.elapsed());
         if let Ok(expect) = std::env::var("OWLBUM_TEST_CLASSIFIER_EXPECT") {
             assert!(species.iter().any(|k| k.label == expect), "{species:?}");
@@ -1353,8 +1391,7 @@ mod tests {
         let cached = zeroshot::cache_path(&dir).is_file();
         let mut b = OnnxBackend::new().expect("ONNX Runtime starts");
         let t = std::time::Instant::now();
-        b.load(m, &dir, default_threads(), &[], &long)
-            .expect("loads");
+        b.load(m, &dir, default_threads(), &long).expect("loads");
         println!(
             "loaded in {:.1} s (cache there: {cached})",
             t.elapsed().as_secs_f32()
@@ -1395,8 +1432,16 @@ mod tests {
                 rgb: &rgb,
                 name: "photo.jpg",
             };
+            let scoring = Scoring {
+                threshold: zeroshot::SHARE_THRESHOLD,
+                floor: Some(zeroshot::COSINE_FLOOR),
+                max: classify::MAX_SPECIES,
+            };
             let t = std::time::Instant::now();
-            let species = b.species(&img, &long).expect("runs");
+            let species = b
+                .match_words(m.id, &Words::Species, &scoring, &img, &long)
+                .expect("runs")
+                .keywords;
             println!("{photo}: {species:?} in {:?}", t.elapsed());
         }
     }
@@ -1431,46 +1476,67 @@ mod tests {
                 m.id
             );
             let t = std::time::Instant::now();
-            b.load(
-                m,
-                &mdir,
-                default_threads(),
-                super::super::vocabulary::VOCABULARY,
-                &long(),
-            )
-            .expect("loads");
+            b.load(m, &mdir, default_threads(), &long()).expect("loads");
             println!("{}: loaded in {:.1} s", m.id, t.elapsed().as_secs_f32());
-            match m.part {
-                Part::Describe => {
+            match m.method {
+                Method::Describe => {
                     let t = std::time::Instant::now();
-                    let d = b.describe(&img, &long()).unwrap();
+                    let d = b.describe(m.id, &img, &long()).unwrap();
                     println!("{}: {:.1} s a photo", m.id, t.elapsed().as_secs_f32());
                     let text = d.description.unwrap();
                     assert!(
                         text.len() > 20 && !text.contains('<') && !text.contains('>'),
                         "{text}"
                     );
-                    let again = b.describe(&img, &long()).unwrap();
+                    let again = b.describe(m.id, &img, &long()).unwrap();
                     assert_eq!(
                         again.description.as_deref(),
                         Some(text.as_str()),
                         "greedy is repeatable"
                     );
-                    let sampled: std::collections::HashSet<String> =
-                        (0..3).map(|_| b.caption(&img, &long()).unwrap()).collect();
+                    let sampled: std::collections::HashSet<String> = (0..3)
+                        .map(|_| b.caption(m.id, &img, &long()).unwrap())
+                        .collect();
                     assert!(sampled.len() > 1, "sampled captions vary");
                 }
-                Part::Keywords => {
-                    let k = b.keywords(&img, &long()).unwrap();
+                Method::MatchWords => {
+                    let scoring = Scoring {
+                        threshold: m.keyword_threshold.unwrap_or(0.05),
+                        floor: None,
+                        max: results::MAX_KEYWORDS,
+                    };
+                    let k = b
+                        .match_words(m.id, &Words::Keywords, &scoring, &img, &long())
+                        .unwrap();
                     assert_eq!(k.vector.len(), m.dim.unwrap() as usize);
                     let len: f32 = k.vector.iter().map(|x| x * x).sum::<f32>().sqrt();
                     assert!((len - 1.0).abs() < 1e-4);
                     assert!(k.keywords.len() <= results::MAX_KEYWORDS);
                     // The painted lake fixture is not recognised as a lake
                     // by CLIP (#52), so `lake` is not required here.
+                    // A tagger's own words: embedded at first use, then
+                    // matched like the keywords.
+                    let own: Vec<String> = ["lake", "water", "cat", "car"]
+                        .iter()
+                        .map(|w| (*w).to_owned())
+                        .collect();
+                    let wide = Scoring {
+                        threshold: 0.0,
+                        floor: None,
+                        max: 2,
+                    };
+                    let t = std::time::Instant::now();
+                    let o = b
+                        .match_words(m.id, &Words::Own(&own), &wide, &img, &long())
+                        .unwrap();
+                    println!("{}: own words {:?} in {:?}", m.id, o.keywords, t.elapsed());
+                    assert_eq!(o.keywords.len(), 2);
+                    assert!(o.keywords.iter().all(|k| own.contains(&k.label)));
+                    assert_eq!(o.vector, k.vector, "one picture, one vector");
                 }
-                Part::Species => {}
+                Method::Classify | Method::LocalProgram => {}
             }
+            b.unload(m.id);
         }
     }
 }

@@ -25,7 +25,7 @@ const albumKey = () => {
 };
 
 /**
- * Calls `tagging_regenerate(id)` unless one already runs for the photo.
+ * Calls `tagging_regenerate(id)` (the first describe tagger) unless one already runs for the photo.
  * `revision` is that of the detail shown, which the reply replaces until a
  * newer detail arrives.
  */
@@ -34,7 +34,7 @@ export async function regenerate(id: number, revision: number): Promise<void> {
   useRegenerateStore.setState((s) => ({ busy: [...s.busy, id] }));
   const album = albumKey();
   try {
-    const tags = await api().invoke("tagging_regenerate", { id });
+    const tags = await api().invoke("tagging_regenerate", { id, tagger: null });
     if (albumKey() !== album) return;
     useRegenerateStore.setState((s) => ({ replies: { ...s.replies, [id]: { tags, revision } } }));
   } catch (e) {

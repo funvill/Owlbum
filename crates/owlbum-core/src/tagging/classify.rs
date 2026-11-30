@@ -367,6 +367,11 @@ pub fn check_shapes(spec: &mut Spec, input: &[i64], output: &[i64]) -> Result<()
 /// (ties by label order), one entry for each label, at most
 /// [`MAX_SPECIES`].
 pub fn species(spec: &Spec, logits: &[f32], threshold: f32) -> Vec<KeywordScore> {
+    top_labels(spec, logits, threshold, MAX_SPECIES)
+}
+
+/// [`species`] with any cap: at most `max` labels.
+pub fn top_labels(spec: &Spec, logits: &[f32], threshold: f32, max: usize) -> Vec<KeywordScore> {
     let n = logits.len().min(spec.labels.len());
     let logits = &logits[..n];
     let scores: Vec<f32> = if spec.multi_label {
@@ -391,7 +396,7 @@ pub fn species(spec: &Spec, logits: &[f32], threshold: f32) -> Vec<KeywordScore>
             label: label.clone(),
             score: scores[i],
         });
-        if out.len() == MAX_SPECIES {
+        if out.len() >= max {
             break;
         }
     }

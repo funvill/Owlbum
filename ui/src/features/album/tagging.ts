@@ -5,6 +5,7 @@
 import { create } from "zustand";
 import { api, toAppError } from "../../api";
 import type { Api, Unlisten } from "../../api";
+import type { ModelsState } from "../../api/bindings/ModelsState";
 import type { RuntimeDownloadProgress } from "../../api/bindings/RuntimeDownloadProgress";
 import type { TaggingProgress } from "../../api/bindings/TaggingProgress";
 import { showToast } from "../../controls";
@@ -14,7 +15,10 @@ export interface TaggingState {
   progress: TaggingProgress | null;
   /** The finished-with-failures line was closed while the counts were these. */
   hiddenAt: string | null;
-  /** The chosen models' names by part, read with `tagging_models` when a run starts; for the bar's tooltip. */
+  /**
+   * The models' names by kind of job (the first working tagger of each), read
+   * with `tagging_models` when a run starts; for the bar's tooltip.
+   */
   models: { describe: string | null; keywords: string | null; species?: string | null } | null;
   /** When this run was first seen running, and how many photos were seen then: the time left is worked out from it. */
   since: { at: number; seen: number } | null;
@@ -38,18 +42,31 @@ export function setTaggingClock(clock: () => number): void {
   now = clock;
 }
 
-/** Reads the chosen models' names for the bar's tooltip (issue 198). A failure leaves them unknown. */
+/**
+ * The model labels of the first running tagger of each kind: describing,
+ * keywords (a Match words tagger with a list other than species), and
+ * species (Classify, or the species list). The tagger list view is issue 284.
+ */
+export function modelsByKind(state: ModelsState): NonNullable<TaggingState["models"]> {
+  const running = state.taggers.taggers.filter((t) => !t.paused && !state.not_working.includes(t.id));
+  const model = (id: string | null) => state.models.find((m) => m.id === id);
+  const kind = (t: (typeof running)[number]) => {
+    if (t.method === "describe") return "describe";
+    const words = t.options.words ?? model(t.model_id)?.words ?? null;
+    return t.method === "classify" || words === "species" ? "species" : "keywords";
+  };
+  const label = (k: string) => {
+    const t = running.find((x) => kind(x) === k);
+    return t === undefined ? null : (model(t.model_id)?.label ?? null);
+  };
+  return { describe: label("describe"), keywords: label("keywords"), species: label("species") };
+}
+
+/** Reads the running models' names for the bar's tooltip (issue 198). A failure leaves them unknown. */
 async function readModels(): Promise<void> {
   try {
     const state = await api().invoke("tagging_models");
-    const label = (id: string | null) => (id === null ? null : (state.models.find((m) => m.id === id)?.label ?? null));
-    useTaggingStore.setState({
-      models: {
-        describe: label(state.settings.describe),
-        keywords: label(state.settings.keywords),
-        species: label(state.settings.species),
-      },
-    });
+    useTaggingStore.setState({ models: modelsByKind(state) });
   } catch {
     // The tooltip says what tagging does without the models' names.
   }

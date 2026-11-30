@@ -163,12 +163,12 @@ fn removing_deletes_the_rows_and_everything_hung_on_them_but_no_file() {
     album
         .write_photos(move |tx, _| {
             tx.execute(
-                "INSERT INTO tags (photo_id, part, model_id, status, made_at) VALUES (?1, 'describe', 'm', 'done', 1)",
+                "INSERT INTO tags (photo_id, tagger, tagger_name, model_id, status, made_at) VALUES (?1, 'describe', 'Description', 'm', 'done', 1)",
                 [gone],
             )
             .unwrap();
             tx.execute(
-                "INSERT INTO photo_labels (kind, label, photo_id) VALUES ('keyword', 'tower', ?1)",
+                "INSERT INTO photo_labels (kind, label, photo_id, tagger) VALUES ('keyword', 'tower', ?1, 'keywords')",
                 [gone],
             )
             .unwrap();

@@ -93,6 +93,11 @@ impl AppData {
         settings::get(&self.conn())
     }
 
+    /// One key's stored value. See [`settings::raw`].
+    pub fn setting_raw(&self, key: &str) -> AppResult<Option<Value>> {
+        settings::raw(&self.conn(), key)
+    }
+
     /// Writes `patch` and answers every setting. See [`settings::set`].
     pub fn set_settings(&self, patch: &Map<String, Value>) -> AppResult<Settings> {
         settings::set(&self.conn(), patch)

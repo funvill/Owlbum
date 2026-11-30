@@ -41,8 +41,9 @@ fn filterable(album: &Album) -> [i64; 6] {
              UPDATE photos SET loc_lat = 1.0, loc_lon = 2.0 WHERE id = {f};
              INSERT INTO people (id, name) VALUES (1, 'Ann'), (2, 'Bo');
              INSERT INTO photo_people (photo_id, person_id) VALUES ({b}, 1), ({e}, 1), ({e}, 2);
-             INSERT INTO photo_labels (kind, label, photo_id) VALUES
-               ('keyword', 'lake', {c}), ('object', 'boat', {c}), ('keyword', 'lake', {e});"
+             INSERT INTO photo_labels (kind, label, photo_id, tagger) VALUES
+               ('keyword', 'lake', {c}, 'keywords'), ('object', 'boat', {c}, 'describe'),
+               ('keyword', 'lake', {e}, 'keywords');"
         ),
         &ids,
     );

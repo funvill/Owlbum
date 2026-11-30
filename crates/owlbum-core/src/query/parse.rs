@@ -47,7 +47,7 @@ pub trait Names {
 }
 
 /// The known keys, in lower case.
-const KEYS: [&str; 14] = [
+pub const KEYS: [&str; 14] = [
     "star", "shape", "hidden", "from", "to", "folder", "has", "is", "tag", "object", "person",
     "kind", "no", "format",
 ];

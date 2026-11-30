@@ -3,13 +3,30 @@ import { api, toAppError } from "../../api";
 import type { HfModel } from "../../api/bindings/HfModel";
 import type { ModelInfo } from "../../api/bindings/ModelInfo";
 import type { ModelsState } from "../../api/bindings/ModelsState";
-import type { Part } from "../../api/bindings/Part";
-import type { TaggingChoice } from "../../api/bindings/TaggingChoice";
+import type { TaggerDraft } from "../../api/bindings/TaggerDraft";
 import { Button, ProgressBar, SearchBox } from "../../controls";
 import { taggingSettingsText as t } from "../../text/app";
 import "./TaggingSettings.css";
 
-const PARTS: readonly Part[] = ["describe", "keywords", "species"];
+/**
+ * The three groups of earlier versions. Each is the tagger whose id is the
+ * group's (docs/07-tagging.md, "Taggers"); the tagger list itself is issue 284.
+ */
+export type Group = "describe" | "keywords" | "species";
+
+const GROUPS: readonly Group[] = ["describe", "keywords", "species"];
+
+/** The group a model's taggers fall in: by its method, and for Match words by its own list. */
+export function groupOf(m: ModelInfo): Group {
+  if (m.method === "describe") return "describe";
+  if (m.method === "match_words" && m.words !== "species") return "keywords";
+  return "species";
+}
+
+/** The model of a group's tagger, or null when the group has none (Off). */
+export function chosenIn(state: ModelsState, group: Group): string | null {
+  return state.taggers.taggers.find((x) => x.id === group)?.model_id ?? null;
+}
 
 /** A model's size: "1.3 GB" from 1,000,000,000 bytes, "277 MB" from 10 MB, "4.2 MB" below. */
 export function modelSize(bytes: number): string {
@@ -93,21 +110,40 @@ export function TaggingSettings() {
     return ok;
   };
 
-  const choose = (part: Part, id: string | null) => {
-    const before = state.settings;
-    const next: TaggingChoice = { ...before, [part]: id };
+  /** Chooses a group's model: its tagger is added, changed, or removed for Off. */
+  const choose = (group: Group, id: string | null) => {
+    const before = state.taggers;
+    const exists = before.taggers.some((x) => x.id === group);
+    const model = state.models.find((m) => m.id === id);
+    const draft = (m: ModelInfo): TaggerDraft => ({
+      name: t.taggerNames[group],
+      method: m.method,
+      model_id: m.id,
+      options: { words: null, own_words: [], threshold: null, max_labels: null },
+    });
     // Shown at once; the reply is the truth, so a refusal puts it back.
-    setState({ ...state, settings: next });
+    const shown = model === undefined
+      ? before.taggers.filter((x) => x.id !== group)
+      : exists
+        ? before.taggers.map((x) => (x.id === group ? { ...x, model_id: model.id, method: model.method } : x))
+        : [...before.taggers, { ...draft(model), id: group, paused: false }];
+    setState({ ...state, taggers: { ...before, taggers: shown } });
     setActionError(null);
-    api()
-      .invoke("tagging_set", next)
-      .then(
-        (saved) => setState((s) => (s === null ? s : { ...s, settings: saved })),
-        (e: unknown) => {
-          setState((s) => (s === null ? s : { ...s, settings: before }));
-          setActionError(toAppError(e).message);
-        },
-      );
+    const call =
+      model === undefined
+        ? exists
+          ? api().invoke("tagging_tagger_remove", { id: group })
+          : api().invoke("tagging_taggers")
+        : exists
+          ? api().invoke("tagging_tagger_update", { id: group, tagger: draft(model) })
+          : api().invoke("tagging_tagger_add", { tagger: draft(model) });
+    call.then(
+      (saved) => setState((s) => (s === null ? s : { ...s, taggers: saved })),
+      (e: unknown) => {
+        setState((s) => (s === null ? s : { ...s, taggers: before }));
+        setActionError(toAppError(e).message);
+      },
+    );
   };
 
   const download = (m: ModelInfo) => {
@@ -139,12 +175,12 @@ export function TaggingSettings() {
   return (
     <div className="ow-tagging-settings">
       <p className="ow-settings__note">{t.intro}</p>
-      {PARTS.map((part) => (
+      {GROUPS.map((group) => (
         <PartGroup
-          key={part}
-          part={part}
+          key={group}
+          part={group}
           state={state}
-          onChoose={(id) => choose(part, id)}
+          onChoose={(id) => choose(group, id)}
           onAsk={setConfirming}
           onCancel={() => void act(() => api().invoke("tagging_download_cancel"))}
           onRemove={(m) => void act(() => api().invoke("tagging_remove", { model: m.id }))}
@@ -164,7 +200,7 @@ export function TaggingSettings() {
 }
 
 interface PartGroupProps {
-  part: Part;
+  part: Group;
   state: ModelsState;
   onChoose: (id: string | null) => void;
   onAsk: (m: ModelInfo) => void;
@@ -175,9 +211,9 @@ interface PartGroupProps {
 /** One part: its title, note, Off and its models, smaller first. */
 function PartGroup({ part, state, onChoose, onAsk, onCancel, onRemove }: PartGroupProps) {
   const words = t.parts[part];
-  const chosen = state.settings[part];
+  const chosen = chosenIn(state, part);
   const models = state.models
-    .filter((m) => m.part === part)
+    .filter((m) => groupOf(m) === part)
     .sort((a, b) => (a.size === b.size ? 0 : a.size === "smaller" ? -1 : 1));
   const name = `ow-tagging-${part}`;
   const titleId = `${name}-title`;
@@ -299,8 +335,9 @@ function ModelActions({ model, state, onAsk, onCancel, onRemove }: ModelActionsP
     );
   }
   const busy = running !== null ? t.busyDownloading : undefined;
-  const chosen = state.settings[model.part] === model.id;
-  const notWorking = chosen && state.not_working.includes(model.part);
+  const group = groupOf(model);
+  const chosen = chosenIn(state, group) === model.id;
+  const notWorking = chosen && state.not_working.includes(group);
   switch (model.state) {
     case "absent":
       return (

@@ -5,40 +5,35 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// A tagging job.
+/// How a tagger runs its model, which decides what it produces
+/// (docs/07-tagging.md, "Taggers").
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
-pub enum Part {
-    /// "Descriptions and objects".
+pub enum Method {
+    /// An image-to-text model: a sentence, and objects with counts.
     Describe,
-    /// "Keywords and search by meaning".
-    Keywords,
-    /// "Species": a model the user added from Hugging Face (docs/07-tagging.md,
-    /// "Custom models").
-    Species,
+    /// An image classifier with its own labels: the best labels.
+    Classify,
+    /// A CLIP-family model against a word list: the words that match, and
+    /// a vector for search by meaning when the model makes one.
+    MatchWords,
+    /// A program on this computer (issue 286). Reserved: no tagger can use
+    /// it yet.
+    LocalProgram,
 }
 
-impl Part {
-    /// Every part, in the order they run and are listed.
-    pub const ALL: [Part; 3] = [Part::Describe, Part::Keywords, Part::Species];
+impl Method {
+    /// Every method that runs a model, in the order Settings lists them.
+    pub const WITH_MODELS: [Method; 3] = [Method::Describe, Method::Classify, Method::MatchWords];
 
-    /// The id stored in `tags.part`.
+    /// The name used in logs.
     pub fn as_str(self) -> &'static str {
         match self {
-            Part::Describe => "describe",
-            Part::Keywords => "keywords",
-            Part::Species => "species",
+            Method::Describe => "describe",
+            Method::Classify => "classify",
+            Method::MatchWords => "match_words",
+            Method::LocalProgram => "local_program",
         }
-    }
-
-    /// The part named `text`.
-    pub fn parse(text: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|p| p.as_str() == text)
-    }
-
-    /// Its index in [`Part::ALL`].
-    pub fn index(self) -> usize {
-        self as usize
     }
 }
 
@@ -101,7 +96,8 @@ pub struct ModelFile {
 pub struct ModelChoice {
     /// `[a-z0-9-]+`.
     pub id: &'static str,
-    pub part: Part,
+    /// The method that runs it.
+    pub method: Method,
     pub family: Family,
     pub size: Size,
     pub label: &'static str,
@@ -123,6 +119,13 @@ pub struct ModelChoice {
 }
 
 impl ModelChoice {
+    /// True when its Match words results carry a vector that search by
+    /// meaning can use: it has a vector length and a meaning threshold
+    /// (the built-in CLIP models).
+    pub fn makes_vectors(&self) -> bool {
+        self.method == Method::MatchWords && self.dim.is_some() && self.meaning_threshold.is_some()
+    }
+
     /// The sum of its files' sizes.
     pub fn bytes(&self) -> u64 {
         self.files.iter().map(|f| f.bytes).sum()
@@ -144,9 +147,9 @@ impl Catalogue {
         self.0.iter().find(|m| m.id == id)
     }
 
-    /// A part's models, smaller first.
-    pub fn choices_for(&self, part: Part) -> Vec<&'static ModelChoice> {
-        let mut v: Vec<_> = self.0.iter().filter(|m| m.part == part).collect();
+    /// The models of a method, smaller first.
+    pub fn choices_for(&self, method: Method) -> Vec<&'static ModelChoice> {
+        let mut v: Vec<_> = self.0.iter().filter(|m| m.method == method).collect();
         v.sort_by_key(|m| m.size as u8);
         v
     }
@@ -174,7 +177,7 @@ impl Catalogue {
 pub static MODELS: &[ModelChoice] = &[
     ModelChoice {
         id: "florence2-base-q8",
-        part: Part::Describe,
+        method: Method::Describe,
         family: Family::Florence2,
         size: Size::Smaller,
         label: "Florence-2 base",
@@ -189,7 +192,7 @@ pub static MODELS: &[ModelChoice] = &[
     },
     ModelChoice {
         id: "florence2-large-q8",
-        part: Part::Describe,
+        method: Method::Describe,
         family: Family::Florence2,
         size: Size::Larger,
         label: "Florence-2 large",
@@ -204,7 +207,7 @@ pub static MODELS: &[ModelChoice] = &[
     },
     ModelChoice {
         id: "clip-base-q8",
-        part: Part::Keywords,
+        method: Method::MatchWords,
         family: Family::Clip,
         size: Size::Smaller,
         label: "CLIP base",
@@ -219,7 +222,7 @@ pub static MODELS: &[ModelChoice] = &[
     },
     ModelChoice {
         id: "clip-large-q8",
-        part: Part::Keywords,
+        method: Method::MatchWords,
         family: Family::Clip,
         size: Size::Larger,
         label: "CLIP large",
@@ -426,26 +429,28 @@ pub(crate) mod tests {
                 assert!(!f.path.starts_with('/'));
                 assert!(!f.path.contains(':'));
             }
-            match m.part {
-                Part::Keywords => {
+            match m.method {
+                Method::MatchWords => {
                     assert!(m.dim.is_some_and(|d| d > 0));
                     for t in [m.keyword_threshold, m.meaning_threshold] {
                         assert!(t.is_some_and(|t| t > 0.0 && t < 1.0), "{} threshold", m.id);
                     }
                 }
-                Part::Describe => {
+                Method::Describe => {
                     assert!(m.dim.is_none() && m.keyword_threshold.is_none());
                     assert!(m.meaning_threshold.is_none());
                 }
-                Part::Species => panic!("{}: species models are added by the user", m.id),
+                Method::Classify | Method::LocalProgram => {
+                    panic!("{}: classifiers are added by the user", m.id)
+                }
             }
             assert!(!matches!(m.licence, Licence::Other(_)), "{} licence", m.id);
             assert!(!m.repo.starts_with("deepinsight/"));
             assert!(!m.repo.to_lowercase().contains("insightface"));
         }
-        for part in [Part::Describe, Part::Keywords] {
-            let sizes: Vec<Size> = c.choices_for(part).iter().map(|m| m.size).collect();
-            assert_eq!(sizes, [Size::Smaller, Size::Larger], "{part:?}");
+        for method in [Method::Describe, Method::MatchWords] {
+            let sizes: Vec<Size> = c.choices_for(method).iter().map(|m| m.size).collect();
+            assert_eq!(sizes, [Size::Smaller, Size::Larger], "{method:?}");
         }
     }
 
@@ -467,7 +472,11 @@ pub(crate) mod tests {
     #[test]
     fn choices_are_smaller_first() {
         let c = Catalogue::real();
-        let ids: Vec<_> = c.choices_for(Part::Keywords).iter().map(|m| m.id).collect();
+        let ids: Vec<_> = c
+            .choices_for(Method::MatchWords)
+            .iter()
+            .map(|m| m.id)
+            .collect();
         assert_eq!(ids, ["clip-base-q8", "clip-large-q8"]);
     }
 }

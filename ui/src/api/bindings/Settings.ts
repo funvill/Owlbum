@@ -102,18 +102,6 @@ reopen_last: boolean,
  */
 "updates.notice_seen": boolean, 
 /**
- * The chosen describe model's id, or null for Off.
- */
-"tagging.describe": string | null, 
-/**
- * The chosen keywords model's id, or null for Off.
- */
-"tagging.keywords": string | null, 
-/**
- * The chosen species model's id (a custom model), or null for Off.
- */
-"tagging.species": string | null, 
-/**
  * The thumbnail cache's size limit in whole gigabytes, 1 to 1000.
  */
 "cache.limit_gb": number, 

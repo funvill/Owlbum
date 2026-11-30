@@ -1,11 +1,10 @@
 //! The album's tagging rows (docs/07-tagging.md, "What is stored"; docs/02-
 //! data.md): `tags`, `vectors`, and the derived `photo_labels` and search
-//! columns. Writes run inside a writer transaction; reads take a read-only
-//! connection.
+//! columns. Rows are keyed by photo, tagger and model. Writes run inside a
+//! writer transaction; reads take a read-only connection.
 
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 
-use super::catalogue::Part;
 use super::results::{self, KeywordScore, ObjectCount};
 use crate::album::{search, sqlite_error};
 use crate::error::AppResult;
@@ -27,10 +26,15 @@ impl Status {
     }
 }
 
-/// One `tags` row, with its vector for a done keywords row.
+/// One `tags` row, with its vector for a done row of a model that makes
+/// vectors.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TagRow {
-    pub part: Part,
+    /// The id of the tagger that made it.
+    pub tagger: String,
+    /// The tagger's name when the row was written (docs/02-data.md,
+    /// "Schema"): shown for a tagger this computer does not have.
+    pub tagger_name: String,
     pub model_id: String,
     pub status: Status,
     pub description: Option<String>,
@@ -42,18 +46,34 @@ pub struct TagRow {
 }
 
 impl TagRow {
-    /// A failed row.
-    pub fn failed(part: Part, model_id: &str, error: &str, made_at: i64) -> Self {
+    /// An empty done row of a tagger and model, to be filled in.
+    pub fn done(tagger: &str, tagger_name: &str, model_id: &str, made_at: i64) -> Self {
         Self {
-            part,
+            tagger: tagger.to_owned(),
+            tagger_name: tagger_name.to_owned(),
             model_id: model_id.to_owned(),
-            status: Status::Failed,
+            status: Status::Done,
             description: None,
             objects: Vec::new(),
             keywords: Vec::new(),
-            error: Some(error.to_owned()),
+            error: None,
             made_at,
             vector: None,
+        }
+    }
+
+    /// A failed row.
+    pub fn failed(
+        tagger: &str,
+        tagger_name: &str,
+        model_id: &str,
+        error: &str,
+        made_at: i64,
+    ) -> Self {
+        Self {
+            status: Status::Failed,
+            error: Some(error.to_owned()),
+            ..Self::done(tagger, tagger_name, model_id, made_at)
         }
     }
 }
@@ -72,6 +92,21 @@ pub fn now_ms() -> i64 {
 
 fn failed(e: rusqlite::Error) -> crate::AppError {
     sqlite_error(text::album::WRITING_DATABASE)(e)
+}
+
+/// (tagger, model) pairs as an SQL `VALUES` list.
+fn pairs_sql(pairs: &[(&str, &str)]) -> String {
+    pairs
+        .iter()
+        .map(|(tagger, model)| {
+            format!(
+                "('{}', '{}')",
+                tagger.replace('\'', "''"),
+                model.replace('\'', "''")
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",")
 }
 
 /// The other rows that hold the same picture: the same `file_key` and the
@@ -94,10 +129,10 @@ pub fn copies(conn: &Connection, id: i64) -> AppResult<Vec<i64>> {
     Ok(ids)
 }
 
-fn has_row(tx: &Connection, id: i64, model: &str) -> AppResult<bool> {
+fn has_row(tx: &Connection, id: i64, tagger: &str, model: &str) -> AppResult<bool> {
     tx.query_row(
-        "SELECT 1 FROM tags WHERE photo_id = ?1 AND model_id = ?2",
-        params![id, model],
+        "SELECT 1 FROM tags WHERE photo_id = ?1 AND tagger = ?2 AND model_id = ?3",
+        params![id, tagger, model],
         |_| Ok(()),
     )
     .optional()
@@ -111,12 +146,13 @@ fn insert(tx: &Transaction<'_>, id: i64, row: &TagRow) -> AppResult<()> {
     let keywords = (!row.keywords.is_empty())
         .then(|| serde_json::to_string(&row.keywords).unwrap_or_default());
     tx.execute(
-        "INSERT OR REPLACE INTO tags (photo_id, part, model_id, status, description, objects,
-                                      keywords, error, made_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+        "INSERT OR REPLACE INTO tags (photo_id, tagger, tagger_name, model_id, status, description,
+                                      objects, keywords, error, made_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
         params![
             id,
-            row.part.as_str(),
+            row.tagger,
+            row.tagger_name,
             row.model_id,
             row.status.as_str(),
             row.description,
@@ -136,9 +172,13 @@ fn insert(tx: &Transaction<'_>, id: i64, row: &TagRow) -> AppResult<()> {
             .map_err(failed)?;
         }
         _ => {
+            // The vector belongs to the model and the picture: another
+            // tagger's done row on the same model keeps it.
             tx.execute(
-                "DELETE FROM vectors WHERE photo_id = ?1 AND model_id = ?2",
-                params![id, row.model_id],
+                "DELETE FROM vectors WHERE photo_id = ?1 AND model_id = ?2
+                   AND NOT EXISTS (SELECT 1 FROM tags WHERE photo_id = ?1 AND model_id = ?2
+                                     AND tagger != ?3 AND status = 'done')",
+                params![id, row.model_id, row.tagger],
             )
             .map_err(failed)?;
         }
@@ -146,52 +186,53 @@ fn insert(tx: &Transaction<'_>, id: i64, row: &TagRow) -> AppResult<()> {
     Ok(())
 }
 
-/// Rewrites a photo's `photo_labels` from the newest done row of each part
-/// and its colour keyword (from its analysis; owner's feedback on 0.2.0,
-/// issue 236), and its search entry.
+/// Rewrites a photo's `photo_labels` from the newest done row of each
+/// tagger (its keywords and its objects, each label with its tagger) and
+/// its colour keyword (from its analysis; owner's feedback on 0.2.0, issue
+/// 236), and its search entry.
 pub fn relabel(tx: &Transaction<'_>, id: i64) -> AppResult<()> {
     tx.execute("DELETE FROM photo_labels WHERE photo_id = ?1", [id])
         .map_err(failed)?;
     crate::organise::colour_word::label(tx, id)?;
-    for (part, column, kind) in [
-        (Part::Keywords, "keywords", "keyword"),
-        (Part::Describe, "objects", "object"),
-        // Species are keywords to search and the keyword filter
-        // (docs/07-tagging.md, "Custom models").
-        (Part::Species, "keywords", "keyword"),
-    ] {
-        let json: Option<String> = tx
-            .query_row(
-                &format!(
-                    "SELECT {column} FROM tags WHERE photo_id = ?1 AND part = ?2 AND status = 'done'
-                     ORDER BY made_at DESC LIMIT 1"
-                ),
-                params![id, part.as_str()],
-                |r| r.get(0),
-            )
-            .optional()
-            .map_err(failed)?
-            .flatten();
-        let labels: Vec<String> = json
-            .and_then(|j| serde_json::from_str::<Vec<serde_json::Value>>(&j).ok())
-            .unwrap_or_default()
-            .iter()
-            .filter_map(|v| v["label"].as_str().map(str::to_lowercase))
-            .collect();
-        for label in labels {
-            tx.execute(
-                "INSERT OR IGNORE INTO photo_labels (kind, label, photo_id) VALUES (?1, ?2, ?3)",
-                params![kind, label, id],
+    let newest: Vec<(String, Option<String>, Option<String>)> = {
+        let mut st = tx
+            .prepare_cached(
+                "SELECT tagger, keywords, objects FROM (
+                   SELECT tagger, keywords, objects,
+                          row_number() OVER (PARTITION BY tagger ORDER BY made_at DESC) AS n
+                     FROM tags WHERE photo_id = ?1 AND status = 'done')
+                  WHERE n = 1",
             )
             .map_err(failed)?;
+        st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .map_err(failed)?
+            .collect::<Result<_, _>>()
+            .map_err(failed)?
+    };
+    for (tagger, keywords, objects) in newest {
+        for (kind, json) in [("keyword", keywords), ("object", objects)] {
+            let labels: Vec<String> = json
+                .and_then(|j| serde_json::from_str::<Vec<serde_json::Value>>(&j).ok())
+                .unwrap_or_default()
+                .iter()
+                .filter_map(|v| v["label"].as_str().map(str::to_lowercase))
+                .collect();
+            for label in labels {
+                tx.execute(
+                    "INSERT OR IGNORE INTO photo_labels (kind, label, photo_id, tagger)
+                     VALUES (?1, ?2, ?3, ?4)",
+                    params![kind, label, id, tagger],
+                )
+                .map_err(failed)?;
+            }
         }
     }
     search::reindex(tx, id)
 }
 
 /// Writes a photo's new rows, and the same rows for every copy that has no
-/// row for that model; keeps labels and search in step. Answers every photo
-/// written to.
+/// row for that tagger and model; keeps labels and search in step. Answers
+/// every photo written to.
 pub fn write(tx: &Transaction<'_>, id: i64, rows: &[TagRow]) -> AppResult<Vec<i64>> {
     let exists: bool = tx
         .query_row("SELECT 1 FROM photos WHERE id = ?1", [id], |_| Ok(()))
@@ -206,7 +247,7 @@ pub fn write(tx: &Transaction<'_>, id: i64, rows: &[TagRow]) -> AppResult<Vec<i6
     for row in rows {
         insert(tx, id, row)?;
         for &c in &twins {
-            if !has_row(tx, c, &row.model_id)? {
+            if !has_row(tx, c, &row.tagger, &row.model_id)? {
                 insert(tx, c, row)?;
                 if !touched.contains(&c) {
                     touched.push(c);
@@ -221,38 +262,39 @@ pub fn write(tx: &Transaction<'_>, id: i64, rows: &[TagRow]) -> AppResult<Vec<i6
 }
 
 /// Gives a photo every row a copy of it has and it lacks, with no model run.
-/// Answers the model ids it took.
-pub fn take_from_copies(tx: &Transaction<'_>, id: i64) -> AppResult<Vec<String>> {
+/// Answers the (tagger, model) pairs it took.
+pub fn take_from_copies(tx: &Transaction<'_>, id: i64) -> AppResult<Vec<(String, String)>> {
     let mut taken = Vec::new();
     for c in copies(tx, id)? {
-        let models: Vec<String> = {
+        let pairs: Vec<(String, String)> = {
             let mut st = tx
-                .prepare_cached("SELECT model_id FROM tags WHERE photo_id = ?1")
+                .prepare_cached("SELECT tagger, model_id FROM tags WHERE photo_id = ?1")
                 .map_err(failed)?;
-            st.query_map([c], |r| r.get(0))
+            st.query_map([c], |r| Ok((r.get(0)?, r.get(1)?)))
                 .map_err(failed)?
                 .collect::<Result<_, _>>()
                 .map_err(failed)?
         };
-        for m in models {
-            if has_row(tx, id, &m)? {
+        for (tagger, model) in pairs {
+            if has_row(tx, id, &tagger, &model)? {
                 continue;
             }
             tx.execute(
-                "INSERT INTO tags (photo_id, part, model_id, status, description, objects, keywords,
-                                   error, made_at)
-                 SELECT ?1, part, model_id, status, description, objects, keywords, error, made_at
-                 FROM tags WHERE photo_id = ?2 AND model_id = ?3",
-                params![id, c, m],
+                "INSERT INTO tags (photo_id, tagger, tagger_name, model_id, status, description,
+                                   objects, keywords, error, made_at)
+                 SELECT ?1, tagger, tagger_name, model_id, status, description, objects, keywords,
+                        error, made_at
+                 FROM tags WHERE photo_id = ?2 AND tagger = ?3 AND model_id = ?4",
+                params![id, c, tagger, model],
             )
             .map_err(failed)?;
             tx.execute(
                 "INSERT OR REPLACE INTO vectors (photo_id, model_id, dim, vector)
                  SELECT ?1, model_id, dim, vector FROM vectors WHERE photo_id = ?2 AND model_id = ?3",
-                params![id, c, m],
+                params![id, c, model],
             )
             .map_err(failed)?;
-            taken.push(m);
+            taken.push((tagger, model));
         }
     }
     if !taken.is_empty() {
@@ -261,46 +303,53 @@ pub fn take_from_copies(tx: &Transaction<'_>, id: i64) -> AppResult<Vec<String>>
     Ok(taken)
 }
 
-/// The eligible photos in the scope that have no row for `model`, in id
-/// order.
-pub fn needs_work(conn: &Connection, model: &str, scope: &str) -> AppResult<Vec<i64>> {
+/// The eligible photos in the scope that have no row for `tagger` on
+/// `model`, in id order.
+pub fn needs_work(
+    conn: &Connection,
+    tagger: &str,
+    model: &str,
+    scope: &str,
+) -> AppResult<Vec<i64>> {
     let mut st = conn
         .prepare(&format!(
             "SELECT p.id FROM photos p WHERE {ELIGIBLE}
-               AND NOT EXISTS (SELECT 1 FROM tags t WHERE t.photo_id = p.id AND t.model_id = ?2)
+               AND NOT EXISTS (SELECT 1 FROM tags t WHERE t.photo_id = p.id AND t.tagger = ?2
+                                 AND t.model_id = ?3)
              ORDER BY p.id"
         ))
         .map_err(failed)?;
     let ids = st
-        .query_map(params![scope, model], |r| r.get(0))
+        .query_map(params![scope, tagger, model], |r| r.get(0))
         .map_err(failed)?
         .collect::<Result<Vec<i64>, _>>()
         .map_err(failed)?;
     Ok(ids)
 }
 
-/// For the status: eligible photos, those where every model has a done row,
-/// and those where some model has a failed row. All zero with no model.
-pub fn counts(conn: &Connection, models: &[&str], scope: &str) -> AppResult<(u64, u64, u64)> {
-    if models.is_empty() {
+/// For the status: eligible photos, those where every (tagger, model) pair
+/// has a done row, and those where some pair has a failed row. All zero
+/// with no pair.
+pub fn counts(
+    conn: &Connection,
+    pairs: &[(&str, &str)],
+    scope: &str,
+) -> AppResult<(u64, u64, u64)> {
+    if pairs.is_empty() {
         return Ok((0, 0, 0));
     }
-    let list = models
-        .iter()
-        .map(|m| format!("'{}'", m.replace('\'', "''")))
-        .collect::<Vec<_>>()
-        .join(",");
-    let n = models.len();
+    let list = pairs_sql(pairs);
+    let n = pairs.len();
     conn.query_row(
         &format!(
             "SELECT count(*),
                     coalesce(sum(done = {n} AND bad = 0), 0),
                     coalesce(sum(bad > 0), 0)
              FROM (SELECT p.id,
-                     (SELECT count(*) FROM tags t WHERE t.photo_id = p.id AND t.model_id IN ({list})
-                        AND t.status = 'done') AS done,
-                     (SELECT count(*) FROM tags t WHERE t.photo_id = p.id AND t.model_id IN ({list})
-                        AND t.status = 'failed') AS bad
+                     (SELECT count(*) FROM tags t WHERE t.photo_id = p.id
+                        AND (t.tagger, t.model_id) IN (VALUES {list}) AND t.status = 'done') AS done,
+                     (SELECT count(*) FROM tags t WHERE t.photo_id = p.id
+                        AND (t.tagger, t.model_id) IN (VALUES {list}) AND t.status = 'failed') AS bad
                    FROM photos p WHERE {ELIGIBLE})"
         ),
         params![scope],
@@ -315,15 +364,15 @@ pub fn counts(conn: &Connection, models: &[&str], scope: &str) -> AppResult<(u64
     .map_err(failed)
 }
 
-/// Whether one photo is done, failed or neither for the given models.
-pub fn photo_state(conn: &Connection, id: i64, models: &[&str]) -> AppResult<(bool, bool)> {
+/// Whether one photo is done, failed or neither for the given pairs.
+pub fn photo_state(conn: &Connection, id: i64, pairs: &[(&str, &str)]) -> AppResult<(bool, bool)> {
     let mut done = 0;
     let mut bad = false;
-    for m in models {
+    for (tagger, model) in pairs {
         let status: Option<String> = conn
             .query_row(
-                "SELECT status FROM tags WHERE photo_id = ?1 AND model_id = ?2",
-                params![id, m],
+                "SELECT status FROM tags WHERE photo_id = ?1 AND tagger = ?2 AND model_id = ?3",
+                params![id, tagger, model],
                 |r| r.get(0),
             )
             .optional()
@@ -334,22 +383,23 @@ pub fn photo_state(conn: &Connection, id: i64, models: &[&str]) -> AppResult<(bo
             None => {}
         }
     }
-    Ok((done == models.len() && !bad, bad))
+    Ok((done == pairs.len() && !bad, bad))
 }
 
-/// Deletes the failed rows of `models` for the eligible photos in the scope,
-/// and their copies' failed rows. Answers how many photos were cleared.
-pub fn retry_failed(tx: &Transaction<'_>, models: &[&str], scope: &str) -> AppResult<u64> {
+/// Deletes the failed rows of the pairs for the eligible photos in the
+/// scope, and their copies' failed rows. Answers how many photos were
+/// cleared.
+pub fn retry_failed(tx: &Transaction<'_>, pairs: &[(&str, &str)], scope: &str) -> AppResult<u64> {
     let mut cleared = std::collections::BTreeSet::new();
-    for m in models {
+    for (tagger, model) in pairs {
         let ids: Vec<i64> = {
             let mut st = tx
                 .prepare(&format!(
                     "SELECT p.id FROM photos p JOIN tags t ON t.photo_id = p.id
-                     WHERE {ELIGIBLE} AND t.model_id = ?2 AND t.status = 'failed'"
+                     WHERE {ELIGIBLE} AND t.tagger = ?2 AND t.model_id = ?3 AND t.status = 'failed'"
                 ))
                 .map_err(failed)?;
-            st.query_map(params![scope, m], |r| r.get(0))
+            st.query_map(params![scope, tagger, model], |r| r.get(0))
                 .map_err(failed)?
                 .collect::<Result<_, _>>()
                 .map_err(failed)?
@@ -360,8 +410,9 @@ pub fn retry_failed(tx: &Transaction<'_>, models: &[&str], scope: &str) -> AppRe
             for a in all {
                 let n = tx
                     .execute(
-                        "DELETE FROM tags WHERE photo_id = ?1 AND model_id = ?2 AND status = 'failed'",
-                        params![a, m],
+                        "DELETE FROM tags WHERE photo_id = ?1 AND tagger = ?2 AND model_id = ?3
+                           AND status = 'failed'",
+                        params![a, tagger, model],
                     )
                     .map_err(failed)?;
                 if n > 0 && a == id {
@@ -373,13 +424,13 @@ pub fn retry_failed(tx: &Transaction<'_>, models: &[&str], scope: &str) -> AppRe
     Ok(cleared.len() as u64)
 }
 
-/// Regenerate: puts the new sentence into the photo's done row for `model`
-/// and every copy's, with a new `made_at`; keeps labels and search in step.
-/// Answers the photos written to.
+/// Regenerate: puts the new sentence into the photo's done row for the
+/// tagger and model and every copy's, with a new `made_at`; keeps labels
+/// and search in step. Answers the photos written to.
 pub fn set_description(
     tx: &Transaction<'_>,
     id: i64,
-    model: &str,
+    (tagger, model): (&str, &str),
     description: &str,
     made_at: i64,
 ) -> AppResult<Vec<i64>> {
@@ -389,9 +440,9 @@ pub fn set_description(
     for a in all {
         let n = tx
             .execute(
-                "UPDATE tags SET description = ?3, made_at = ?4
-                 WHERE photo_id = ?1 AND model_id = ?2 AND status = 'done'",
-                params![a, model, description, made_at],
+                "UPDATE tags SET description = ?4, made_at = ?5
+                 WHERE photo_id = ?1 AND tagger = ?2 AND model_id = ?3 AND status = 'done'",
+                params![a, tagger, model, description, made_at],
             )
             .map_err(failed)?;
         if n > 0 {
@@ -402,38 +453,76 @@ pub fn set_description(
     Ok(touched)
 }
 
-/// The row of one photo for one model.
-pub fn row(conn: &Connection, id: i64, model: &str) -> AppResult<Option<TagRow>> {
-    conn.query_row(
-        "SELECT part, model_id, status, description, objects, keywords, error, made_at
-         FROM tags WHERE photo_id = ?1 AND model_id = ?2",
-        params![id, model],
-        |r| {
-            let objects: Option<String> = r.get(4)?;
-            let keywords: Option<String> = r.get(5)?;
-            Ok(TagRow {
-                part: Part::parse(&r.get::<_, String>(0)?).unwrap_or(Part::Describe),
-                model_id: r.get(1)?,
-                status: if r.get::<_, String>(2)? == "done" {
-                    Status::Done
-                } else {
-                    Status::Failed
-                },
-                description: r.get(3)?,
-                objects: objects
-                    .and_then(|j| serde_json::from_str(&j).ok())
-                    .unwrap_or_default(),
-                keywords: keywords
-                    .and_then(|j| serde_json::from_str(&j).ok())
-                    .unwrap_or_default(),
-                error: r.get(6)?,
-                made_at: r.get(7)?,
-                vector: None,
-            })
+/// The columns that name a row's tagger and its name, by schema version:
+/// before version 4 (an older album read view-only) the part was the
+/// tagger and no name was kept.
+fn tagger_columns(conn: &Connection) -> AppResult<(&'static str, &'static str)> {
+    let version = crate::album::schema::version(conn)?;
+    Ok(if version < 4 {
+        ("part", "part")
+    } else {
+        ("tagger", "tagger_name")
+    })
+}
+
+fn read_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<TagRow> {
+    let objects: Option<String> = r.get(5)?;
+    let keywords: Option<String> = r.get(6)?;
+    Ok(TagRow {
+        tagger: r.get(0)?,
+        tagger_name: r.get(1)?,
+        model_id: r.get(2)?,
+        status: if r.get::<_, String>(3)? == "done" {
+            Status::Done
+        } else {
+            Status::Failed
         },
+        description: r.get(4)?,
+        objects: objects
+            .and_then(|j| serde_json::from_str(&j).ok())
+            .unwrap_or_default(),
+        keywords: keywords
+            .and_then(|j| serde_json::from_str(&j).ok())
+            .unwrap_or_default(),
+        error: r.get(7)?,
+        made_at: r.get(8)?,
+        vector: None,
+    })
+}
+
+/// The row of one photo for one tagger and model.
+pub fn row(conn: &Connection, id: i64, tagger: &str, model: &str) -> AppResult<Option<TagRow>> {
+    let (tagger_col, name_col) = tagger_columns(conn)?;
+    conn.query_row(
+        &format!(
+            "SELECT {tagger_col}, {name_col}, model_id, status, description, objects, keywords,
+                    error, made_at
+             FROM tags WHERE photo_id = ?1 AND {tagger_col} = ?2 AND model_id = ?3"
+        ),
+        params![id, tagger, model],
+        read_row,
     )
     .optional()
     .map_err(failed)
+}
+
+/// Every row of one photo, newest first. Reads an older album's rows too
+/// (see [`tagger_columns`]).
+pub fn rows(conn: &Connection, id: i64) -> AppResult<Vec<TagRow>> {
+    let (tagger_col, name_col) = tagger_columns(conn)?;
+    let mut st = conn
+        .prepare(&format!(
+            "SELECT {tagger_col}, {name_col}, model_id, status, description, objects, keywords,
+                    error, made_at
+             FROM tags WHERE photo_id = ?1 ORDER BY made_at DESC, model_id"
+        ))
+        .map_err(failed)?;
+    let rows = st
+        .query_map([id], read_row)
+        .map_err(failed)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(failed)?;
+    Ok(rows)
 }
 
 #[cfg(test)]
@@ -469,13 +558,8 @@ mod tests {
         conn
     }
 
-    fn done_keywords(model: &str, words: &[&str]) -> TagRow {
+    fn done_keywords(tagger: &str, model: &str, words: &[&str]) -> TagRow {
         TagRow {
-            part: Part::Keywords,
-            model_id: model.into(),
-            status: Status::Done,
-            description: None,
-            objects: Vec::new(),
             keywords: words
                 .iter()
                 .map(|w| KeywordScore {
@@ -483,9 +567,8 @@ mod tests {
                     score: 0.5,
                 })
                 .collect(),
-            error: None,
-            made_at: 10,
             vector: Some(vec![0.6, 0.8]),
+            ..TagRow::done(tagger, "Keywords", model, 10)
         }
     }
 
@@ -493,12 +576,12 @@ mod tests {
     fn a_result_is_copied_to_copies_with_labels_and_search() {
         let mut conn = db();
         let tx = conn.transaction().unwrap();
-        let touched = write(&tx, 1, &[done_keywords("m", &["lake", "sky"])]).unwrap();
+        let touched = write(&tx, 1, &[done_keywords("keywords", "m", &["lake", "sky"])]).unwrap();
         tx.commit().unwrap();
         assert_eq!(touched, vec![1, 2], "5 shares the key but not the picture");
         let labels: i64 = conn
             .query_row(
-                "SELECT count(*) FROM photo_labels WHERE kind = 'keyword'",
+                "SELECT count(*) FROM photo_labels WHERE kind = 'keyword' AND tagger = 'keywords'",
                 [],
                 |r| r.get(0),
             )
@@ -516,10 +599,16 @@ mod tests {
             )
             .unwrap();
         assert_eq!(hit, 2);
-        assert_eq!(needs_work(&conn, "m", "").unwrap(), vec![3, 5]);
-        assert_eq!(needs_work(&conn, "m", "a").unwrap(), vec![3]);
-        assert_eq!(counts(&conn, &["m"], "").unwrap(), (4, 2, 0));
+        assert_eq!(needs_work(&conn, "keywords", "m", "").unwrap(), vec![3, 5]);
+        assert_eq!(needs_work(&conn, "keywords", "m", "a").unwrap(), vec![3]);
+        assert_eq!(
+            needs_work(&conn, "mine", "m", "").unwrap(),
+            vec![1, 2, 3, 5],
+            "another tagger on the same model has its own rows"
+        );
+        assert_eq!(counts(&conn, &[("keywords", "m")], "").unwrap(), (4, 2, 0));
         assert_eq!(counts(&conn, &[], "").unwrap(), (0, 0, 0));
+        assert_eq!(rows(&conn, 1).unwrap()[0].tagger_name, "Keywords");
     }
 
     #[test]
@@ -528,14 +617,17 @@ mod tests {
         conn.execute("UPDATE photos SET file_key = 'k9' WHERE id = 2", [])
             .unwrap();
         let tx = conn.transaction().unwrap();
-        write(&tx, 1, &[done_keywords("m", &["lake"])]).unwrap();
+        write(&tx, 1, &[done_keywords("keywords", "m", &["lake"])]).unwrap();
         tx.execute("UPDATE photos SET file_key = 'k1' WHERE id = 2", [])
             .unwrap();
-        assert_eq!(take_from_copies(&tx, 2).unwrap(), vec!["m".to_owned()]);
+        assert_eq!(
+            take_from_copies(&tx, 2).unwrap(),
+            vec![("keywords".to_owned(), "m".to_owned())]
+        );
         assert!(take_from_copies(&tx, 2).unwrap().is_empty());
         tx.commit().unwrap();
         assert_eq!(
-            row(&conn, 2, "m").unwrap().unwrap().keywords[0].label,
+            row(&conn, 2, "keywords", "m").unwrap().unwrap().keywords[0].label,
             "lake"
         );
     }
@@ -543,15 +635,77 @@ mod tests {
     #[test]
     fn failed_rows_count_and_clear_with_their_copies() {
         let mut conn = db();
+        let failed = || TagRow::failed("describe", "Description", "d", "bad", 5);
         let tx = conn.transaction().unwrap();
-        write(&tx, 1, &[TagRow::failed(Part::Describe, "d", "bad", 5)]).unwrap();
-        write(&tx, 3, &[TagRow::failed(Part::Describe, "d", "bad", 5)]).unwrap();
+        write(&tx, 1, &[failed()]).unwrap();
+        write(&tx, 3, &[failed()]).unwrap();
         tx.commit().unwrap();
-        assert_eq!(counts(&conn, &["d"], "").unwrap(), (4, 0, 3));
-        assert_eq!(photo_state(&conn, 2, &["d"]).unwrap(), (false, true));
+        let pair = [("describe", "d")];
+        assert_eq!(counts(&conn, &pair, "").unwrap(), (4, 0, 3));
+        assert_eq!(photo_state(&conn, 2, &pair).unwrap(), (false, true));
         let tx = conn.transaction().unwrap();
-        assert_eq!(retry_failed(&tx, &["d"], "a").unwrap(), 2);
+        assert_eq!(retry_failed(&tx, &pair, "a").unwrap(), 2);
         tx.commit().unwrap();
-        assert_eq!(counts(&conn, &["d"], "").unwrap(), (4, 0, 0));
+        assert_eq!(counts(&conn, &pair, "").unwrap(), (4, 0, 0));
+    }
+
+    #[test]
+    fn two_taggers_on_one_model_keep_their_own_rows_and_labels_and_share_the_vector() {
+        let mut conn = db();
+        let tx = conn.transaction().unwrap();
+        write(&tx, 3, &[done_keywords("keywords", "m", &["harbour"])]).unwrap();
+        write(&tx, 3, &[done_keywords("t-0123456789ab", "m", &["boat"])]).unwrap();
+        // A failed row of a third tagger on the model leaves the vector.
+        write(
+            &tx,
+            3,
+            &[TagRow::failed("t-ffffffffffff", "Other", "m", "bad", 11)],
+        )
+        .unwrap();
+        tx.commit().unwrap();
+        let labels: Vec<String> = conn
+            .prepare(
+                "SELECT tagger || ':' || label FROM photo_labels WHERE photo_id = 3 ORDER BY 1",
+            )
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert_eq!(labels, ["keywords:harbour", "t-0123456789ab:boat"]);
+        let vectors: i64 = conn
+            .query_row("SELECT count(*) FROM vectors WHERE photo_id = 3", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(vectors, 1);
+        assert_eq!(rows(&conn, 3).unwrap().len(), 3);
+    }
+
+    #[test]
+    fn an_older_album_read_view_only_still_gives_its_rows() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        schema::migrate_with(&mut conn, &schema::MIGRATIONS[..2], || {
+            schema::NewAlbumMeta {
+                album_id: "x".into(),
+                created_at: "1".into(),
+                created_by: "t".into(),
+            }
+        })
+        .unwrap();
+        conn.execute_batch(
+            "INSERT INTO photos (id, rel_path, rel_dir, file_name, size, mtime_ms, file_key, thumb_key,
+                                 kind, format, width, height, scan_version)
+             VALUES (1, 'a.jpg', '', 'a.jpg', 1, 1, 'k', 't', 'image', 'jpeg', 1, 1, 1);
+             INSERT INTO tags (photo_id, part, model_id, status, description, made_at)
+             VALUES (1, 'describe', 'm', 'done', 'A lake.', 1);",
+        )
+        .unwrap();
+        let r = row(&conn, 1, "describe", "m").unwrap().unwrap();
+        assert_eq!(
+            (r.tagger.as_str(), r.description.as_deref()),
+            ("describe", Some("A lake."))
+        );
+        assert_eq!(rows(&conn, 1).unwrap().len(), 1);
     }
 }

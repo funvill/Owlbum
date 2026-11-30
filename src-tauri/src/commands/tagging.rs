@@ -11,8 +11,9 @@ use owlbum_core::tagging::hf::HfSearch;
 use owlbum_core::tagging::onnx::{self, OnnxBackend};
 use owlbum_core::tagging::runtime::{Limits, Runtime as TagRuntime, TaggingProgress};
 use owlbum_core::tagging::service::{
-    DownloadProgress, ModelInfo, ModelsState, RuntimeDownloadProgress, Tagging, TaggingChoice,
+    DownloadProgress, ModelInfo, ModelsState, RuntimeDownloadProgress, Tagging,
 };
+use owlbum_core::tagging::tagger::{TaggerDraft, TaggerList};
 use owlbum_core::tagging::tags::PhotoTags;
 use owlbum_core::{AppError, ErrorCode, text};
 use serde::{Deserialize, Serialize};
@@ -31,7 +32,13 @@ area! {
         tagging_download,
         tagging_download_cancel,
         tagging_remove,
-        tagging_set,
+        tagging_taggers,
+        tagging_tagger_add,
+        tagging_tagger_update,
+        tagging_tagger_remove,
+        tagging_tagger_move,
+        tagging_tagger_pause,
+        tagging_tagger_meaning,
         tagging_status,
         tagging_pause,
         tagging_restart,
@@ -155,7 +162,7 @@ command! {
 }
 
 command! {
-    /// Deletes a model's files; its part goes Off if it was chosen.
+    /// Deletes a model's files; the taggers that use it leave the list.
     pub async fn tagging_remove<R: Runtime>(model: String; app: AppHandle<R>) -> () {
         let t = need(&app)?;
         off_main(text::appdata::READING_SETTINGS, move || t.remove(&model)).await
@@ -163,15 +170,62 @@ command! {
 }
 
 command! {
-    /// Saves the chosen model of each part (null is Off; a missing
-    /// `species` is Off too).
-    pub fn tagging_set<R: Runtime>(
-        describe: Option<String>,
-        keywords: Option<String>,
-        species: Option<String>;
-        app: AppHandle<R>
-    ) -> TaggingChoice {
-        need(&app)?.set(TaggingChoice { describe, keywords, species })
+    /// The tagger list (docs/07-tagging.md, "Taggers"), and the tagger
+    /// search by meaning uses.
+    pub async fn tagging_taggers<R: Runtime>(; app: AppHandle<R>) -> TaggerList {
+        let t = need(&app)?;
+        off_main(text::appdata::READING_SETTINGS, move || Ok(t.taggers())).await
+    }
+}
+
+command! {
+    /// Adds a tagger at the end of the list. Errors: `tagger_invalid`.
+    pub async fn tagging_tagger_add<R: Runtime>(tagger: TaggerDraft; app: AppHandle<R>) -> TaggerList {
+        let t = need(&app)?;
+        off_main(text::appdata::SAVING_SETTINGS, move || t.add_tagger(&tagger)).await
+    }
+}
+
+command! {
+    /// Changes a tagger's name, method, model or options; its id stays.
+    /// Errors: `no_such_tagger`, `tagger_invalid`.
+    pub async fn tagging_tagger_update<R: Runtime>(id: String, tagger: TaggerDraft; app: AppHandle<R>) -> TaggerList {
+        let t = need(&app)?;
+        off_main(text::appdata::SAVING_SETTINGS, move || t.update_tagger(&id, &tagger)).await
+    }
+}
+
+command! {
+    /// Drops a tagger from the list; album results are kept.
+    /// Errors: `no_such_tagger`.
+    pub async fn tagging_tagger_remove<R: Runtime>(id: String; app: AppHandle<R>) -> TaggerList {
+        let t = need(&app)?;
+        off_main(text::appdata::SAVING_SETTINGS, move || t.remove_tagger(&id)).await
+    }
+}
+
+command! {
+    /// Moves a tagger to place `to` (0 is first). Errors: `no_such_tagger`.
+    pub async fn tagging_tagger_move<R: Runtime>(id: String, to: u32; app: AppHandle<R>) -> TaggerList {
+        let t = need(&app)?;
+        off_main(text::appdata::SAVING_SETTINGS, move || t.move_tagger(&id, to as usize)).await
+    }
+}
+
+command! {
+    /// Pauses or resumes one tagger; saved. Errors: `no_such_tagger`.
+    pub async fn tagging_tagger_pause<R: Runtime>(id: String, paused: bool; app: AppHandle<R>) -> TaggerList {
+        let t = need(&app)?;
+        off_main(text::appdata::SAVING_SETTINGS, move || t.pause_tagger(&id, paused)).await
+    }
+}
+
+command! {
+    /// The tagger search by meaning uses; null for the first that can.
+    /// Errors: `no_such_tagger`, `tagger_invalid`.
+    pub async fn tagging_tagger_meaning<R: Runtime>(id: Option<String>; app: AppHandle<R>) -> TaggerList {
+        let t = need(&app)?;
+        off_main(text::appdata::SAVING_SETTINGS, move || t.set_meaning(id.as_deref())).await
     }
 }
 
@@ -222,13 +276,17 @@ command! {
 }
 
 command! {
-    /// A new description for one photo (docs/07-tagging.md, "Regenerate").
-    /// Answers the photo's new tags; on every error the old sentence stays.
-    pub async fn tagging_regenerate<R: Runtime>(id: i64; app: AppHandle<R>, session: State<'_, Session>) -> PhotoTags {
+    /// A new description for one photo (docs/07-tagging.md, "Regenerate"),
+    /// from the describe tagger `tagger` (null: the first). Answers the
+    /// photo's new tags; on every error the old sentence stays.
+    pub async fn tagging_regenerate<R: Runtime>(id: i64, tagger: Option<String>; app: AppHandle<R>, session: State<'_, Session>) -> PhotoTags {
         writable(&session)?;
         let (scanner, _) = session.queries()?;
         let t = need(&app)?;
-        off_main(text::album::WRITING_DATABASE, move || t.regenerate(scanner.album(), id)).await
+        off_main(text::album::WRITING_DATABASE, move || {
+            t.regenerate(scanner.album(), id, tagger.as_deref())
+        })
+        .await
     }
 }
 

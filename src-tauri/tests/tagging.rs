@@ -50,33 +50,93 @@ fn tagging_models_lists_the_catalogue_with_nothing_installed() {
     );
     let value = serde_json::to_value(&state).unwrap();
     assert_eq!(value["models"][0]["state"], "absent");
+    assert_eq!(value["models"][0]["method"], "describe");
     assert_eq!(
-        value["settings"],
-        json!({ "describe": null, "keywords": null, "species": null })
+        value["taggers"],
+        json!({ "taggers": [], "meaning": null, "meaning_choice": null })
     );
     assert_eq!(value["downloading"], json!(null));
 }
 
 #[test]
-fn tagging_set_refuses_a_model_that_is_not_downloaded() {
+fn the_tagger_commands_change_the_list() {
     let f = fixture();
+    let draft = |name: &str, method: &str, model: &str| json!({ "name": name, "method": method, "model_id": model, "options": {} });
+    let list = invoke(
+        &f.window,
+        "tagging_tagger_add",
+        json!({ "tagger": draft("Description", "describe", "florence2-base-q8") }),
+    )
+    .unwrap()
+    .deserialize::<serde_json::Value>()
+    .unwrap();
+    assert_eq!(list["taggers"][0]["id"], "describe");
+    assert_eq!(list["taggers"][0]["options"]["own_words"], json!([]));
     let err = invoke(
         &f.window,
-        "tagging_set",
-        json!({ "describe": "florence2-base-q8", "keywords": null }),
+        "tagging_tagger_add",
+        json!({ "tagger": draft("Words", "match_words", "florence2-base-q8") }),
     )
     .unwrap_err();
-    assert_eq!(err["code"], "model_not_ready");
-    let ok = invoke(
+    assert_eq!(err["code"], "tagger_invalid");
+    assert_eq!(err["details"]["field"], "model");
+    let list = invoke(
         &f.window,
-        "tagging_set",
-        json!({ "describe": null, "keywords": null }),
+        "tagging_tagger_add",
+        json!({ "tagger": {
+            "name": "Water",
+            "method": "match_words",
+            "model_id": "clip-base-q8",
+            "options": { "words": "own", "own_words": ["Lake", "river"], "max_labels": 3 }
+        } }),
+    )
+    .unwrap()
+    .deserialize::<serde_json::Value>()
+    .unwrap();
+    let water = list["taggers"][1]["id"].as_str().unwrap().to_owned();
+    assert_eq!(
+        list["taggers"][1]["options"]["own_words"],
+        json!(["lake", "river"])
+    );
+    invoke(
+        &f.window,
+        "tagging_tagger_move",
+        json!({ "id": water, "to": 0 }),
     )
     .unwrap();
-    assert_eq!(
-        ok.deserialize::<serde_json::Value>().unwrap(),
-        json!({ "describe": null, "keywords": null, "species": null })
-    );
+    invoke(
+        &f.window,
+        "tagging_tagger_pause",
+        json!({ "id": water, "paused": true }),
+    )
+    .unwrap();
+    invoke(
+        &f.window,
+        "tagging_tagger_update",
+        json!({ "id": "describe", "tagger": draft("Captions", "describe", "florence2-base-q8") }),
+    )
+    .unwrap();
+    let list = invoke(&f.window, "tagging_taggers", json!({}))
+        .unwrap()
+        .deserialize::<serde_json::Value>()
+        .unwrap();
+    assert_eq!(list["taggers"][0]["id"], water.as_str());
+    assert_eq!(list["taggers"][0]["paused"], true);
+    assert_eq!(list["taggers"][1]["name"], "Captions");
+    assert_eq!(list["meaning"], json!(null), "no model is installed");
+    let list = invoke(&f.window, "tagging_tagger_meaning", json!({ "id": water }))
+        .unwrap()
+        .deserialize::<serde_json::Value>()
+        .unwrap();
+    assert_eq!(list["meaning_choice"], water.as_str());
+    let err = invoke(&f.window, "tagging_tagger_remove", json!({ "id": "nope" })).unwrap_err();
+    assert_eq!(err["code"], "no_such_tagger");
+    let list = invoke(&f.window, "tagging_tagger_remove", json!({ "id": water }))
+        .unwrap()
+        .deserialize::<serde_json::Value>()
+        .unwrap();
+    assert_eq!(list["taggers"].as_array().unwrap().len(), 1);
+    assert_eq!(list["meaning_choice"], json!(null));
     let err = invoke(&f.window, "tagging_download", json!({ "model": "nope" })).unwrap_err();
     assert_eq!(err["code"], "no_such_model");
     let err = invoke(&f.window, "tagging_remove", json!({ "model": "nope" })).unwrap_err();

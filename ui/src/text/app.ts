@@ -123,6 +123,8 @@ export const taggingSettingsText = {
     },
   },
   off: "Off",
+  /** The names of the taggers this page makes, one for each group (docs/07-tagging.md, "Taggers"). */
+  taggerNames: { describe: "Description", keywords: "Keywords", species: "Species" },
   sizes: { smaller: "smaller", larger: "larger" },
   details: (bytes: string, speed: string, licence: string) => `${bytes} · ${speed} · ${licence}`,
   lessThanASecond: "less than a second a photo",

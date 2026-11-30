@@ -5,7 +5,7 @@ import { setApi } from "../../api";
 import type { ModelInfo } from "../../api/bindings/ModelInfo";
 import type { ModelsState } from "../../api/bindings/ModelsState";
 import { appError, createFakeApi, type FakeApi } from "../../api/fake";
-import { fakeCustomModel, fakeModelsState } from "../../api/fake/tagging";
+import { fakeCustomModel, fakeModelsState, fakeTagger, fakeTaggerList } from "../../api/fake/tagging";
 import { seriousFindings } from "../../test/axe";
 import { taggingSettingsText as t } from "../../text/app";
 import { TaggingSettings, modelSize, modelSpeed } from "./TaggingSettings";
@@ -92,7 +92,7 @@ describe("Settings → Photo tagging", () => {
           "clip-base-q8": { state: "ok" },
           "clip-large-q8": { state: "damaged" },
         },
-        { settings: { describe: null, keywords: "clip-base-q8", species: null } },
+        { taggers: fakeTaggerList([fakeTagger("keywords", "Keywords", "match_words", "clip-base-q8")]) },
       ),
     );
     await screen.findByRole("radiogroup", { name: t.parts.describe.title });
@@ -115,7 +115,10 @@ describe("Settings → Photo tagging", () => {
     show(
       stateWith(
         { "clip-base-q8": { state: "ok" } },
-        { settings: { describe: null, keywords: "clip-base-q8", species: null }, not_working: ["keywords"] },
+        {
+          taggers: fakeTaggerList([fakeTagger("keywords", "Keywords", "match_words", "clip-base-q8")]),
+          not_working: ["keywords"],
+        },
       ),
     );
     await screen.findByRole("radiogroup", { name: t.parts.keywords.title });
@@ -166,21 +169,43 @@ describe("Settings → Photo tagging", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("The download stalled");
   });
 
-  it("saves a choice at once, and a refused choice puts the radio back", async () => {
+  it("saves a choice at once as the group's tagger, and a refused change puts the radio back", async () => {
+    const user = userEvent.setup();
+    const fake = show(stateWith({ "clip-base-q8": { state: "ok" }, "clip-large-q8": { state: "ok" } }));
+    await screen.findByRole("radiogroup", { name: t.parts.keywords.title });
+    await user.click(screen.getByRole("radio", { name: /^CLIP base/ }));
+    const draft = (model: string) => ({
+      name: "Keywords",
+      method: "match_words",
+      model_id: model,
+      options: { words: null, own_words: [], threshold: null, max_labels: null },
+    });
+    expect(calls(fake, "tagging_tagger_add")).toEqual([{ tagger: draft("clip-base-q8") }]);
+    await waitFor(() => expect(screen.getByRole("radio", { name: /^CLIP base/ })).toBeChecked());
+    // Another model changes the same tagger, so its id and results stay.
+    await user.click(screen.getByRole("radio", { name: /^CLIP large/ }));
+    expect(calls(fake, "tagging_tagger_update")).toEqual([{ id: "keywords", tagger: draft("clip-large-q8") }]);
+    await waitFor(() => expect(screen.getByRole("radio", { name: /^CLIP large/ })).toBeChecked());
+
+    fake.handle("tagging_tagger_remove", () => {
+      throw appError("no_such_tagger", "That tagger is not in the list.");
+    });
+    const off = within(screen.getByRole("radiogroup", { name: t.parts.keywords.title })).getByRole("radio", { name: t.off });
+    await user.click(off);
+    expect(await screen.findByRole("alert")).toHaveTextContent("That tagger is not in the list.");
+    expect(screen.getByRole("radio", { name: /^CLIP large/ })).toBeChecked();
+  });
+
+  it("Off removes the group's tagger", async () => {
     const user = userEvent.setup();
     const fake = show(stateWith({ "clip-base-q8": { state: "ok" } }));
     await screen.findByRole("radiogroup", { name: t.parts.keywords.title });
     await user.click(screen.getByRole("radio", { name: /^CLIP base/ }));
-    expect(calls(fake, "tagging_set")).toEqual([{ describe: null, keywords: "clip-base-q8", species: null }]);
     await waitFor(() => expect(screen.getByRole("radio", { name: /^CLIP base/ })).toBeChecked());
-
-    fake.handle("tagging_set", () => {
-      throw appError("model_not_ready", "Choose a downloaded model of the right kind, or Off.");
-    });
     const off = within(screen.getByRole("radiogroup", { name: t.parts.keywords.title })).getByRole("radio", { name: t.off });
     await user.click(off);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Choose a downloaded model");
-    expect(screen.getByRole("radio", { name: /^CLIP base/ })).toBeChecked();
+    expect(calls(fake, "tagging_tagger_remove")).toEqual([{ id: "keywords" }]);
+    await waitFor(() => expect(off).toBeChecked());
   });
 
   it("removes a model", async () => {
@@ -217,7 +242,16 @@ describe("Settings → Photo tagging → Species (custom models, issue 239)", ()
     expect(radios.map((r) => r.closest("label")?.textContent)).toEqual(["Off", `${BIRD}34 MB · mit`]);
     expect(speciesRow(BIRD).getByRole("button", { name: t.remove })).toBeInTheDocument();
     await user.click(within(group).getByRole("radio", { name: BIRD }));
-    expect(calls(fake, "tagging_set")).toEqual([{ describe: null, keywords: null, species: custom.id }]);
+    expect(calls(fake, "tagging_tagger_add")).toEqual([
+      {
+        tagger: {
+          name: "Species",
+          method: "classify",
+          model_id: custom.id,
+          options: { words: null, own_words: [], threshold: null, max_labels: null },
+        },
+      },
+    ]);
     await user.click(speciesRow(BIRD).getByRole("button", { name: t.remove }));
     expect(calls(fake, "tagging_remove")).toEqual([{ model: custom.id }]);
     expect(await seriousFindings(document.body)).toEqual([]);

@@ -38,6 +38,10 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 3,
         sql: include_str!("migrations/0003_exif_overrides.sql"),
     },
+    Migration {
+        version: 4,
+        sql: include_str!("migrations/0004_taggers.sql"),
+    },
 ];
 
 /// The newest schema version this program knows.
@@ -206,7 +210,7 @@ mod tests {
         for (i, m) in MIGRATIONS.iter().enumerate() {
             assert_eq!(m.version as usize, i + 1);
         }
-        assert_eq!(CURRENT_VERSION, 3);
+        assert_eq!(CURRENT_VERSION, 4);
     }
 
     #[test]
@@ -216,11 +220,11 @@ mod tests {
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 3,
+                version: 4,
                 from: 0
             }
         );
-        assert_eq!(version(&conn).unwrap(), 3);
+        assert_eq!(version(&conn).unwrap(), 4);
         assert_eq!(
             table_names(&conn),
             [
@@ -270,8 +274,8 @@ mod tests {
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 3,
-                from: 3
+                version: 4,
+                from: 4
             }
         );
     }
@@ -282,8 +286,9 @@ mod tests {
             MIGRATIONS[0],
             MIGRATIONS[1],
             MIGRATIONS[2],
+            MIGRATIONS[3],
             Migration {
-                version: 4,
+                version: 5,
                 sql: "ALTER TABLE photos ADD COLUMN extra TEXT;",
             },
         ];
@@ -293,8 +298,8 @@ mod tests {
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 4,
-                from: 3
+                version: 5,
+                from: 4
             }
         );
         conn.prepare("SELECT extra FROM photos").unwrap();
@@ -349,11 +354,11 @@ mod tests {
                     (3, 'c.jpg', NULL, 'Only notes'), (4, 'd.jpg', '  ', 'Blank description');",
         )
         .unwrap();
-        let state = migrate_with(&mut conn, MIGRATIONS, || panic!("not asked")).unwrap();
+        let state = migrate_with(&mut conn, &MIGRATIONS[..2], || panic!("not asked")).unwrap();
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 3,
+                version: 4,
                 from: 1
             }
         );
@@ -438,9 +443,10 @@ Windy day"
                VALUES (1, 'a/b.jpg', 'a', 'b.jpg', 10, 20, 'fk1:10:x', 'tk', 'image', 'jpeg', 4, 3, 1);
              INSERT INTO people (id, name) VALUES (1, 'Ann');
              INSERT INTO photo_people VALUES (1, 1);
-             INSERT INTO tags (photo_id, part, model_id, status, made_at) VALUES (1, 'describe', 'm', 'done', 1);
+             INSERT INTO tags (photo_id, tagger, tagger_name, model_id, status, made_at)
+               VALUES (1, 'describe', 'Description', 'm', 'done', 1);
              INSERT INTO vectors VALUES (1, 'm', 1, x'0000803f');
-             INSERT INTO photo_labels VALUES ('keyword', 'sea', 1);
+             INSERT INTO photo_labels VALUES ('keyword', 'sea', 1, 'keywords');
              DELETE FROM photos WHERE id = 1;",
         )
         .unwrap();
@@ -457,6 +463,95 @@ Windy day"
             people, 1,
             "an unused name is removed by the writer, not by a cascade"
         );
+    }
+
+    #[test]
+    fn version_4_gives_old_parts_rows_to_the_default_taggers() {
+        // Issue 283: tags.part becomes tags.tagger with the tagger's name,
+        // and each label knows its tagger, with no row tagged again.
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate_with(&mut conn, &MIGRATIONS[..2], fixed_meta).unwrap();
+        conn.execute_batch(
+            r#"INSERT INTO photos (id, rel_path, rel_dir, file_name, size, mtime_ms, file_key, thumb_key,
+                                   kind, format, width, height, scan_version)
+               VALUES (1, 'a.jpg', '', 'a.jpg', 1, 1, 'k1', 't1', 'image', 'jpeg', 1, 1, 1),
+                      (2, 'b.jpg', '', 'b.jpg', 1, 1, 'k2', 't2', 'image', 'jpeg', 1, 1, 1);
+               INSERT INTO tags (photo_id, part, model_id, status, description, objects, keywords, error, made_at)
+               VALUES (1, 'describe', 'florence2-base-q8', 'done', 'A lake.', '[{"label":"boat","count":2}]', NULL, NULL, 5),
+                      (1, 'keywords', 'clip-base-q8', 'done', NULL, NULL, '[{"label":"lake","score":0.5},{"label":"blue","score":0.2}]', NULL, 6),
+                      (1, 'keywords', 'clip-large-q8', 'done', NULL, NULL, '[{"label":"pond","score":0.5}]', NULL, 1),
+                      (1, 'species', 'hf-birds-c8b21183', 'done', NULL, NULL, '[{"label":"great blue heron","score":0.9}]', NULL, 7),
+                      (2, 'describe', 'florence2-base-q8', 'failed', NULL, NULL, NULL, 'Bad.', 8);
+               INSERT INTO vectors VALUES (1, 'clip-base-q8', 1, x'0000803f');
+               INSERT INTO photo_labels (kind, label, photo_id) VALUES
+                 ('object', 'boat', 1), ('keyword', 'lake', 1), ('keyword', 'blue', 1),
+                 ('keyword', 'great blue heron', 1), ('keyword', 'red', 2);
+               INSERT INTO search (rowid, file_name, keywords) VALUES (1, 'a.jpg', 'lake blue great blue heron');"#,
+        )
+        .unwrap();
+        let state = migrate_with(&mut conn, MIGRATIONS, || panic!("not asked")).unwrap();
+        assert_eq!(
+            state,
+            SchemaState::Current {
+                version: 4,
+                from: 2
+            }
+        );
+        let all = |sql: &str| -> Vec<String> {
+            let mut s = conn.prepare(sql).unwrap();
+            s.query_map([], |r| r.get(0))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect()
+        };
+        assert_eq!(
+            all("SELECT photo_id || ' ' || tagger || ' ' || tagger_name || ' ' || model_id || ' ' || status
+                 FROM tags ORDER BY photo_id, tagger, model_id"),
+            [
+                "1 describe Description florence2-base-q8 done",
+                "1 keywords Keywords clip-base-q8 done",
+                "1 keywords Keywords clip-large-q8 done",
+                "1 species Species hf-birds-c8b21183 done",
+                "2 describe Description florence2-base-q8 failed",
+            ]
+        );
+        assert_eq!(
+            all(
+                "SELECT photo_id || ' ' || kind || ' ' || label || ' ' || tagger FROM photo_labels
+                 ORDER BY photo_id, kind, label, tagger"
+            ),
+            [
+                "1 keyword blue keywords",
+                "1 keyword great blue heron species",
+                "1 keyword lake keywords",
+                "1 object boat describe",
+                "2 keyword red colour",
+            ],
+            "the newest done row of each tagger; the rest is the colour keyword"
+        );
+        assert_eq!(
+            all("SELECT description FROM tags WHERE photo_id = 1 AND tagger = 'describe'"),
+            ["A lake."]
+        );
+        let vectors: i64 = conn
+            .query_row("SELECT count(*) FROM vectors", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(vectors, 1, "vectors are untouched");
+        let hit: i64 = conn
+            .query_row(
+                "SELECT count(*) FROM search WHERE search MATCH 'heron'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(hit, 1, "the search text is untouched");
+        // Two taggers may now run one model.
+        conn.execute(
+            "INSERT INTO tags (photo_id, tagger, tagger_name, model_id, status, made_at)
+             VALUES (1, 't-0123456789ab', 'Mine', 'clip-base-q8', 'done', 9)",
+            [],
+        )
+        .unwrap();
     }
 
     #[test]

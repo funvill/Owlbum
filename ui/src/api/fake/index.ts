@@ -22,7 +22,7 @@ import { fileHandlers } from "./file";
 import { photoHandlers } from "./photo";
 import { createQueryFake, queryHandlers } from "./query";
 import { searchHandlers } from "./search";
-import { taggingHandlers } from "./tagging";
+import { createTaggingFake, taggingHandlers } from "./tagging";
 import type { FakeHandlers } from "./types";
 
 export type { AreaHandlers, FakeHandlers } from "./types";
@@ -62,7 +62,12 @@ export function appError(code: AppError["code"], message: string, details?: AppE
 
 /** Creates a fake backend. `overrides` replaces default handlers. */
 export function createFakeApi(overrides: Partial<FakeHandlers> = {}): FakeApi {
-  const handlers: FakeHandlers = { ...defaultHandlers, ...createQueryFake().handlers, ...overrides };
+  const handlers: FakeHandlers = {
+    ...defaultHandlers,
+    ...createQueryFake().handlers,
+    ...createTaggingFake(),
+    ...overrides,
+  };
   const listeners = new Map<string, Set<(payload: never) => void>>();
   const calls: FakeCall[] = [];
 

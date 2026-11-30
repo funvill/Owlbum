@@ -2,13 +2,14 @@
 //! queue", "Loading and unloading", "Status and the `tagging_progress`
 //! event").
 //!
-//! One thread serves the open album: it loads the active models, tags one
+//! One thread serves the open album: it loads the models of the active
+//! taggers (each model once, whatever number of taggers use it), tags one
 //! photo at a time (the focus list first, then scan order), sends the rows
 //! to the album's writer, and keeps the counts the page sees. Everything
 //! that runs a model goes through a [`TagBackend`], so the queue is tested
 //! with the fake one.
 
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -20,19 +21,21 @@ use image::RgbImage;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::backend::{BackendError, BackendFactory, Deadline, TagBackend, TagImage, TextEmbedder};
-use super::catalogue::{Family, ModelChoice, Part};
+use super::backend::{
+    BackendError, BackendFactory, Deadline, TagBackend, TagImage, TextEmbedder, Words,
+};
+use super::catalogue::{Family, Method, ModelChoice};
 use super::install;
-use super::results;
-use super::store::{self, Status, TagRow};
-use super::vocabulary::VOCABULARY;
+use super::results::{self, Scoring};
+use super::store::{self, TagRow};
+use super::tagger::{self, Tagger, WordList};
 use super::zeroshot;
 use crate::album::{Album, AlbumChanged, ChangeReason};
 use crate::error::{AppError, AppResult, ErrorCode};
 use crate::events::{Emitter, Event, emit};
 use crate::text::tagging as words;
 
-/// Three losses in a row stop a part.
+/// Three losses in a row stop a tagger.
 pub const MAX_LOSSES: u32 = 3;
 /// The most ids kept from a focus list.
 pub const MAX_FOCUS: usize = 1000;
@@ -90,8 +93,9 @@ pub struct TaggingProgress {
     pub paused: bool,
     /// Tagging, or loading a model in order to tag.
     pub running: bool,
-    /// Parts whose model is damaged, would not load, or kept failing.
-    pub not_working: Vec<Part>,
+    /// The ids of taggers whose model is damaged, would not load, or kept
+    /// failing.
+    pub not_working: Vec<String>,
     /// Why tagging stopped by itself.
     pub problem: Option<String>,
     /// The problem is that ONNX Runtime's library was not found: the bar
@@ -101,6 +105,78 @@ pub struct TaggingProgress {
 
 impl Event for TaggingProgress {
     const NAME: &'static str = "tagging_progress";
+}
+
+/// The word list of an active Match words tagger.
+#[derive(Debug, Clone, PartialEq)]
+pub enum List {
+    Keywords,
+    Species,
+    Own(Arc<Vec<String>>),
+}
+
+impl List {
+    fn words(&self) -> Words<'_> {
+        match self {
+            List::Keywords => Words::Keywords,
+            List::Species => Words::Species,
+            List::Own(w) => Words::Own(w),
+        }
+    }
+}
+
+/// What an active tagger runs.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Work {
+    Describe,
+    MatchWords(List, Scoring),
+    Classify(Scoring),
+}
+
+/// A tagger as the tagging thread runs it: one of the list whose model is
+/// in the catalogue and installed, and which is not paused.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Active {
+    pub id: String,
+    pub name: String,
+    pub model: &'static ModelChoice,
+    pub work: Work,
+}
+
+impl Active {
+    /// The tagger `t` on `model`; None for a method the thread cannot run.
+    pub fn of(t: &Tagger, model: &'static ModelChoice) -> Option<Self> {
+        let scoring = tagger::scoring(t, model);
+        let work = match t.method {
+            Method::Describe => Work::Describe,
+            Method::MatchWords => {
+                let list = match tagger::words_for(t.options.words, model)? {
+                    WordList::Keywords => List::Keywords,
+                    WordList::Species => List::Species,
+                    WordList::Own => List::Own(Arc::new(t.options.own_words.clone())),
+                };
+                Work::MatchWords(list, scoring)
+            }
+            Method::Classify => Work::Classify(scoring),
+            Method::LocalProgram => return None,
+        };
+        Some(Self {
+            id: t.id.clone(),
+            name: t.name.clone(),
+            model,
+            work,
+        })
+    }
+
+    /// Its (tagger, model) key in the album.
+    fn key(&self) -> (&str, &str) {
+        (self.id.as_str(), self.model.id)
+    }
+}
+
+/// The (tagger, model) keys of a list.
+fn keys(active: &[Active]) -> Vec<(&str, &str)> {
+    active.iter().map(Active::key).collect()
 }
 
 /// What reading a photo's picture gave.
@@ -144,6 +220,8 @@ fn stopped() -> AppError {
 /// A Regenerate waiting for the tagging thread.
 struct Job {
     id: i64,
+    /// The describe tagger (id, name); none for a load only.
+    tagger: Option<(String, String)>,
     model: &'static ModelChoice,
     reply: Reply,
     /// Only load the model (for search by meaning's text side); no photo.
@@ -164,6 +242,8 @@ struct InRun {
     generation: u64,
     kind: RunKind,
     id: i64,
+    /// The tagger of a photo run: id and name.
+    tagger: Option<(String, String)>,
     model: &'static ModelChoice,
     /// When the run was asked to end: its deadline, or earlier when it was
     /// told to stop.
@@ -188,12 +268,15 @@ struct State {
     jobs: VecDeque<Job>,
     /// Bumped on every album open and close.
     generation: u64,
-    active: [Option<&'static ModelChoice>; 3],
+    /// The active taggers, in the order they run.
+    active: Vec<Active>,
     paused: bool,
     problem: Option<String>,
     runtime_missing: bool,
-    not_working: BTreeSet<Part>,
-    losses: [u32; 3],
+    /// Tagger ids.
+    not_working: BTreeSet<String>,
+    /// Losses in a row, by tagger id.
+    losses: HashMap<String, u32>,
     focus: VecDeque<i64>,
     /// The ids that need work; None until built.
     list: Option<BTreeSet<i64>>,
@@ -201,8 +284,8 @@ struct State {
     running: bool,
     /// Set to end the run in hand (album closed).
     stop: Arc<AtomicBool>,
-    /// Parts to unload on the thread at its next turn.
-    unload: BTreeSet<Part>,
+    /// Model ids to unload on the thread at its next turn.
+    unload: BTreeSet<&'static str>,
     shutdown: bool,
     /// The scan was running at the last look.
     was_scanning: bool,
@@ -220,7 +303,8 @@ struct Shared {
     models: PathBuf,
     threads: usize,
     limits: Limits,
-    text: Mutex<Option<(&'static str, Arc<dyn TextEmbedder>)>>,
+    /// The text side of each loaded model that has one, by model id.
+    text: Mutex<Vec<(&'static str, Arc<dyn TextEmbedder>)>>,
     /// The tagging thread now.
     thread: Mutex<Option<JoinHandle<()>>>,
 }
@@ -249,12 +333,12 @@ impl Runtime {
                     in_run: None,
                     jobs: VecDeque::new(),
                     generation: 0,
-                    active: [None, None, None],
+                    active: Vec::new(),
                     paused: false,
                     problem: None,
                     runtime_missing: false,
                     not_working: BTreeSet::new(),
-                    losses: [0, 0, 0],
+                    losses: HashMap::new(),
                     focus: VecDeque::new(),
                     list: None,
                     counts: None,
@@ -274,7 +358,7 @@ impl Runtime {
                 models,
                 threads,
                 limits,
-                text: Mutex::new(None),
+                text: Mutex::new(Vec::new()),
                 thread: Mutex::new(None),
             }),
             watch: Mutex::new(None),
@@ -345,34 +429,42 @@ impl Runtime {
         });
     }
 
-    /// The models that run. A part whose model changed is unloaded, and the
-    /// list and counts are built again.
-    pub fn set_active(&self, active: [Option<&'static ModelChoice>; 3]) {
+    /// The taggers that run. A model no active tagger uses any more is
+    /// unloaded; when the list changed, the queue and counts are built
+    /// again.
+    pub fn set_active(&self, active: Vec<Active>) {
         self.change(|s| {
-            for part in Part::ALL {
-                if s.active[part.index()].map(|m| m.id) != active[part.index()].map(|m| m.id) {
-                    s.unload.insert(part);
+            if s.active == active {
+                return;
+            }
+            for old in &s.active {
+                if !active.iter().any(|a| a.model.id == old.model.id) {
+                    s.unload.insert(old.model.id);
                 }
             }
+            s.not_working
+                .retain(|id| active.iter().any(|a| &a.id == id));
             s.active = active;
             s.list = None;
             s.counts = None;
         });
     }
 
-    /// Clears the not-working set and the loss counts (a new choice, a
-    /// finished download, a removed model).
+    /// Clears the not-working set and the loss counts (a changed list, a
+    /// finished download, a removed model); the queue is built again, so
+    /// taggers that stopped pick their photos up.
     pub fn clear_not_working(&self) {
         self.change(|s| {
             s.not_working.clear();
-            s.losses = [0, 0, 0];
+            s.losses.clear();
+            s.list = None;
         });
     }
 
-    /// Unloads a part's model now, if it is loaded (a removed model).
-    pub fn unload(&self, part: Part) {
+    /// Unloads a model now, if it is loaded (a removed model).
+    pub fn unload(&self, model: &'static str) {
         self.change(|s| {
-            s.unload.insert(part);
+            s.unload.insert(model);
         });
     }
 
@@ -388,7 +480,7 @@ impl Runtime {
             s.problem = None;
             s.runtime_missing = false;
             s.not_working.clear();
-            s.losses = [0, 0, 0];
+            s.losses.clear();
             s.list = None;
         });
     }
@@ -413,23 +505,22 @@ impl Runtime {
         self.shared.wake.notify_all();
     }
 
-    /// `tagging_retry_failed`: deletes the failed rows of the active models
-    /// for the eligible photos and their copies. Answers how many photos
-    /// were cleared.
+    /// `tagging_retry_failed`: deletes the failed rows of the active
+    /// taggers for the eligible photos and their copies. Answers how many
+    /// photos were cleared.
     pub fn retry_failed(&self) -> crate::error::AppResult<u64> {
-        let (album, models) = {
+        let (album, active) = {
             let s = self.state();
-            let models: Vec<String> = s.active.iter().flatten().map(|m| m.id.to_owned()).collect();
-            (s.album.clone(), models)
+            (s.album.clone(), s.active.clone())
         };
         let Some(work) = album else {
             return Ok(0);
         };
         let scope = work.album.location().scope.clone();
-        let cleared = work.album.db().write(move |tx| {
-            let refs: Vec<&str> = models.iter().map(String::as_str).collect();
-            store::retry_failed(tx, &refs, &scope)
-        })?;
+        let cleared = work
+            .album
+            .db()
+            .write(move |tx| store::retry_failed(tx, &keys(&active), &scope))?;
         self.change(|s| {
             s.list = None;
             s.counts = None;
@@ -445,32 +536,40 @@ impl Runtime {
         self.shared.progress(&self.state())
     }
 
-    /// The loaded keywords model's text side, and its id.
-    pub fn text_embedder(&self) -> Option<(&'static str, Arc<dyn TextEmbedder>)> {
+    /// The text side of a loaded model.
+    pub fn text_embedder(&self, model: &str) -> Option<Arc<dyn TextEmbedder>> {
         self.shared
             .text
             .lock()
             .unwrap_or_else(|p| p.into_inner())
-            .clone()
+            .iter()
+            .find(|(id, _)| *id == model)
+            .map(|(_, t)| Arc::clone(t))
     }
 
-    /// The active model of a part: chosen, installed and working.
-    pub fn active(&self, part: Part) -> Option<&'static ModelChoice> {
+    /// The active taggers that work: chosen, installed, not paused, and
+    /// not in the not-working set. In list order.
+    pub fn active(&self) -> Vec<Active> {
         let s = self.state();
-        s.active[part.index()].filter(|_| !s.not_working.contains(&part))
+        s.active
+            .iter()
+            .filter(|a| !s.not_working.contains(&a.id))
+            .cloned()
+            .collect()
     }
 
     /// Regenerate (docs/07-tagging.md, "Regenerate"): a new sampled
-    /// caption for one photo from `model`, run on the tagging thread after
-    /// the photo in hand and before the next one, even while paused.
-    /// Returns when the new sentence is written, or with the error.
-    pub fn regenerate(&self, id: i64, model: &'static ModelChoice) -> AppResult<()> {
+    /// caption for one photo from a describe tagger, run on the tagging
+    /// thread after the photo in hand and before the next one, even while
+    /// paused. Returns when the new sentence is written, or with the error.
+    pub fn regenerate(&self, id: i64, tagger: &Active) -> AppResult<()> {
         let (tx, rx) = mpsc::channel();
         let reply: Reply = Arc::new(Mutex::new(Some(tx)));
         self.change(|s| {
             s.jobs.push_back(Job {
                 id,
-                model,
+                tagger: Some((tagger.id.clone(), tagger.name.clone())),
+                model: tagger.model,
                 reply: Arc::clone(&reply),
                 load_only: false,
             });
@@ -490,11 +589,7 @@ impl Runtime {
         model: &'static ModelChoice,
         limit: Duration,
     ) -> Option<Arc<dyn TextEmbedder>> {
-        let loaded = || {
-            self.text_embedder()
-                .filter(|(id, _)| *id == model.id)
-                .map(|(_, t)| t)
-        };
+        let loaded = || self.text_embedder(model.id);
         if let Some(t) = loaded() {
             return Some(t);
         }
@@ -503,6 +598,7 @@ impl Runtime {
         self.change(|s| {
             s.jobs.push_back(Job {
                 id: 0,
+                tagger: None,
                 model,
                 reply: Arc::clone(&reply),
                 load_only: true,
@@ -575,7 +671,7 @@ impl Shared {
     }
 
     fn progress(&self, s: &State) -> TaggingProgress {
-        let any_active = s.active.iter().any(Option::is_some);
+        let any_active = !s.active.is_empty();
         let counted = s.album.as_ref().is_some_and(|a| !a.album.is_view_only()) && any_active;
         let (total, done, failed) = if counted {
             s.counts.unwrap_or_default()
@@ -588,7 +684,12 @@ impl Shared {
             failed,
             paused: s.paused,
             running: s.running,
-            not_working: s.not_working.iter().copied().collect(),
+            not_working: s
+                .active
+                .iter()
+                .filter(|a| s.not_working.contains(&a.id))
+                .map(|a| a.id.clone())
+                .collect(),
             problem: s.problem.clone(),
             runtime_missing: s.runtime_missing,
         }
@@ -651,9 +752,24 @@ impl Shared {
     }
 
     fn set_text(&self, backend: &dyn TagBackend) {
-        let id = backend.loaded(Part::Keywords);
-        *self.text.lock().unwrap_or_else(|p| p.into_inner()) =
-            id.and_then(|id| backend.text_embedder().map(|t| (id, t)));
+        let text: Vec<(&'static str, Arc<dyn TextEmbedder>)> = backend
+            .loaded()
+            .into_iter()
+            .filter_map(|id| backend.text_embedder(id).map(|t| (id, t)))
+            .collect();
+        *self.text.lock().unwrap_or_else(|p| p.into_inner()) = text;
+    }
+
+    /// Every active tagger that runs `model` stops working (its model
+    /// would not load).
+    fn model_not_working(s: &mut State, model: &str) {
+        let ids: Vec<String> = s
+            .active
+            .iter()
+            .filter(|a| a.model.id == model)
+            .map(|a| a.id.clone())
+            .collect();
+        s.not_working.extend(ids);
     }
 }
 
@@ -689,22 +805,20 @@ fn watch(shared: &Arc<Shared>) {
         let Some(r) = s.in_run.take() else { continue };
         s.epoch += 1;
         tracing::warn!(target: "tagging", "{} did not end {:?} after it was asked to; the tagging thread is written off", r.model.id, shared.limits.stuck);
-        let part = r.model.part;
         let mut write = None;
-        match r.kind {
-            RunKind::Load => {
-                s.not_working.insert(part);
-            }
-            RunKind::Photo => {
-                s.losses[part.index()] += 1;
-                if s.losses[part.index()] >= MAX_LOSSES {
-                    s.not_working.insert(part);
+        match (r.kind, &r.tagger) {
+            (RunKind::Load, _) => Shared::model_not_working(&mut s, r.model.id),
+            (RunKind::Photo, Some((tagger, _))) => {
+                let n = s.losses.entry(tagger.clone()).or_insert(0);
+                *n += 1;
+                if *n >= MAX_LOSSES {
+                    s.not_working.insert(tagger.clone());
                 }
                 if s.generation == r.generation {
                     write = s.album.clone();
                 }
             }
-            RunKind::Regenerate => {}
+            _ => {}
         }
         s.counts = None;
         s.running = false;
@@ -718,9 +832,15 @@ fn watch(shared: &Arc<Shared>) {
                 )),
             );
         }
-        if let Some(work) = write {
+        if let (Some(work), Some((tagger, name))) = (write, &r.tagger) {
             // As a timeout: a failed row for the photo.
-            let row = TagRow::failed(part, r.model.id, words::TOOK_TOO_LONG, store::now_ms());
+            let row = TagRow::failed(
+                tagger,
+                name,
+                r.model.id,
+                words::TOOK_TOO_LONG,
+                store::now_ms(),
+            );
             let id = r.id;
             if let Ok(ids) = work
                 .album
@@ -732,7 +852,11 @@ fn watch(shared: &Arc<Shared>) {
             let mut s = shared.lock();
             s.tags_pending = true;
         }
-        *shared.text.lock().unwrap_or_else(|p| p.into_inner()) = None;
+        shared
+            .text
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clear();
         spawn_worker(shared);
         shared.wake.notify_all();
         shared.publish(true);
@@ -747,6 +871,7 @@ fn running(
     generation: u64,
     kind: RunKind,
     id: i64,
+    tagger: Option<&Active>,
     model: &'static ModelChoice,
     limit: Duration,
     reply: Option<&Reply>,
@@ -758,6 +883,7 @@ fn running(
             generation,
             kind,
             id,
+            tagger: tagger.map(|a| (a.id.clone(), a.name.clone())),
             model,
             ends: Instant::now() + limit,
             reply: reply.cloned(),
@@ -791,7 +917,7 @@ enum Next {
     Tag {
         work: AlbumWork,
         id: i64,
-        models: Vec<&'static ModelChoice>,
+        taggers: Vec<Active>,
         generation: u64,
         stop: Arc<AtomicBool>,
         first_of_focus: bool,
@@ -809,12 +935,12 @@ fn run(shared: &Arc<Shared>, epoch: u64) {
             return;
         }
         // Unloads asked for.
-        let unload: Vec<Part> = std::mem::take(&mut shared.lock().unload)
+        let unload: Vec<&'static str> = std::mem::take(&mut shared.lock().unload)
             .into_iter()
             .collect();
         if let Some(b) = backend.as_mut() {
-            for part in unload {
-                b.unload(part);
+            for model in unload {
+                b.unload(model);
             }
             shared.set_text(&**b);
         }
@@ -828,7 +954,8 @@ fn run(shared: &Arc<Shared>, epoch: u64) {
                     let mut s = shared.lock();
                     s.problem = Some(words::runtime_failed(&e.reason));
                     s.runtime_missing = e.missing;
-                    s.not_working.extend(Part::ALL);
+                    let ids: Vec<String> = s.active.iter().map(|a| a.id.clone()).collect();
+                    s.not_working.extend(ids);
                     drop(s);
                     if let Next::Regenerate { job, .. } = &next {
                         answer(
@@ -847,11 +974,13 @@ fn run(shared: &Arc<Shared>, epoch: u64) {
         match next {
             Next::Exit => {
                 if let Some(mut b) = backend.take() {
-                    for part in Part::ALL {
-                        b.unload(part);
-                    }
+                    unload_all(&mut *b);
                 }
-                *shared.text.lock().unwrap_or_else(|p| p.into_inner()) = None;
+                shared
+                    .text
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner())
+                    .clear();
                 return;
             }
             Next::Wait(limit) => {
@@ -860,11 +989,9 @@ fn run(shared: &Arc<Shared>, epoch: u64) {
                 let idle = last_work.elapsed();
                 if idle >= shared.limits.idle_unload
                     && let Some(b) = backend.as_mut()
-                    && Part::ALL.iter().any(|p| b.loaded(*p).is_some())
+                    && !b.loaded().is_empty()
                 {
-                    for part in Part::ALL {
-                        b.unload(part);
-                    }
+                    unload_all(&mut **b);
                     shared.set_text(&**b);
                 }
                 let s = shared.lock();
@@ -901,7 +1028,7 @@ fn run(shared: &Arc<Shared>, epoch: u64) {
             Next::Tag {
                 work,
                 id,
-                models,
+                taggers,
                 generation,
                 stop,
                 first_of_focus,
@@ -919,10 +1046,16 @@ fn run(shared: &Arc<Shared>, epoch: u64) {
                         stop: &stop,
                         first_of_focus,
                     },
-                    &models,
+                    &taggers,
                 );
             }
         }
+    }
+}
+
+fn unload_all(b: &mut dyn TagBackend) {
+    for model in b.loaded() {
+        b.unload(model);
     }
 }
 
@@ -932,10 +1065,11 @@ fn pick(shared: &Shared) -> Next {
     if s.shutdown {
         return Next::Exit;
     }
-    let models: Vec<&'static ModelChoice> = Part::ALL
+    let taggers: Vec<Active> = s
+        .active
         .iter()
-        .filter(|p| !s.not_working.contains(p))
-        .filter_map(|p| s.active[p.index()])
+        .filter(|a| !s.not_working.contains(&a.id))
+        .cloned()
         .collect();
     let Some(work) = s.album.clone() else {
         s.running = false;
@@ -955,7 +1089,7 @@ fn pick(shared: &Shared) -> Next {
             stop: Arc::clone(&s.stop),
         };
     }
-    let blocked = work.album.is_view_only() || models.is_empty() || s.problem.is_some();
+    let blocked = work.album.is_view_only() || taggers.is_empty() || s.problem.is_some();
     let scanning = (work.scanning)();
     if std::mem::replace(&mut s.was_scanning, scanning) && !scanning {
         // A scan finished: the list and the counts are read again.
@@ -964,14 +1098,14 @@ fn pick(shared: &Shared) -> Next {
     }
     if s.counts.is_none() && !work.album.is_view_only() {
         // The counts are read when an album opens, a scan finishes or the
-        // models change.
-        let all: Vec<&str> = s.active.iter().flatten().map(|m| m.id).collect();
+        // taggers change.
+        let all = s.active.clone();
         let scope = work.album.location().scope.clone();
         drop(s);
         let counts = work
             .album
             .db()
-            .read(|c| store::counts(c, &all, &scope))
+            .read(|c| store::counts(c, &keys(&all), &scope))
             .unwrap_or_default();
         s = shared.lock();
         if s.album
@@ -987,11 +1121,14 @@ fn pick(shared: &Shared) -> Next {
     }
     if s.list.is_none() {
         let scope = work.album.location().scope.clone();
-        let ids: Vec<&'static str> = models.iter().map(|m| m.id).collect();
         drop(s);
         let mut set = BTreeSet::new();
-        for m in &ids {
-            if let Ok(v) = work.album.db().read(|c| store::needs_work(c, m, &scope)) {
+        for (tagger, model) in keys(&taggers) {
+            if let Ok(v) = work
+                .album
+                .db()
+                .read(|c| store::needs_work(c, tagger, model, &scope))
+            {
                 set.extend(v);
             }
         }
@@ -1039,7 +1176,7 @@ fn pick(shared: &Shared) -> Next {
     let next = Next::Tag {
         work,
         id,
-        models,
+        taggers,
         generation: s.generation,
         stop: Arc::clone(&s.stop),
         first_of_focus,
@@ -1049,15 +1186,15 @@ fn pick(shared: &Shared) -> Next {
     next
 }
 
-/// Loads `model` if its slot does not hold it. A failed load verifies the
-/// files and puts the part in the not-working set.
+/// Loads `model` if it is not loaded. A failed load verifies the files and
+/// puts every tagger that runs it in the not-working set.
 fn ensure_loaded(
     shared: &Shared,
     b: &mut dyn TagBackend,
     model: &'static ModelChoice,
     turn: (u64, u64, i64),
 ) -> bool {
-    if b.loaded(model.part) == Some(model.id) {
+    if b.is_loaded(model.id) {
         return true;
     }
     let (epoch, generation, id) = turn;
@@ -1077,6 +1214,7 @@ fn ensure_loaded(
         generation,
         RunKind::Load,
         id,
+        None,
         model,
         limit,
         None,
@@ -1084,7 +1222,7 @@ fn ensure_loaded(
     let loaded = match install::quick_state(&dir, model) {
         install::InstallState::Ok => {
             match catch_unwind(AssertUnwindSafe(|| {
-                b.load(model, &dir, shared.threads, VOCABULARY, &deadline)
+                b.load(model, &dir, shared.threads, &deadline)
             })) {
                 Ok(r) => r,
                 Err(_) => Err(BackendError::Load("the load panicked".into())),
@@ -1100,7 +1238,7 @@ fn ensure_loaded(
     }
     if loaded.is_err() && deadline.stopped() {
         // Stopped, not broken: the album closed or Owlbum is closing.
-        b.unload(model.part);
+        b.unload(model.id);
         return false;
     }
     match loaded {
@@ -1109,13 +1247,13 @@ fn ensure_loaded(
             true
         }
         Err(e) => {
-            b.unload(model.part);
+            b.unload(model.id);
             shared.set_text(b);
             tracing::warn!(target: "tagging", "{} would not load: {e}", model.id);
             // Every present file is hashed again, whatever the marker says.
             let state = install::verify(&dir, model, true);
             tracing::info!(target: "tagging", "{} after the failed load: {state:?}", model.id);
-            shared.lock().not_working.insert(model.part);
+            Shared::model_not_working(&mut shared.lock(), model.id);
             shared.publish(true);
             false
         }
@@ -1132,13 +1270,13 @@ struct Turn<'a> {
     first_of_focus: bool,
 }
 
-/// Tags one photo with the active models.
+/// Tags one photo with the active taggers.
 fn tag(
     shared: &Shared,
     b: &mut dyn TagBackend,
     work: &AlbumWork,
     turn: &Turn<'_>,
-    models: &[&'static ModelChoice],
+    taggers: &[Active],
 ) {
     let Turn {
         id,
@@ -1162,15 +1300,15 @@ fn tag(
         album.vectors().stale([id]);
     }
     let mut todo = Vec::new();
-    for m in models {
+    for t in taggers {
         let has = album
             .db()
-            .read(|c| store::row(c, id, m.id))
+            .read(|c| store::row(c, id, &t.id, t.model.id))
             .ok()
             .flatten()
             .is_some();
         if !has {
-            todo.push(*m);
+            todo.push(t);
         }
     }
     let touched_before = album
@@ -1181,14 +1319,8 @@ fn tag(
             Ok(ids)
         })
         .unwrap_or_else(|_| vec![id]);
-    let all: Vec<&'static str> = shared
-        .lock()
-        .active
-        .iter()
-        .flatten()
-        .map(|m| m.id)
-        .collect();
-    let before = states(album, &touched_before, &all, &scope);
+    let all = shared.lock().active.clone();
+    let before = states(album, &touched_before, &keys(&all), &scope);
     let mut rows = Vec::new();
     if !todo.is_empty() {
         let picture = work.pictures.picture(id);
@@ -1197,31 +1329,35 @@ fn tag(
             Picture::Ready(rgb, name) => (Some(rgb), name),
             Picture::Unreadable(name) => (None, name),
         };
-        for m in &todo {
+        for t in todo {
             if !current() {
                 return;
             }
+            let m = t.model;
             let made_at = store::now_ms();
             let Some(rgb) = rgb.as_ref() else {
                 rows.push(TagRow::failed(
-                    m.part,
+                    &t.id,
+                    &t.name,
                     m.id,
                     words::COULD_NOT_READ_PHOTO,
                     made_at,
                 ));
                 continue;
             };
-            if !ensure_loaded(shared, b, m, (epoch, generation, id)) {
+            if shared.lock().not_working.contains(&t.id)
+                || !ensure_loaded(shared, b, m, (epoch, generation, id))
+            {
                 if !current() {
                     return;
                 }
                 continue;
             }
             let image = TagImage { rgb, name: &name };
-            let limit = match m.part {
-                Part::Describe => shared.limits.describe,
-                Part::Keywords => shared.limits.keywords,
-                Part::Species => shared.limits.species,
+            let limit = match t.work {
+                Work::Describe => shared.limits.describe,
+                Work::MatchWords(..) => shared.limits.keywords,
+                Work::Classify(_) => shared.limits.species,
             };
             let deadline = Deadline::new(limit, Arc::clone(stop));
             running(
@@ -1230,31 +1366,38 @@ fn tag(
                 generation,
                 RunKind::Photo,
                 id,
+                Some(t),
                 m,
                 limit,
                 None,
             );
             let outcome = catch_unwind(AssertUnwindSafe(|| {
-                run_model(b, m, &image, &deadline, made_at)
+                run_tagger(b, t, &image, &deadline, made_at)
             }));
             if !returned(shared, epoch) || !current() {
                 return;
             }
             match outcome {
                 Ok(Ok(row)) => {
-                    shared.lock().losses[m.part.index()] = 0;
+                    shared.lock().losses.remove(&t.id);
                     rows.push(row);
                 }
                 Ok(Err(BackendError::Photo(msg))) => {
-                    shared.lock().losses[m.part.index()] = 0;
-                    rows.push(TagRow::failed(m.part, m.id, &msg, made_at));
+                    shared.lock().losses.remove(&t.id);
+                    rows.push(TagRow::failed(&t.id, &t.name, m.id, &msg, made_at));
                 }
                 Ok(Err(BackendError::Timeout)) => {
-                    rows.push(TagRow::failed(m.part, m.id, words::TOOK_TOO_LONG, made_at));
-                    loss(shared, b, m.part);
+                    rows.push(TagRow::failed(
+                        &t.id,
+                        &t.name,
+                        m.id,
+                        words::TOOK_TOO_LONG,
+                        made_at,
+                    ));
+                    loss(shared, b, t);
                 }
                 Ok(Err(BackendError::Lost(_) | BackendError::Load(_))) | Err(_) => {
-                    loss(shared, b, m.part);
+                    loss(shared, b, t);
                     // No row: the photo is tried again.
                     if let Some(l) = shared.lock().list.as_mut() {
                         l.insert(id);
@@ -1279,7 +1422,7 @@ fn tag(
             return;
         }
     }
-    let after = states(album, &touched_before, &all, &scope);
+    let after = states(album, &touched_before, &keys(&all), &scope);
     {
         let mut s = shared.lock();
         if s.generation != generation {
@@ -1313,6 +1456,9 @@ fn regenerate(
 ) -> AppResult<()> {
     let m = job.model;
     let id = job.id;
+    let Some((tagger, _)) = job.tagger.clone() else {
+        return Err(stopped());
+    };
     let current = || {
         let s = shared.lock();
         s.generation == generation && s.epoch == epoch && !stop.load(Ordering::Relaxed)
@@ -1348,11 +1494,12 @@ fn regenerate(
             generation,
             RunKind::Regenerate,
             id,
+            None,
             m,
             shared.limits.caption,
             Some(&job.reply),
         );
-        let outcome = catch_unwind(AssertUnwindSafe(|| b.caption(&image, &deadline)));
+        let outcome = catch_unwind(AssertUnwindSafe(|| b.caption(m.id, &image, &deadline)));
         if !returned(shared, epoch) || !current() {
             return Err(stopped());
         }
@@ -1367,9 +1514,10 @@ fn regenerate(
                 }
                 let model = m.id;
                 let made_at = store::now_ms();
-                work.album
-                    .db()
-                    .write(move |tx| store::set_description(tx, id, model, &text, made_at))?;
+                let tagger = tagger.clone();
+                work.album.db().write(move |tx| {
+                    store::set_description(tx, id, (&tagger, model), &text, made_at)
+                })?;
                 {
                     let mut s = shared.lock();
                     s.tags_pending = true;
@@ -1379,7 +1527,7 @@ fn regenerate(
                 return Ok(());
             }
             Ok(Err(BackendError::Timeout)) => {
-                b.unload(m.part);
+                b.unload(m.id);
                 shared.set_text(b);
                 return Err(AppError::new(
                     ErrorCode::TaggingTimeout,
@@ -1390,7 +1538,7 @@ fn regenerate(
                 return Err(AppError::new(ErrorCode::TaggingLost, message));
             }
             Ok(Err(BackendError::Lost(_) | BackendError::Load(_))) | Err(_) => {
-                b.unload(m.part);
+                b.unload(m.id);
                 shared.set_text(b);
                 if attempt == 2 {
                     return Err(AppError::new(
@@ -1426,7 +1574,12 @@ fn load_text(
 }
 
 /// Done and failed, for each photo that counts (eligible, in scope).
-fn states(album: &Album, ids: &[i64], models: &[&str], scope: &str) -> Vec<Option<(bool, bool)>> {
+fn states(
+    album: &Album,
+    ids: &[i64],
+    keys: &[(&str, &str)],
+    scope: &str,
+) -> Vec<Option<(bool, bool)>> {
     album
         .db()
         .read(|c| {
@@ -1443,7 +1596,7 @@ fn states(album: &Album, ids: &[i64], models: &[&str], scope: &str) -> Vec<Optio
                     )
                     .is_ok();
                 out.push(if eligible {
-                    Some(store::photo_state(c, id, models)?)
+                    Some(store::photo_state(c, id, keys)?)
                 } else {
                     None
                 });
@@ -1453,58 +1606,55 @@ fn states(album: &Album, ids: &[i64], models: &[&str], scope: &str) -> Vec<Optio
         .unwrap_or_default()
 }
 
-fn loss(shared: &Shared, b: &mut dyn TagBackend, part: Part) {
-    b.unload(part);
+/// A tagger's run lost its model: the model is unloaded, and the tagger
+/// stops after [`MAX_LOSSES`] in a row.
+fn loss(shared: &Shared, b: &mut dyn TagBackend, t: &Active) {
+    b.unload(t.model.id);
     shared.set_text(b);
     let mut s = shared.lock();
-    s.losses[part.index()] += 1;
-    if s.losses[part.index()] >= MAX_LOSSES {
-        s.not_working.insert(part);
+    let n = s.losses.entry(t.id.clone()).or_insert(0);
+    *n += 1;
+    if *n >= MAX_LOSSES {
+        s.not_working.insert(t.id.clone());
     }
     drop(s);
     shared.publish(true);
 }
 
-/// One model on one picture: the row to store.
-fn run_model(
+/// One tagger on one picture: the row to store.
+fn run_tagger(
     b: &mut dyn TagBackend,
-    m: &ModelChoice,
+    t: &Active,
     image: &TagImage,
     deadline: &Deadline,
     made_at: i64,
 ) -> Result<TagRow, BackendError> {
-    let mut row = TagRow {
-        part: m.part,
-        model_id: m.id.to_owned(),
-        status: Status::Done,
-        description: None,
-        objects: Vec::new(),
-        keywords: Vec::new(),
-        error: None,
-        made_at,
-        vector: None,
-    };
-    match m.part {
-        Part::Describe => {
-            let d = b.describe(image, deadline)?;
+    let m = t.model;
+    let mut row = TagRow::done(&t.id, &t.name, m.id, made_at);
+    match &t.work {
+        Work::Describe => {
+            let d = b.describe(m.id, image, deadline)?;
             row.description = d.description;
             row.objects = d.objects;
         }
-        Part::Keywords => {
-            let k = b.keywords(image, deadline)?;
-            if !results::usable_vector(&k.vector, m.dim.unwrap_or(0)) {
-                return Ok(TagRow::failed(
-                    m.part,
-                    m.id,
-                    words::UNUSABLE_VECTOR,
-                    made_at,
-                ));
+        Work::MatchWords(list, scoring) => {
+            let k = b.match_words(m.id, &list.words(), scoring, image, deadline)?;
+            if let Some(dim) = m.dim {
+                if !results::usable_vector(&k.vector, dim) {
+                    return Ok(TagRow::failed(
+                        &t.id,
+                        &t.name,
+                        m.id,
+                        words::UNUSABLE_VECTOR,
+                        made_at,
+                    ));
+                }
+                row.vector = Some(k.vector);
             }
             row.keywords = k.keywords;
-            row.vector = Some(k.vector);
         }
-        Part::Species => {
-            row.keywords = b.species(image, deadline)?;
+        Work::Classify(scoring) => {
+            row.keywords = b.classify(m.id, scoring, image, deadline)?;
         }
     }
     Ok(row)

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::catalogue::{Family, Licence, ModelChoice, ModelFile, Part, Size};
+use super::catalogue::{Family, Licence, Method, ModelChoice, ModelFile, Size};
 use super::hf::{self, Entry, Kind};
 
 /// The file, inside `<app data>/models`.
@@ -127,7 +127,13 @@ pub fn choice(e: &Entry, family: Family) -> ModelChoice {
     let repo = leak(&e.repo);
     ModelChoice {
         id: leak(&e.id),
-        part: Part::Species,
+        // A classifier, or a CLIP model run against the species list.
+        method: if family == Family::ClipSpecies || (family == Family::Fake && e.kind == Kind::Clip)
+        {
+            Method::MatchWords
+        } else {
+            Method::Classify
+        },
         family,
         size: Size::Smaller,
         label: repo,
@@ -177,7 +183,7 @@ mod tests {
         save(dir.path(), std::slice::from_ref(&e)).unwrap();
         assert_eq!(load(dir.path()), std::slice::from_ref(&e));
         let m = choice(&e, Family::Classifier);
-        assert_eq!(m.part, Part::Species);
+        assert_eq!(m.method, Method::Classify);
         assert_eq!(m.label, BIRD);
         assert_eq!(m.licence.as_str(), "mit");
         assert_eq!(m.bytes(), 33_774_613);

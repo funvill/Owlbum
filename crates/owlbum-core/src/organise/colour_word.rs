@@ -14,6 +14,7 @@ use rusqlite::{OptionalExtension, Transaction, params};
 use crate::album::{Album, sqlite_error};
 use crate::error::AppResult;
 use crate::index::Analysis;
+use crate::tagging::tagger::COLOUR_ID;
 use crate::text;
 
 /// Cells (of 9) that must share a name: two thirds of the picture.
@@ -112,8 +113,9 @@ pub fn word_in(tx: &rusqlite::Connection, id: i64) -> AppResult<Option<&'static 
 pub fn label(tx: &Transaction<'_>, id: i64) -> AppResult<()> {
     if let Some(word) = word_in(tx, id)? {
         tx.execute(
-            "INSERT OR IGNORE INTO photo_labels (kind, label, photo_id) VALUES ('keyword', ?1, ?2)",
-            params![word, id],
+            "INSERT OR IGNORE INTO photo_labels (kind, label, photo_id, tagger)
+             VALUES ('keyword', ?1, ?2, ?3)",
+            params![word, id, COLOUR_ID],
         )
         .map_err(sqlite_error(text::album::WRITING_DATABASE))?;
     }
@@ -122,17 +124,17 @@ pub fn label(tx: &Transaction<'_>, id: i64) -> AppResult<()> {
 
 /// Brings photo `id`'s colour keyword in line with its analysis, touching
 /// no other label (the scan calls it when it writes facts or an analysis):
-/// adds the current word, and takes away any other colour word that its
-/// newest keywords from a model do not also hold. The caller reindexes.
+/// adds the current word and takes away any other colour keyword. A
+/// tagger's own label of the same word is a row of its own and stays. The
+/// caller reindexes.
 pub fn refresh(tx: &Transaction<'_>, id: i64) -> AppResult<()> {
     let failed = sqlite_error(text::album::WRITING_DATABASE);
     let word = word_in(tx, id)?;
     for other in WORDS.iter().filter(|w| Some(**w) != word) {
         tx.execute(
             "DELETE FROM photo_labels WHERE kind = 'keyword' AND label = ?1 AND photo_id = ?2
-               AND NOT EXISTS (SELECT 1 FROM tags WHERE photo_id = ?2 AND part = 'keywords'
-                                 AND status = 'done' AND instr(keywords, '\"' || ?1 || '\"') > 0)",
-            params![other, id],
+               AND tagger = ?3",
+            params![other, id, COLOUR_ID],
         )
         .map_err(&failed)?;
     }
@@ -176,8 +178,9 @@ pub fn backfill(album: &Album) -> AppResult<usize> {
                 continue;
             };
             tx.execute(
-                "INSERT OR IGNORE INTO photo_labels (kind, label, photo_id) VALUES ('keyword', ?1, ?2)",
-                params![word, id],
+                "INSERT OR IGNORE INTO photo_labels (kind, label, photo_id, tagger)
+                 VALUES ('keyword', ?1, ?2, ?3)",
+                params![word, id, COLOUR_ID],
             )
             .map_err(&failed)?;
             crate::album::search::reindex(tx, id)?;

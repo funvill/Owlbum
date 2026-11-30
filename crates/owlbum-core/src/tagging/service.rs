@@ -1,4 +1,4 @@
-//! Tagging for the whole program (docs/07-tagging.md): the chosen models
+//! Tagging for the whole program (docs/07-tagging.md): the tagger list
 //! (settings), the install state of each model, the one download thread,
 //! and the [`Runtime`] that tags the open album. The shell holds one and
 //! its commands call it.
@@ -14,15 +14,16 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::backend::Deadline;
-use super::catalogue::{Catalogue, Family, ModelChoice, Part, Size};
+use super::catalogue::{Catalogue, Family, Method, ModelChoice, Size};
 use super::custom;
 use super::download::{self, Fetch, Job, Outcome};
 use super::hf::{self, HfSearch};
 use super::install::{self, InstallState};
 use super::meaning::{self, MeaningResult, MeaningState};
 use super::ort_fetch::{self, Pin};
-use super::runtime::Runtime;
+use super::runtime::{Active, Runtime, Work};
 use super::store;
+use super::tagger::{self, Tagger, TaggerDraft, TaggerList, WordList};
 use super::tags::{self, PhotoTags, TagsContext};
 use crate::album::Album;
 use crate::appdata::AppData;
@@ -36,7 +37,12 @@ use crate::{AppError, ErrorCode};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct ModelInfo {
     pub id: String,
-    pub part: Part,
+    /// The method its taggers use.
+    pub method: Method,
+    /// For a Match words model, the word list it uses unless a tagger
+    /// picks another: `keywords` for CLIP, `species` for a CLIP species
+    /// model.
+    pub words: Option<WordList>,
     pub size: Size,
     pub label: String,
     pub bytes: u64,
@@ -46,26 +52,6 @@ pub struct ModelInfo {
     pub bytes_present: u64,
     /// The Hugging Face repository.
     pub repo: String,
-}
-
-/// The chosen model of each part; null is Off.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct TaggingChoice {
-    pub describe: Option<String>,
-    pub keywords: Option<String>,
-    /// A custom model (docs/07-tagging.md, "Custom models").
-    pub species: Option<String>,
-}
-
-impl TaggingChoice {
-    /// The chosen id of a part.
-    pub fn of(&self, part: Part) -> Option<&str> {
-        match part {
-            Part::Describe => self.describe.as_deref(),
-            Part::Keywords => self.keywords.as_deref(),
-            Part::Species => self.species.as_deref(),
-        }
-    }
 }
 
 /// A download in progress.
@@ -80,8 +66,10 @@ pub struct Downloading {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct ModelsState {
     pub models: Vec<ModelInfo>,
-    pub settings: TaggingChoice,
-    pub not_working: Vec<Part>,
+    pub taggers: TaggerList,
+    /// The ids of taggers whose model is damaged, would not load, or kept
+    /// failing.
+    pub not_working: Vec<String>,
     pub downloading: Option<Downloading>,
     /// The last download failure.
     pub error: Option<String>,
@@ -162,6 +150,8 @@ struct Inner {
     stall: Duration,
     runtime_pin: &'static Pin,
     runtime_fetch: Mutex<Option<RuntimeFetch>>,
+    /// Held while the tagger list is read, changed and saved.
+    taggers: Mutex<()>,
 }
 
 /// Tagging for the program.
@@ -206,6 +196,7 @@ impl Tagging {
                 stall: download::STALL,
                 runtime_pin: &ort_fetch::PIN,
                 runtime_fetch: Mutex::new(None),
+                taggers: Mutex::new(()),
             }),
             runtime: Arc::new(runtime),
         };
@@ -245,6 +236,7 @@ impl Tagging {
             stall,
             runtime_pin: pin,
             runtime_fetch: Mutex::new(None),
+            taggers: Mutex::new(()),
         };
         Self {
             inner: Arc::new(inner),
@@ -402,17 +394,245 @@ impl Tagging {
         install::model_dir(&self.inner.models, m)
     }
 
-    /// The saved choice.
-    pub fn choice(&self) -> TaggingChoice {
+    /// The tagger list (docs/07-tagging.md, "Taggers"). The first read
+    /// after an upgrade makes it from the three part settings of earlier
+    /// versions and saves it; an emptied list stays empty.
+    pub fn tagger_list(&self) -> Vec<Tagger> {
+        let _guard = self.inner.taggers.lock().unwrap_or_else(|p| p.into_inner());
+        self.read_list()
+    }
+
+    /// The list as stored, upgraded once. Callers hold `inner.taggers`.
+    fn read_list(&self) -> Vec<Tagger> {
+        let data = &self.inner.data;
+        match data.setting_raw(tagger::SETTING) {
+            Ok(Some(v)) => tagger::from_value(&v),
+            Ok(None) => {
+                let old = |key: &str| {
+                    data.setting_raw(key)
+                        .ok()
+                        .flatten()
+                        .and_then(|v| v.as_str().map(str::to_owned))
+                };
+                let choice = tagger::OldChoice {
+                    describe: old(tagger::OLD_SETTINGS[0]),
+                    keywords: old(tagger::OLD_SETTINGS[1]),
+                    species: old(tagger::OLD_SETTINGS[2]),
+                };
+                let list = tagger::upgrade(&choice, &self.catalogue());
+                if let Err(e) = self.save_list(&list) {
+                    tracing::warn!(target: "tagging", "saving the upgraded tagger list: {e}");
+                } else {
+                    tracing::info!(target: "tagging", "tagger list made from the earlier settings: {} taggers", list.len());
+                }
+                list
+            }
+            Err(e) => {
+                tracing::warn!(target: "tagging", "reading the tagger list: {e}");
+                Vec::new()
+            }
+        }
+    }
+
+    fn save_list(&self, list: &[Tagger]) -> AppResult<()> {
+        let mut patch = serde_json::Map::new();
+        patch.insert(
+            tagger::SETTING.into(),
+            serde_json::to_value(list).map_err(AppError::internal)?,
+        );
+        self.inner.data.set_settings(&patch)?;
+        Ok(())
+    }
+
+    /// The user's pick for search by meaning.
+    fn meaning_choice(&self) -> Option<String> {
         self.inner
             .data
-            .settings()
-            .map(|s| TaggingChoice {
-                describe: s.tagging_describe,
-                keywords: s.tagging_keywords,
-                species: s.tagging_species,
-            })
-            .unwrap_or_default()
+            .setting_raw(tagger::MEANING_SETTING)
+            .ok()
+            .flatten()
+            .and_then(|v| v.as_str().map(str::to_owned))
+    }
+
+    /// Whether a tagger can serve search by meaning: Match words on a
+    /// model that keeps vectors.
+    fn can_mean(&self, t: &Tagger) -> bool {
+        t.method == Method::MatchWords
+            && t.model_id
+                .as_deref()
+                .and_then(|m| self.catalogue().get(m))
+                .is_some_and(ModelChoice::makes_vectors)
+    }
+
+    /// The tagger search by meaning uses: the user's pick when it can
+    /// serve, else the first that can. Paused taggers and those whose
+    /// model is not installed are passed over.
+    fn meaning_of(&self, list: &[Tagger], choice: Option<&str>) -> Option<String> {
+        let ready = |t: &&Tagger| {
+            !t.paused
+                && self.can_mean(t)
+                && t.model_id
+                    .as_deref()
+                    .and_then(|m| self.catalogue().get(m))
+                    .is_some_and(|m| install::quick_state(&self.dir(m), m) == InstallState::Ok)
+        };
+        let candidates: Vec<&Tagger> = list.iter().filter(ready).collect();
+        candidates
+            .iter()
+            .find(|t| Some(t.id.as_str()) == choice)
+            .or_else(|| candidates.first())
+            .map(|t| t.id.clone())
+    }
+
+    /// `tagging_taggers`: the list, and the tagger search by meaning uses.
+    pub fn taggers(&self) -> TaggerList {
+        let list = self.tagger_list();
+        let choice = self.meaning_choice();
+        TaggerList {
+            meaning: self.meaning_of(&list, choice.as_deref()),
+            meaning_choice: choice,
+            taggers: list,
+        }
+    }
+
+    /// Changes the list under its lock, saves it, and tells the runtime.
+    fn change_list(
+        &self,
+        f: impl FnOnce(&mut Vec<Tagger>) -> AppResult<()>,
+    ) -> AppResult<TaggerList> {
+        {
+            let _guard = self.inner.taggers.lock().unwrap_or_else(|p| p.into_inner());
+            let mut list = self.read_list();
+            f(&mut list)?;
+            self.save_list(&list)?;
+        }
+        self.runtime.clear_not_working();
+        self.apply_choice();
+        Ok(self.taggers())
+    }
+
+    fn no_such_tagger() -> AppError {
+        AppError::new(ErrorCode::NoSuchTagger, words::NO_SUCH_TAGGER)
+    }
+
+    /// `tagging_tagger_add`: adds a tagger at the end of the list. A tagger
+    /// that does the job of one of earlier versions' parts takes that
+    /// part's id when no tagger has it, so its results are reused.
+    /// Errors: `tagger_invalid`.
+    pub fn add_tagger(&self, draft: &TaggerDraft) -> AppResult<TaggerList> {
+        let catalogue = self.catalogue();
+        self.change_list(|list| {
+            let d = tagger::check(draft, list, &catalogue)?;
+            let model = d.model_id.as_deref().and_then(|m| catalogue.get(m));
+            let id = model
+                .and_then(|m| tagger::fixed_id(d.method, d.options.words, m))
+                .filter(|f| !list.iter().any(|t| t.id == *f))
+                .map_or_else(|| tagger::new_id(list), str::to_owned);
+            list.push(Tagger {
+                id,
+                name: d.name,
+                method: d.method,
+                model_id: d.model_id,
+                options: d.options,
+                paused: false,
+            });
+            Ok(())
+        })
+    }
+
+    /// `tagging_tagger_update`: changes a tagger's name, method, model or
+    /// options; its id and pause stay. Rows already written keep their
+    /// results. Errors: `no_such_tagger`, `tagger_invalid`.
+    pub fn update_tagger(&self, id: &str, draft: &TaggerDraft) -> AppResult<TaggerList> {
+        let catalogue = self.catalogue();
+        self.change_list(|list| {
+            let i = list
+                .iter()
+                .position(|t| t.id == id)
+                .ok_or_else(Self::no_such_tagger)?;
+            let others: Vec<Tagger> = list.iter().filter(|t| t.id != id).cloned().collect();
+            let d = tagger::check(draft, &others, &catalogue)?;
+            let t = &mut list[i];
+            t.name = d.name;
+            t.method = d.method;
+            t.model_id = d.model_id;
+            t.options = d.options;
+            Ok(())
+        })
+    }
+
+    /// `tagging_tagger_remove`: drops a tagger from the list. Album results
+    /// are kept. Errors: `no_such_tagger`.
+    pub fn remove_tagger(&self, id: &str) -> AppResult<TaggerList> {
+        let out = self.change_list(|list| {
+            let before = list.len();
+            list.retain(|t| t.id != id);
+            if list.len() == before {
+                return Err(Self::no_such_tagger());
+            }
+            Ok(())
+        })?;
+        if out.meaning_choice.as_deref() == Some(id) {
+            return self.set_meaning(None);
+        }
+        Ok(out)
+    }
+
+    /// `tagging_tagger_move`: moves a tagger to place `to` (0 is first;
+    /// past the end is last). Errors: `no_such_tagger`.
+    pub fn move_tagger(&self, id: &str, to: usize) -> AppResult<TaggerList> {
+        self.change_list(|list| {
+            let i = list
+                .iter()
+                .position(|t| t.id == id)
+                .ok_or_else(Self::no_such_tagger)?;
+            let t = list.remove(i);
+            list.insert(to.min(list.len()), t);
+            Ok(())
+        })
+    }
+
+    /// `tagging_tagger_pause`: pauses or resumes one tagger; saved.
+    /// Errors: `no_such_tagger`.
+    pub fn pause_tagger(&self, id: &str, paused: bool) -> AppResult<TaggerList> {
+        self.change_list(|list| {
+            let t = list
+                .iter_mut()
+                .find(|t| t.id == id)
+                .ok_or_else(Self::no_such_tagger)?;
+            t.paused = paused;
+            Ok(())
+        })
+    }
+
+    /// `tagging_tagger_meaning`: the tagger search by meaning uses, or null
+    /// for the first that can. Errors: `no_such_tagger`, `tagger_invalid`
+    /// (field `meaning`) for a tagger that cannot serve.
+    pub fn set_meaning(&self, id: Option<&str>) -> AppResult<TaggerList> {
+        if let Some(id) = id {
+            let list = self.tagger_list();
+            let t = list
+                .iter()
+                .find(|t| t.id == id)
+                .ok_or_else(Self::no_such_tagger)?;
+            if !self.can_mean(t) {
+                return Err(
+                    AppError::new(ErrorCode::TaggerInvalid, words::TAGGER_MEANING_WRONG)
+                        .with_details(serde_json::json!({ "field": "meaning" })),
+                );
+            }
+        }
+        let mut patch = serde_json::Map::new();
+        patch.insert(tagger::MEANING_SETTING.into(), id.map(str::to_owned).into());
+        self.inner.data.set_settings(&patch)?;
+        Ok(self.taggers())
+    }
+
+    /// The active tagger search by meaning uses, if it works now.
+    fn meaning_tagger(&self) -> Option<Active> {
+        let list = self.tagger_list();
+        let id = self.meaning_of(&list, self.meaning_choice().as_deref())?;
+        self.runtime.active().into_iter().find(|a| a.id == id)
     }
 
     /// A model's state: the quick reading, with hashing in progress and a
@@ -429,18 +649,30 @@ impl Tagging {
         quick
     }
 
-    /// The chosen model of a part when it is in the catalogue and `ok`.
-    fn chosen_ok(&self, part: Part, choice: &TaggingChoice) -> Option<&'static ModelChoice> {
-        let id = choice.of(part)?;
-        let m = self.catalogue().get(id).filter(|m| m.part == part)?;
-        (install::quick_state(&self.dir(m), m) == InstallState::Ok).then_some(m)
+    /// A tagger as the runtime runs it, when it is not paused and its
+    /// model is in the catalogue, of its method, and `ok`.
+    fn active_of(&self, t: &Tagger) -> Option<Active> {
+        if t.paused {
+            return None;
+        }
+        let m = self
+            .catalogue()
+            .get(t.model_id.as_deref()?)
+            .filter(|m| m.method == t.method)?;
+        if install::quick_state(&self.dir(m), m) != InstallState::Ok {
+            return None;
+        }
+        Active::of(t, m)
     }
 
-    /// Tells the runtime which models are active.
+    /// Tells the runtime which taggers are active.
     fn apply_choice(&self) {
-        let choice = self.choice();
-        self.runtime
-            .set_active(Part::ALL.map(|part| self.chosen_ok(part, &choice)));
+        let active = self
+            .tagger_list()
+            .iter()
+            .filter_map(|t| self.active_of(t))
+            .collect();
+        self.runtime.set_active(active);
     }
 
     /// `tagging_models`. An `unverified` model is hashed in the background
@@ -461,7 +693,8 @@ impl Tagging {
             }
             models.push(ModelInfo {
                 id: m.id.to_owned(),
-                part: m.part,
+                method: m.method,
+                words: tagger::words_for(None, m),
                 size: m.size,
                 label: m.label.to_owned(),
                 bytes: m.bytes(),
@@ -475,7 +708,7 @@ impl Tagging {
         let d = self.downloads();
         ModelsState {
             models,
-            settings: self.choice(),
+            taggers: self.taggers(),
             not_working: self.runtime.status().not_working,
             downloading: d.running.as_ref().map(|r| Downloading {
                 model: r.model.id.to_owned(),
@@ -546,7 +779,12 @@ impl Tagging {
     fn download_thread(&self, m: &'static ModelChoice, cancel: &AtomicBool) {
         let dir = self.dir(m);
         // A model that would not load: every file is hashed first.
-        if self.runtime.status().not_working.contains(&m.part) {
+        let not_working = self.runtime.status().not_working;
+        if self
+            .tagger_list()
+            .iter()
+            .any(|t| t.model_id.as_deref() == Some(m.id) && not_working.contains(&t.id))
+        {
             install::verify(&dir, m, true);
         }
         let emitter = Arc::clone(&self.inner.emitter);
@@ -634,8 +872,8 @@ impl Tagging {
     }
 
     /// `tagging_remove`: cancels its download, unloads it, deletes its
-    /// folder, and sets its part to Off if it was chosen. Album results are
-    /// kept.
+    /// folder, and drops the taggers that use it from the list. Album
+    /// results are kept.
     pub fn remove(&self, id: &str) -> AppResult<()> {
         let m = self.model(id)?;
         if self
@@ -646,15 +884,23 @@ impl Tagging {
         {
             self.cancel_download();
         }
-        let chosen = self.choice().of(m.part) == Some(m.id);
-        self.runtime.unload(m.part);
-        if chosen {
-            let mut patch = serde_json::Map::new();
-            patch.insert(
-                format!("tagging.{}", m.part.as_str()),
-                serde_json::Value::Null,
-            );
-            self.inner.data.set_settings(&patch)?;
+        self.runtime.unload(m.id);
+        {
+            let _guard = self.inner.taggers.lock().unwrap_or_else(|p| p.into_inner());
+            let mut list = self.read_list();
+            let before = list.len();
+            list.retain(|t| t.model_id.as_deref() != Some(m.id));
+            if list.len() != before {
+                self.save_list(&list)?;
+            }
+            // A pick that left the list is forgotten.
+            if let Some(pick) = self.meaning_choice()
+                && !list.iter().any(|t| t.id == pick)
+            {
+                let mut patch = serde_json::Map::new();
+                patch.insert(tagger::MEANING_SETTING.into(), serde_json::Value::Null);
+                self.inner.data.set_settings(&patch)?;
+            }
         }
         install::remove(&self.dir(m))
             .map_err(|e| AppError::internal(format!("removing {}: {e}", m.label)))?;
@@ -662,38 +908,12 @@ impl Tagging {
             let mut d = self.downloads();
             d.damaged.remove(m.id);
         }
-        if m.part == Part::Species {
+        if self.custom().entries.iter().any(|e| e.id == m.id) {
             self.forget_custom(m.id)?;
         }
         self.runtime.clear_not_working();
         self.apply_choice();
         Ok(())
-    }
-
-    /// `tagging_set`: saves the choice. Each part takes null or a model of
-    /// that part whose state is `ok`.
-    pub fn set(&self, choice: TaggingChoice) -> AppResult<TaggingChoice> {
-        let refuse = || AppError::new(ErrorCode::ModelNotReady, words::MODEL_NOT_READY);
-        for part in Part::ALL {
-            if let Some(id) = choice.of(part) {
-                let m = self
-                    .catalogue()
-                    .get(id)
-                    .filter(|m| m.part == part)
-                    .ok_or_else(refuse)?;
-                if self.state_of(m) != InstallState::Ok {
-                    return Err(refuse());
-                }
-            }
-        }
-        let mut patch = serde_json::Map::new();
-        patch.insert("tagging.describe".into(), choice.describe.into());
-        patch.insert("tagging.keywords".into(), choice.keywords.into());
-        patch.insert("tagging.species".into(), choice.species.into());
-        self.inner.data.set_settings(&patch)?;
-        self.runtime.clear_not_working();
-        self.apply_choice();
-        Ok(self.choice())
     }
 
     /// `tagging_hf_search` (docs/07-tagging.md, "Custom models"): image
@@ -765,28 +985,39 @@ impl Tagging {
 
     /// One photo's tags for the details panel.
     pub fn photo_tags(&self, album: &Album, id: i64) -> AppResult<PhotoTags> {
-        let choice = self.choice();
-        let active = self.runtime.active(Part::Describe).map(|m| m.id);
+        let list = self.tagger_list();
+        let describe = self.describe_tagger(None);
         let cx = TagsContext {
             catalogue: self.catalogue(),
-            chosen: Part::ALL.map(|p| choice.of(p)),
-            active_describe: active,
+            taggers: &list,
+            active_describe: describe.as_ref().map(|a| (a.id.as_str(), a.model.id)),
             view_only: album.is_view_only(),
         };
         album.db().read(|c| tags::photo_tags(c, id, &cx))
     }
 
+    /// The active describe tagger Regenerate uses: the one named, else the
+    /// first of the list.
+    fn describe_tagger(&self, id: Option<&str>) -> Option<Active> {
+        self.runtime
+            .active()
+            .into_iter()
+            .filter(|a| a.work == Work::Describe)
+            .find(|a| id.is_none_or(|id| a.id == id))
+    }
+
     /// `tagging_regenerate` (docs/07-tagging.md, "Regenerate"): a new
-    /// description for one photo from the active describe model. Answers
-    /// the photo's new tags; on every error the old sentence stays.
-    pub fn regenerate(&self, album: &Album, id: i64) -> AppResult<PhotoTags> {
+    /// description for one photo from a describe tagger (`tagger`, or the
+    /// first active one). Answers the photo's new tags; on every error the
+    /// old sentence stays.
+    pub fn regenerate(&self, album: &Album, id: i64, tagger: Option<&str>) -> AppResult<PhotoTags> {
         if let Some(m) = album.db().view_only_message() {
             return Err(AppError::new(ErrorCode::ViewOnly, m));
         }
-        let m = self
-            .runtime
-            .active(Part::Describe)
+        let t = self
+            .describe_tagger(tagger)
             .ok_or_else(|| AppError::new(ErrorCode::NoDescribeModel, words::NO_DESCRIBE_MODEL))?;
+        let m = t.model;
         let (exists, row) = album.db().read(|c| {
             let exists = c
                 .query_row(
@@ -795,7 +1026,7 @@ impl Tagging {
                     |_| Ok(()),
                 )
                 .is_ok();
-            Ok((exists, store::row(c, id, m.id)?))
+            Ok((exists, store::row(c, id, &t.id, m.id)?))
         })?;
         if !exists {
             return Err(AppError::new(
@@ -809,7 +1040,7 @@ impl Tagging {
                 words::not_described_yet(m.label),
             ));
         }
-        self.runtime.regenerate(id, m)?;
+        self.runtime.regenerate(id, &t)?;
         self.photo_tags(album, id)
     }
 
@@ -830,7 +1061,7 @@ impl Tagging {
         else {
             return Ok(MeaningResult::nothing(MeaningState::TooShort));
         };
-        let Some(m) = self.runtime.active(Part::Keywords) else {
+        let Some(m) = self.meaning_tagger().map(|a| a.model) else {
             return Ok(MeaningResult::nothing(MeaningState::Off));
         };
         let (Some(dim), Some(threshold)) = (m.dim, m.meaning_threshold) else {

@@ -255,7 +255,7 @@ fn check(root: &Path, data: &Path, expect: Option<usize>) {
                 touched.photo(id);
             }
             let mut label = tx
-                .prepare("INSERT OR IGNORE INTO photo_labels (kind, label, photo_id) VALUES (?1, ?2, ?3)")
+                .prepare("INSERT OR IGNORE INTO photo_labels (kind, label, photo_id, tagger) VALUES (?1, ?2, ?3, 'keywords')")
                 .map_err(failed)?;
             for (kind, value, ids) in [("keyword", "lake", &lake), ("object", "tree", &tree)] {
                 for &id in ids {

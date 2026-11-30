@@ -154,3 +154,35 @@ pub fn file_changed(path: &str) -> String {
 pub fn not_a_classifier(reason: &str) -> String {
     format!("This model is not an image classifier Owlbum can run: {reason}.")
 }
+
+/// The names of the taggers made from the three fixed parts of earlier
+/// versions (docs/07-tagging.md, "Taggers").
+pub const DEFAULT_DESCRIBE_NAME: &str = "Description";
+pub const DEFAULT_KEYWORDS_NAME: &str = "Keywords";
+pub const DEFAULT_SPECIES_NAME: &str = "Species";
+
+pub const NO_SUCH_TAGGER: &str = "That tagger is not in the list any more.";
+pub const TAGGER_NAME_EMPTY: &str = "Give the tagger a name.";
+pub const TAGGER_NAME_LONG: &str = "A tagger's name can be at most 60 characters.";
+pub const TAGGER_NAME_CHARACTERS: &str = "A tagger's name can't hold a colon or a quotation mark.";
+
+/// A name another tagger already has, ignoring case.
+pub fn tagger_name_taken(name: &str) -> String {
+    format!("There is already a tagger called {name}.")
+}
+
+/// A name search already uses as a word (`tag`, `star`…).
+pub fn tagger_name_reserved(name: &str) -> String {
+    format!("{name} is a search word; choose another name for the tagger.")
+}
+
+pub const LOCAL_PROGRAM_LATER: &str =
+    "Taggers that run a program on this computer come in a later version.";
+pub const TAGGER_MODEL_WRONG: &str = "Choose a model that this kind of tagger can run.";
+pub const TAGGER_WORDS_WRONG: &str = "This model can't use that word list. CLIP models take the keyword list or your own words; species models take the species list.";
+pub const TAGGER_WORDS_EMPTY: &str = "Give at least one word to look for.";
+pub const TAGGER_WORDS_MANY: &str = "A word list can have at most 1,000 words.";
+pub const TAGGER_THRESHOLD: &str = "The threshold must be above 0 and at most 1.";
+pub const TAGGER_MAX_LABELS: &str = "The most labels to keep must be from 1 to 100.";
+pub const TAGGER_MEANING_WRONG: &str =
+    "Search by meaning can only use a Match words tagger whose model makes vectors.";

@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 
 use image::RgbImage;
 
-use super::catalogue::{ModelChoice, Part};
-use super::results::{Described, KeywordScore, Keyworded};
+use super::catalogue::ModelChoice;
+use super::results::{Described, KeywordScore, Keyworded, Scoring};
 
 /// The picture given to a model.
 pub struct TagImage<'a> {
@@ -97,45 +97,74 @@ pub trait TextEmbedder: Send + Sync {
     fn embed(&self, text: &str, deadline: &Deadline) -> Result<Vec<f32>, BackendError>;
 }
 
-/// Runs models. One slot per part; a slot holds at most one loaded model.
+/// The word list a Match words run compares the picture with
+/// (docs/07-tagging.md, "Taggers").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Words<'a> {
+    /// The built-in 564 keywords, embedded when a CLIP model loads.
+    Keywords,
+    /// The built-in species list, embedded (and cached on disk) when a CLIP
+    /// species model loads.
+    Species,
+    /// A tagger's own words, embedded at their first use and kept while the
+    /// model stays loaded.
+    Own(&'a [String]),
+}
+
+/// Runs models. A model is loaded once, whatever number of taggers use it,
+/// and is named by its id.
 pub trait TagBackend: Send {
-    /// Loads `model` from the files in `dir` into its part's slot, dropping
-    /// what the slot held. A keywords model embeds `vocabulary` here.
+    /// Loads `model` from the files in `dir`. A CLIP model embeds the
+    /// keyword vocabulary here, a CLIP species model the species list.
     fn load(
         &mut self,
         model: &'static ModelChoice,
         dir: &Path,
         threads: usize,
-        vocabulary: &[&str],
         deadline: &Deadline,
     ) -> Result<(), BackendError>;
-    /// Empties a part's slot.
-    fn unload(&mut self, part: Part);
-    /// The id of the model in a part's slot.
-    fn loaded(&self, part: Part) -> Option<&'static str>;
-    /// Greedy caption, then objects.
+    /// Drops a model, if it is loaded.
+    fn unload(&mut self, model: &str);
+    /// The loaded models' ids.
+    fn loaded(&self) -> Vec<&'static str>;
+    /// Whether a model is loaded.
+    fn is_loaded(&self, model: &str) -> bool {
+        self.loaded().contains(&model)
+    }
+    /// Describe: a greedy caption, then objects.
     fn describe(
         &mut self,
+        model: &str,
         image: &TagImage,
         deadline: &Deadline,
     ) -> Result<Described, BackendError>;
     /// A sampled caption only, for Regenerate.
-    fn caption(&mut self, image: &TagImage, deadline: &Deadline) -> Result<String, BackendError>;
-    /// Keywords and the vector.
-    fn keywords(
+    fn caption(
         &mut self,
+        model: &str,
+        image: &TagImage,
+        deadline: &Deadline,
+    ) -> Result<String, BackendError>;
+    /// Match words: the words of the list that match, and the picture's
+    /// vector (empty for a model whose vectors are not kept).
+    fn match_words(
+        &mut self,
+        model: &str,
+        words: &Words<'_>,
+        scoring: &Scoring,
         image: &TagImage,
         deadline: &Deadline,
     ) -> Result<Keyworded, BackendError>;
-    /// Species from a custom classifier (docs/07-tagging.md, "Custom
-    /// models"): at most three, best first.
-    fn species(
+    /// Classify: the best of the classifier's own labels.
+    fn classify(
         &mut self,
+        model: &str,
+        scoring: &Scoring,
         image: &TagImage,
         deadline: &Deadline,
     ) -> Result<Vec<KeywordScore>, BackendError>;
-    /// The loaded keywords model's text side, for search by meaning.
-    fn text_embedder(&self) -> Option<Arc<dyn TextEmbedder>>;
+    /// A loaded CLIP model's text side, for search by meaning.
+    fn text_embedder(&self, model: &str) -> Option<Arc<dyn TextEmbedder>>;
 }
 
 /// Why the runtime itself would not start.

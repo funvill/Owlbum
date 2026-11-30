@@ -5,11 +5,14 @@ import type { ModelsState } from "../bindings/ModelsState";
 import type { TaggingProgress } from "../bindings/TaggingProgress";
 import type { AreaHandlers } from "./types";
 import type { AppError } from "../bindings/AppError";
+import type { Tagger } from "../bindings/Tagger";
+import type { TaggerDraft } from "../bindings/TaggerDraft";
+import type { TaggerList } from "../bindings/TaggerList";
 
 /** One catalogue model as Settings lists it, not downloaded. */
 function model(
   id: string,
-  part: ModelInfo["part"],
+  method: ModelInfo["method"],
   size: ModelInfo["size"],
   label: string,
   bytes: number,
@@ -17,7 +20,8 @@ function model(
 ): ModelInfo {
   return {
     id,
-    part,
+    method,
+    words: method === "match_words" ? "keywords" : null,
     size,
     label,
     bytes,
@@ -33,7 +37,8 @@ function model(
 export function fakeCustomModel(repo: string, bytes = 33_774_613, licence = "mit"): ModelInfo {
   return {
     id: `hf-${repo.toLowerCase().replace(/[^a-z0-9]/g, "-")}-c8b21183`,
-    part: "species",
+    method: "classify",
+    words: null,
     size: "smaller",
     label: repo,
     bytes,
@@ -102,8 +107,8 @@ export const fakeModels: readonly ModelInfo[] = [
     832_001_774,
     20,
   ),
-  model("clip-base-q8", "keywords", "smaller", "CLIP base", 155_851_446, 0.1),
-  model("clip-large-q8", "keywords", "larger", "CLIP large", 434_215_233, 0.5),
+  model("clip-base-q8", "match_words", "smaller", "CLIP base", 155_851_446, 0.1),
+  model("clip-large-q8", "match_words", "larger", "CLIP large", 434_215_233, 0.5),
 ];
 
 /** Tagging with no model chosen: nothing to count. */
@@ -118,24 +123,116 @@ export const idleProgress: TaggingProgress = {
   runtime_missing: false,
 };
 
-/** The models state with nothing downloaded and both parts Off. */
-export function fakeModelsState(): ModelsState {
+/** A tagger list holding `taggers`. */
+export function fakeTaggerList(taggers: Tagger[] = []): TaggerList {
+  return { taggers, meaning: null, meaning_choice: null };
+}
+
+/** A tagger with no options. */
+export function fakeTagger(id: string, name: string, method: Tagger["method"], model: string): Tagger {
+  return {
+    id,
+    name,
+    method,
+    model_id: model,
+    options: { words: null, own_words: [], threshold: null, max_labels: null },
+    paused: false,
+  };
+}
+
+/** The models state with nothing downloaded and the given taggers (none by default). */
+export function fakeModelsState(taggers: Tagger[] = []): ModelsState {
   return {
     models: fakeModels.map((m) => ({ ...m })),
-    settings: { describe: null, keywords: null, species: null },
+    taggers: fakeTaggerList(taggers),
     not_working: [],
     downloading: null,
     error: null,
   };
 }
 
-/** The fake backend's `tagging_` commands: no model is installed, so tagging is off. */
-export const taggingHandlers: AreaHandlers<TaggingCommands> = {
-  tagging_models: () => fakeModelsState(),
-  tagging_download: () => null,
-  tagging_download_cancel: () => null,
-  tagging_remove: () => null,
-  tagging_set: ({ describe, keywords, species }) => ({ describe, keywords, species }),
+/** The ids a new tagger takes when it does the job of a part of earlier versions (docs/07-tagging.md, "Taggers"). */
+function fixedId(d: TaggerDraft): string | undefined {
+  if (d.method === "describe") return "describe";
+  if (d.method === "classify") return "species";
+  if (d.method === "match_words" && d.options.words === null) return "keywords";
+  return undefined;
+}
+
+/**
+ * The fake backend's `tagging_` commands: no model is installed, so tagging
+ * is off. Each fake backend keeps its own tagger list.
+ */
+export function createTaggingFake(): AreaHandlers<TaggingCommands> {
+  let taggers: Tagger[] = [];
+  let meaning: string | null = null;
+  let next = 0;
+  const list = (): TaggerList => ({
+    taggers: taggers.map((t) => ({ ...t })),
+    meaning: meaning ?? taggers.find((t) => t.method === "match_words" && !t.paused)?.id ?? null,
+    meaning_choice: meaning,
+  });
+  const find = (id: string): Tagger => {
+    const t = taggers.find((x) => x.id === id);
+    if (t === undefined) {
+      const e: AppError = { code: "no_such_tagger", message: "That tagger is not in the list." };
+      throw e;
+    }
+    return t;
+  };
+  const fill = (t: Tagger, d: TaggerDraft): Tagger => ({
+    ...t,
+    name: d.name.trim(),
+    method: d.method,
+    model_id: d.model_id,
+    options: { ...d.options },
+  });
+  return {
+    tagging_models: () => ({ ...fakeModelsState(), taggers: list() }),
+    tagging_download: () => null,
+    tagging_download_cancel: () => null,
+    tagging_remove: ({ model }) => {
+      taggers = taggers.filter((t) => t.model_id !== model);
+      return null;
+    },
+    tagging_taggers: () => list(),
+    tagging_tagger_add: ({ tagger }) => {
+      const fixed = fixedId(tagger);
+      const id =
+        fixed !== undefined && !taggers.some((t) => t.id === fixed)
+          ? fixed
+          : `t-${(++next).toString(16).padStart(12, "0")}`;
+      taggers = [...taggers, fill(fakeTagger(id, "", tagger.method, ""), tagger)];
+      return list();
+    },
+    tagging_tagger_update: ({ id, tagger }) => {
+      const t = find(id);
+      taggers = taggers.map((x) => (x === t ? fill(x, tagger) : x));
+      return list();
+    },
+    tagging_tagger_remove: ({ id }) => {
+      find(id);
+      taggers = taggers.filter((t) => t.id !== id);
+      if (meaning === id) meaning = null;
+      return list();
+    },
+    tagging_tagger_move: ({ id, to }) => {
+      const t = find(id);
+      const rest = taggers.filter((x) => x !== t);
+      rest.splice(Math.min(to, rest.length), 0, t);
+      taggers = rest;
+      return list();
+    },
+    tagging_tagger_pause: ({ id, paused }) => {
+      const t = find(id);
+      taggers = taggers.map((x) => (x === t ? { ...x, paused } : x));
+      return list();
+    },
+    tagging_tagger_meaning: ({ id }) => {
+      if (id !== null) find(id);
+      meaning = id;
+      return list();
+    },
   tagging_hf_search: () => fakeHfSearch(),
   tagging_custom_add: ({ repo }) => fakeCustomModel(repo),
   tagging_status: () => ({ ...idleProgress }),
@@ -152,4 +249,8 @@ export const taggingHandlers: AreaHandlers<TaggingCommands> = {
     };
     throw e;
   },
-};
+  };
+}
+
+/** The default `tagging_` handlers; each fake backend makes its own list with {@link createTaggingFake}. */
+export const taggingHandlers: AreaHandlers<TaggingCommands> = createTaggingFake();

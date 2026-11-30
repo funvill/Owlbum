@@ -177,15 +177,6 @@ pub struct Settings {
     /// The first-start note about the update check has been shown.
     #[serde(rename = "updates.notice_seen")]
     pub updates_notice_seen: bool,
-    /// The chosen describe model's id, or null for Off.
-    #[serde(rename = "tagging.describe")]
-    pub tagging_describe: Option<String>,
-    /// The chosen keywords model's id, or null for Off.
-    #[serde(rename = "tagging.keywords")]
-    pub tagging_keywords: Option<String>,
-    /// The chosen species model's id (a custom model), or null for Off.
-    #[serde(rename = "tagging.species")]
-    pub tagging_species: Option<String>,
     /// The thumbnail cache's size limit in whole gigabytes, 1 to 1000.
     #[serde(rename = "cache.limit_gb")]
     pub cache_limit_gb: u32,
@@ -235,9 +226,6 @@ impl Default for Settings {
             updates_auto: true,
             updates_last_check: None,
             updates_notice_seen: false,
-            tagging_describe: None,
-            tagging_keywords: None,
-            tagging_species: None,
             cache_limit_gb: 20,
             slideshow_interval: 5,
             window: WindowSetting::default(),
@@ -255,6 +243,10 @@ type Check = fn(&Value) -> bool;
 
 /// Every known key and its check, in the order of the table in
 /// docs/02-data.md.
+/// The keys of [`KEYS`] that are not fields of [`Settings`]: the tagging
+/// service reads and writes them.
+pub const SERVICE_KEYS: [&str; 2] = ["tagging.taggers", "tagging.meaning"];
+
 pub const KEYS: &[(&str, Check)] = &[
     ("thumb_size", |v| int_in(v, 96, 320)),
     ("panel.grid_width", |v| int_in(v, 1, MAX_PIXELS)),
@@ -283,9 +275,11 @@ pub const KEYS: &[(&str, Check)] = &[
         v.is_null() || int_in(v, 0, i64::MAX)
     }),
     ("updates.notice_seen", Value::is_boolean),
-    ("tagging.describe", model_id),
-    ("tagging.keywords", model_id),
-    ("tagging.species", model_id),
+    // The tagger list and search by meaning's pick (docs/07-tagging.md,
+    // "Taggers"). Read and written by the tagging service, not the page's
+    // settings: they are not fields of [`Settings`].
+    ("tagging.taggers", crate::tagging::tagger::valid_list),
+    ("tagging.meaning", model_id),
     ("cache.limit_gb", |v| int_in(v, 1, 1000)),
     ("slideshow.interval", |v| int_in(v, 1, 60)),
     ("window", window),
@@ -399,6 +393,21 @@ fn window(v: &Value) -> bool {
 /// The check for `key`, or `None` for a key this version does not know.
 fn check_of(key: &str) -> Option<Check> {
     KEYS.iter().find(|(k, _)| *k == key).map(|(_, c)| *c)
+}
+
+/// The stored value of one key, as it is in the table: `None` when the key
+/// has no row or its text is not JSON. For settings that live outside
+/// [`Settings`] (the tagger list) and for upgrades that read keys this
+/// version no longer knows.
+pub fn raw(conn: &Connection, key: &str) -> AppResult<Option<Value>> {
+    use rusqlite::OptionalExtension;
+    let text: Option<String> = conn
+        .query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| {
+            r.get(0)
+        })
+        .optional()
+        .map_err(sqlite_error(text::appdata::READING_SETTINGS))?;
+    Ok(text.and_then(|t| serde_json::from_str(&t).ok()))
 }
 
 /// Reads every setting, filling in defaults.
@@ -520,9 +529,6 @@ mod tests {
                 "updates.auto": true,
                 "updates.last_check": null,
                 "updates.notice_seen": false,
-                "tagging.describe": null,
-                "tagging.keywords": null,
-                "tagging.species": null,
                 "cache.limit_gb": 20,
                 "slideshow.interval": 5,
                 "window": { "x": null, "y": null, "width": 1440, "height": 900, "maximised": false },
@@ -578,7 +584,11 @@ mod tests {
             panic!()
         };
         let mut keys: Vec<&str> = defaults.keys().map(String::as_str).collect();
-        let mut checked: Vec<&str> = KEYS.iter().map(|(k, _)| *k).collect();
+        let mut checked: Vec<&str> = KEYS
+            .iter()
+            .map(|(k, _)| *k)
+            .filter(|k| !SERVICE_KEYS.contains(k))
+            .collect();
         keys.sort_unstable();
         checked.sort_unstable();
         assert_eq!(keys, checked);
@@ -610,7 +620,6 @@ mod tests {
                 "edit_target": "file",
                 "save_all.ask": false,
                 "trash.ask": false,
-                "tagging.describe": "florence-2-base",
                 "cache.limit_gb": 1000,
                 "slideshow.interval": 12,
                 "window": { "x": -1920, "y": 10, "width": 1200, "height": 800, "maximised": true },
@@ -635,7 +644,6 @@ mod tests {
         assert_eq!(s.edit_target, EditTarget::File);
         assert!(!s.save_all_ask);
         assert!(!s.trash_ask);
-        assert_eq!(s.tagging_describe.as_deref(), Some("florence-2-base"));
         assert_eq!(s.cache_limit_gb, 1000);
         assert_eq!(s.slideshow_interval, 12);
         assert_eq!(
@@ -669,15 +677,15 @@ mod tests {
         let c = conn();
         set(
             &c,
-            &patch(json!({ "tagging.keywords": "clip", "timeline_unit": "day" })),
+            &patch(json!({ "tagging.meaning": "keywords", "timeline_unit": "day" })),
         )
         .unwrap();
         let s = set(
             &c,
-            &patch(json!({ "tagging.keywords": null, "timeline_unit": null })),
+            &patch(json!({ "tagging.meaning": null, "timeline_unit": null })),
         )
         .unwrap();
-        assert_eq!(s.tagging_keywords, None);
+        assert_eq!(raw(&c, "tagging.meaning").unwrap(), Some(json!(null)));
         assert_eq!(s.timeline_unit, None);
     }
 
@@ -710,8 +718,13 @@ mod tests {
             ("updates.auto", json!("true")),
             ("updates.last_check", json!(-1)),
             ("updates.notice_seen", json!(0)),
-            ("tagging.describe", json!("")),
-            ("tagging.keywords", json!(7)),
+            ("tagging.meaning", json!("")),
+            ("tagging.meaning", json!(7)),
+            ("tagging.taggers", json!({})),
+            (
+                "tagging.taggers",
+                json!([{ "id": "a", "name": "A", "method": "dance" }]),
+            ),
             ("theme", json!("blue")),
             ("theme", json!(null)),
             ("language", json!("")),

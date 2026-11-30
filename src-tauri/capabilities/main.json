@@ -117,8 +117,14 @@
     "allow-tagging-retry-failed",
     "allow-tagging-runtime-download",
     "allow-tagging-runtime-download-cancel",
-    "allow-tagging-set",
-    "allow-tagging-status"
+    "allow-tagging-status",
+    "allow-tagging-tagger-add",
+    "allow-tagging-tagger-meaning",
+    "allow-tagging-tagger-move",
+    "allow-tagging-tagger-pause",
+    "allow-tagging-tagger-remove",
+    "allow-tagging-tagger-update",
+    "allow-tagging-taggers"
   ],
   "windows": [
     "main"

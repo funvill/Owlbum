@@ -8,18 +8,18 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use super::backend::{BackendError, Deadline, TagBackend, TagImage, TextEmbedder};
-use super::catalogue::{Catalogue, Family, Licence, ModelChoice, ModelFile, Part, Size};
-use super::results::{self, Described, KeywordScore, Keyworded, ObjectCount};
+use super::backend::{BackendError, Deadline, TagBackend, TagImage, TextEmbedder, Words};
+use super::catalogue::{Catalogue, Family, Licence, Method, ModelChoice, ModelFile, Size};
+use super::results::{self, Described, KeywordScore, Keyworded, ObjectCount, Scoring};
 
 /// The length of a fake vector.
 pub const FAKE_DIM: u32 = 8;
 
 macro_rules! fake_model {
-    ($id:literal, $part:expr, $size:expr, $label:literal, $files:expr, $dim:expr, $kt:expr, $mt:expr) => {
+    ($id:literal, $method:expr, $size:expr, $label:literal, $files:expr, $dim:expr, $kt:expr, $mt:expr) => {
         ModelChoice {
             id: $id,
-            part: $part,
+            method: $method,
             family: Family::Fake,
             size: $size,
             label: $label,
@@ -56,7 +56,7 @@ macro_rules! fake_files {
 pub static FAKE_MODELS: &[ModelChoice] = &[
     fake_model!(
         "fake-describe-small",
-        Part::Describe,
+        Method::Describe,
         Size::Smaller,
         "Fake describer small",
         fake_files!(
@@ -69,7 +69,7 @@ pub static FAKE_MODELS: &[ModelChoice] = &[
     ),
     fake_model!(
         "fake-describe-large",
-        Part::Describe,
+        Method::Describe,
         Size::Larger,
         "Fake describer large",
         fake_files!(
@@ -82,7 +82,7 @@ pub static FAKE_MODELS: &[ModelChoice] = &[
     ),
     fake_model!(
         "fake-keywords-small",
-        Part::Keywords,
+        Method::MatchWords,
         Size::Smaller,
         "Fake keywords small",
         fake_files!(
@@ -95,7 +95,7 @@ pub static FAKE_MODELS: &[ModelChoice] = &[
     ),
     fake_model!(
         "fake-keywords-large",
-        Part::Keywords,
+        Method::MatchWords,
         Size::Larger,
         "Fake keywords large",
         fake_files!(
@@ -146,7 +146,7 @@ struct ControlState {
     delay: Duration,
     hang: Duration,
     loads: Vec<&'static str>,
-    runs: Vec<(Part, String)>,
+    runs: Vec<(Method, String)>,
     captions: u32,
 }
 
@@ -181,8 +181,8 @@ impl FakeControl {
         self.state().loads.clone()
     }
 
-    /// The runs so far: part and file name, in order.
-    pub fn runs(&self) -> Vec<(Part, String)> {
+    /// The runs so far: method and file name, in order.
+    pub fn runs(&self) -> Vec<(Method, String)> {
         self.state().runs.clone()
     }
 }
@@ -190,31 +190,27 @@ impl FakeControl {
 /// The fake backend.
 pub struct FakeBackend {
     control: Arc<FakeControl>,
-    slots: [Option<Loaded>; 3],
-}
-
-struct Loaded {
-    model: &'static ModelChoice,
-    vocabulary: Vec<String>,
+    loaded: Vec<&'static ModelChoice>,
 }
 
 impl FakeBackend {
     pub fn new(control: Arc<FakeControl>) -> Self {
         Self {
             control,
-            slots: [None, None, None],
+            loaded: Vec::new(),
         }
     }
 
     fn run(
         &mut self,
-        part: Part,
+        method: Method,
+        model: &str,
         image: &TagImage,
         deadline: &Deadline,
-    ) -> Result<&Loaded, BackendError> {
+    ) -> Result<&'static ModelChoice, BackendError> {
         let delay = {
             let mut s = self.control.state();
-            s.runs.push((part, image.name.to_owned()));
+            s.runs.push((method, image.name.to_owned()));
             s.delay
         };
         let start = std::time::Instant::now();
@@ -245,8 +241,10 @@ impl FakeBackend {
                 "The fake model refused this picture.".into(),
             ));
         }
-        self.slots[part.index()]
-            .as_ref()
+        self.loaded
+            .iter()
+            .copied()
+            .find(|m| m.id == model)
             .ok_or_else(|| BackendError::Lost("not loaded".into()))
     }
 }
@@ -286,7 +284,6 @@ impl TagBackend for FakeBackend {
         model: &'static ModelChoice,
         dir: &Path,
         _threads: usize,
-        vocabulary: &[&str],
         _deadline: &Deadline,
     ) -> Result<(), BackendError> {
         if model.family != Family::Fake {
@@ -295,7 +292,7 @@ impl TagBackend for FakeBackend {
                 model.id
             )));
         }
-        self.slots[model.part.index()] = None;
+        self.unload(model.id);
         {
             let mut s = self.control.state();
             if std::mem::take(&mut s.fail_next_load) {
@@ -306,27 +303,25 @@ impl TagBackend for FakeBackend {
         if !dir.join(model.files[0].path).is_file() {
             return Err(BackendError::Load("its files are missing".into()));
         }
-        self.slots[model.part.index()] = Some(Loaded {
-            model,
-            vocabulary: vocabulary.iter().map(|w| (*w).to_owned()).collect(),
-        });
+        self.loaded.push(model);
         Ok(())
     }
 
-    fn unload(&mut self, part: Part) {
-        self.slots[part.index()] = None;
+    fn unload(&mut self, model: &str) {
+        self.loaded.retain(|m| m.id != model);
     }
 
-    fn loaded(&self, part: Part) -> Option<&'static str> {
-        self.slots[part.index()].as_ref().map(|l| l.model.id)
+    fn loaded(&self) -> Vec<&'static str> {
+        self.loaded.iter().map(|m| m.id).collect()
     }
 
     fn describe(
         &mut self,
+        model: &str,
         image: &TagImage,
         deadline: &Deadline,
     ) -> Result<Described, BackendError> {
-        self.run(Part::Describe, image, deadline)?;
+        self.run(Method::Describe, model, image, deadline)?;
         let w = words(image.name);
         Ok(Described {
             description: Some(format!("A picture of {}.", w.join(" "))),
@@ -342,8 +337,13 @@ impl TagBackend for FakeBackend {
         })
     }
 
-    fn caption(&mut self, image: &TagImage, deadline: &Deadline) -> Result<String, BackendError> {
-        self.run(Part::Describe, image, deadline)?;
+    fn caption(
+        &mut self,
+        model: &str,
+        image: &TagImage,
+        deadline: &Deadline,
+    ) -> Result<String, BackendError> {
+        self.run(Method::Describe, model, image, deadline)?;
         let n = {
             let mut s = self.control.state();
             s.captions += 1;
@@ -355,14 +355,27 @@ impl TagBackend for FakeBackend {
         ))
     }
 
-    fn keywords(
+    /// The file name's words that are in the list, each with score 1 /
+    /// count (what the softmax gives when their cosines are equal and the
+    /// rest far below), cut to the scoring's most; the vector from every
+    /// word of the name, for a model that keeps vectors. The keyword list
+    /// is the real vocabulary; the species list is [`FAKE_SPECIES`].
+    fn match_words(
         &mut self,
+        model: &str,
+        list: &Words<'_>,
+        scoring: &Scoring,
         image: &TagImage,
         deadline: &Deadline,
     ) -> Result<Keyworded, BackendError> {
-        let loaded = self.run(Part::Keywords, image, deadline)?;
+        let m = self.run(Method::MatchWords, model, image, deadline)?;
         let w = words(image.name);
-        let found: Vec<&String> = w.iter().filter(|x| loaded.vocabulary.contains(x)).collect();
+        let known = |x: &str| match list {
+            Words::Keywords => super::vocabulary::VOCABULARY.contains(&x),
+            Words::Species => FAKE_SPECIES.contains(&x),
+            Words::Own(own) => own.iter().any(|o| o == x),
+        };
+        let found: Vec<&String> = w.iter().filter(|x| known(x)).collect();
         let score = 1.0 / found.len().max(1) as f32;
         let mut keywords: Vec<KeywordScore> = Vec::new();
         for f in found {
@@ -373,30 +386,37 @@ impl TagBackend for FakeBackend {
                 });
             }
         }
-        keywords.truncate(results::MAX_KEYWORDS);
+        keywords.truncate(scoring.max);
         Ok(Keyworded {
             keywords,
-            vector: vector_of(&w),
+            vector: if m.dim.is_some() {
+                vector_of(&w)
+            } else {
+                Vec::new()
+            },
         })
     }
 
-    fn species(
+    fn classify(
         &mut self,
+        model: &str,
+        scoring: &Scoring,
         image: &TagImage,
         deadline: &Deadline,
     ) -> Result<Vec<KeywordScore>, BackendError> {
-        self.run(Part::Species, image, deadline)?;
+        self.run(Method::Classify, model, image, deadline)?;
         Ok(words(image.name)
             .into_iter()
             .filter(|w| FAKE_SPECIES.contains(&w.as_str()))
-            .take(super::classify::MAX_SPECIES)
+            .take(scoring.max)
             .map(|label| KeywordScore { label, score: 0.9 })
             .collect())
     }
 
-    fn text_embedder(&self) -> Option<Arc<dyn TextEmbedder>> {
-        self.slots[Part::Keywords.index()]
-            .as_ref()
+    fn text_embedder(&self, model: &str) -> Option<Arc<dyn TextEmbedder>> {
+        self.loaded
+            .iter()
+            .find(|m| m.id == model && m.dim.is_some())
             .map(|_| Arc::new(FakeText) as Arc<dyn TextEmbedder>)
     }
 }

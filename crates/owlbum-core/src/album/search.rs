@@ -17,7 +17,8 @@ use crate::text;
 /// - `file_name`, `description`, `notes` from the row;
 /// - `people`: the names of its people, space-separated;
 /// - `place`: `loc_name`;
-/// - `tag_description`: the description of its newest `done` describe row;
+/// - `tag_description`: the descriptions of the newest `done` row of each
+///   tagger that has one, space-separated;
 /// - `keywords`, `objects`: its `photo_labels`, space-separated.
 pub fn reindex(tx: &Transaction<'_>, id: i64) -> AppResult<()> {
     let failed = sqlite_error(text::album::WRITING_DATABASE);
@@ -30,9 +31,11 @@ pub fn reindex(tx: &Transaction<'_>, id: i64) -> AppResult<()> {
                 (SELECT group_concat(n.name, ' ') FROM photo_people pp
                    JOIN people n ON n.id = pp.person_id WHERE pp.photo_id = p.id),
                 p.loc_name,
-                (SELECT t.description FROM tags t
-                   WHERE t.photo_id = p.id AND t.part = 'describe' AND t.status = 'done'
-                   ORDER BY t.made_at DESC LIMIT 1),
+                (SELECT group_concat(d.description, ' ') FROM (
+                   SELECT t.description,
+                          row_number() OVER (PARTITION BY t.tagger ORDER BY t.made_at DESC) AS n
+                     FROM tags t WHERE t.photo_id = p.id AND t.status = 'done') d
+                   WHERE d.n = 1 AND d.description IS NOT NULL),
                 (SELECT group_concat(l.label, ' ') FROM photo_labels l
                    WHERE l.photo_id = p.id AND l.kind = 'keyword'),
                 (SELECT group_concat(l.label, ' ') FROM photo_labels l
@@ -60,9 +63,9 @@ mod tests {
                      'sunny day', 'Nice');
              INSERT INTO people (id, name) VALUES (1, 'Ann'), (2, 'Bob');
              INSERT INTO photo_people VALUES (1, 1), (1, 2);
-             INSERT INTO tags (photo_id, part, model_id, status, description, made_at)
-               VALUES (1, 'describe', 'm', 'done', 'a dog on sand', 5);
-             INSERT INTO photo_labels VALUES ('keyword', 'dog', 1), ('object', 'ball', 1);",
+             INSERT INTO tags (photo_id, tagger, tagger_name, model_id, status, description, made_at)
+               VALUES (1, 'describe', 'Description', 'm', 'done', 'a dog on sand', 5);
+             INSERT INTO photo_labels VALUES ('keyword', 'dog', 1, 'keywords'), ('object', 'ball', 1, 'describe');",
         )
         .unwrap();
         conn

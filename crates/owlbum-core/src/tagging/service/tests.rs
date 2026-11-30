@@ -205,14 +205,20 @@ impl Fx {
             .unwrap()
     }
 
-    /// Installs and verifies fake models and chooses them.
+    /// Installs and verifies fake models and makes the list of earlier
+    /// versions' parts with them.
     fn choose(&self, describe: Option<&str>, keywords: Option<&str>) {
         for id in [describe, keywords].into_iter().flatten() {
-            let m = fake::catalogue().get(id).unwrap();
-            fake::install(self.tagging.models_dir(), m);
-            install::verify(&install::model_dir(self.tagging.models_dir(), m), m, false);
+            self.install(id);
         }
-        self.tagging.set(pick(describe, keywords)).unwrap();
+        set_parts(&self.tagging, describe, keywords).unwrap();
+    }
+
+    /// Installs and verifies a fake model.
+    fn install(&self, id: &str) {
+        let m = self.tagging.catalogue().get(id).unwrap();
+        fake::install(self.tagging.models_dir(), m);
+        install::verify(&install::model_dir(self.tagging.models_dir(), m), m, false);
     }
 
     fn status(&self) -> TaggingProgress {
@@ -241,11 +247,22 @@ impl Fx {
         })
     }
 
+    /// The row of the tagger made by [`set_parts`] for `model`.
     fn row(&self, name: &str, model: &str) -> Option<store::TagRow> {
+        let method = self.tagging.catalogue().get(model).map(|m| m.method);
+        let tagger = match method.unwrap_or(Method::Classify) {
+            Method::Describe => tagger::DESCRIBE_ID,
+            Method::MatchWords => tagger::KEYWORDS_ID,
+            _ => tagger::SPECIES_ID,
+        };
+        self.tagger_row(name, tagger, model)
+    }
+
+    fn tagger_row(&self, name: &str, tagger: &str, model: &str) -> Option<store::TagRow> {
         let id = self.id(name);
         self.album()
             .db()
-            .read(|c| store::row(c, id, model))
+            .read(|c| store::row(c, id, tagger, model))
             .unwrap()
     }
 
@@ -304,30 +321,163 @@ fn models_state_lists_the_catalogue_and_checks_unverified_models() {
 }
 
 #[test]
-fn set_refuses_every_state_but_ok() {
+fn add_checks_the_tagger_and_takes_the_ids_of_the_old_parts() {
     let fx = Fx::new(&[]);
-    let refused = |d: Option<&str>, k: Option<&str>| fx.tagging.set(pick(d, k)).unwrap_err().code;
-    assert_eq!(refused(Some(D), None), ErrorCode::ModelNotReady, "absent");
-    assert_eq!(refused(Some("nope"), None), ErrorCode::ModelNotReady);
+    let refused = |d: TaggerDraft| fx.tagging.add_tagger(&d).unwrap_err();
     assert_eq!(
-        refused(None, Some(D)),
-        ErrorCode::ModelNotReady,
-        "wrong part"
+        field(&refused(draft("A", Method::Describe, "nope"))),
+        "model"
     );
-    let m = fake::catalogue().get(D).unwrap();
-    fake::install(fx.tagging.models_dir(), m);
     assert_eq!(
-        refused(Some(D), None),
-        ErrorCode::ModelNotReady,
-        "unverified"
+        field(&refused(draft("A", Method::Describe, K))),
+        "model",
+        "a keywords model does not describe"
     );
-    install::verify(&install::model_dir(fx.tagging.models_dir(), m), m, false);
-    let saved = fx.tagging.set(pick(Some(D), None)).unwrap();
-    assert_eq!(saved.describe.as_deref(), Some(D));
-    assert_eq!(fx.tagging.models().settings.describe.as_deref(), Some(D));
     assert_eq!(
-        fx.tagging.set(TaggingChoice::default()).unwrap(),
-        TaggingChoice::default()
+        field(&refused(draft("A", Method::LocalProgram, D))),
+        "method"
+    );
+    assert_eq!(field(&refused(draft("  ", Method::Describe, D))), "name");
+    assert_eq!(field(&refused(draft("Tag", Method::Describe, D))), "name");
+    assert_eq!(field(&refused(draft("a:b", Method::Describe, D))), "name");
+    assert_eq!(field(&refused(own_words("Water", K, &[" "]))), "words");
+    assert_eq!(field(&refused(own_words("Water", D, &["lake"]))), "model");
+
+    // A model that is not downloaded yet may be chosen: the tagger waits.
+    let list = fx
+        .tagging
+        .add_tagger(&draft(" Description ", Method::Describe, D))
+        .unwrap();
+    assert_eq!(list.taggers[0].id, tagger::DESCRIBE_ID);
+    assert_eq!(list.taggers[0].name, "Description");
+    assert!(fx.tagging.runtime().active().is_empty());
+    assert_eq!(
+        field(&refused(draft(
+            "description",
+            Method::Describe,
+            "fake-describe-large"
+        ))),
+        "name"
+    );
+    let list = fx
+        .tagging
+        .add_tagger(&draft("Captions", Method::Describe, "fake-describe-large"))
+        .unwrap();
+    let captions = list.taggers[1].id.clone();
+    assert!(
+        captions.starts_with("t-") && captions.len() == 14,
+        "{captions}"
+    );
+    let list = fx
+        .tagging
+        .add_tagger(&own_words("Water", K, &[" Lake ", "lake", "River  Bank"]))
+        .unwrap();
+    let water = &list.taggers[2];
+    assert!(
+        water.id.starts_with("t-"),
+        "own words are not the keywords part"
+    );
+    assert_eq!(water.options.own_words, ["lake", "river bank"]);
+    let list = fx
+        .tagging
+        .add_tagger(&draft("Keywords", Method::MatchWords, K))
+        .unwrap();
+    assert_eq!(list.taggers[3].id, tagger::KEYWORDS_ID);
+    let options = |threshold, max_labels| TaggerDraft {
+        options: tagger::TaggerOptions {
+            threshold,
+            max_labels,
+            ..tagger::TaggerOptions::default()
+        },
+        ..draft("More", Method::MatchWords, K)
+    };
+    assert_eq!(field(&refused(options(Some(0.0), None))), "threshold");
+    assert_eq!(field(&refused(options(None, Some(0)))), "max_labels");
+    assert_eq!(field(&refused(options(None, Some(101)))), "max_labels");
+    // Saved in the settings.
+    assert_eq!(fx.tagging.models().taggers.taggers.len(), 4);
+}
+
+#[test]
+fn update_move_pause_and_remove_change_the_saved_list() {
+    let fx = Fx::new(&[]);
+    fx.install(K);
+    set_parts(&fx.tagging, Some(D), Some(K)).unwrap();
+    let list = fx
+        .tagging
+        .add_tagger(&own_words("Water", K, &["lake"]))
+        .unwrap();
+    let water = list.taggers[2].id.clone();
+    let ids = |l: &TaggerList| l.taggers.iter().map(|t| t.id.clone()).collect::<Vec<_>>();
+
+    // Update keeps the id; the name stays unique.
+    let list = fx
+        .tagging
+        .update_tagger(&water, &own_words("Lakes", K, &["lake", "pond"]))
+        .unwrap();
+    assert_eq!(list.taggers[2].id, water);
+    assert_eq!(list.taggers[2].name, "Lakes");
+    assert_eq!(list.taggers[2].options.own_words, ["lake", "pond"]);
+    let e = fx
+        .tagging
+        .update_tagger(&water, &own_words("keywords", K, &["lake"]))
+        .unwrap_err();
+    assert_eq!(field(&e), "name");
+    assert_eq!(
+        fx.tagging
+            .update_tagger("t-000000000000", &own_words("X", K, &["lake"]))
+            .unwrap_err()
+            .code,
+        ErrorCode::NoSuchTagger
+    );
+
+    // Move.
+    let list = fx.tagging.move_tagger(&water, 0).unwrap();
+    assert_eq!(ids(&list), [water.as_str(), "describe", "keywords"]);
+    let list = fx.tagging.move_tagger(&water, 99).unwrap();
+    assert_eq!(ids(&list), ["describe", "keywords", water.as_str()]);
+
+    // Pause: kept, saved, and not run.
+    let active = |fx: &Fx| -> Vec<String> {
+        fx.tagging
+            .runtime()
+            .active()
+            .into_iter()
+            .map(|a| a.id)
+            .collect()
+    };
+    assert_eq!(active(&fx), ["keywords", water.as_str()]);
+    let list = fx.tagging.pause_tagger(tagger::KEYWORDS_ID, true).unwrap();
+    assert!(list.taggers[1].paused);
+    assert_eq!(active(&fx), [water.as_str()]);
+    fx.tagging.pause_tagger(tagger::KEYWORDS_ID, false).unwrap();
+
+    // Search by meaning: the first that can, or the user's pick.
+    let list = fx.tagging.taggers();
+    assert_eq!(list.meaning.as_deref(), Some(tagger::KEYWORDS_ID));
+    assert_eq!(list.meaning_choice, None);
+    let list = fx.tagging.set_meaning(Some(&water)).unwrap();
+    assert_eq!(list.meaning.as_deref(), Some(water.as_str()));
+    assert_eq!(list.meaning_choice.as_deref(), Some(water.as_str()));
+    let e = fx
+        .tagging
+        .set_meaning(Some(tagger::DESCRIBE_ID))
+        .unwrap_err();
+    assert_eq!(field(&e), "meaning");
+    // A paused pick gives way to the first that can.
+    fx.tagging.pause_tagger(&water, true).unwrap();
+    assert_eq!(
+        fx.tagging.taggers().meaning.as_deref(),
+        Some(tagger::KEYWORDS_ID)
+    );
+
+    // Remove; a removed pick is forgotten.
+    let list = fx.tagging.remove_tagger(&water).unwrap();
+    assert_eq!(ids(&list), ["describe", "keywords"]);
+    assert_eq!(list.meaning_choice, None);
+    assert_eq!(
+        fx.tagging.remove_tagger(&water).unwrap_err().code,
+        ErrorCode::NoSuchTagger
     );
 }
 
@@ -358,7 +508,7 @@ fn a_download_installs_and_reports_progress() {
         InstallState::Ok
     );
     assert!(s.downloading.is_none());
-    fx.tagging.set(pick(None, Some(K))).unwrap();
+    set_parts(&fx.tagging, None, Some(K)).unwrap();
 }
 
 #[test]
@@ -398,7 +548,7 @@ fn one_download_at_a_time_and_cancel_returns_after_it_stopped() {
 }
 
 #[test]
-fn remove_deletes_the_files_and_sets_the_part_off() {
+fn remove_deletes_the_files_and_drops_its_taggers() {
     let fx = Fx::new(&[]);
     fx.choose(None, Some(K));
     assert_eq!(
@@ -406,7 +556,7 @@ fn remove_deletes_the_files_and_sets_the_part_off() {
         ErrorCode::NoSuchModel
     );
     fx.tagging.remove(K).unwrap();
-    assert_eq!(fx.tagging.choice().keywords, None);
+    assert!(fx.tagging.taggers().taggers.is_empty());
     assert!(!fx.tagging.models_dir().join(K).exists());
 }
 
@@ -425,8 +575,8 @@ fn the_queue_tags_describe_then_keywords_and_counts() {
     let k = fx.row("harbour boats.jpg", K).unwrap();
     assert_eq!(k.keywords[0].label, "harbour");
     let runs = fx.control.runs();
-    assert_eq!(runs[0].0, Part::Describe);
-    assert_eq!(runs[1].0, Part::Keywords);
+    assert_eq!(runs[0].0, Method::Describe);
+    assert_eq!(runs[1].0, Method::MatchWords);
     assert_eq!(
         runs[0].1, runs[1].1,
         "both models run on one photo before the next"
@@ -568,7 +718,7 @@ fn three_losses_stop_a_part_and_two_then_a_success_do_not() {
     let s = fx.until("the part to stop", |s| {
         !s.not_working.is_empty() && !s.running
     });
-    assert_eq!(s.not_working, [Part::Keywords]);
+    assert_eq!(s.not_working, [tagger::KEYWORDS_ID]);
     assert_eq!(fx.rows(), 0, "a loss writes no row");
     fx.control.set_lost(0);
     fx.tagging.runtime().restart();
@@ -594,9 +744,11 @@ fn a_failed_load_stops_the_part_at_once() {
     fx.control.fail_next_load();
     fx.choose(Some(D), None);
     fx.open();
-    let s = fx.until("the part to stop", |s| s.not_working == [Part::Describe]);
+    let s = fx.until("the part to stop", |s| {
+        s.not_working == [tagger::DESCRIBE_ID]
+    });
     assert_eq!(s.done, 0);
-    assert_eq!(fx.tagging.models().not_working, [Part::Describe]);
+    assert_eq!(fx.tagging.models().not_working, [tagger::DESCRIBE_ID]);
     fx.tagging.runtime().restart();
     assert_eq!(fx.finished().done, 1);
 }
@@ -689,7 +841,7 @@ fn the_runtime_that_will_not_start_stops_every_part() {
     let album = Album::open(&root, &OpenOptions::default()).unwrap();
     let scanner = Arc::new(Scanner::new(Arc::new(album), ScanEnv::new(events.clone())));
     scanner.scan_and_wait(Request::default());
-    runtime.set_active([None, Some(m), None]);
+    runtime.set_active(vec![Active::of(&part_tagger(K), m).unwrap()]);
     runtime.attach(Some(AlbumWork {
         pictures: Arc::new(NamedPictures(Arc::clone(scanner.album()))),
         album: Arc::clone(scanner.album()),
@@ -705,7 +857,7 @@ fn the_runtime_that_will_not_start_stops_every_part() {
         s.problem.as_deref(),
         Some("The model runtime would not start: no library")
     );
-    assert_eq!(s.not_working, Part::ALL);
+    assert_eq!(s.not_working, [tagger::KEYWORDS_ID]);
     assert!(s.runtime_missing, "the bar offers the download");
     runtime.restart();
     assert!(!runtime.status().runtime_missing);
@@ -760,7 +912,7 @@ fn photo_tags_follow_the_states_table() {
     assert!(!t.can_regenerate, "the shown row is not the active model's");
 
     // Off, with rows from before: done.
-    fx.tagging.set(TaggingChoice::default()).unwrap();
+    set_parts(&fx.tagging, None, None).unwrap();
     let t = tags(&fx, id);
     assert_eq!(t.state, TagsState::Done);
     assert!(!t.can_regenerate);
@@ -779,7 +931,7 @@ fn regenerate_replaces_only_the_sentence_for_the_photo_and_its_copies() {
     let before_other = fx.row("other.jpg", D).unwrap();
     // It works while paused.
     fx.tagging.runtime().pause(true);
-    let t = fx.tagging.regenerate(fx.album(), id).unwrap();
+    let t = fx.tagging.regenerate(fx.album(), id, None).unwrap();
     assert_eq!(t.description.as_deref(), Some("Another look at lake (1)."));
     let d = fx.row("lake.jpg", D).unwrap();
     assert_eq!(d.description.as_deref(), Some("Another look at lake (1)."));
@@ -794,7 +946,7 @@ fn regenerate_replaces_only_the_sentence_for_the_photo_and_its_copies() {
         Some("Another look at lake (1).")
     );
     assert_eq!(fx.row("other.jpg", D).unwrap(), before_other);
-    let t = fx.tagging.regenerate(fx.album(), id).unwrap();
+    let t = fx.tagging.regenerate(fx.album(), id, None).unwrap();
     assert_eq!(t.description.as_deref(), Some("Another look at lake (2)."));
     assert!(
         fx.events
@@ -809,25 +961,28 @@ fn regenerate_tries_once_more_after_a_lost_model_and_words_its_errors() {
     let mut fx = Fx::new(&["lost-lake.jpg", "b.jpg"]);
     fx.open();
     let lake = fx.id("lost-lake.jpg");
-    let e = fx.tagging.regenerate(fx.album(), lake).unwrap_err();
+    let e = fx.tagging.regenerate(fx.album(), lake, None).unwrap_err();
     assert_eq!(e.code, ErrorCode::NoDescribeModel);
 
     fx.tagging.runtime().pause(true);
     fx.choose(Some(D), None);
-    let e = fx.tagging.regenerate(fx.album(), lake).unwrap_err();
+    let e = fx.tagging.regenerate(fx.album(), lake, None).unwrap_err();
     assert_eq!(e.code, ErrorCode::NotDescribedYet);
     assert_eq!(
         e.message,
         "Fake describer small has not described this photo yet."
     );
-    let e = fx.tagging.regenerate(fx.album(), 999_999).unwrap_err();
+    let e = fx
+        .tagging
+        .regenerate(fx.album(), 999_999, None)
+        .unwrap_err();
     assert_eq!(e.code, ErrorCode::PhotoNotFound);
 
     fx.tagging.runtime().pause(false);
     fx.finished();
     // One loss: the second attempt works.
     fx.control.set_lost(1);
-    let t = fx.tagging.regenerate(fx.album(), lake).unwrap();
+    let t = fx.tagging.regenerate(fx.album(), lake, None).unwrap();
     assert!(
         t.description
             .unwrap()
@@ -836,7 +991,7 @@ fn regenerate_tries_once_more_after_a_lost_model_and_words_its_errors() {
     // Two losses: tagging_lost, and the old sentence stays.
     fx.control.set_lost(2);
     let before = fx.row("lost-lake.jpg", D).unwrap().description;
-    let e = fx.tagging.regenerate(fx.album(), lake).unwrap_err();
+    let e = fx.tagging.regenerate(fx.album(), lake, None).unwrap_err();
     assert_eq!(e.code, ErrorCode::TaggingLost);
     assert_eq!(
         e.message,
@@ -861,7 +1016,7 @@ fn regenerate_in_a_view_only_album_is_refused() {
         ..OpenOptions::default()
     };
     let album = Album::open(&fx.root, &options).unwrap();
-    let e = fx.tagging.regenerate(&album, id).unwrap_err();
+    let e = fx.tagging.regenerate(&album, id, None).unwrap_err();
     assert_eq!(e.code, ErrorCode::ViewOnly);
     assert!(!fx.tagging.photo_tags(&album, id).unwrap().can_regenerate);
 }
@@ -1005,9 +1160,9 @@ fn the_model_is_loaded_again_after_it_was_unloaded_and_new_vectors_are_found() {
     assert_eq!(meaning(&fx, &engine, "seaside").1, [fx.id("harbour.jpg")]);
 
     // Unloaded (as after five idle minutes): the search loads it again.
-    fx.tagging.runtime().unload(Part::Keywords);
+    fx.tagging.runtime().unload(K);
     fx.until("the unload", |_| {
-        fx.tagging.runtime().text_embedder().is_none()
+        fx.tagging.runtime().text_embedder(K).is_none()
     });
     assert_eq!(meaning(&fx, &engine, "seaside").1, [fx.id("harbour.jpg")]);
 
@@ -1123,13 +1278,59 @@ fn a_failed_runtime_download_says_why() {
     t.shutdown();
 }
 
-/// The choice of the two built-in parts, species Off.
-fn pick(describe: Option<&str>, keywords: Option<&str>) -> TaggingChoice {
-    TaggingChoice {
-        describe: describe.map(str::to_owned),
-        keywords: keywords.map(str::to_owned),
-        species: None,
+/// A draft with no options.
+fn draft(name: &str, method: Method, model: &str) -> TaggerDraft {
+    TaggerDraft {
+        name: name.to_owned(),
+        method,
+        model_id: Some(model.to_owned()),
+        options: tagger::TaggerOptions::default(),
     }
+}
+
+/// A Match words draft over its own words.
+fn own_words(name: &str, model: &str, words: &[&str]) -> TaggerDraft {
+    TaggerDraft {
+        options: tagger::TaggerOptions {
+            words: Some(tagger::WordList::Own),
+            own_words: words.iter().map(|w| (*w).to_owned()).collect(),
+            ..tagger::TaggerOptions::default()
+        },
+        ..draft(name, Method::MatchWords, model)
+    }
+}
+
+/// The list of earlier versions' two built-in parts: every tagger dropped,
+/// then "Description" and "Keywords" added (they take the parts' ids).
+fn set_parts(t: &Tagging, describe: Option<&str>, keywords: Option<&str>) -> AppResult<TaggerList> {
+    for old in t.taggers().taggers {
+        t.remove_tagger(&old.id)?;
+    }
+    if let Some(m) = describe {
+        t.add_tagger(&draft(words::DEFAULT_DESCRIBE_NAME, Method::Describe, m))?;
+    }
+    if let Some(m) = keywords {
+        t.add_tagger(&draft(words::DEFAULT_KEYWORDS_NAME, Method::MatchWords, m))?;
+    }
+    Ok(t.taggers())
+}
+
+/// The tagger the upgrade makes for a keywords model.
+fn part_tagger(model: &str) -> Tagger {
+    let old = tagger::OldChoice {
+        keywords: Some(model.to_owned()),
+        ..tagger::OldChoice::default()
+    };
+    tagger::upgrade(&old, &fake::catalogue()).remove(0)
+}
+
+/// The field a `tagger_invalid` error names.
+fn field(e: &AppError) -> &str {
+    assert_eq!(e.code, ErrorCode::TaggerInvalid, "{e:?}");
+    e.details
+        .as_ref()
+        .and_then(|d| d["field"].as_str())
+        .unwrap_or_default()
 }
 
 // ------------------------------------------------------- custom models --
@@ -1164,11 +1365,9 @@ fn fake_entry() -> hf::Entry {
     }
 }
 
-fn species(id: &str) -> TaggingChoice {
-    TaggingChoice {
-        species: Some(id.to_owned()),
-        ..TaggingChoice::default()
-    }
+/// A Species tagger on a custom classifier.
+fn species(id: &str) -> TaggerDraft {
+    draft(words::DEFAULT_SPECIES_NAME, Method::Classify, id)
 }
 
 #[test]
@@ -1177,28 +1376,27 @@ fn a_custom_model_fills_the_species_part_and_its_species_are_keywords() {
     let mut fx = Fx::with_custom(&["robin-owl.jpg", "lake.jpg"], std::slice::from_ref(&e));
     let state = fx.tagging.models();
     let info = state.models.iter().find(|m| m.id == e.id).unwrap();
-    assert_eq!(info.part, Part::Species);
+    assert_eq!(info.method, Method::Classify);
     assert_eq!(info.repo, BIRDS_REPO);
     assert_eq!(info.licence, "cc-by-nc-4.0");
     assert_eq!(info.state, InstallState::Absent);
-    // Not downloaded: it cannot be chosen.
-    let refused = fx.tagging.set(species(&e.id));
-    assert_eq!(refused.unwrap_err().code, ErrorCode::ModelNotReady);
-    let m = fx.tagging.catalogue().get(&e.id).unwrap();
-    fake::install(fx.tagging.models_dir(), m);
-    install::verify(&install::model_dir(fx.tagging.models_dir(), m), m, false);
-    // A species model cannot fill the keywords part.
-    let wrong = fx.tagging.set(TaggingChoice {
-        keywords: Some(e.id.clone()),
-        ..TaggingChoice::default()
-    });
-    assert_eq!(wrong.unwrap_err().code, ErrorCode::ModelNotReady);
-    let saved = fx.tagging.set(species(&e.id)).unwrap();
-    assert_eq!(saved.species.as_deref(), Some(e.id.as_str()));
+    // A classifier cannot match words.
+    let wrong = fx
+        .tagging
+        .add_tagger(&draft("Birds", Method::MatchWords, &e.id));
+    assert_eq!(wrong.unwrap_err().code, ErrorCode::TaggerInvalid);
+    // Not downloaded: the tagger is kept but does not run.
+    let saved = fx.tagging.add_tagger(&species(&e.id)).unwrap();
+    assert_eq!(saved.taggers[0].id, tagger::SPECIES_ID);
+    assert!(fx.tagging.runtime().active().is_empty());
+    fx.install(&e.id);
+    // Any change to the list looks at the models again.
+    fx.tagging.pause_tagger(tagger::SPECIES_ID, false).unwrap();
     fx.open();
     fx.finished();
     let row = fx.row("robin-owl.jpg", &e.id).unwrap();
-    assert_eq!(row.part, Part::Species);
+    assert_eq!(row.tagger, tagger::SPECIES_ID);
+    assert_eq!(row.tagger_name, "Species");
     let labels: Vec<&str> = row.keywords.iter().map(|k| k.label.as_str()).collect();
     assert_eq!(labels, ["robin", "owl"]);
     assert!(fx.row("lake.jpg", &e.id).unwrap().keywords.is_empty());
@@ -1223,11 +1421,11 @@ fn a_custom_model_fills_the_species_part_and_its_species_are_keywords() {
     let tags = fx.tagging.photo_tags(fx.album(), id).unwrap();
     assert_eq!(tags.species, ["robin", "owl"]);
     assert_eq!(tags.state, tags::TagsState::Done);
-    // Remove: the files, the entry and the choice go; the results stay.
+    // Remove: the files, the entry and the tagger go; the results stay.
     fx.tagging.remove(&e.id).unwrap();
     assert!(fx.tagging.catalogue().get(&e.id).is_none());
     assert!(custom::load(fx.tagging.models_dir()).is_empty());
-    assert_eq!(fx.tagging.choice().species, None);
+    assert!(fx.tagging.taggers().taggers.is_empty());
     assert!(fx.row("robin-owl.jpg", &e.id).is_some());
     assert_eq!(
         fx.tagging.remove(&e.id).unwrap_err().code,
@@ -1264,7 +1462,7 @@ fn search_and_add_pin_a_model_from_hugging_face() {
     assert!(!found.models[0].added);
     let info = t.add_model(BIRD, BIRD_REV).unwrap();
     assert_eq!(info.id, "hf-chriamue-bird-species-classifier-c8b21183");
-    assert_eq!(info.part, Part::Species);
+    assert_eq!(info.method, Method::Classify);
     assert_eq!(info.label, BIRD);
     assert_eq!(info.bytes, 33_774_613);
     assert_eq!(info.licence, "mit");
@@ -1302,7 +1500,309 @@ fn search_and_add_failures_have_their_codes() {
     assert_eq!(e.code, ErrorCode::ModelNotUsable);
     let e = t.add_model("../../x", BIRD_REV).unwrap_err();
     assert_eq!(e.message, words::BAD_REPO);
-    assert!(t.models().models.iter().all(|m| m.part != Part::Species));
+    assert!(
+        t.models()
+            .models
+            .iter()
+            .all(|m| m.method != Method::Classify)
+    );
     t.shutdown();
     drop(t);
+}
+
+// ------------------------------------------------------------ taggers --
+
+#[test]
+fn two_taggers_share_one_model_and_own_words_are_matched() {
+    let mut fx = Fx::new(&["lake dog.jpg", "harbour boats.jpg"]);
+    fx.choose(None, Some(K));
+    let water = fx
+        .tagging
+        .add_tagger(&own_words("Water", K, &["lake", "river"]))
+        .unwrap()
+        .taggers[1]
+        .id
+        .clone();
+    fx.open();
+    let s = fx.finished();
+    assert_eq!((s.total, s.done, s.failed), (2, 2, 0));
+    assert_eq!(fx.control.loads(), [K], "one model, loaded once");
+    let k = fx
+        .tagger_row("lake dog.jpg", tagger::KEYWORDS_ID, K)
+        .unwrap();
+    let labels = |r: &store::TagRow| {
+        r.keywords
+            .iter()
+            .map(|k| k.label.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(labels(&k), ["lake", "dog"]);
+    let w = fx.tagger_row("lake dog.jpg", &water, K).unwrap();
+    assert_eq!(labels(&w), ["lake"]);
+    assert_eq!(w.tagger_name, "Water");
+    assert!(labels(&fx.tagger_row("harbour boats.jpg", &water, K).unwrap()).is_empty());
+    // Each label row names its tagger; the details panel shows it once.
+    let id = fx.id("lake dog.jpg");
+    let rows: Vec<(String, String)> = fx
+        .album()
+        .db()
+        .read(|c| {
+            let mut st = c
+                .prepare(
+                    "SELECT label, tagger FROM photo_labels
+                      WHERE photo_id = ?1 AND kind = 'keyword' AND tagger <> 'colour'
+                      ORDER BY label, tagger",
+                )
+                .unwrap();
+            Ok(st
+                .query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect())
+        })
+        .unwrap();
+    let mut want = vec![
+        ("dog".to_owned(), "keywords".to_owned()),
+        ("lake".to_owned(), "keywords".to_owned()),
+        ("lake".to_owned(), water.clone()),
+    ];
+    want.sort();
+    assert_eq!(rows, want);
+    let tags = fx.tagging.photo_tags(fx.album(), id).unwrap();
+    assert_eq!(tags.keywords, ["lake", "dog"]);
+
+    // Renaming needs no album rewrite; removing keeps the results.
+    let list = fx
+        .tagging
+        .update_tagger(&water, &own_words("Lakes", K, &["lake", "river"]))
+        .unwrap();
+    assert_eq!(list.taggers[1].name, "Lakes");
+    fx.tagging.remove_tagger(&water).unwrap();
+    assert!(fx.tagger_row("lake dog.jpg", &water, K).is_some());
+}
+
+// ------------------------------------------------------------ upgrade --
+
+/// Writes earlier versions' part settings straight into `app.sqlite`, and
+/// drops the tagger list, as a computer that never ran this version.
+fn old_settings(
+    data: &Path,
+    describe: Option<&str>,
+    keywords: Option<&str>,
+    species: Option<&str>,
+) {
+    let conn = rusqlite::Connection::open(data.join("app.sqlite")).unwrap();
+    conn.execute(
+        "DELETE FROM settings WHERE key IN ('tagging.taggers', 'tagging.meaning')",
+        [],
+    )
+    .unwrap();
+    for (key, value) in [
+        ("tagging.describe", describe),
+        ("tagging.keywords", keywords),
+        ("tagging.species", species),
+    ] {
+        conn.execute(
+            "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
+            rusqlite::params![key, serde_json::to_string(&value).unwrap()],
+        )
+        .unwrap();
+    }
+}
+
+impl Fx {
+    fn data_dir(&self) -> std::path::PathBuf {
+        self.root.parent().unwrap().join("data")
+    }
+
+    /// Owlbum starts again: the album closes, and a new service is made
+    /// over the same app data folder and fake backend.
+    fn restart(&mut self) {
+        self.tagging.shutdown();
+        self.tagging.runtime().attach(None);
+        if let Some(s) = self.scanner.take() {
+            s.cancel();
+        }
+        let data = AppData::open(&self.data_dir()).unwrap();
+        let control = Arc::clone(&self.control);
+        let calls = Arc::clone(&self.factory_calls);
+        let factory: BackendFactory = Arc::new(move || {
+            calls.fetch_add(1, Ordering::Relaxed);
+            Ok(Box::new(FakeBackend::new(Arc::clone(&control)))
+                as Box<dyn crate::tagging::backend::TagBackend>)
+        });
+        let runtime = Runtime::new(
+            factory,
+            data.dir().join("models"),
+            1,
+            self.events.clone(),
+            Limits {
+                progress_event: Duration::ZERO,
+                ..Limits::default()
+            },
+        );
+        self.tagging = Tagging::new(
+            data,
+            fake::catalogue(),
+            self.fetch.clone(),
+            self.events.clone(),
+            runtime,
+        )
+        .with_stall(crate::tagging::download::STALL);
+    }
+}
+
+#[test]
+fn the_old_part_settings_become_the_default_taggers_once() {
+    let mut fx = Fx::new(&[]);
+    fx.install(D);
+    fx.install(K);
+    old_settings(&fx.data_dir(), Some(D), Some(K), Some("hf-gone-00000000"));
+    fx.restart();
+    let list = fx.tagging.taggers();
+    let got: Vec<(&str, &str, Method, Option<&str>)> = list
+        .taggers
+        .iter()
+        .map(|t| {
+            (
+                t.id.as_str(),
+                t.name.as_str(),
+                t.method,
+                t.model_id.as_deref(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("describe", "Description", Method::Describe, Some(D)),
+            ("keywords", "Keywords", Method::MatchWords, Some(K)),
+        ],
+        "a removed model gives no tagger"
+    );
+    assert_eq!(list.meaning.as_deref(), Some(tagger::KEYWORDS_ID));
+    let active: Vec<String> = fx
+        .tagging
+        .runtime()
+        .active()
+        .into_iter()
+        .map(|a| a.id)
+        .collect();
+    assert_eq!(active, ["describe", "keywords"]);
+
+    // Saved: an emptied list is not made again from the old settings.
+    set_parts(&fx.tagging, None, None).unwrap();
+    fx.restart();
+    assert!(fx.tagging.taggers().taggers.is_empty());
+}
+
+/// Puts an album back the way version 2 kept it: `tags.part`, and
+/// `photo_labels` with no tagger.
+const TO_VERSION_2: &str = "
+CREATE TABLE tags_v2 (
+  photo_id    INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
+  part        TEXT NOT NULL,
+  model_id    TEXT NOT NULL,
+  status      TEXT NOT NULL,
+  description TEXT,
+  objects     TEXT,
+  keywords    TEXT,
+  error       TEXT,
+  made_at     INTEGER NOT NULL,
+  PRIMARY KEY (photo_id, model_id)
+) WITHOUT ROWID;
+INSERT INTO tags_v2 SELECT photo_id, tagger, model_id, status, description, objects, keywords,
+                           error, made_at FROM tags;
+DROP TABLE tags;
+ALTER TABLE tags_v2 RENAME TO tags;
+CREATE TABLE photo_labels_v2 (
+  kind     TEXT NOT NULL,
+  label    TEXT NOT NULL,
+  photo_id INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
+  PRIMARY KEY (kind, label, photo_id)
+) WITHOUT ROWID;
+INSERT OR IGNORE INTO photo_labels_v2 SELECT kind, label, photo_id FROM photo_labels;
+DROP TABLE photo_labels;
+ALTER TABLE photo_labels_v2 RENAME TO photo_labels;
+PRAGMA user_version = 2;
+";
+
+#[test]
+fn an_album_and_settings_of_version_2_keep_their_results_with_no_new_run() {
+    let mut fx = Fx::new(&["lake dog.jpg", "harbour.jpg"]);
+    fx.choose(Some(D), Some(K));
+    fx.open();
+    fx.finished();
+    let runs = fx.control.runs().len();
+    assert_eq!(runs, 4);
+    // As version 2 left them: the album, and the three part settings.
+    fx.album()
+        .db()
+        .write(|tx| tx.execute_batch(TO_VERSION_2).map_err(AppError::internal))
+        .unwrap();
+    old_settings(&fx.data_dir(), Some(D), Some(K), None);
+    fx.restart();
+    fx.open();
+    let s = fx.until("the counts", |s| s.total == 2 && s.done == 2);
+    assert_eq!(s.failed, 0);
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(fx.control.runs().len(), runs, "nothing is tagged again");
+    let version: i64 = fx
+        .album()
+        .db()
+        .read(|c| {
+            Ok(c.query_row("PRAGMA user_version", [], |r| r.get(0))
+                .unwrap())
+        })
+        .unwrap();
+    assert_eq!(version, 4, "version 2 runs through 3 to 4");
+    let id = fx.id("lake dog.jpg");
+    let t = fx.tagging.photo_tags(fx.album(), id).unwrap();
+    assert_eq!(t.state, tags::TagsState::Done);
+    assert_eq!(t.description.as_deref(), Some("A picture of lake dog."));
+    assert_eq!(t.keywords, ["lake", "dog"]);
+    assert!(t.can_regenerate);
+    let labels: Vec<(String, String, String)> = fx
+        .album()
+        .db()
+        .read(|c| {
+            let mut st = c
+                .prepare(
+                    "SELECT kind, label, tagger FROM photo_labels
+                      WHERE photo_id = ?1 AND tagger <> 'colour' ORDER BY kind, label",
+                )
+                .unwrap();
+            Ok(st
+                .query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect())
+        })
+        .unwrap();
+    let want: Vec<(String, String, String)> = [
+        ("keyword", "dog", "keywords"),
+        ("keyword", "lake", "keywords"),
+        ("object", "lake", "describe"),
+    ]
+    .iter()
+    .map(|(a, b, c)| ((*a).to_owned(), (*b).to_owned(), (*c).to_owned()))
+    .collect();
+    assert_eq!(labels, want);
+    // Search by meaning still finds the harbour.
+    let engine = crate::query::QueryEngine::new();
+    assert_eq!(meaning(&fx, &engine, "seaside").1, [fx.id("harbour.jpg")]);
+}
+
+#[test]
+fn a_change_to_the_list_lets_a_stopped_tagger_pick_its_photos_up() {
+    let mut fx = Fx::new(&["a.jpg"]);
+    fx.control.fail_next_load();
+    fx.choose(Some(D), None);
+    fx.open();
+    fx.until("the tagger to stop", |s| {
+        s.not_working == [tagger::DESCRIBE_ID]
+    });
+    // Not Try again: any change to the list clears the set and the queue.
+    fx.tagging.pause_tagger(tagger::DESCRIBE_ID, false).unwrap();
+    assert_eq!(fx.finished().done, 1);
 }

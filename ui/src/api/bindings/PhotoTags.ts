@@ -12,7 +12,8 @@ export type PhotoTags = { state: TagsState, description: string | null,
  */
 written_by: string | null, 
 /**
- * Labels only, at most 12, best first, lower case.
+ * Labels only, at most 12, best first, lower case: those of every
+ * Match words tagger but a species list's.
  */
 keywords: Array<string>, 
 /**
@@ -22,8 +23,8 @@ keywords: Array<string>,
  */
 colour: string | null, objects: Array<ObjectCount>, 
 /**
- * Species from the chosen custom model, best first, lower case
- * (docs/07-tagging.md, "Custom models").
+ * Species from the first Classify tagger or species-list tagger, best
+ * first, lower case (docs/07-tagging.md, "Custom models").
  */
 species: Array<string>, 
 /**
@@ -31,7 +32,7 @@ species: Array<string>,
  */
 error: string | null, can_regenerate: boolean, 
 /**
- * The label of the first chosen model with no row yet, while waiting
+ * The model label of the first tagger with no row yet, while waiting
  * ("Waiting for {label}").
  */
 waiting_for: string | null, };

@@ -30,7 +30,7 @@ fn searchable(album: &Album) -> [i64; 4] {
          UPDATE photos SET description = 'José and the boat' WHERE id = {c};
          INSERT INTO people (id, name) VALUES (1, 'Ann');
          INSERT INTO photo_people (photo_id, person_id) VALUES ({a}, 1);
-         INSERT INTO photo_labels (kind, label, photo_id) VALUES ('keyword', 'lake', {b});"
+         INSERT INTO photo_labels (kind, label, photo_id, tagger) VALUES ('keyword', 'lake', {b}, 'keywords');"
     );
     let all = ids.clone();
     album

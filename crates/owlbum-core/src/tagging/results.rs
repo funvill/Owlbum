@@ -148,30 +148,72 @@ pub fn keywords(
     words: &[&str],
     threshold: f32,
 ) -> Vec<KeywordScore> {
-    if vocab.is_empty() {
+    matches(
+        v,
+        vocab,
+        words,
+        &Scoring {
+            threshold,
+            floor: None,
+            max: MAX_KEYWORDS,
+        },
+    )
+}
+
+/// How a tagger keeps labels: the smallest softmax share, the smallest
+/// cosine (none: any), and the most labels.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Scoring {
+    pub threshold: f32,
+    pub floor: Option<f32>,
+    pub max: usize,
+}
+
+/// The labels of a picture whose unit vector is `v`, against the unit
+/// vectors of a word list (`vocab[i]` for `labels[i]`): softmax shares
+/// with CLIP's logit scale of at least `threshold`, whose cosine is at
+/// least the floor, best first (ties by list order), one entry for each
+/// label, at most `max`.
+pub fn matches(
+    v: &[f32],
+    vocab: &[Vec<f32>],
+    labels: &[&str],
+    scoring: &Scoring,
+) -> Vec<KeywordScore> {
+    let n = vocab.len().min(labels.len());
+    if n == 0 {
         return Vec::new();
     }
-    let sims: Vec<f32> = vocab.iter().map(|w| dot(v, w)).collect();
+    let sims: Vec<f32> = vocab[..n].iter().map(|w| dot(v, w)).collect();
     let top = sims.iter().copied().fold(f32::NEG_INFINITY, f32::max);
     let exps: Vec<f64> = sims
         .iter()
         .map(|s| f64::from(LOGIT_SCALE * (s - top)).exp())
         .collect();
-    let sum: f64 = exps.iter().sum();
-    let mut out: Vec<(usize, f32)> = exps
+    let sum: f64 = exps.iter().sum::<f64>().max(f64::MIN_POSITIVE);
+    let mut order: Vec<(usize, f32)> = exps
         .iter()
         .enumerate()
         .map(|(i, e)| (i, (e / sum) as f32))
-        .filter(|(_, p)| *p >= threshold)
-        .collect();
-    out.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-    out.truncate(MAX_KEYWORDS);
-    out.into_iter()
-        .map(|(i, score)| KeywordScore {
-            label: words[i].to_owned(),
-            score,
+        .filter(|&(i, p)| {
+            p.is_finite() && p >= scoring.threshold && scoring.floor.is_none_or(|f| sims[i] >= f)
         })
-        .collect()
+        .collect();
+    order.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    let mut out: Vec<KeywordScore> = Vec::new();
+    for (i, score) in order {
+        if out.len() >= scoring.max {
+            break;
+        }
+        if labels[i].is_empty() || out.iter().any(|k| k.label == labels[i]) {
+            continue;
+        }
+        out.push(KeywordScore {
+            label: labels[i].to_owned(),
+            score,
+        });
+    }
+    out
 }
 
 /// True when a vector may be stored for a model of `dim`: the right length,

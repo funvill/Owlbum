@@ -46,13 +46,17 @@ command! {
         let (scanner, _) = session.queries()?;
         let tagging = super::tagging::tagging(&app);
         blocking(move || {
-            // This computer's taggers, for `<tagger name>:value` (issue 285).
-            let taggers: Vec<TaggerRef> = tagging
-                .map(|t| t.tagger_list())
-                .unwrap_or_default()
-                .into_iter()
-                .map(|t| TaggerRef { id: t.id, name: t.name })
-                .collect();
+            // This computer's taggers, for `<tagger name>:value` (issue
+            // 285), read only when a word's key is not built in.
+            let taggers = || -> Vec<TaggerRef> {
+                tagging
+                    .as_ref()
+                    .map(|t| t.tagger_list())
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|t| TaggerRef { id: t.id, name: t.name })
+                    .collect()
+            };
             parse_box(scanner.album(), &text, enter, &filter, &taggers)
         })
         .await

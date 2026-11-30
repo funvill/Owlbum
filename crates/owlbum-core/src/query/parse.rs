@@ -46,10 +46,12 @@ pub trait Names {
     fn folders(&mut self) -> (String, Vec<String>);
     /// Every person's stored name.
     fn people(&mut self) -> Vec<String>;
-    /// The taggers a `<tagger name>:value` word can name (issue 285): this
-    /// computer's list in order, then those whose results the album holds
-    /// under a stored name. The first whose name matches wins.
+    /// This computer's taggers, in list order: the names a `<tagger
+    /// name>:value` word is matched against first (issue 285).
     fn taggers(&mut self) -> Vec<TaggerRef>;
+    /// The album's other taggers, each under the name stored with its
+    /// newest result: asked only when no tagger of this computer matched.
+    fn album_taggers(&mut self) -> Vec<TaggerRef>;
 }
 
 /// The known keys, in lower case.
@@ -151,8 +153,12 @@ struct Parse<'a> {
     out: ParsedBox,
     /// A `kind:` word was taken: the next one adds its kind to the list.
     kind_word: bool,
-    /// The taggers, read the first time a word's key is not built in.
+    /// This computer's taggers, read the first time a word's key is not
+    /// built in.
     taggers: Option<Vec<TaggerRef>>,
+    /// The album's taggers, read the first time no tagger of this
+    /// computer matched.
+    album_taggers: Option<Vec<TaggerRef>>,
 }
 
 impl Parse<'_> {
@@ -175,12 +181,19 @@ impl Parse<'_> {
             return None;
         }
         let names = &mut *self.names;
-        let tagger = self
-            .taggers
-            .get_or_insert_with(|| names.taggers())
-            .iter()
-            .find(|t| t.name.to_lowercase() == name)?;
-        Some((Key::Tagger(tagger.clone()), value))
+        let own = self.taggers.get_or_insert_with(|| names.taggers());
+        let found = match own.iter().find(|t| t.name.to_lowercase() == name) {
+            Some(t) => t,
+            None => {
+                let album = self.album_taggers.get_or_insert_with(|| {
+                    let mut album = names.album_taggers();
+                    album.retain(|t| !own.iter().any(|o| o.id == t.id));
+                    album
+                });
+                album.iter().find(|t| t.name.to_lowercase() == name)?
+            }
+        };
+        Some((Key::Tagger(found.clone()), value))
     }
 
     /// Applies one `<tagger name>:value` word: adds the tag unless the
@@ -389,6 +402,7 @@ pub fn parse(text: &str, last: bool, filter: &Filter, names: &mut dyn Names) -> 
         out: ParsedBox::default(),
         kind_word: false,
         taggers: None,
+        album_taggers: None,
     };
     let mut kept: Vec<&str> = Vec::new();
     for &word in finished {
@@ -439,8 +453,8 @@ pub fn parse(text: &str, last: bool, filter: &Filter, names: &mut dyn Names) -> 
 /// a word asks.
 struct AlbumNames<'a> {
     album: &'a Album,
-    /// This computer's taggers, in list order.
-    taggers: &'a [TaggerRef],
+    /// This computer's taggers, in list order, read when a word asks.
+    taggers: &'a dyn Fn() -> Vec<TaggerRef>,
     failed: Option<crate::error::AppError>,
 }
 
@@ -479,16 +493,20 @@ impl Names for AlbumNames<'_> {
     }
 
     fn taggers(&mut self) -> Vec<TaggerRef> {
-        let mut all = self.taggers.to_vec();
-        // The album's own taggers, each under the name of its newest row.
+        (self.taggers)()
+    }
+
+    fn album_taggers(&mut self) -> Vec<TaggerRef> {
         let read = self.album.db().read(|conn| {
             let failed = sqlite_error(text::query::READING_ROWS);
-            let mut stmt = conn
-                .prepare_cached(
-                    "SELECT tagger, tagger_name, max(made_at) FROM tags
-                      GROUP BY tagger ORDER BY tagger",
-                )
-                .map_err(&failed)?;
+            // Before version 4 (an older album read view-only) the part
+            // was the tagger and no name was kept.
+            let sql = if crate::album::schema::version(conn)? < 4 {
+                "SELECT part, part, max(made_at) FROM tags GROUP BY part ORDER BY part"
+            } else {
+                "SELECT tagger, tagger_name, max(made_at) FROM tags GROUP BY tagger ORDER BY tagger"
+            };
+            let mut stmt = conn.prepare_cached(sql).map_err(&failed)?;
             let rows = stmt
                 .query_map([], |r| {
                     Ok(TaggerRef {
@@ -501,28 +519,22 @@ impl Names for AlbumNames<'_> {
                 .map_err(&failed)?;
             Ok(rows)
         });
-        match read {
-            Ok(rows) => {
-                for t in rows {
-                    if !all.iter().any(|a| a.id == t.id) {
-                        all.push(t);
-                    }
-                }
-            }
-            Err(e) => self.failed = Some(e),
-        }
-        all
+        read.unwrap_or_else(|e| {
+            self.failed = Some(e);
+            Vec::new()
+        })
     }
 }
 
-/// `query_parse` over an open album. `taggers` is this computer's tagger
-/// list, in order.
+/// `query_parse` over an open album. `taggers` reads this computer's
+/// tagger list, in order; it is called only when a word's key is not
+/// built in.
 pub fn parse_box(
     album: &Album,
     text: &str,
     last: bool,
     filter: &Filter,
-    taggers: &[TaggerRef],
+    taggers: &dyn Fn() -> Vec<TaggerRef>,
 ) -> AppResult<ParsedBox> {
     let filter = filter.normalised();
     let mut names = AlbumNames {
@@ -562,6 +574,12 @@ mod tests {
         fn taggers(&mut self) -> Vec<TaggerRef> {
             self.asked += 1;
             vec![tagger("species", "Species"), tagger("t-1", "Bird ID")]
+        }
+        fn album_taggers(&mut self) -> Vec<TaggerRef> {
+            self.asked += 1;
+            // An old name of a tagger this computer has, and a tagger it
+            // does not have.
+            vec![tagger("species", "Birds"), tagger("t-2", "Plants")]
         }
     }
 
@@ -674,6 +692,10 @@ mod tests {
             r.error.as_deref(),
             Some(r#""species:" isn't a filter: try Species:<word>"#)
         );
+        // A tagger only the album has, by its stored name; a tagger of
+        // this computer is not found by an old stored name.
+        let r = run("plants:fern ", false);
+        assert_eq!(r.add_tags, [by("t-2", "Plants", "fern")]);
         // A key that names no tagger stays plain text, with no error.
         let r = run("birds:owl ", false);
         assert!(!r.taken && r.error.is_none());
@@ -847,8 +869,17 @@ mod tests {
             &mut names,
         );
         assert_eq!(names.asked, 0);
-        // The taggers are read once, however many words ask.
-        parse("a:b c:d species:x ", false, &Filter::default(), &mut names);
+        // This computer's taggers are read once, however many words ask,
+        // and the album's only when none of them matched.
+        parse(
+            r#"species:x "bird id":y "#,
+            false,
+            &Filter::default(),
+            &mut names,
+        );
         assert_eq!(names.asked, 1);
+        names.asked = 0;
+        parse("a:b c:d species:x ", false, &Filter::default(), &mut names);
+        assert_eq!(names.asked, 2);
     }
 }

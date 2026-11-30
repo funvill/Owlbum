@@ -1611,6 +1611,8 @@ fn two_taggers_share_one_model_and_own_words_are_matched() {
     assert_eq!(rows, want);
     let tags = fx.tagging.photo_tags(fx.album(), id).unwrap();
     assert_eq!(section(&tags, tagger::KEYWORDS_ID).labels, ["lake", "dog"]);
+    assert_eq!(section(&tags, &water).name, "Water");
+    assert_eq!(section(&tags, &water).labels, ["lake"]);
 
     // Renaming needs no album rewrite; removing keeps the results.
     let list = fx
@@ -1618,8 +1620,15 @@ fn two_taggers_share_one_model_and_own_words_are_matched() {
         .update_tagger(&water, &own_words("Lakes", K, &["lake", "river"]))
         .unwrap();
     assert_eq!(list.taggers[1].name, "Lakes");
+    let tags = fx.tagging.photo_tags(fx.album(), id).unwrap();
+    assert_eq!(section(&tags, &water).name, "Lakes", "this computer's name");
     fx.tagging.remove_tagger(&water).unwrap();
     assert!(fx.tagger_row("lake dog.jpg", &water, K).is_some());
+    // A tagger this computer no longer has keeps its section, after the
+    // list's, under the name stored with its results.
+    let tags = fx.tagging.photo_tags(fx.album(), id).unwrap();
+    assert_eq!(tags.taggers.last().unwrap().id, water);
+    assert_eq!(section(&tags, &water).name, "Water");
 }
 
 // ------------------------------------------------------------ upgrade --

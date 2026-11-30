@@ -225,7 +225,7 @@ fn check(root: &Path, data: &Path, expect: Option<usize>) {
     let words = format!("star:yes shape:portrait from:2020-01-01 folder:\"{folder}\" lake img");
     let t = Instant::now();
     let parsed =
-        owlbum_core::query::parse_box(&album, &words, true, &Filter::default(), &[]).unwrap();
+        owlbum_core::query::parse_box(&album, &words, true, &Filter::default(), &Vec::new).unwrap();
     let parse_took = t.elapsed();
     assert!(parsed.taken && parsed.error.is_none(), "{parsed:?}");
     // Two tags and a person (#125). The fixture has no tags or people, so

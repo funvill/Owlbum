@@ -157,20 +157,30 @@ fn tagger_ids(
     tagger: &str,
     value: &str,
 ) -> rusqlite::Result<HashSet<u32>> {
-    let mut found = ids(
-        &mut conn.prepare_cached(
-            "SELECT DISTINCT photo_id FROM photo_labels WHERE tagger = ?1 AND label = ?2",
-        )?,
-        (tagger, value),
-    )?;
+    // Before version 4 (an older album read view-only) labels kept no
+    // tagger and a row's tagger was its part: only descriptions match.
+    let old = conn.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))? < 4;
+    let mut found = if old {
+        HashSet::new()
+    } else {
+        ids(
+            &mut conn.prepare_cached(
+                "SELECT DISTINCT photo_id FROM photo_labels WHERE tagger = ?1 AND label = ?2",
+            )?,
+            (tagger, value),
+        )?
+    };
     let want = text_words(value);
     if want.is_empty() {
         return Ok(found);
     }
-    let mut st = conn.prepare_cached(
+    let mut st = conn.prepare_cached(if old {
         "SELECT photo_id, description FROM tags
-          WHERE tagger = ?1 AND status = 'done' AND description LIKE ?2",
-    )?;
+          WHERE part = ?1 AND status = 'done' AND description LIKE ?2"
+    } else {
+        "SELECT photo_id, description FROM tags
+          WHERE tagger = ?1 AND status = 'done' AND description LIKE ?2"
+    })?;
     // A word holds only letters and digits, so it needs no LIKE escapes.
     // LIKE folds the case of ASCII letters only, so a word with others is
     // checked in Rust alone.
@@ -677,4 +687,27 @@ pub(super) fn chips(filter: &Filter, top: &str) -> Vec<Chip> {
         });
     }
     chips
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::album::schema::{MIGRATIONS, NewAlbumMeta, migrate_with};
+
+    #[test]
+    fn a_tagger_tag_on_an_album_older_than_version_4_matches_descriptions_only() {
+        // An older album read view-only is not migrated: its labels keep no
+        // tagger and a row's tagger is its part.
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        migrate_with(&mut conn, &MIGRATIONS[..2], NewAlbumMeta::now).unwrap();
+        conn.execute_batch(
+            "PRAGMA foreign_keys = OFF;
+             INSERT INTO tags (photo_id, part, model_id, status, description, made_at)
+               VALUES (1, 'describe', 'm', 'done', 'A dog by the lake.', 1);
+             INSERT INTO photo_labels (kind, label, photo_id) VALUES ('object', 'dog', 2);",
+        )
+        .unwrap();
+        let found = tagger_ids(&conn, "describe", "dog").unwrap();
+        assert_eq!(found, HashSet::from([1]));
+    }
 }

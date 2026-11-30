@@ -466,6 +466,37 @@ fn a_tagger_filter_matches_that_taggers_labels_and_description_words() {
 }
 
 #[test]
+fn a_tagger_word_names_this_computers_tagger_or_one_the_album_holds() {
+    let tmp = tempfile::tempdir().unwrap();
+    let album = album(tmp.path());
+    let [a, ..] = filterable(&album);
+    change(
+        &album,
+        &format!(
+            "INSERT INTO tags (photo_id, tagger, tagger_name, model_id, status, made_at) VALUES
+               ({a}, 't-9', 'Plants', 'm', 'done', 1),
+               ({a}, 'keywords', 'Old keywords', 'm', 'done', 1);"
+        ),
+        &[],
+    );
+    let own = || {
+        vec![TaggerRef {
+            id: "keywords".into(),
+            name: "Words".into(),
+        }]
+    };
+    let parse = |text: &str| parse_box(&album, text, true, &Filter::default(), &own).unwrap();
+    let tagger = |r: &ParsedBox| r.add_tags[0].tagger.clone().map(|t| (t.id, t.name));
+    let r = parse("words:lake");
+    assert_eq!(tagger(&r), Some(("keywords".into(), "Words".into())));
+    let r = parse("PLANTS:fern");
+    assert_eq!(tagger(&r), Some(("t-9".into(), "Plants".into())));
+    // The album's old name of a tagger this computer has is not its name.
+    let r = parse(r#""old keywords":lake"#);
+    assert!(!r.taken && r.error.is_none(), "{r:?}");
+}
+
+#[test]
 fn chips_come_in_the_order_of_the_list_and_each_removes_its_own_filter() {
     let tmp = tempfile::tempdir().unwrap();
     let album = album(tmp.path());

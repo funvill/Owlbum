@@ -7,7 +7,7 @@ Owlbum can look at each photo of the open album with machine-learning models tha
 - **keywords**: up to 12 words from a fixed list of 564;
 - a **vector**: a list of numbers that places the picture near pictures and phrases that mean similar things. It powers **search by meaning**.
 
-Nothing about a photo leaves the computer. The only network use is downloading a model's files, and only after the user asks for it in Settings.
+Nothing about a photo leaves the computer. The only network use is downloading a model's files, and only after the user asks for it in Settings. A Local program tagger may send a photo to an address, but only to one on this computer (see Local program).
 
 This part builds on [Architecture](01-architecture.md) and [Data](02-data.md). Results live in the album database tables `tags` and `vectors`, keyed by photo id; the `photo_labels` table and three columns of the `search` table are derived from `tags` for filters and text search. There are no other files.
 
@@ -20,14 +20,14 @@ Tagging is a list of **taggers** the user builds (issue 270). A tagger is one jo
 | Describe | `describe` | A sentence about the photo, and the things in it with their counts. | Florence-2 |
 | Match words | `match_words` | Compares the picture with a word list and keeps the closest words; with CLIP it also stores the picture's vector, which search by meaning uses. | CLIP (keywords or own words), a CLIP species model (the species list) |
 | Classify | `classify` | Runs an image classifier and keeps its best labels. | a custom image classifier (Custom models) |
-| Local program | `local_program` | Reserved for a program on this computer (issue 286). A tagger cannot have it yet: adding one is refused. | none |
+| Local program | `local_program` | Sends the photo to a program on this computer (a command, or an `http://localhost` address) and keeps the text and labels it answers (see Local program). | none: the program is the user's |
 
 ```rust
 pub struct Tagger {
     pub id: String,              // made once, never changed
     pub name: String,            // unique ignoring case
     pub method: Method,
-    pub model_id: Option<String>,// the catalogue model it runs (null only for a Local program)
+    pub model_id: Option<String>,// the catalogue model it runs (null for a Local program)
     pub options: TaggerOptions,
     pub paused: bool,            // kept, but not run
 }
@@ -37,6 +37,8 @@ pub struct TaggerOptions {       // each optional: a missing one takes the defau
     pub own_words: Vec<String>,  // with words = own: cleaned to lower case, no repeats
     pub threshold: Option<f32>,  // the smallest score a label needs, above 0 and at most 1
     pub max_labels: Option<u32>, // the most labels kept, 1 to 100
+    pub program: Option<Program>,// Local program: the command or the address (Local program)
+    pub time_limit: Option<u32>, // Local program: seconds a photo may take, 1 to 600; null is 60
 }
 ```
 
@@ -55,9 +57,9 @@ pub struct TaggerOptions {       // each optional: a missing one takes the defau
 
 The threshold is the softmax share among the list with CLIP's logit scale of 100 (or the classifier's score). An own word list is turned into vectors by CLIP's text model ("a photo of {word}") the first time a tagger uses it, and kept while the model is loaded. Version 1 matches own words with the built-in CLIP models; other combinations of model and list are issue 290.
 
-**Checks.** `tagging_tagger_add` and `tagging_tagger_update` refuse, with `tagger_invalid` and `details.field`, a bad name (`name`), a Local program (`method`), a model that is not in the catalogue or not of the method (`model`), a list the model cannot use or an empty or too long own list (`words`), a threshold outside (0, 1] (`threshold`) and a most-labels outside 1 to 100 (`max_labels`). A model that is not downloaded may be chosen: the tagger waits until it is.
+**Checks.** `tagging_tagger_add` and `tagging_tagger_update` refuse, with `tagger_invalid` and `details.field`, a bad name (`name`), a Local program with no command or address, or one that is not on this computer (`program`), a time limit outside 1 to 600 seconds (`time_limit`), a model that is not in the catalogue or not of the method (`model`), a list the model cannot use or an empty or too long own list (`words`), a threshold outside (0, 1] (`threshold`) and a most-labels outside 1 to 100 (`max_labels`). A model that is not downloaded may be chosen: the tagger waits until it is.
 
-**Active.** A tagger runs when it is not paused, its model is in the catalogue, of its method and installed (`ok`), and it is not in the not-working set. With no active tagger, tagging is off. Each model is loaded once, whatever number of taggers use it.
+**Active.** A tagger runs when it is not paused, its model is in the catalogue, of its method and installed (`ok`), and it is not in the not-working set. A Local program has no model: it is active when it is not paused and not in the not-working set. With no active tagger, tagging is off. Each model is loaded once, whatever number of taggers use it.
 
 **Search by meaning** uses one Match words tagger whose model keeps vectors (CLIP): the one the setting `tagging.meaning` names when it can, otherwise the first that can. Vectors are kept per model, not per tagger.
 
@@ -946,7 +948,7 @@ The Photo tagging tab of the Settings dialog (the dialog and its tabs are in [De
 | Piece | Rule |
 |---|---|
 | Name | In bold, then " · Paused" and " · Not working" when they apply (not working: its id is in `not_working`). |
-| Second line | "{method} · {model label}": Describe, Match words or Classify. A model missing from `models` shows its id and the line "Its model is not on this computer. Remove this tagger, or add its model again." |
+| Second line | "{method} · {model label}": Describe, Match words or Classify. A Local program shows "Local program · {program and arguments, or the address}" and has no third line, no install state and no waiting line; under the row is its own **Test on this photo** (named "Test on this photo: {name}"). A model missing from `models` shows its id and the line "Its model is not on this computer. Remove this tagger, or add its model again." |
 | Third line | "{bytes} · {speed} · {licence}" of its model. |
 | Waiting | "Waits until its model is downloaded." while the model is not `ok` and not downloading. |
 | Install state | At the right, as the model-actions table below, without Remove (Remove is in Models on this computer, so a row never deletes files by surprise). |
@@ -960,7 +962,7 @@ The Photo tagging tab of the Settings dialog (the dialog and its tabs are in [De
 
 **Add tagger…** opens a panel in place of the button, in two steps:
 
-1. **Start from** a template, a radio group: Description, Objects, Keywords, Species, Your own words, Blank, each with a line saying what it does. **Next** goes on; **Cancel** closes.
+1. **Start from** a template, a radio group: Description, Objects, Keywords, Species, Your own words, Local program, Blank, each with a line saying what it does. **Next** goes on; **Cancel** closes.
 2. **The tagger.** The fields start from the template:
 
 | Template | Name | Method | Model | Word list |
@@ -970,6 +972,7 @@ The Photo tagging tab of the Settings dialog (the dialog and its tabs are in [De
 | Keywords | Keywords | Match words | the first CLIP model | Owlbum's 564 keywords |
 | Species | Species | Classify, or Match words when only a CLIP species model is installed | an installed species model; with none, the Hugging Face search opens | the species list (Match words) |
 | Your own words | Your own words | Match words | the first CLIP model | your own words |
+| Local program | Local program | Local program | none: a program, with the argument `{path}` | |
 | Blank | empty | Describe | none | |
 
 A template's name that is taken gets " 2", " 3"… ("Keywords 2"). The fields:
@@ -977,13 +980,18 @@ A template's name that is taken gets " 2", " 3"… ("Keywords 2"). The fields:
 | Field | Rule |
 |---|---|
 | Name | A text field, focused. |
-| Method | Describe, Match words or Classify (Local program is issue 286), with a line saying what it does. Changing it picks that method's first model. |
+| Method | Describe, Match words, Classify or Local program, with a line saying what it does. Changing it picks that method's first model. |
 | Model | The method's models, installed first, then smaller first: "{label} ({size})", with " · not downloaded yet" when its state is not `ok`. Such a model may be chosen: the tagger waits for it, and its row offers Download. |
 | Find a model on Hugging Face | For Match words and Classify: shows the search of Custom models. A model added there is downloaded and becomes the chosen model (its method too). |
 | Word list | Match words on a CLIP model: Owlbum's 564 keywords, or your own words. A species model has only the species list, so there is no choice. |
 | Your words | With own words: a text area; words are split at commas and new lines. |
 | Threshold | Match words and Classify: a number above 0 and at most 1; empty is the model's default. |
-| Most labels to keep | Match words and Classify: a whole number from 1 to 100; empty is the default. |
+| Most labels to keep | Match words, Classify and Local program: a whole number from 1 to 100; empty is the default. |
+| Runs | Local program, in place of Model and the search: **A program** or **An address on this computer**. |
+| Program, Arguments | A program: the executable (refused when empty) and a text area of arguments, one per line (empty lines dropped), with a line on `{path}` and `{image}`. |
+| Address, Request body | An address: the URL (placeholder `localhost:11434/api/generate`, with the line "Only localhost, 127.0.0.1 and [::1] are allowed…") and an optional JSON body template. |
+| Time limit | Local program: whole seconds from 1 to 600; empty is 60. A line gives the reply format. |
+| Test on this photo | Local program: a button that calls `tagging_program_test` with the form as it is and the grid's current photo, and shows the reply's text and labels ("label (0.50)" below a score of 1), or the error, in a status line. With no current photo it says "Select a photo first, then test." The program's fields are checked first, as for Add tagger. |
 
 **Add tagger** checks what the page can (a name, not one in the list ignoring case, a model, the numbers), then calls `tagging_tagger_add`; Owlbum makes every check of Taggers again, including the search words. A refusal that names a field in `details.field` shows under it, and the first field with a problem gets the focus; any other error shows in the panel. On success the panel closes, the new tagger is last in the list, and Add tagger… has the focus. **Back** returns to the templates.
 
@@ -1197,8 +1205,92 @@ The search and Add are requests the user makes in Settings, by Rust, to `hugging
 | `tagging_hf_search` | `hf_search_failed` | "Type at least 2 letters to search.", "Couldn't reach Hugging Face. Check the internet connection and try again.", "Hugging Face answered {status}. Try again later.", "Hugging Face sent an answer Owlbum did not expect." |
 | `tagging_custom_add` | `model_not_usable` | "That is not a Hugging Face model name (owner/name).", "Hugging Face has no model {repo}.", "{repo} can't be used: {reason}", or one of the search's messages. |
 
+## Local program
+
+Issue 286. A **Local program** tagger hands each photo to a program on this computer and keeps what it answers: text, labels, or both. It is the way to wire in a model Owlbum cannot run itself, such as a vision model in Ollama or a script of your own. Owlbum talks only to a program it starts or to an address on this computer, so nothing about a photo leaves the computer. It needs no model download and no ONNX Runtime: a list of only Local programs runs without it, and when the runtime will not start, the model taggers stop and the Local programs carry on.
+
+A Local program tagger has no model (`model_id` is null); its rows in `tags` have the model id `local-program`. Its options are `program` (below), `time_limit` (seconds, 1 to 600; null is 60), `threshold` (null keeps every label) and `max_labels` (null is 20).
+
+```rust
+#[serde(tag = "form", rename_all = "snake_case")]
+pub enum Program {
+    Command { program: String, args: Vec<String> },  // an executable and its arguments
+    Endpoint { url: String, body: Option<String> },  // an http:// address on this computer
+}
+```
+
+### The command form
+
+- **What runs.** `program` is the executable's full path, or a name found on the PATH; surrounding quotes are dropped. It runs once per photo with `args`, at most 50 of at most 4,096 characters each. **Nothing goes through a shell**: each argument is one argument of the new process, whatever it holds, and no text from a photo is ever parsed as a command line.
+- **Placeholders**, filled in inside each argument (`--file={path}` stays one argument):
+
+| Placeholder | Becomes |
+|---|---|
+| `{path}` | The photo's file, as it is on disk. A photo whose file cannot be found fails the run. |
+| `{image}` | A JPEG (quality 85) of the photo's medium thumbnail, the picture the models get, written to the temporary folder as `owlbum-photo-<random>.jpg` for this run and deleted when it ends. Use it for a RAW file or a video, which a program may not read. |
+
+- **Reading the answer.** The reply is read from stdout (at most 1 MB). Stdin is empty. Stderr is kept (at most 64 KB) for the error: a program that ends with a code other than 0 fails the run with "The program ended with code {n}: {the end of stderr}". On Windows no console window opens.
+- **The time limit.** A program still running at its limit is killed and the run fails with "The program took longer than its time limit." A program that ends but leaves a child holding its output fails with "The program ended, but its output did not."
+
+### The address form
+
+- **Where it may go.** `url` must be `http://` with the host `localhost`, `127.0.0.1` or `[::1]`, an optional port and any path; anything else is refused when the tagger is saved and again before each request ("{host} is not this computer. Only localhost, 127.0.0.1 and [::1] are allowed, so the photo never leaves the computer."). A name such as `localhost.example.com` is not `localhost`. Text without `http://` gets it (`localhost:11434/api/generate`). Before each request the host is resolved, and every address it resolves to must be a loopback address. No user name, no `https`.
+- **No redirects, no proxy.** A redirect is never followed: any 3xx answer fails the run ("The address answered with a redirect…"). The request never uses a proxy, whatever the environment says, since a proxy would carry the photo off the computer.
+- **What is sent.** One `POST` with `Content-Type: application/json` and the `User-Agent` `Owlbum/{version}`. With no body template, the body is `{"image": "<base64 JPEG of the medium thumbnail>", "name": "<file name>", "path": "<the photo's file>"}`. A **body template** (JSON, at most 64 KB) replaces it: in every string of the template, `{image}` becomes the base64 JPEG, `{path}` the file and `{name}` the file name. This is how the request is shaped for a server such as Ollama.
+- **What is read.** A 2xx answer's body, at most 1 MB. Any other status fails the run with "The address answered {status}: {the start of its body}". The time limit covers the whole request.
+
+### The reply
+
+```json
+{ "text": "A great blue heron standing in shallow water.",
+  "labels": ["bird", { "label": "great blue heron", "score": 0.92 }] }
+```
+
+- `text`: a string or null. Trimmed; at most 2,000 characters are kept.
+- `labels`: a list of strings (score 1) or objects with `label` and an optional `score` from 0 to 1. Labels are made lower case with spaces collapsed, cut to 100 characters, and a repeated label keeps its best score. Those under the tagger's threshold are dropped, then the best `max_labels` are kept, best first. At most 1,000 labels.
+- At least one of the two must be there. Other fields are ignored.
+- **A server's wrapping.** When the object has neither `text` nor `labels` but has a string `response` (Ollama's `/api/generate`) or `message.content` (Ollama's `/api/chat`), that string is read as the reply when it is a JSON object, and as the text otherwise.
+- **Errors** say what is wrong: "The reply is not JSON. Expected {"text": "…", "labels": ["…"]}.", "In the reply, "labels" must be a list.", "Label 2 of the reply must be a string or {"label": "…", "score": 0.9} with a score from 0 to 1.", "The reply has no text and no labels.", "The reply is larger than 1 MB."
+
+**Stored** like any tagger's results: the text in the row's `description`, the labels in its `keywords` with their scores. They are in the text search, the labels in `tag:`.
+
+### An Ollama example
+
+With [Ollama](https://ollama.com) running a vision model (`ollama pull llava`), a Local program tagger with the address `http://localhost:11434/api/generate` and this body template:
+
+```json
+{
+  "model": "llava",
+  "prompt": "Describe this photo in one sentence and give up to five one-word labels. Answer only with JSON: {\"text\": \"...\", \"labels\": [\"...\"]}",
+  "images": ["{image}"],
+  "stream": false,
+  "format": "json"
+}
+```
+
+Ollama answers `{"model": "llava", "response": "{\"text\": \"…\", \"labels\": […]}", "done": true, …}`; Owlbum reads the reply inside `response`. A model on CPU can take a minute or more a photo, so give a time limit to match.
+
+### A command example
+
+A script that answers the reply format, run as program `python` with the arguments `C:\Tools\tag.py` and `{image}` (one per line):
+
+```python
+import json, sys
+path = sys.argv[1]
+print(json.dumps({"text": None, "labels": ["example"]}))
+```
+
+### Failures
+
+Every failed run (a program that will not start or ends with an error, a time limit passed, an address that refuses, an answer that is not the reply format) writes a failed row with the sentence above, and counts as a **loss**: three in a row stop the tagger and put it in the not-working set, as for a model ("The broken-model rule"). A run that works clears the count. Try again (`tagging_restart`), Retry failed, or any change to the list starts it again. Closing the album ends the run in hand at once (a command is killed) and writes nothing.
+
+### Test on this photo
+
+`tagging_program_test(id, tagger)` runs a Local program draft, as given and not yet saved, on the photo `id` of the open album, by the same rules, and answers the checked reply (`{ text, labels: [{ label, score }] }`). It writes nothing. Errors: `tagger_invalid` with `details.field` `program` or `time_limit`; `photo_not_found` (no album open, or no such photo); `program_failed` with the sentence a failed row would hold.
+
 ## Network rules
 
+- **Local programs stay on this computer.** A Local program tagger's address must be `localhost`, `127.0.0.1` or `[::1]` over `http://`, checked when it is saved and before each request, with every address the host resolves to a loopback address; redirects are never followed and no proxy is used (see Local program). A command runs on this computer; what it does is the user's own program's business.
 - **Models never use the network.** A model is a folder of local files given to the runtime. Neither `ort` nor any wrapper around it is allowed to fetch anything at run time. Owlbum drives `ort` directly and does not use `usls` (#52).
 - **Downloads happen only on request.** Files are fetched only after the user confirms Download in Settings (models) or on the tagging bar (ONNX Runtime itself, see "Downloading the runtime"). Nothing is fetched in the background. There is no check for newer models: the built-in catalogue is fixed in each version of Owlbum, and newer models come in through the user's own search (Custom models).
 - **Search and Add happen only on request.** The search for custom models and Add ask the Hugging Face API, by Rust, only when the user presses Search or confirms Add (see Custom models).
@@ -1274,6 +1366,7 @@ Photos are named by id. Every error is an `AppError` with a stable code.
 | `tagging_tagger_move` | `id`, `to` (0 is first) | `TaggerList` | `no_such_tagger` |
 | `tagging_tagger_pause` | `id`, `paused` | `TaggerList` | `no_such_tagger` |
 | `tagging_tagger_meaning` | `id` (null: the first that can) | `TaggerList` | `no_such_tagger`, `tagger_invalid` |
+| `tagging_program_test` | `id`, `tagger` (a Local program `TaggerDraft`) | `ProgramReply` (`{ text, labels: [{ label, score }] }`); writes nothing | `tagger_invalid`, `photo_not_found`, `program_failed` |
 | `tagging_hf_search` | `query` | `{ models: HfModel[] }` (Custom models, "Search") | `hf_search_failed` |
 | `tagging_custom_add` | `repo`, `revision` | the added model's `ModelInfo`, not yet downloaded | `model_not_usable` |
 | `tagging_status` | | the `tagging_progress` payload | |
@@ -1293,7 +1386,7 @@ Photos are named by id. Every error is an `AppError` with a stable code.
 | `download_progress` | `{ model, received, total, error, finished }` | Model download |
 | `album_changed` | `{ revision, reason: "tags" }` | Telling the page that tags changed |
 
-New error codes: `no_such_model`, `download_busy`, `download_failed`, `model_not_ready`, `no_describe_model`, `not_described_yet`, `model_load_failed`, `empty_description`, `tagging_timeout`, `tagging_lost`, `tagging_stopped`, `hf_search_failed`, `model_not_usable`, `tagger_invalid`, `no_such_tagger`. `view_only`, `photo_not_found` and `query_expired` are the shared codes in [Architecture](01-architecture.md#commands).
+New error codes: `no_such_model`, `download_busy`, `download_failed`, `model_not_ready`, `no_describe_model`, `not_described_yet`, `model_load_failed`, `empty_description`, `tagging_timeout`, `tagging_lost`, `tagging_stopped`, `hf_search_failed`, `model_not_usable`, `tagger_invalid`, `no_such_tagger`, `program_failed`. `view_only`, `photo_not_found` and `query_expired` are the shared codes in [Architecture](01-architecture.md#commands).
 
 ## Tests
 

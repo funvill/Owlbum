@@ -366,8 +366,9 @@
         <li><strong>Describe</strong> writes a sentence about the photo and lists the things in it, with Florence-2.</li>
         <li><strong>Match words</strong> compares the photo with a list of words and keeps the closest ones, with CLIP: Owlbum's 564 keywords, or your own words such as "receipt, whiteboard, screenshot".</li>
         <li><strong>Classify</strong> runs an image classifier, such as a bird or plant model you find on Hugging Face, and keeps its best labels.</li>
+        <li><strong>Local program</strong> sends the photo to a program of your own on this computer, such as a script or a vision model in Ollama, and keeps the text and labels it answers (see <a href="#photo-tagging-local">Local programs</a>).</li>
       </ul>
-      <p>Click <strong>Add tagger…</strong> and start from a template: Description, Objects, Keywords, Species, Your own words, or Blank. Then set the name, method and model, and the options: the word list, a threshold (how sure the model must be, from 0 to 1) and the most labels to keep. Leave a number empty to use the model's default. A tagger's name must be new, and cannot be one of the search's filter words such as <code>tag</code> or <code>from</code>.</p>
+      <p>Click <strong>Add tagger…</strong> and start from a template: Description, Objects, Keywords, Species, Your own words, Local program, or Blank. Then set the name, method and model, and the options: the word list, a threshold (how sure the model must be, from 0 to 1) and the most labels to keep. Leave a number empty to use the model's default. A tagger's name must be new, and cannot be one of the search's filter words such as <code>tag</code> or <code>from</code>.</p>
       <p>The built-in models:</p>
       <table>
         <thead>
@@ -391,6 +392,26 @@
 
       <h3 id="photo-tagging-custom">Species and other models</h3>
       <p>The <strong>Species</strong> template names the bird, insect or plant in a photo with a model you find yourself. Type a word such as "bird" in its Hugging Face search, and Owlbum lists the models it can run, saying why it cannot use the others. <strong>Add</strong> downloads the one you pick and makes it the tagger's model. For any Match words or Classify tagger, <strong>Find a model on Hugging Face</strong> opens the same search. Species names become keywords, and show in the Species section of the details panel.</p>
+
+      <h3 id="photo-tagging-local">Local programs</h3>
+      <p>A <strong>Local program</strong> tagger lets you use a model Owlbum cannot run itself. Owlbum hands it each photo and keeps what it answers: a sentence, labels, or both. It needs no model download. It can be:</p>
+      <ul>
+        <li><strong>A program</strong>: its full path (or its name, if it is on the PATH) and its arguments, one per line. <code>{path}</code> becomes the photo's file and <code>{image}</code> a JPEG of the photo made for the run and deleted after, which helps a program that cannot read RAW files or videos. Each line is passed as one argument, never through a command shell. Owlbum reads the answer from what the program prints; if it ends with an error, what it wrote to its error output is shown.</li>
+        <li><strong>An address on this computer</strong>: <code>http://localhost:&lt;port&gt;/…</code>, <code>127.0.0.1</code> or <code>[::1]</code> only. Owlbum sends the photo as JSON, <code>{"image": "&lt;base64 JPEG&gt;", "name": "…", "path": "…"}</code>, or as the <strong>Request body</strong> you give, where <code>{image}</code>, <code>{path}</code> and <code>{name}</code> are filled in. Any other host is refused, redirects are not followed and no proxy is used, so the photo never leaves the computer.</li>
+      </ul>
+      <p>The program answers with JSON like this. Labels can be plain words or have a score from 0 to 1; the tagger's threshold and most labels apply to them.</p>
+      <pre><code>{ "text": "A great blue heron standing in shallow water.",
+  "labels": ["bird", { "label": "great blue heron", "score": 0.92 }] }</code></pre>
+      <p><strong>With Ollama.</strong> Run a vision model such as llava (<code>ollama pull llava</code>), then add a Local program tagger with the address <code>http://localhost:11434/api/generate</code> and this request body:</p>
+      <pre><code>{
+  "model": "llava",
+  "prompt": "Describe this photo in one sentence and give up to five one-word labels. Answer only with JSON: {\"text\": \"...\", \"labels\": [\"...\"]}",
+  "images": ["{image}"],
+  "stream": false,
+  "format": "json"
+}</code></pre>
+      <p>Ollama puts the model's answer in its <code>response</code> field; Owlbum reads it from there. A model running on the processor can take a minute or more a photo, so raise the <strong>time limit</strong> (1 to 600 seconds; 60 if left empty). A program still running at its limit is stopped.</p>
+      <p><strong>Test on this photo</strong> runs the program on the photo selected in the grid and shows its answer or what went wrong, without saving anything. A saved Local program tagger has the same button in its row. A tagger whose program fails on three photos in a row stops and is marked Not working; <strong>Try again</strong> on the tagging bar starts it again.</p>
 
       <h3 id="photo-tagging-meaning">Search by meaning</h3>
       <p>With a Keywords tagger, the search box also finds photos by what you mean, even when no word matches: "dog on a beach" finds such photos without any of those words being written down. See <a href="#search">Search</a> and the <a href="search.html#meaning">search help</a>. Photos the model has not looked at yet cannot be found this way. With more than one such tagger, choose which one it uses under <strong>Search by meaning uses</strong> in Settings &gt; Photo tagging.</p>

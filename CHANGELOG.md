@@ -11,6 +11,16 @@ the window's title shows the version that is running.
 
 ### Added
 
+- Photo tagging has a Local program method: a tagger can send each photo
+  to a program of your own on this computer, run with its arguments (the
+  photo's file as `{path}`, or a JPEG of it as `{image}`), or to an
+  address on this computer such as a vision model in Ollama
+  (`http://localhost:11434/api/generate`). It answers JSON with text and
+  labels, which show and search like any tagger's. Only `localhost`,
+  `127.0.0.1` and `[::1]` are allowed, so photos never leave the
+  computer. Settings has a time limit and Test on this photo, which shows
+  the answer or the error. The manual shows the answer format and an
+  Ollama example (issue 286).
 - Save as… can turn the copies into PNG or lossless WebP as well as
   JPEG. Choosing a format saves changed copies (issue 279).
 - EXIF values can be changed in the details panel's EXIF section. Point

@@ -208,7 +208,7 @@ One writer per album means writes never collide inside the program, and "databas
 
 ## Network rules
 
-Owlbum makes seven kinds of network request. Map tiles, model downloads and the runtime download are off until the user asks for them; the update check is on by default and can be turned off; feedback, the About box's links and the help pages open the user's own browser.
+Owlbum makes seven kinds of network request, and one kind of request that never leaves the computer. Map tiles, model downloads and the runtime download are off until the user asks for them; the update check is on by default and can be turned off; feedback, the About box's links and the help pages open the user's own browser.
 
 | Use | Made by | Host | Turned on by |
 |---|---|---|---|
@@ -218,13 +218,14 @@ Owlbum makes seven kinds of network request. Map tiles, model downloads and the 
 | Update check | Rust (the updater) | `github.com` and its release-asset hosts | On by default, once a day; can be turned off in Settings (Updates). The first start says so. |
 | Feedback | The user's own browser | `github.com` | Choosing More > Give feedback (F2). |
 | The About box's links | The user's own browser | `github.com` (the repository) and `blog.abluestar.com` (the author's blog, `AUTHOR_URL`) | Choosing the repository link or "@funvill" in the About box (#263). |
+| Local program taggers (loopback only) | Rust | `localhost`, `127.0.0.1` or `[::1]` only, over `http://`; every address the host resolves to must be a loopback address; no redirect is followed and no proxy is used, so nothing leaves the computer | Adding a Local program tagger with an address in Settings → Photo tagging, or Test on this photo ([Tagging](07-tagging.md), "Local program"). |
 | The help pages | The user's own browser | `funvill.github.io`, the project's website (`https://funvill.github.io/Owlbum/manual.html`, `MANUAL_URL`, and `https://funvill.github.io/Owlbum/search.html`, `SEARCH_HELP_URL`), which GitHub redirects to `blog.abluestar.com/Owlbum/` | Choosing More > Manual, or "More…" at the end of the search box's hint line (#269). |
 
 The webview is restricted by policy:
 
 - A Content-Security-Policy with `default-src 'self'`; images from `owlbum:`, `data:`, `blob:` and the tile host only; media from `owlbum:` only; bundled fonts only; inline styles allowed (tile positions and the map need them); and connections to Tauri's IPC only. The exact string, including the Windows forms of the custom scheme, is in [Desktop, release and tests](08-desktop-and-release.md).
 - Navigation away from the app's own page is refused, and new windows are refused.
-- The page has no general HTTP capability; it has no way to ask Rust to fetch an arbitrary URL.
+- The page has no general HTTP capability; it has no way to ask Rust to fetch an arbitrary URL. The one URL the page can name is a Local program tagger's address, which Rust refuses unless its host is `localhost`, `127.0.0.1` or `[::1]`.
 
 This is a policy, not an interception layer. Tauri offers no way to inspect and cancel every webview request, so Owlbum does not claim a proof that nothing else is contacted. A page test asserts that the built page contains no remote URL other than the tile host.
 

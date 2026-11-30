@@ -24,7 +24,7 @@ export function modelSpeed(seconds: number): string {
 }
 
 /**
- * The Photo tagging section of Settings: the model choices, downloads and
+ * The Photo tagging tab of Settings: the model choices, downloads and
  * removal (docs/07-tagging.md, "Settings → Photo tagging"). The Settings
  * dialog only gives it a place. It reads `tagging_models` when it opens and
  * again when a download ends; the progress bar follows `download_progress`.

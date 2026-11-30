@@ -130,6 +130,11 @@ describe("the pseudo-language", () => {
     await act(async () => {});
     expect(plain(document.body)).toEqual([]);
     expect(await seriousFindings(document.body)).toEqual([]);
+    for (const name of [settingsText.editing, settingsText.maps, settingsText.tagging, settingsText.updates, settingsText.appearance]) {
+      await userEvent.click(screen.getByRole("tab", { name }));
+      await act(async () => {});
+      expect(plain(document.body)).toEqual([]);
+    }
     await userEvent.click(screen.getByRole("radio", { name: settingsText.themeLight }));
   });
 

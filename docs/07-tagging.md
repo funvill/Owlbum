@@ -861,7 +861,7 @@ The bar is a `role=progressbar` with the label "Tagging photos". **Pause** and *
 
 ### Settings → Photo tagging
 
-A section of the Settings dialog (the dialog itself is in [Desktop, release and tests](08-desktop-and-release.md)).
+The Photo tagging tab of the Settings dialog (the dialog and its tabs are in [Desktop, release and tests](08-desktop-and-release.md#settings-dialog)). The tagging notes' **Settings** link opens Settings at this tab.
 
 ```text
 | Photo tagging                                                    |

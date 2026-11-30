@@ -3,7 +3,7 @@ import { api, toAppError } from "../../api";
 import type { Association } from "../../api/bindings/Association";
 import type { CacheUsage } from "../../api/bindings/CacheUsage";
 import type { SettingsPatch } from "../../api";
-import { Button, Checkbox, Dialog, RadioGroup, SelectField, TextField, showToast } from "../../controls";
+import { Button, Checkbox, Dialog, RadioGroup, SelectField, Tabs, TextField, showToast } from "../../controls";
 import { settingsText as t, updateText } from "../../text/app";
 import { availableLanguages, chooseLanguage, languageName, systemLanguages } from "../../text/i18n/languages";
 import { formatDate } from "../../text/i18n/locale";
@@ -12,7 +12,7 @@ import { refreshEditStatus } from "../edit/save";
 import { bin } from "../files/actions";
 import { updateCommand } from "./lifecycle";
 import { useSettingsStore } from "./settings";
-import { useSettingsOpen } from "./settingsOpen";
+import { SETTINGS_TABS, showSettingsTab, useSettingsOpen, type SettingsSection } from "./settingsOpen";
 import { TaggingSettings } from "./TaggingSettings";
 import "./SettingsDialog.css";
 
@@ -133,15 +133,6 @@ async function save(patch: SettingsPatch): Promise<boolean> {
   return true;
 }
 
-function Section({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
-  return (
-    <section id={id} className="ow-settings__section" aria-label={title}>
-      <h3 className="ow-settings__heading">{title}</h3>
-      {children}
-    </section>
-  );
-}
-
 /** The thumbnail cache: its use, its limit and Clear cache. */
 function CacheControls({ limitGb }: { limitGb: number }) {
   const [usage, setUsage] = useState<CacheUsage | null>(null);
@@ -238,14 +229,15 @@ interface SettingsDialogProps {
  * The Settings dialog (docs/08-desktop-and-release.md, "Settings dialog").
  * Every change is saved at once through `app_settings_set`; there is no
  * Save button. Nothing here writes to the album, so it all works in a
- * view-only album.
+ * view-only album. The settings are grouped in tabs (owner's feedback on
+ * 0.2.2, issue 268); it opens at the tab last used.
  */
 export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   return (
     <Dialog
       open={open}
       title={t.title}
-      size="wide"
+      size="xl"
       onClose={onClose}
       actions={<Button onClick={onClose}>{t.close}</Button>}
     >
@@ -253,6 +245,19 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
     </Dialog>
   );
 }
+
+/** Read when drawn, so the labels follow the language. */
+const tabLabel = (tab: SettingsSection): string =>
+  ({
+    general: t.general,
+    editing: t.editing,
+    appearance: t.appearance,
+    maps: t.maps,
+    tagging: t.tagging,
+    updates: t.updates,
+  })[tab];
+
+const isSection = (v: string): v is SettingsSection => (SETTINGS_TABS as readonly string[]).includes(v);
 
 function SettingsBody() {
   const settings = useSettingsStore((s) => s.settings);
@@ -264,25 +269,24 @@ function SettingsBody() {
       .then((v) => setVersion(v.version))
       .catch(() => setVersion(null));
   }, []);
-  const section = useSettingsOpen((s) => s.section);
-  const shown = settings !== null;
-  useEffect(() => {
-    // Opened at a section: bring it into view.
-    if (shown && section !== null) document.getElementById(`ow-settings-${section}`)?.scrollIntoView?.({ block: "start" });
-  }, [shown, section]);
+  const section = useSettingsOpen((s) => s.section) ?? "general";
   if (settings === null) return null;
 
-  return (
-    <div className="ow-settings">
-      <Section title={t.general}>
+  const panels: Record<SettingsSection, () => ReactNode> = {
+    general: () => (
+      <>
         <Checkbox
           label={t.reopenLast}
           checked={settings.reopen_last}
           onChange={(on) => void save({ reopen_last: on })}
         />
         <OpenPictures />
-        <h4 className="ow-settings__subheading">{t.cache}</h4>
+        <h3 className="ow-settings__subheading">{t.cache}</h3>
         <CacheControls key={settings["cache.limit_gb"]} limitGb={settings["cache.limit_gb"]} />
+      </>
+    ),
+    editing: () => (
+      <>
         <RadioGroup
           label={t.editTarget}
           value={settings.edit_target}
@@ -312,8 +316,11 @@ function SettingsBody() {
           checked={settings["trash.ask"]}
           onChange={(on) => void save({ "trash.ask": on })}
         />
-      </Section>
-      <Section title={t.view}>
+      </>
+    ),
+    appearance: () => (
+      <>
+        <Appearance theme={settings.theme} language={settings.language} />
         <RadioGroup
           label={t.gridPlace}
           value={settings["panel.grid_place"]}
@@ -331,20 +338,19 @@ function SettingsBody() {
           options={intervalChoices(settings["slideshow.interval"]).map((n) => ({ value: String(n), label: t.seconds(n) }))}
           onChange={(v) => void save({ "slideshow.interval": Number(v) })}
         />
-        <Appearance theme={settings.theme} language={settings.language} />
-      </Section>
-      <Section title={t.maps}>
-        <Checkbox
-          label={t.mapsOnline}
-          description={t.mapsNote}
-          checked={settings.maps_online === true}
-          onChange={(on) => void save({ maps_online: on })}
-        />
-      </Section>
-      <Section title={t.tagging} id="ow-settings-tagging">
-        <TaggingSettings />
-      </Section>
-      <Section title={t.updates}>
+      </>
+    ),
+    maps: () => (
+      <Checkbox
+        label={t.mapsOnline}
+        description={t.mapsNote}
+        checked={settings.maps_online === true}
+        onChange={(on) => void save({ maps_online: on })}
+      />
+    ),
+    tagging: () => <TaggingSettings />,
+    updates: () => (
+      <>
         <Checkbox
           label={t.updatesAuto}
           checked={settings["updates.auto"]}
@@ -356,7 +362,20 @@ function SettingsBody() {
             {updateText.checkNow}
           </Button>
         </div>
-      </Section>
-    </div>
+      </>
+    ),
+  };
+
+  return (
+    <Tabs
+      label={t.tabs}
+      tabs={SETTINGS_TABS.map((value) => ({ value, label: tabLabel(value) }))}
+      value={section}
+      onChange={(v) => {
+        if (isSection(v)) showSettingsTab(v);
+      }}
+    >
+      {panels[section]()}
+    </Tabs>
   );
 }

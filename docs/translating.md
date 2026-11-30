@@ -51,7 +51,7 @@ The file is a JSON object of keys to text:
 
 1. Name the file by the language's tag: `fr.json`, `de.json`, `pt-BR.json` (the language, then the country only when it matters). Put it in `ui/src/text/locales/`.
 2. Run `npx vitest run src/text` from `ui/`. It fails, naming the key, on an unknown key, a message that is not well formed, a value the entry does not have (`{2}` in an entry with two values), or a `TRANSLATE:` value left in.
-3. Start a development build (`npm --prefix ui run app:dev`), choose the language in Settings > View > Language, restart, and look through the screens for text that is cut off or wraps badly. The pseudo-language in the same list shows every screen with text a third longer, which helps find such places before a translation exists.
+3. Start a development build (`npm --prefix ui run app:dev`), choose the language in Settings > Appearance > Language, restart, and look through the screens for text that is cut off or wraps badly. The pseudo-language in the same list shows every screen with text a third longer, which helps find such places before a translation exists.
 4. Add a line to `CHANGELOG.md` under `Unreleased`, Added: "Owlbum can be shown in French."
 
 When the file is merged, Settings lists the language, named in that language ("français"), and a system set to that language uses it by default.

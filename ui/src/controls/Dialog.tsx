@@ -13,7 +13,7 @@ interface DialogProps {
   children: ReactNode;
   /** The row of buttons at the bottom right, primary last. */
   actions?: ReactNode;
-  size?: "sm" | "wide";
+  size?: "sm" | "wide" | "xl";
   /** Only asks to confirm a deletion: an alert dialog. */
   alert?: boolean;
   /** Holds unsaved input: a click on the backdrop does not close it. */

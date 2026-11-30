@@ -11,6 +11,7 @@ import { settingsText as t } from "../../text/app";
 import { formatSize } from "../details/facts";
 import { SettingsDialog, lastChecked, parseLimit } from "./SettingsDialog";
 import { useSettingsStore } from "./settings";
+import { closeSettings, openSettings, useSettingsOpen } from "./settingsOpen";
 import { followTheme, resolveTheme } from "./theme";
 
 const BYTES = 12_400_000_000;
@@ -43,31 +44,89 @@ function show(start: Partial<Settings> = {}): {
   return { fake, onClose };
 }
 
+/** Shows a tab of the dialog. */
+const tab = async (name: string) => userEvent.click(await screen.findByRole("tab", { name }));
+
 const setCalls = (fake: FakeApi) => fake.calls.filter((c) => c.command === "app_settings_set").map((c) => c.args);
 
 beforeEach(() => {
   useSettingsStore.setState({ settings: null, error: null });
+  useSettingsOpen.setState({ open: false, section: null });
   useToasts.setState({ toasts: [] });
 });
 
 describe("the Settings dialog", () => {
-  it("shows every section and passes the accessibility check", async () => {
+  it("groups the settings in tabs, opens at General, and passes the accessibility check", async () => {
     show();
     const dialog = await screen.findByRole("dialog", { name: t.title });
-    for (const name of [t.general, t.view, t.maps, t.tagging, t.updates]) {
-      expect(within(dialog).getByRole("region", { name })).toBeInTheDocument();
-    }
+    const list = await within(dialog).findByRole("tablist", { name: t.tabs });
+    expect(within(list).getAllByRole("tab").map((b) => b.textContent)).toEqual([
+      t.general,
+      t.editing,
+      t.appearance,
+      t.maps,
+      t.tagging,
+      t.updates,
+    ]);
+    expect(within(dialog).getByRole("tabpanel", { name: t.general })).toBeInTheDocument();
     expect(await within(dialog).findByText(t.cacheUses(SIZE))).toBeInTheDocument();
+    expect(await seriousFindings(dialog)).toEqual([]);
+    await tab(t.updates);
     expect(within(dialog).getByText(t.versionLine("0.1.0", t.never))).toBeInTheDocument();
     expect(await seriousFindings(dialog)).toEqual([]);
+    await tab(t.tagging);
+    expect(await seriousFindings(dialog)).toEqual([]);
+  });
+
+  it("puts each setting under its tab", async () => {
+    show();
+    const panel = () => screen.getByRole("tabpanel");
+    const has = (role: string, name: string | RegExp) => within(panel()).getByRole(role, { name });
+    await screen.findByRole("tabpanel", { name: t.general });
+    has("checkbox", t.reopenLast);
+    has("spinbutton", t.cacheLimit);
+    expect(within(panel()).queryByRole("radiogroup", { name: t.editTarget })).toBeNull();
+    await tab(t.editing);
+    has("radiogroup", t.editTarget);
+    has("checkbox", t.saveAllAsk);
+    has("checkbox", /^Ask before moving photos to the /);
+    await tab(t.appearance);
+    has("radiogroup", t.theme);
+    has("combobox", t.language);
+    has("radiogroup", t.gridPlace);
+    has("combobox", t.slideshowInterval);
+    await tab(t.maps);
+    has("checkbox", t.mapsOnline);
+    await tab(t.updates);
+    has("checkbox", t.updatesAuto);
+  });
+
+  it("opens again at the tab last used, and at Photo tagging from the tagging notes", async () => {
+    openSettings();
+    const { unmount } = render(<SettingsDialog open onClose={() => {}} />);
+    await tab(t.maps);
+    unmount();
+    closeSettings();
+    expect(useSettingsOpen.getState()).toEqual({ open: false, section: "maps" });
+    openSettings();
+    render(<SettingsDialog open onClose={() => {}} />);
+    expect(await screen.findByRole("tabpanel", { name: t.maps })).toBeInTheDocument();
+    document.body.innerHTML = "";
+    openSettings("tagging");
+    render(<SettingsDialog open onClose={() => {}} />);
+    expect(await screen.findByRole("tabpanel", { name: t.tagging })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: t.tagging })).toHaveAttribute("aria-selected", "true");
   });
 
   it("saves each change at once", async () => {
     const user = userEvent.setup();
     const { fake } = show();
     await user.click(await screen.findByRole("checkbox", { name: t.reopenLast }));
+    await tab(t.maps);
     await user.click(screen.getByRole("checkbox", { name: t.mapsOnline }));
+    await tab(t.updates);
     await user.click(screen.getByRole("checkbox", { name: t.updatesAuto }));
+    await tab(t.editing);
     // Turns the delete question off and back on (owner's feedback on 0.2.0).
     const trashAsk = screen.getByRole("checkbox", { name: /^Ask before moving photos to the / });
     expect(trashAsk).toBeChecked();
@@ -88,6 +147,7 @@ describe("the Settings dialog", () => {
   it("switches edit_target with its radio buttons and asks for the counts again", async () => {
     const user = userEvent.setup();
     const { fake } = show();
+    await tab(t.editing);
     const group = await screen.findByRole("radiogroup", { name: t.editTarget });
     expect(within(group).getByRole("radio", { name: t.editAlbum })).toBeChecked();
     await user.click(within(group).getByRole("radio", { name: t.editFile }));
@@ -149,6 +209,7 @@ describe("the Settings dialog", () => {
   it("moves the thumbnails to the bottom", async () => {
     const user = userEvent.setup();
     const { fake } = show();
+    await tab(t.appearance);
     await user.click(await screen.findByRole("radio", { name: t.gridBottom }));
     await waitFor(() =>
       expect(setCalls(fake)).toContainEqual({ patch: { "panel.grid_place": "bottom", "panel.grid_shown": true } }),
@@ -187,6 +248,7 @@ describe("theme and language (issues 75 and 76)", () => {
   it("saves the theme and redraws the page in it", async () => {
     const stop = followTheme();
     const { fake } = show();
+    await tab(t.appearance);
     const system = await screen.findByRole("radio", { name: t.themeSystem });
     expect(system).toBeChecked();
     // jsdom has no system preference: the system counts as dark.
@@ -208,6 +270,7 @@ describe("theme and language (issues 75 and 76)", () => {
 
   it("saves a language, or null for the system's, and says when it is shown", async () => {
     const { fake } = show();
+    await tab(t.appearance);
     const select = await screen.findByRole("combobox", { name: t.language });
     expect(select).toHaveValue("");
     await userEvent.selectOptions(select, "en");

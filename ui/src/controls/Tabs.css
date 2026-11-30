@@ -1,0 +1,73 @@
+/* docs/09-visual-design.md, "Tabs". */
+
+.ow-tabs {
+  display: flex;
+  gap: var(--space-5);
+  min-height: 0;
+  flex: 1;
+}
+
+.ow-tabs__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: none;
+  min-width: calc(var(--size-menu-min) - var(--space-8));
+  padding-right: var(--space-4);
+  border-right: 1px solid var(--line-soft);
+}
+
+.ow-tabs__tab {
+  display: flex;
+  align-items: center;
+  height: var(--size-control);
+  padding: 0 var(--space-3);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: var(--muted);
+  text-align: start;
+  white-space: nowrap;
+  transition:
+    background-color var(--motion-fast) var(--ease),
+    color var(--motion-fast) var(--ease);
+}
+
+.ow-tabs__tab:hover {
+  color: var(--text);
+}
+
+.ow-tabs__tab[aria-selected="true"] {
+  background: var(--panel-3);
+  color: var(--text);
+  font-weight: var(--weight-heading);
+}
+
+.ow-tabs__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  /* Room for the focus ring of a control at the edge, which the scrolling would cut off. */
+  padding: var(--space-3);
+  margin: calc(-1 * var(--space-3));
+}
+
+/* A narrow window: the tabs become a row above the panel. */
+@media (max-width: 719px) {
+  .ow-tabs {
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .ow-tabs__list {
+    flex-direction: row;
+    min-width: 0;
+    padding: var(--space-3);
+    border-right: 0;
+    border-bottom: 1px solid var(--line-soft);
+    overflow-x: auto;
+  }
+}

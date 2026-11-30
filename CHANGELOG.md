@@ -24,6 +24,10 @@ the window's title shows the version that is running.
 
 ### Changed
 
+- Settings is wider and groups its settings in tabs down the left:
+  General, Editing, Appearance, Maps, Photo tagging and Updates. It
+  opens at the tab you used last, and the tagging notes' Settings link
+  opens it at Photo tagging. The arrow keys move between the tabs.
 - On a tile, the star now sits in the bottom-right corner, left of the
   photo score. Video and GIF badges stay in the bottom-left corner.
 - In the details panel's Place section, the **Country** row is now

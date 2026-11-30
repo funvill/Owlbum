@@ -147,7 +147,7 @@ There is no menu bar (owner's feedback on 0.1.4, #197). A **More** button (`⋯`
 | separator | | |
 | Thumbnails (checkbox) | `T` | Shows or hides the thumbnails (`panel.grid_shown`; #185, see [Browsing](04-browsing.md#hiding-and-moving-the-panels)). |
 | Details panel (checkbox) | `I` | Shows or hides the details panel (`panel.details_shown`). |
-| Thumbnails at the bottom (checkbox) | none | Moves the thumbnails between the left column and the bottom strip (`panel.grid_place`). Settings > View has the same choice, and the preview's three-mode Thumbnails button sets the same two settings (#228). |
+| Thumbnails at the bottom (checkbox) | none | Moves the thumbnails between the left column and the bottom strip (`panel.grid_place`). Settings > Appearance has the same choice, and the preview's three-mode Thumbnails button sets the same two settings (#228). |
 | Full screen | `F11` | Makes the window full screen, or returns it as it was before (`app_full_screen`). This is the window, not the full-screen viewer. The menu item is the window alone; the key F11 also has the slideshow step (see [Full screen and the slideshow](#full-screen-and-the-slideshow)). |
 | Reload (development builds only) | `Ctrl+R` | Reloads the page. |
 | Developer tools (development builds only) | `Ctrl+Shift+I` | Opens or closes the developer tools (`app_developer_tools`). |
@@ -184,52 +184,40 @@ As built (#225): the page keeps the step (`ui/src/features/viewer/fullScreen.ts`
 
 ## Settings dialog
 
-The gear button in the top bar opens Settings. It is a modal dialog. Esc, the close button or a click on the backdrop closes it. Every change is saved at once through `app_settings_set`; there is no Save button.
+The gear button in the top bar opens Settings. It is a modal dialog, extra wide (`--size-dialog-xl`, 860 px, and no wider than the window) and of one height (620 px, or the window's height less 48 px), so it does not jump as the tabs change. Esc, the close button or a click on the backdrop closes it. Every change is saved at once through `app_settings_set`; there is no Save button.
+
+The settings are grouped in six tabs, listed down the left (owner's feedback on 0.2.2, #268): **General**, **Editing**, **Appearance**, **Maps**, **Photo tagging** and **Updates**. Only the chosen tab's settings show, and they scroll on their own when they do not fit. The tabs follow the WAI-ARIA tabs pattern (see [Visual design](09-visual-design.md#tabs)). Settings opens at General the first time, then at the tab last used for as long as Owlbum runs; the tagging notes' **Settings** link opens it at Photo tagging. In a window narrower than 720 px the tabs become a row above the settings.
 
 ```text
-+----------------------------------------------------------------+
-| Settings                                                   [×] |
-|----------------------------------------------------------------|
-| General                                                        |
-| [x] Reopen the last album at start                             |
-|                                                                |
-| Thumbnail cache                                                |
-| Uses 12.4 GB of [ 20 ] GB                       [Clear cache]  |
-| Thumbnails are made again when needed. Clearing loses nothing. |
-|                                                                |
-| When I edit a photo                                            |
-| (o) Keep the edit in the album                                 |
-| ( ) Save edits into the photo file                             |
-|----------------------------------------------------------------|
-| Maps                                                           |
-| [ ] Load maps from the internet                                |
-| Map pictures come from OpenStreetMap. Your photos and their    |
-| locations are never sent.                                      |
-|----------------------------------------------------------------|
-| Photo tagging                                                  |
-| (see Tagging)                                                  |
-|----------------------------------------------------------------|
-| Updates                                                        |
-| [x] Check for a new version once a day                         |
-| Owlbum 0.1.0 · last checked today at 09:14    [Check now]      |
-|                                                        [Close] |
-+----------------------------------------------------------------+
++------------------------------------------------------------------------+
+| Settings                                                           [x] |
+|                                                                        |
+|  General         | [x] Reopen the last album at start                  |
+|  Editing         | [ ] Open pictures with Owlbum                       |
+|  Appearance      |                                                     |
+|  Maps            | Thumbnail cache                                     |
+|  Photo tagging   | Uses 12.4 GB of [ 20 ] GB             [Clear cache] |
+|  Updates         | Thumbnails are made again when needed. Clearing     |
+|                  | loses nothing.                                      |
+|                  |                                                     |
+|                                                                [Close] |
++------------------------------------------------------------------------+
 ```
 
-| Section | Control | Key | Rules |
+| Tab | Control | Key | Rules |
 |---|---|---|---|
 | General | Reopen the last album at start (checkbox) | `reopen_last` | |
 | General | Open pictures with Owlbum (checkbox) | none: the registry | Windows only, see [Opening pictures](#opening-pictures). Read with `app_associate_status` when the dialog opens; changed with `app_associate`. Turning it on says "Choose Owlbum in Default apps to finish." |
-| View | Thumbnails (two radio buttons) | `panel.grid_place` | **At the left** or **Along the bottom, under the preview**. Choosing also shows the thumbnails. The same setting as More > Thumbnails at the bottom. |
-| View | Slideshow interval (a list) | `slideshow.interval` | "Slideshow: each photo shows for" 2, 3, 5 (the default), 8, 10, 15, 20, 30 or 60 seconds; a saved value outside the list is added to it (#225). See [Browsing](04-browsing.md#slideshow). |
-| View | Theme (three radio buttons) | `theme` | **Same as Windows** (the default: light or dark as chosen in Windows), **Dark** or **Light** (issue 75). Changes the page and the window's title bar at once. See [Visual design](09-visual-design.md#colour-tokens). |
-| View | Language (a list) | `language` | "Same as Windows (<language>)" (null, the default), English, and each translation found; a development build also lists the pseudo-language (issue 76). The new language is shown from the next start, and the dialog says so. See [Visual design](09-visual-design.md#languages). |
 | General | Cache limit (whole number of GB) | `cache.limit_gb` | 1 to 1000. Saved when the field loses focus or Enter is pressed. A value outside the range is put back and the field says why. Lowering the limit prunes at once. |
 | General | Cache use (text) | none | From `app_cache_usage`: the bytes held by `thumbs/` and `full/`. Read when the dialog opens and after a clear. |
 | General | Clear cache (button) | none | Opens a confirm strip: "Clear 12.4 GB of thumbnails? They are made again as you browse." with **Cancel** and **Clear**. Clear calls `app_cache_clear`, which deletes `thumbs/`, `full/` and their `cache_entries` rows. Models, settings and albums are not touched. |
-| General | When I edit a photo (two radio buttons) | `edit_target` | `album` ("Keep the edit in the album": Done is the save and the file is never touched) or `file` ("Save edits into the photo file": an edit is "Edited · not saved" until Save writes it into the file). The option text and what each does are owned by [Editing and file actions](06-editing-and-file-actions.md#what-save-means). |
-| General | Ask before Save all overwrites the photo files (checkbox) | `save_all.ask` | On by default; off once the Save all question's "Don't ask again, always overwrite" was ticked (#209). See [Editing and file actions](06-editing-and-file-actions.md#save-all). |
-| General | Ask before moving photos to the Recycle Bin (Trash on Linux) (checkbox) | `trash.ask` | On by default; off once the delete question's "Don't ask me again" was ticked (#236). See [Editing and file actions](06-editing-and-file-actions.md#move-to-the-recycle-bin-or-trash). |
+| Editing | When I edit a photo (two radio buttons) | `edit_target` | `album` ("Keep the edit in the album": Done is the save and the file is never touched) or `file` ("Save edits into the photo file": an edit is "Edited · not saved" until Save writes it into the file). The option text and what each does are owned by [Editing and file actions](06-editing-and-file-actions.md#what-save-means). |
+| Editing | Ask before Save all overwrites the photo files (checkbox) | `save_all.ask` | On by default; off once the Save all question's "Don't ask again, always overwrite" was ticked (#209). See [Editing and file actions](06-editing-and-file-actions.md#save-all). |
+| Editing | Ask before moving photos to the Recycle Bin (Trash on Linux) (checkbox) | `trash.ask` | On by default; off once the delete question's "Don't ask me again" was ticked (#236). See [Editing and file actions](06-editing-and-file-actions.md#move-to-the-recycle-bin-or-trash). |
+| Appearance | Theme (three radio buttons) | `theme` | **Same as Windows** (the default: light or dark as chosen in Windows), **Dark** or **Light** (issue 75). Changes the page and the window's title bar at once. See [Visual design](09-visual-design.md#colour-tokens). |
+| Appearance | Language (a list) | `language` | "Same as Windows (<language>)" (null, the default), English, and each translation found; a development build also lists the pseudo-language (issue 76). The new language is shown from the next start, and the dialog says so. See [Visual design](09-visual-design.md#languages). |
+| Appearance | Thumbnails (two radio buttons) | `panel.grid_place` | **At the left** or **Along the bottom, under the preview**. Choosing also shows the thumbnails. The same setting as More > Thumbnails at the bottom. |
+| Appearance | Slideshow interval (a list) | `slideshow.interval` | "Slideshow: each photo shows for" 2, 3, 5 (the default), 8, 10, 15, 20, 30 or 60 seconds; a saved value outside the list is added to it (#225). See [Browsing](04-browsing.md#slideshow). |
 | Maps | Load maps from the internet (checkbox) | `maps_online` | Ticked is true, cleared is false. Unset shows as cleared. This is the same answer the Map tab's question records (see [Browsing](04-browsing.md)). |
 | Photo tagging | The model choices, downloads and removal | `tagging.describe`, `tagging.keywords` | Owned entirely by [Tagging](07-tagging.md). This part only gives it a place in the dialog. |
 | Updates | Check for a new version once a day (checkbox) | `updates.auto` | The only place to change it: the Help menu's Check automatically went with the menu bar (#197). |
@@ -238,7 +226,7 @@ The gear button in the top bar opens Settings. It is a modal dialog. Esc, the cl
 
 In a view-only album every control here still works, because none of them writes to the album.
 
-As built (#59, `ui/src/features/app/SettingsDialog.tsx`): Check now came with the updater (#62). The Photo tagging section is `ui/src/features/app/TaggingSettings.tsx` (#57). A refused change shows "Couldn't keep the setting: <reason>" as a toast. Changing `edit_target` reads `edit_status` again, because what waits to be saved depends on it. The cache limit's message reads "Use a whole number from 1 to 1000. The limit was put back."
+As built (#59, `ui/src/features/app/SettingsDialog.tsx`): Check now came with the updater (#62). The tabs are the `Tabs` control (`ui/src/controls/Tabs.tsx`, #268); the tab shown is kept in `ui/src/features/app/settingsOpen.ts`, not saved as a setting. The Photo tagging tab is `ui/src/features/app/TaggingSettings.tsx` (#57). A refused change shows "Couldn't keep the setting: <reason>" as a toast. Changing `edit_target` reads `edit_status` again, because what waits to be saved depends on it. The cache limit's message reads "Use a whole number from 1 to 1000. The limit was put back."
 
 ## Opening pictures
 

@@ -49,7 +49,7 @@ export function TrashQuestion() {
     const keep = yes && never;
     setNever(false);
     answer(yes);
-    // Settings > General "Ask before moving photos to the bin" turns it back on.
+    // Settings > Editing "Ask before moving photos to the bin" turns it back on.
     if (keep) void useSettingsStore.getState().update({ "trash.ask": false });
   };
   return (

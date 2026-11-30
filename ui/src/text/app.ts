@@ -11,7 +11,11 @@ export const settingsText = {
   title: "Settings",
   open: "Settings",
   close: "Close",
+  /** The tab list's name, and the tabs (owner's feedback on 0.2.2, issue 268). */
+  tabs: "Setting categories",
   general: "General",
+  editing: "Editing",
+  appearance: "Appearance",
   reopenLast: "Reopen the last album at start",
   /** Owlbum as the program that opens pictures (issue 184). */
   openPictures: "Open pictures with Owlbum",
@@ -43,7 +47,6 @@ export const settingsText = {
   editFile: "Save edits into the photo file",
   editFileNote: "An edit waits as “not saved” until Save writes it into the file.",
   /** Where the thumbnails sit (issue 185). */
-  view: "View",
   gridPlace: "Thumbnails",
   gridLeft: "At the left",
   gridBottom: "Along the bottom, under the preview",

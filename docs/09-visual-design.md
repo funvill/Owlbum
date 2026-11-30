@@ -14,7 +14,7 @@ Changes from the old look are few and are listed where they happen. Larger ideas
 
 Tokens are CSS custom properties on `:root`. The theme is chosen by a `data-theme` attribute on the root element, `dark` or `light`. The root also sets `color-scheme` to match, so native scrollbars and form parts follow.
 
-**Choosing the theme** (issue 75, suggestion 1): Settings > View > Theme offers **Same as Windows** (the default), **Dark** and **Light**, saved as the setting `theme` (`system`, `dark`, `light`; see [Data](02-data.md)). `ui/src/features/app/theme.ts` sets `data-theme` from the setting; under Same as Windows it follows `prefers-color-scheme` and changes when Windows does. `index.html` starts with `dark`, and the page sets the real theme before the window is shown. On the Rust side (`src-tauri/src/theme.rs`) the window gets the matching window theme, which colours its title bar, and is filled with that theme's `--bg` before the page draws; `backgroundColor` in `tauri.conf.json` stays the dark `--bg` for the moment before the setting is read, and a test keeps both colours equal to the token file. Map tiles, photos, the viewer and the app icon are the same in both themes.
+**Choosing the theme** (issue 75, suggestion 1): Settings > Appearance > Theme offers **Same as Windows** (the default), **Dark** and **Light**, saved as the setting `theme` (`system`, `dark`, `light`; see [Data](02-data.md)). `ui/src/features/app/theme.ts` sets `data-theme` from the setting; under Same as Windows it follows `prefers-color-scheme` and changes when Windows does. `index.html` starts with `dark`, and the page sets the real theme before the window is shown. On the Rust side (`src-tauri/src/theme.rs`) the window gets the matching window theme, which colours its title bar, and is filled with that theme's `--bg` before the page draws; `backgroundColor` in `tauri.conf.json` stays the dark `--bg` for the moment before the setting is read, and a test keeps both colours equal to the token file. Map tiles, photos, the viewer and the app icon are the same in both themes.
 
 The light values were proposed with version 1 and are built as written in the Light column. The token tests check every value against these tables and every contrast pair below in both themes (`ui/src/styles/tokens.test.ts`). jsdom cannot measure contrast on the page, so the axe checks in page tests run with the contrast rule off and these value checks stand in for it.
 
@@ -265,7 +265,8 @@ The sizes above are tokens as well, so that no component writes a pixel size of 
 | `--size-progress-max` | 420 px | The widest progress bar. |
 | `--size-splitter` | 6 px | Splitters. |
 | `--size-dialog` | 440 px | Small dialog. |
-| `--size-dialog-wide` | 620 px | Wide dialog. |
+| `--size-dialog-wide` | 620 px | Wide dialog; also the height of the extra-wide one. |
+| `--size-dialog-xl` | 860 px | Extra-wide dialog: Settings, with its tabs (#268). |
 | `--size-tooltip-max` | 280 px | The widest tooltip. |
 | `--size-toast-edge` | 3 px | The coloured left edge of a toast. |
 | `--size-focus` | 2 px | The focus ring, and the gap inside it. |
@@ -517,6 +518,10 @@ The score toast is a different thing. It is a large rounded label over the previ
 
 A dialog is `--panel`, 1 px `--line` border, `--radius-xl`, `--shadow`, centred over `--backdrop`. It has a title in `--text-lg`, an `x` icon button at the top right, a body, and a row of buttons at the bottom right with the primary one last. Escape and the `x` close it. Clicking the backdrop closes it, unless the dialog holds unsaved input. A dialog that asks a question names its buttons with verbs ("Move to Recycle Bin", "Keep"), never "OK".
 
+### Tabs
+
+The Settings dialog's categories (#268). The tabs are a list down the left, at least 172 px wide (`--size-menu-min` less `--space-8`) and wider for a longer label, with a 1 px `--line-soft` line between them and the chosen tab's panel, which scrolls on its own and keeps `--space-3` of room inside its edges so a focus ring is never cut off. A tab is `--size-control` high with `--radius-md` corners. At rest it has no fill and a `--muted` label; hover makes the label `--text`; the chosen tab has a `--panel-3` fill and a `--text` label at weight 600, as a chosen segment does. In a window narrower than 720 px the list becomes a row above the panel, with the line below it, and scrolls sideways if it must. Built as `ui/src/controls/Tabs.tsx`.
+
 ### Menus
 
 A menu is `--panel`, 1 px `--line` border, `--radius-lg`, `--shadow`, 4 px padding. A row has a 16 px icon, a label, and its shortcut in `--muted` at the right. Hover or keyboard highlight gives a row a `--panel-3` fill. A disabled row is `--disabled` and has a tooltip that says why. Groups are parted by a 1 px `--line-soft` rule. A row that deletes has an `--error` label. A menu opens where the click was and moves to stay inside the window. A row with a submenu shows `chevron-right` in `--muted` at the right; its submenu, drawn the same way, opens beside the row (on the left when the right has no room), on hover or with Right, Enter or Space, and Left or Esc closes it again (#251).
@@ -589,6 +594,7 @@ Every feature meets this baseline before it is called done.
 | Menus | `role="menu"`; rows are `menuitem`, or `menuitemcheckbox` where they toggle. The button that opens one has `aria-haspopup="menu"` and `aria-expanded`. |
 | Filters panel | A button with `aria-expanded` and `aria-controls`; the panel is a labelled `group`, not a dialog. |
 | Segmented control | `role="radiogroup"` with `role="radio"` segments; `role="tablist"` where it switches the grid, timeline and map views. |
+| Tabs | `role="tablist"` (labelled, `aria-orientation="vertical"`) of `role="tab"` buttons with `aria-selected` and `aria-controls`; the panel is `role="tabpanel"` labelled by its tab. Only the chosen tab has `tabindex="0"`; the arrow keys move and choose (automatic activation), Home and End go to the first and the last, and the ends wrap. |
 | Sections of the details panel | A heading that holds a button with `aria-expanded`. |
 | Toasts | Info and success are announced in a `role="status"` region; errors in a `role="alert"` region. |
 | Banners | `role="status"`; `role="alert"` for the error banner. |
@@ -639,7 +645,7 @@ Built after version 1 as machinery only (issue 76): the page can show another la
 - **English is the source.** The text modules in `ui/src/text/` are written in English and stay the only place interface text is written. A translation is a file `ui/src/text/locales/<tag>.json` (a BCP 47 tag: `fr`, `pt-BR`) that maps keys to translated text. A key is the module, the exported object and the path inside it: `grid.gridText.label`. A key a translation leaves out stays English.
 - **Messages.** An entry that builds its text from values (a count, a file name) is translated as a message, a small part of ICU MessageFormat: `{0}` for an argument, `{0.fileName}` for a field of one, `{0, plural, one {# photo} other {# photos}}` for plurals by the language's own rules (`Intl.PluralRules`), and `{0, select, true {…} other {…}}`. A number put in a message is written in the language's own way.
 - **Formats.** Numbers, dates, month and day names come from `Intl` in the language in use (`ui/src/text/i18n/locale.ts`). English keeps the version 1 formats ("14 July 2026", "2,140").
-- **Which language.** Settings > View > Language offers "Same as Windows (…)" (the default, setting `language` null), English and each translation found. Same as Windows takes the first of the system's languages that has a translation, trying `pt-BR` and then `pt`, else English. The language is set before the page draws, so a change shows from the next start; Settings says so.
+- **Which language.** Settings > Appearance > Language offers "Same as Windows (…)" (the default, setting `language` null), English and each translation found. Same as Windows takes the first of the system's languages that has a translation, trying `pt-BR` and then `pt`, else English. The language is set before the page draws, so a change shows from the next start; Settings says so.
 - **The pseudo-language** `qps-ploc` (Windows' own pseudo-locale tag) is English with every letter accented, a third longer and in brackets. It is offered in development builds only. A page test (`ui/src/text/i18n/pseudo.test.tsx`) draws the start screen, the review screen, Settings and About in it and fails on any plain English word that is not data, which proves the text goes through the modules; it also caught labels read once when a module loaded, which now are read when drawn. Whether layouts survive the longer text is checked by eye in a development build, since jsdom does no layout.
 - **Rust's text** (`owlbum_core::text`: error messages, filter chip labels, the native dialogs) is English only for now. It would follow the same `language` setting in a later step.
 - **Right-to-left languages** are not handled yet.

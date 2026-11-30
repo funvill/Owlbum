@@ -25,6 +25,21 @@ export const BROWSE_KEY_IDS = [
 
 export type BrowseKeyId = (typeof BROWSE_KEY_IDS)[number];
 
+/** What gets Esc before it selects only the current photo; each answers true when it used it. */
+const escapeFirst = new Set<() => boolean>();
+
+/**
+ * Lets `first` take Esc on the review screen before its usual action: the
+ * preview uses it to go back to fit when zoomed (owner's feedback, issue 251).
+ * Answers the function that removes it.
+ */
+export function takeEscapeFirst(first: () => boolean): () => void {
+  escapeFirst.add(first);
+  return () => {
+    escapeFirst.delete(first);
+  };
+}
+
 export interface BrowseKeyOptions {
   /** Open the viewer on the current photo (#22). Without it, Enter and Space do nothing. */
   onOpen?: (at: PhotoAt) => void;
@@ -47,8 +62,12 @@ export function browseKeyHandlers(options: BrowseKeyOptions): Record<BrowseKeyId
       if (current === null || options.onOpen === undefined) return false;
       options.onOpen(current);
     },
-    // The photo menu (#38) closes itself on Esc while it has focus.
-    "browse.escape": () => reduceToCurrent(),
+    // The photo menu (#38) closes itself on Esc while it has focus. A
+    // zoomed preview goes back to fit first (owner's feedback, issue 251).
+    "browse.escape": () => {
+      for (const first of escapeFirst) if (first()) return;
+      reduceToCurrent();
+    },
     "browse.select_all": () => void selectAll(),
     "browse.select_none": () => selectNone(),
   };

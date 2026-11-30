@@ -23,7 +23,7 @@ export const keyLabels: Record<KeyId, string> = {
   "browse.first": "First photo",
   "browse.last": "Last photo",
   "browse.open_viewer": "Open the viewer",
-  "browse.escape": "Close the menu, or select only the current photo",
+  "browse.escape": "Close the menu, reset the preview's zoom, or select only the current photo",
   "browse.select_all": "Select all",
   "browse.select_none": "Select nothing",
   "browse.star": "Star or unstar",

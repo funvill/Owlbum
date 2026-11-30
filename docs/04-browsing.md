@@ -516,7 +516,7 @@ Selecting another photo while a photo is being edited ends edit mode first, as i
 
 When an album opens with no current photo, the first photo of the result becomes current (and the anchor and selection) as soon as its row arrives, so the preview and the details panel show it and the arrow keys work at once (#119). A photo already current, kept from before or picked while the rows were arriving, is left alone, and once any photo has been current the rule does not apply again until the album is opened again.
 
-Ctrl+A selects every photo shown in the result (one `query_ids` call) and leaves the current photo where it is, or makes the first photo current when there was none. "Shown" means the tiles: photos folded inside a closed stack are not included, as [Organising](05-organising.md#stacks) says. Ctrl+D selects nothing: the selection is emptied, there is no current photo and no anchor, the preview shows its hint and the details panel is empty. Esc, when more than one photo is selected, reduces the selection to the current photo, which also becomes the anchor.
+Ctrl+A selects every photo shown in the result (one `query_ids` call) and leaves the current photo where it is, or makes the first photo current when there was none. "Shown" means the tiles: photos folded inside a closed stack are not included, as [Organising](05-organising.md#stacks) says. Ctrl+D selects nothing: the selection is emptied, there is no current photo and no anchor, the preview shows its hint and the details panel is empty. Esc, when the preview is zoomed in or out, sends it back to fit first, as in the viewer (#251). Otherwise Esc, when more than one photo is selected, reduces the selection to the current photo, which also becomes the anchor.
 
 ### What acts on what
 
@@ -1048,7 +1048,7 @@ One table for the whole review screen and the viewer. "Owner" names the part tha
 | Shift+Left, Shift+Right | Move the current photo one place and select the range from the anchor to it. Not while typing. | — | Yes | 04 |
 | Home, End | First or last photo. Not while typing. | The same. | No | 04 |
 | Enter, Space | Open the viewer on the current photo. Ignored on a control or with no current photo. | Enter closes. Space plays or pauses a video and does nothing for a still photo. | No | 04 |
-| Esc | Closes the photo menu if open. Otherwise, with more than one photo selected, reduces the selection to the current photo. | Back to fit if zoomed in; otherwise close. | No | 04 |
+| Esc | Closes the photo menu if open. Otherwise, when the preview is zoomed in or out, goes back to fit and does nothing else (owner's feedback on 0.2.1, #251). Otherwise, with more than one photo selected, reduces the selection to the current photo. | Back to fit if zoomed in; otherwise close. | No | 04 |
 | Ctrl+A | Select every photo shown in the result. Not while typing. | — | No | 04 |
 | Ctrl+D | Select nothing. Not while typing. | — | No | 04 |
 | T | Hide or show the thumbnails (see [Hiding and moving the panels](#hiding-and-moving-the-panels)). Not while typing. | — | No | 04 |

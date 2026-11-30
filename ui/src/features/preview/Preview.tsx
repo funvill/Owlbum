@@ -9,7 +9,7 @@
 // preload window from the cache on every step ("Image cache and
 // preloading").
 
-import type { MouseEvent as ReactMouseEvent, Ref } from "react";
+import { useEffect, useImperativeHandle, useRef, type MouseEvent as ReactMouseEvent, type Ref } from "react";
 import type { PhotoAt } from "../../api/bindings/PhotoAt";
 import type { PhotoDetail } from "../../api/bindings/PhotoDetail";
 import { previewText as t } from "../../text/preview";
@@ -19,7 +19,7 @@ import { EditMode } from "../edit/EditMode";
 import { useBeforeStore } from "../edit/before";
 import { notEditable, openEdit, useEditStore } from "../edit/mode";
 import { beingSaved, useSaveStore } from "../edit/save";
-import { useGridStore } from "../grid";
+import { takeEscapeFirst, useGridStore } from "../grid";
 import { FlagMark, ScoreToast } from "../organise";
 import { Caption } from "./Caption";
 import { stagePictures } from "./pictures";
@@ -51,6 +51,28 @@ export function Preview({ detail, onOpen, onMenu, onPress, zoom }: PreviewProps)
   const viewOnly = useAlbumStore((s) => (s.status === null ? null : viewOnlyReason(s.status)));
   const editSaving = useSaveStore((s) => (row === undefined ? null : beingSaved(row, s)));
   usePreload(pending?.index ?? current?.index ?? null);
+  // Esc on the review screen sends a zoomed preview back to fit before it
+  // does anything else (owner's feedback, issue 251), as in the viewer.
+  const stage = useRef<ZoomHandle>(null);
+  useImperativeHandle(
+    zoom,
+    () => ({
+      zoomBy: (factor: number) => stage.current?.zoomBy(factor),
+      fit: () => stage.current?.fit(),
+      zoomed: () => stage.current?.zoomed() ?? false,
+    }),
+    [],
+  );
+  useEffect(
+    () =>
+      takeEscapeFirst(() => {
+        const handle = stage.current;
+        if (handle === null || !handle.zoomed()) return false;
+        handle.fit();
+        return true;
+      }),
+    [],
+  );
 
   if (current === null && pending === null) {
     return (
@@ -105,7 +127,7 @@ export function Preview({ detail, onOpen, onMenu, onPress, zoom }: PreviewProps)
                   }
             }
             onPressAtFit={onPress === undefined ? undefined : (e) => onPress(at, e)}
-            handle={zoom}
+            handle={stage}
           />
         </StageFor>
         <FlagMark place="preview" aspect={shownAspect(row)} />

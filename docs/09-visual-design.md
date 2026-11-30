@@ -519,7 +519,7 @@ A dialog is `--panel`, 1 px `--line` border, `--radius-xl`, `--shadow`, centred 
 
 ### Menus
 
-A menu is `--panel`, 1 px `--line` border, `--radius-lg`, `--shadow`, 4 px padding. A row has a 16 px icon, a label, and its shortcut in `--muted` at the right. Hover or keyboard highlight gives a row a `--panel-3` fill. A disabled row is `--disabled` and has a tooltip that says why. Groups are parted by a 1 px `--line-soft` rule. A row that deletes has an `--error` label. A menu opens where the click was and moves to stay inside the window.
+A menu is `--panel`, 1 px `--line` border, `--radius-lg`, `--shadow`, 4 px padding. A row has a 16 px icon, a label, and its shortcut in `--muted` at the right. Hover or keyboard highlight gives a row a `--panel-3` fill. A disabled row is `--disabled` and has a tooltip that says why. Groups are parted by a 1 px `--line-soft` rule. A row that deletes has an `--error` label. A menu opens where the click was and moves to stay inside the window. A row with a submenu shows `chevron-right` in `--muted` at the right; its submenu, drawn the same way, opens beside the row (on the left when the right has no room), on hover or with Right, Enter or Space, and Left or Esc closes it again (#251).
 
 ### Banners
 

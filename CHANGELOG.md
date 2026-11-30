@@ -9,6 +9,21 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Added
+
+- The photo menu has a **Filter** item with a submenu of ways to show
+  only photos like the one you right-clicked: the same day or month, the
+  same folder, with a location, the same kind or file format, the same
+  shape, starred or not, and, in their own submenus, each person,
+  keyword and object on it. A choice adds to the filter you already
+  have, and its chip takes it off again.
+
+### Changed
+
+- Esc on the review screen first sends a zoomed-in or zoomed-out preview
+  back to fit, as it already did in the full-screen viewer; the next Esc
+  selects only the current photo, as before.
+
 ## [0.2.1] - 2026-11-28
 
 ### Added

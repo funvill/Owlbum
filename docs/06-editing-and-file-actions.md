@@ -712,6 +712,8 @@ A right-click on a tile, on the preview, in the viewer or on a photo's marker on
 | [copy]     Copy path                   |   "Copy 12 paths" with several
 | [folder]   Show in folder              |
 |----------------------------------------|
+| [filter]   Filter                    > |   a submenu (#251)
+|----------------------------------------|
 | [star]     Star | Unstar             F |
 | [eye-off]  Hide | Unhide             H |
 |----------------------------------------|
@@ -732,10 +734,27 @@ The key hints come from the one shortcut table (see [Desktop, release and tests]
 | **Copy** | one: the picture. Several: the files. | Copying files is not supported on this platform and several are selected: the item stays enabled and copies paths (see [Copy several](#copy-several-photos)). |
 | **Copy path** | all | Never. |
 | **Show in folder** | one | Never. |
+| **Filter** | one: opens a submenu of filters made from the photo (#251) | Its details are still being read ("Reading the photo's details…"). |
 | **Star / Unstar**, **Hide / Unhide** | all (rules in [Organising](05-organising.md)) | View-only. |
 | **Move to Recycle Bin / Trash** | all | View-only. |
 
 Every view-only tooltip is the first sentence of the view-only banner in force (see [Browsing](04-browsing.md#album-banners)).
+
+**The Filter submenu** (owner's feedback on 0.2.1, #251: "a menu of ways that this photo could be filtered from the list"). Its rows come from the clicked photo's `photo_detail`, and each sets a filter that the filter panel or a query word could set ([Organising](05-organising.md#the-list-of-filters)). Choosing one **adds** it to the filter in use, so the photo stays in the result and the rest of the filter is kept; it can be taken off with its chip like any other. A row that would change nothing is disabled ("Already filtered this way"). A row the photo has nothing for is left out.
+
+| Row | Sets |
+|---|---|
+| Same day: 14 June 2024 | `from` and `to` to the photo's day |
+| Same month: June 2024 | `from` and `to` to the month, narrowed to a range already set, never widened |
+| Same folder: Trips/Lake (or "top folder") | `folder` |
+| Has a location | `has_location`, when the photo has a place |
+| Only stills / animated / RAW / videos | `kinds` to the photo's kind |
+| Only JPEG files | `formats` to the photo's format, named by the registry's label |
+| Only portrait / landscape | `shape`, unless the photo is square or its size is not known |
+| Only starred / Only not starred | `star`, as the photo is |
+| Person ▸, Keyword ▸, Object ▸ | Nested submenus: one row per person on the photo, per keyword and per object label (at most 12 each); a row adds that person or tag |
+
+Camera and lens are not filters, so they are not offered. A submenu row shows a chevron; it opens beside its row on hover (without taking focus), on a click, or with Right, Enter or Space (taking focus); Left or Esc goes back to its row, and a choice closes every menu ([Visual design](09-visual-design.md#menus)).
 
 **Closing the menu.** Any of these closes it: choosing an item (the menu closes first, then the action runs); a pointer-down outside it; Esc; a review key (the key then acts as usual); a scroll more than 200 ms after it opened; the window losing focus or being resized. A new right-click opens a new menu.
 

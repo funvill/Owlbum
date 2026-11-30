@@ -5,6 +5,7 @@ export { BrowseGrid, type BrowseGridProps } from "./BrowseGrid";
 export {
   BROWSE_KEY_IDS,
   browseKeyHandlers,
+  takeEscapeFirst,
   useBrowseKeys,
   type BrowseKeyOptions,
 } from "./browseKeys";

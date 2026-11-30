@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { api } from "../../api";
+import type { PhotoDetail } from "../../api/bindings/PhotoDetail";
 import { flushSync } from "react-dom";
 import { Menu, type MenuEntry } from "../../controls";
 import type { Point } from "../../controls/place";
@@ -14,9 +16,10 @@ import { useSettingsStore } from "../app/settings";
 import { useViewerStore } from "../viewer/store";
 import { editText } from "../../text/edit";
 import { copiesText } from "../../text/copies";
-import { toggleFlag } from "../organise";
+import { setFilter, toggleFlag } from "../organise";
 import { bin, copyPaths, copyPhotos, revealPhoto, trashPhotos } from "./actions";
 import { openSaveCopies, useCopiesStore } from "./SaveCopies";
+import { filterEntries } from "./filterMenu";
 import { selectedTargets } from "./targets";
 
 const t = filesText.menu;
@@ -85,6 +88,34 @@ export function PhotoMenu({ at, photoId, onClose }: PhotoMenuProps) {
   useEffect(() => {
     void refreshEditStatus();
   }, []);
+
+  // The Filter submenu is made from the photo's details (issue 251).
+  const [detail, setDetail] = useState<PhotoDetail | null>(null);
+  useEffect(() => {
+    let live = true;
+    api()
+      .invoke("photo_detail", { id: photoId })
+      .then(
+        (d) => {
+          if (live) setDetail(d);
+        },
+        () => {},
+      );
+    return () => {
+      live = false;
+    };
+  }, [photoId]);
+  const filter = useGridStore((s) => s.query.filter);
+  const formats = useGridStore((s) => s.facets?.formats);
+  const formatLabel = (id: string) => formats?.find((f) => f.format === id)?.label ?? id.toUpperCase();
+  const filterEntry: MenuEntry = {
+    id: "filter",
+    label: t.filter.label,
+    icon: "filter",
+    tooltip: t.filter.tooltip,
+    disabledReason: detail === null ? t.filter.loading : undefined,
+    submenu: detail === null ? [] : filterEntries(detail, filter, setFilter, formatLabel),
+  };
   const saveEntries: MenuEntry[] = isEditing()
     ? []
     : [
@@ -232,6 +263,8 @@ export function PhotoMenu({ at, photoId, onClose }: PhotoMenuProps) {
       icon: "folder",
       onSelect: () => void revealPhoto(photoId),
     },
+    "separator",
+    filterEntry,
     "separator",
     {
       id: "star",

@@ -190,6 +190,23 @@ describe("Preview", () => {
     expect(zoomOf()).toBe(1);
   });
 
+  it("Esc goes back to fit when zoomed in or out, and only then selects the current photo alone (#251)", async () => {
+    await show(2);
+    act(() => grid().setSelection({ current: { id: 2, index: 1 }, anchor: { id: 2, index: 1 }, selection: [2, 3] }));
+    wheel(-100);
+    expect(zoomOf()).toBeCloseTo(1.2);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(zoomOf()).toBe(1);
+    expect(grid().selection).toEqual([2, 3]);
+    wheel(100);
+    expect(zoomOf()).toBeLessThan(1);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(zoomOf()).toBe(1);
+    expect(grid().selection).toEqual([2, 3]);
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(grid().selection).toEqual([2]));
+  });
+
   it("pans with a drag when zoomed in, and clamps", async () => {
     await show(2);
     wheel(-100);

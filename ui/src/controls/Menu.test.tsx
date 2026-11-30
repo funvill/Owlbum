@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MenuButton, placeWithin, type MenuEntry } from "./Menu";
+import { MenuButton, besideRow, placeWithin, type MenuEntry } from "./Menu";
 import { layerRoot } from "./layers";
 import { seriousFindings } from "../test/axe";
 
@@ -100,6 +100,73 @@ describe("MenuButton", () => {
     render(<MenuButton label="More" icon="more" entries={entries(() => {})} />);
     await userEvent.click(screen.getByRole("button", { name: "More" }));
     expect(await seriousFindings()).toEqual([]);
+  });
+});
+
+describe("submenus", () => {
+  const nested = (spy: (id: string) => void): MenuEntry[] => [
+    { id: "copy", label: "Copy", onSelect: () => spy("copy") },
+    {
+      id: "filter",
+      label: "Filter",
+      submenu: [
+        { id: "day", label: "Same day", onSelect: () => spy("day") },
+        { id: "people", label: "Person", submenu: [{ id: "ann", label: "Ann", onSelect: () => spy("ann") }] },
+      ],
+    },
+  ];
+
+  it("opens with Right, goes back with Left or Escape, and a choice closes every menu", async () => {
+    const spy = vi.fn();
+    render(<MenuButton label="More" icon="more" entries={nested(spy)} />);
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    const filter = screen.getByRole("menuitem", { name: "Filter" });
+    expect(filter).toHaveAttribute("aria-haspopup", "menu");
+    await userEvent.keyboard("{ArrowDown}{ArrowRight}");
+    expect(screen.getByRole("menu", { name: "Filter" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Same day" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(screen.queryByRole("menu", { name: "Filter" })).toBeNull();
+    expect(filter).toHaveFocus();
+    await userEvent.keyboard("{Enter}{ArrowDown}{ArrowRight}");
+    expect(screen.getByRole("menuitem", { name: "Ann" })).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("menu", { name: "Person" })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: "Person" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}{Enter}");
+    expect(spy).toHaveBeenCalledWith("ann");
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.getByRole("button", { name: "More" })).toHaveFocus();
+  });
+
+  it("opens on hover without taking focus, and a click inside it is not outside", async () => {
+    const spy = vi.fn();
+    render(<MenuButton label="More" icon="more" entries={nested(spy)} />);
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await userEvent.hover(screen.getByRole("menuitem", { name: "Filter" }));
+    expect(screen.getByRole("menu", { name: "Filter" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Filter" })).toHaveFocus();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Same day" }));
+    expect(spy).toHaveBeenCalledWith("day");
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("closes when another row of its menu is hovered", async () => {
+    render(<MenuButton label="More" icon="more" entries={nested(() => {})} />);
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await userEvent.hover(screen.getByRole("menuitem", { name: "Filter" }));
+    await userEvent.hover(screen.getByRole("menuitem", { name: "Copy" }));
+    expect(screen.queryByRole("menu", { name: "Filter" })).toBeNull();
+  });
+});
+
+describe("besideRow", () => {
+  const view = { width: 1000, height: 800 };
+  const row = { left: 100, right: 300, top: 50 } as DOMRect;
+  it("opens to the right of its row when it fits, else to the left", () => {
+    expect(besideRow(row, { width: 200, height: 100 }, view)).toEqual({ x: 300, y: 50 });
+    const far = { left: 700, right: 900, top: 50 } as DOMRect;
+    expect(besideRow(far, { width: 200, height: 100 }, view)).toEqual({ x: 500, y: 50 });
   });
 });
 

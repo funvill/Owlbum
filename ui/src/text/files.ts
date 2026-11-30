@@ -4,7 +4,7 @@
 // Messages Rust writes (failures, the native confirm) are in
 // crates/owlbum-core/src/text/files.rs.
 
-import { formatNumber } from "./i18n/locale";
+import { formatDate, formatNumber } from "./i18n/locale";
 
 /** A whole number with digit grouping: 2,140. */
 function group(n: number): string {
@@ -31,6 +31,27 @@ export const filesText = {
     hide: "Hide",
     unhide: "Unhide",
     trash: (bin: string) => `Move to ${bin}`,
+    /** The Filter submenu (owner's feedback on 0.2.1, issue 251). */
+    filter: {
+      label: "Filter",
+      tooltip: "Show only photos like this one",
+      loading: "Reading the photo's details…",
+      already: "Already filtered this way",
+      sameDay: (day: string) =>
+        `Same day: ${formatDate(new Date(`${day}T00:00:00`), { day: "numeric", month: "long", year: "numeric" })}`,
+      sameMonth: (year: number, month: number) =>
+        `Same month: ${formatDate(new Date(year, month - 1, 1), { month: "long", year: "numeric" })}`,
+      sameFolder: (relDir: string) => (relDir === "" ? "Same folder: top folder" : `Same folder: ${relDir}`),
+      hasLocation: "Has a location",
+      kind: { still: "Only stills", animated: "Only animated", raw: "Only RAW", video: "Only videos" },
+      format: (label: string) => `Only ${label} files`,
+      shape: { portrait: "Only portrait", landscape: "Only landscape" },
+      starred: "Only starred",
+      notStarred: "Only not starred",
+      people: "Person",
+      keywords: "Keyword",
+      objects: "Object",
+    },
   },
   toast: {
     copied: "Copied",

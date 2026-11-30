@@ -270,7 +270,22 @@ describe("the photo menu", () => {
       "Rotate right",
       "Flip horizontally",
       "Save as…",
-      "Copy 3 photos", "Copy 3 paths", "Show in folder", "Star", "Hide", `Move to ${bin()}`]);
+      "Copy 3 photos", "Copy 3 paths", "Show in folder", "Filter", "Star", "Hide", `Move to ${bin()}`]);
+  });
+
+  it("Filter opens a submenu of ways to narrow the result to photos like this one (#251)", async () => {
+    await show(1);
+    fireEvent.contextMenu(tile(1), { clientX: 10, clientY: 10 });
+    const filter = await screen.findByRole("menuitem", { name: /^Filter/ });
+    await waitFor(() => expect(filter).not.toHaveAttribute("aria-disabled"));
+    expect(filter).toHaveAttribute("aria-haspopup", "menu");
+    fireEvent.click(filter);
+    const sub = await screen.findByRole("menu", { name: "Filter" });
+    expect(filter).toHaveAttribute("aria-expanded", "true");
+    const kind = within(sub).getByRole("menuitem", { name: /^Only (stills|RAW|videos|animated)$/ });
+    fireEvent.click(kind);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(useGridStore.getState().query.filter.kinds).toHaveLength(1);
   });
 
   it("copies paths, shows in folder and moves to the bin", async () => {

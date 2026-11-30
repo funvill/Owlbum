@@ -187,7 +187,7 @@ th, td {
   border-bottom: 1px solid var(--line-soft);
 }
 th { color: var(--muted); font-weight: 600; }
-td:first-child { white-space: nowrap; }
+td kbd, td code { white-space: nowrap; }
 
 /* Footer */
 .foot { border-top: 1px solid var(--line); background: var(--stage); color: var(--muted); }
@@ -208,5 +208,5 @@ td:first-child { white-space: nowrap; }
   .band { padding: 48px 0; }
   .top nav { gap: 14px; font-size: 15px; }
   .page-head h1 { font-size: 32px; }
-  td:first-child { white-space: normal; }
+  .top { position: static; }
 }

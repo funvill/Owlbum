@@ -496,6 +496,7 @@ Edit mode edits one photo inside the preview pane. It opens with the E key, the 
 
 | Control | Behaviour |
 |---|---|
+| **Presets** (the first row) | A row of swatches, built-in ones first, then the owner's, and **Save as preset…**. See [Presets](#presets). |
 | **Aspect** (segmented group, label "Aspect ratio") | Free, Original, Square, 4:5, 3:2, 16:9. Disabled until the picture's size is known. Choosing one refits the crop. Pressing the active one again changes nothing. |
 | **Swap** (icon button, "Swap portrait and landscape") | Enabled for 4:5, 3:2, 16:9, and for Original on a photo that is not square. Flips the ratio and refits. |
 | **Rotate left**, **Rotate right** (tooltips "Rotate left ([)" and "Rotate right (])") | `rotate_left` or `rotate_right` on the draft. For 4:5, 3:2 and 16:9 the swap state flips too, so the box turns with the photo. |
@@ -516,6 +517,30 @@ Edit mode edits one photo inside the preview pane. It opens with the E key, the 
 | **Done** (primary, tooltip "Enter") | Leaves edit mode and stores the draft. |
 
 A mouse click on a toolbar button does not leave focus on it, so Enter afterwards means Done and does not press the button again.
+
+### Presets
+
+A preset is a named light-and-colour setting: a `Colour` and a `Tone`, never geometry (#255). Applying one replaces the colour and tone and keeps the turn, flip, straighten and crop.
+
+**Built-in presets.** Defined once in Rust (`owlbum_core::edit::preset::builtin`) and sent to the page by `edit_presets`; the page names them from its own strings by `id`. A test runs each through `apply_light` on a set of ordinary colours (sky, skin, grass, a red, a grey ramp) and checks it looks like its name.
+
+| Id | Name | Colour | Tone |
+|---|---|---|---|
+| `warm` | Warm | warmth +40, saturation +10 | |
+| `cool` | Cool | warmth −40, saturation +5 | |
+| `punchy` | Punchy | contrast +20, saturation +30 | curve (0.25, 0.22), (0.75, 0.78) |
+| `soft` | Soft | contrast −20 | highlights −30, shadows +30 |
+| `vivid` | Vivid | contrast +10, saturation +50 | |
+| `matte` | Matte | contrast −10, saturation −10 | curve (0, 0.1), (0.5, 0.52), (1, 0.96) |
+| `bw` | B&W | contrast +15, mono B&W | |
+| `bw_high` | B&W high contrast | contrast +10, mono B&W | curve (0.25, 0.15), (0.75, 0.85) |
+| `sepia` | Sepia | mono sepia | |
+
+**The owner's presets** live in the `edit.presets` setting ([Data](02-data.md)), so they work in every album on this computer and are not in the album database. Each is `{ name, colour, tone }`. A name is 1 to 60 characters after trimming, and unique ignoring case; there are at most 100. Writing a list that breaks a rule answers `setting_out_of_range`. Reading drops a stored preset that cannot be used (no name, no colour object, a repeated name) and keeps the rest, clamped as an edit is.
+
+**In edit mode** the Presets row is the first of the toolbar. Each swatch is the photo's small thumbnail drawn through that preset's whole-frame plan; one `edit_preset_plans(photo_id, looks)` call answers the plans of every swatch, in order. Its accessible name is "Apply <name>". Clicking one sets the draft's colour and tone; the sliders follow, and Cancel undoes it as it does any other change. **Save as preset…** opens a dialog asking for a name (Enter saves it; it never reaches Done) and saves the draft's colour and tone. A name in use asks "A preset called <name> already exists. Replace it?"; **Replace** puts the new one in the old one's place. Each of the owner's swatches has a small menu ("More for <name>") with **Rename…** (the same dialog; renaming onto another preset's name asks the same question) and **Delete** (a toast says "Deleted the preset <name>").
+
+**In the photo menu**, **Apply preset ▸** opens a submenu of the same list, built-in ones, a separator, then the owner's. A choice calls `edit_apply_preset(photo_ids, look)` for all targets, see [The photo menu](#the-photo-menu).
 
 ### Keys in edit mode
 
@@ -827,6 +852,7 @@ A right-click on a tile, on the preview, in the viewer or on a photo's marker on
 | [rotate-l] Rotate left               [ |
 | [rotate-r] Rotate right              ] |
 | [flip]     Flip horizontally           |
+| [sliders]  Apply preset              > |   a submenu (#255)
 |----------------------------------------|
 | [check]    Save                        |   file mode, and the photo has an edit
 | [download] Save as…                    |   always: saves copies (#238)
@@ -852,6 +878,7 @@ The key hints come from the one shortcut table (see [Desktop, release and tests]
 |---|---|---|
 | **Edit** | one | The photo cannot be edited (the reason from [Formats](#formats)); it is being saved ("This photo is being saved"); view-only. |
 | **Rotate left**, **Rotate right**, **Flip horizontally** | all | No target can be edited (the reason from Formats); view-only. |
+| **Apply preset** | all: opens a submenu of the [presets](#presets); a choice gives every target that can be edited its colour and tone, keeping its geometry, in one transaction and one undo step labelled "apply preset". Videos and animated pictures are skipped with the same toast as Rotate. A target whose edit would not change is left alone. | As Rotate; also while the built-in list is loading ("Loading the presets…"). |
 | **Save** | all targets that have an edit; the label is "Save (N)" when that is more than one | Every such target is copy-only ("<Label> photos can only be saved as a copy"); a save is running ("Saving…"); view-only. Tooltip when enabled: "Save the edit into the photo file (the original goes to the <bin>)". |
 | **Save as…** | all: opens the [Save copies](#save-copies) dialog for them (#238) | Copies are being saved ("Saving copies"). |
 | **Save all (N)** | every photo in the album with an edit | A save is running; view-only. Tooltip when enabled: "Save every edit into its photo file". |
@@ -1024,6 +1051,9 @@ Every command takes photo ids. An unknown id answers `photo_not_found`. A comman
 | `edit_auto` | `photo_id` | `AutoLight` | Reads the medium thumbnail. |
 | `edit_set` | `photo_id, edit or null` | `{ changed, plan, revision }` | Done. Identity stores NULL. Records an undo step. `plan` is the plan of the stored edit now (null for none); the grid's re-run on `album_changed` brings the new `Row`. |
 | `edit_turn` | `photo_ids, op` | `{ changed, skipped, revision }` | One transaction, one undo step. |
+| `edit_presets` | | `[{ id, colour, tone }]` | The built-in presets, in order. |
+| `edit_preset_plans` | `photo_id, looks` | `[EditPlan]` | Pure. The whole-frame plan of the photo with each `{ colour, tone }`, no geometry: edit mode's swatches. `edit_invalid` for a bad look. |
+| `edit_apply_preset` | `photo_ids, look` | `{ changed, skipped, revision }` | One transaction, one undo step labelled "apply preset". Keeps each photo's geometry. `edit_invalid` when `look` has no `colour` object. |
 | `edit_revert` | `photo_ids` | `{ changed, revision }` | One transaction, one undo step. |
 | `edit_status` | | `{ edited, copy_only, waiting, saving }` | |
 | `edit_save_to_file` | `photo_ids` | `{ saved: [id], failed: [{ id, name, message }], skipped, warnings, revision }` | The sequence above, one photo after another. `warnings` holds "A later change to <name> was not saved". |

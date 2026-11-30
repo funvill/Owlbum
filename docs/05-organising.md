@@ -893,7 +893,7 @@ Ctrl+Z takes back the last change to typed info. The undo list is kept by Rust, 
 | Star or unstar | star | One press, for every photo it changed. |
 | Hide or unhide | hide | One press, for every photo it changed. |
 | Nudge | score | One tap, for every photo it changed. |
-| An edit: made, changed or removed | edit, rotate left, rotate right, flip, or revert to original | One "Done" in edit mode (edit), one rotate or flip outside edit mode, or one Revert to original, for every photo it changed. The labels are set by [Editing and file actions](06-editing-and-file-actions.md). |
+| An edit: made, changed or removed | edit, rotate left, rotate right, flip, apply preset, or revert to original | One "Done" in edit mode (edit), one rotate or flip outside edit mode, one Apply preset, or one Revert to original, for every photo it changed. The labels are set by [Editing and file actions](06-editing-and-file-actions.md). |
 | People | people | One name added or removed. |
 | Description | description | One committed change to the field. |
 | Notes | notes | One committed change to the field. |

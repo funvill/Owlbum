@@ -10,6 +10,7 @@
 import { create } from "zustand";
 import { api, toAppError } from "../../api";
 import type { AutoLight } from "../../api/bindings/AutoLight";
+import type { Colour } from "../../api/bindings/Colour";
 import type { CropRect } from "../../api/bindings/CropRect";
 import type { EditPlan } from "../../api/bindings/EditPlan";
 import type { Levels } from "../../api/bindings/Levels";
@@ -255,6 +256,11 @@ export function setLevels(levels: Levels): void {
 /** The tone curve's points, as the editor holds them; Rust clamps and smooths (issue 253). */
 export function setCurve(curve: [number, number][]): void {
   change({ tone: { ...useEditStore.getState().draft.tone, curve } });
+}
+
+/** A preset's colour and tone, replacing the draft's; the geometry is kept (issue 255). */
+export function setLook(colour: Colour, tone: Tone): void {
+  change({ colour, tone });
 }
 
 /** Colour, black and white, or sepia. */

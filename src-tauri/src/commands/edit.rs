@@ -12,9 +12,10 @@ use owlbum_core::album::{AlbumChanged, ChangeReason};
 use owlbum_core::appdata::AppData;
 use owlbum_core::appdata::settings::EditTarget;
 use owlbum_core::edit::auto::{self, AutoLight};
+use owlbum_core::edit::preset::{self, BuiltinPreset, LookInput};
 use owlbum_core::edit::save::{self, EditStatus, SaveEnv, SaveProgress, SavedEdits};
 use owlbum_core::edit::store::{self, EditSet, Reverted, Turned};
-use owlbum_core::edit::{EditInput, EditPlan, PhotoEdit, TurnOp, plan};
+use owlbum_core::edit::{EditInput, EditPlan, IDENTITY, PhotoEdit, TurnOp, plan};
 use owlbum_core::files;
 use owlbum_core::scan::{Request, Scanner};
 use owlbum_core::thumbs::{Thumbs, lookup};
@@ -29,6 +30,9 @@ area! {
         edit_auto,
         edit_set,
         edit_turn,
+        edit_presets,
+        edit_preset_plans,
+        edit_apply_preset,
         edit_revert,
         edit_status,
         edit_save_to_file,
@@ -202,6 +206,53 @@ command! {
             changed(&app, turned.revision);
         }
         Ok(turned)
+    }
+}
+
+command! {
+    /// The built-in presets, in the order edit mode and the photo menu show
+    /// them (issue 255). The owner's own are the `edit.presets` setting.
+    pub fn edit_presets() -> Vec<BuiltinPreset> {
+        Ok(preset::builtin())
+    }
+}
+
+command! {
+    /// The whole-frame plan of photo `photo_id` with each of `looks` (its
+    /// colour and tone, no geometry), in order: edit mode's preset
+    /// swatches. Arithmetic only. Errors: `edit_invalid`, `photo_not_found`.
+    pub async fn edit_preset_plans<R: Runtime>(photo_id: i64, looks: Vec<LookInput>; app: AppHandle<R>) -> Vec<EditPlan> {
+        let looks = looks.iter().map(LookInput::parse).collect::<Result<Vec<_>, _>>()?;
+        let scanner = app.state::<Session>().queries()?.0;
+        let (w, h) = off_main(text::edit::READING, move || {
+            store::photo_size(scanner.album(), photo_id)
+        })
+        .await?;
+        Ok(looks
+            .iter()
+            .map(|l| plan::edit_plan(w.max(1), h.max(1), &l.applied_to(&IDENTITY), true))
+            .collect())
+    }
+}
+
+command! {
+    /// Gives every photo in `photo_ids` the colour and tone of `look`,
+    /// keeping each one's turn, flip, straighten and crop, in one
+    /// transaction, as one undo step labelled "apply preset" (issue 255).
+    /// Videos and animated pictures are skipped and counted. Sends
+    /// `album_changed` with reason `edit` when any changed. Errors:
+    /// `edit_invalid`, `photo_not_found`, `view_only`.
+    pub async fn edit_apply_preset<R: Runtime>(photo_ids: Vec<i64>, look: LookInput; app: AppHandle<R>) -> Turned {
+        let look = look.parse()?;
+        let scanner = app.state::<Session>().queries()?.0;
+        let applied = off_main(text::album::WRITING_DATABASE, move || {
+            store::apply_look(scanner.album(), photo_ids, &look)
+        })
+        .await?;
+        if !applied.changed.is_empty() {
+            changed(&app, applied.revision);
+        }
+        Ok(applied)
     }
 }
 

@@ -12,6 +12,7 @@ use ts_rs::TS;
 
 use super::model::{IDENTITY, PhotoEdit, TurnOp, parse_stored, same_edit, stored_value};
 use super::plan::{EditPlan, edit_plan};
+use super::preset::Look;
 use crate::album::undo::Step;
 use crate::album::{Album, sqlite_error};
 use crate::error::{AppError, AppResult, ErrorCode};
@@ -21,7 +22,8 @@ use crate::text;
 /// before, as stored (None for NULL).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EditStep {
-    /// "edit", "rotate left", "rotate right", "flip" or "revert to original".
+    /// "edit", "rotate left", "rotate right", "flip", "apply preset" or
+    /// "revert to original".
     pub label: &'static str,
     pub before: Vec<(i64, Option<String>)>,
 }
@@ -225,6 +227,52 @@ pub fn turn(album: &Album, ids: Vec<i64>, op: TurnOp) -> AppResult<Turned> {
     } else {
         album.undo().push(Step::Edit(EditStep {
             label: op.label(),
+            before,
+        }));
+        album.next_revision()
+    };
+    Ok(Turned {
+        changed,
+        skipped,
+        revision,
+    })
+}
+
+/// `edit_apply_preset(photo_ids, look)`: gives each photo's stored edit
+/// (or identity) the look's colour and tone, keeping its turn, flip,
+/// straighten and crop, in one transaction, as one undo step labelled
+/// "apply preset" (issue 255). A photo whose edit would not change is left
+/// alone; photos that cannot be edited are skipped and counted.
+pub fn apply_look(album: &Album, ids: Vec<i64>, look: &Look) -> AppResult<Turned> {
+    check_writable(album)?;
+    let ids = shown(album, ids)?;
+    let look = look.clone();
+    let (before, skipped) = album.write_photos(move |tx, touched| {
+        let mut before = Vec::new();
+        let mut skipped = 0u32;
+        for id in ids {
+            let t = target(tx, id)?;
+            if not_editable(&t.kind, t.duration_ms).is_some() {
+                skipped += 1;
+                continue;
+            }
+            let old = read_stored(id, t.edit.as_deref()).unwrap_or(IDENTITY);
+            let new = look.applied_to(&old);
+            if same_edit(&old, &new) && (t.edit.is_none() || stored_value(&old).is_some()) {
+                continue;
+            }
+            write_edit(tx, id, stored_value(&new).as_deref())?;
+            touched.photo(id);
+            before.push((id, t.edit));
+        }
+        Ok((before, skipped))
+    })?;
+    let changed: Vec<i64> = before.iter().map(|(id, _)| *id).collect();
+    let revision = if changed.is_empty() {
+        album.revision()
+    } else {
+        album.undo().push(Step::Edit(EditStep {
+            label: "apply preset",
             before,
         }));
         album.next_revision()

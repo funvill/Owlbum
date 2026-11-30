@@ -163,6 +163,72 @@ fn undo_puts_each_edit_back() {
     assert_eq!(stored(&album, a), None);
 }
 
+fn sepia() -> Look {
+    let p = crate::edit::preset::builtin()
+        .into_iter()
+        .find(|p| p.id == "sepia")
+        .unwrap();
+    Look {
+        colour: p.colour,
+        tone: p.tone,
+    }
+}
+
+#[test]
+fn a_preset_keeps_each_photos_geometry_in_one_undo_step() {
+    let tmp = tempfile::tempdir().unwrap();
+    let album = album(tmp.path());
+    let a = photo(&album, "a.jpg");
+    let b = photo(&album, "b.jpg");
+    let v = photo_of(&album, "v.mp4", "video", Some(1000));
+    let turned = PhotoEdit {
+        rotate: 90,
+        flip: true,
+        straighten: 2.5,
+        ..cropped()
+    };
+    set(&album, a, Some(turned.clone())).unwrap();
+    let steps = album.undo().len();
+    let r = apply_look(&album, vec![a, b, v], &sepia()).unwrap();
+    assert_eq!(r.changed, [a, b]);
+    assert_eq!(r.skipped, 1);
+    assert_eq!(album.undo().len(), steps + 1);
+    let got = edit_of(&album, a);
+    assert_eq!(
+        (got.rotate, got.flip, got.straighten, got.crop),
+        (90, true, 2.5, turned.crop)
+    );
+    assert_eq!(got.colour.mono, crate::edit::model::Mono::Sepia);
+    assert_eq!(
+        edit_of(&album, b).colour.mono,
+        crate::edit::model::Mono::Sepia
+    );
+
+    let again = apply_look(&album, vec![a, b], &sepia()).unwrap();
+    assert!(again.changed.is_empty(), "the same look writes nothing");
+    assert_eq!(album.undo().len(), steps + 1);
+
+    let u = undo(&album).unwrap();
+    assert_eq!(u.label.as_deref(), Some("apply preset"));
+    assert!(same_edit(&edit_of(&album, a), &turned));
+    assert_eq!(stored(&album, b), None);
+}
+
+#[test]
+fn a_neutral_look_on_a_colour_only_edit_stores_none() {
+    let tmp = tempfile::tempdir().unwrap();
+    let album = album(tmp.path());
+    let a = photo(&album, "a.jpg");
+    apply_look(&album, vec![a], &sepia()).unwrap();
+    let none = Look {
+        colour: crate::edit::Colour::NONE,
+        tone: crate::edit::model::Tone::NONE,
+    };
+    let r = apply_look(&album, vec![a], &none).unwrap();
+    assert_eq!(r.changed, [a]);
+    assert_eq!(stored(&album, a), None);
+}
+
 #[test]
 fn revert_records_nothing_when_no_photo_has_an_edit() {
     let tmp = tempfile::tempdir().unwrap();
@@ -238,6 +304,7 @@ fn a_view_only_album_changes_nothing() {
         set(&album, a, Some(cropped())).unwrap_err(),
         turn(&album, vec![a], TurnOp::Flip).unwrap_err(),
         revert(&album, vec![a]).unwrap_err(),
+        apply_look(&album, vec![a], &sepia()).unwrap_err(),
     ] {
         assert_eq!(e.code, ErrorCode::ViewOnly);
     }

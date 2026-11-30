@@ -10,6 +10,7 @@ import { useAlbumStore, viewOnlyReason } from "../album";
 import { BLOCK, copyOnlyLabel, gridBlocks, useGridStore } from "../grid";
 import { turn } from "../edit/turn";
 import { isEditing, notEditable, openEdit } from "../edit/mode";
+import { applyPreset, usePresets } from "../edit/presets";
 import { askSaveAll } from "../edit/SaveAllButton";
 import { beingSaved, refreshEditStatus, revertToOriginal, savable as savableCount, saveToFile, saving, useSaveStore } from "../edit/save";
 import { useSettingsStore } from "../app/settings";
@@ -49,7 +50,7 @@ export interface PhotoMenuProps {
 
 /**
  * The photo menu (docs/06-editing-and-file-actions.md, "The photo menu"):
- * edit, rotate and flip, the save items, copy, copy path, show in folder,
+ * edit, rotate and flip, apply preset, the save items, copy, copy path, show in folder,
  * star, hide and move to the bin.
  */
 export function PhotoMenu({ at, photoId, onClose }: PhotoMenuProps) {
@@ -105,6 +106,21 @@ export function PhotoMenu({ at, photoId, onClose }: PhotoMenuProps) {
       live = false;
     };
   }, [photoId]);
+  // Apply preset (issue 255): built-in presets, then the owner's.
+  const presets = usePresets();
+  const presetRows = (own: boolean): MenuEntry[] =>
+    (presets ?? [])
+      .filter((p) => p.own === own)
+      .map((p) => ({ id: p.key, label: p.name, onSelect: () => void applyPreset(all, p.look) }));
+  const ownRows = presetRows(true);
+  const presetEntry: MenuEntry = {
+    id: "apply-preset",
+    label: editText.presets.menu,
+    icon: "sliders",
+    tooltip: editText.presets.menuTooltip,
+    disabledReason: turnBlocked ?? (presets === null ? editText.presets.menuLoading : undefined),
+    submenu: [...presetRows(false), ...(ownRows.length > 0 ? (["separator", ...ownRows] as MenuEntry[]) : [])],
+  };
   const filter = useGridStore((s) => s.query.filter);
   const formats = useGridStore((s) => s.facets?.formats);
   const formatLabel = (id: string) => formats?.find((f) => f.format === id)?.label ?? id.toUpperCase();
@@ -242,6 +258,7 @@ export function PhotoMenu({ at, photoId, onClose }: PhotoMenuProps) {
       disabledReason: turnBlocked,
       onSelect: () => void turn("flip", "selection", all),
     },
+    presetEntry,
     ...(saveEntries.length > 0 ? (["separator", ...saveEntries] as MenuEntry[]) : []),
     "separator",
     {

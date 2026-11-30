@@ -8,6 +8,8 @@
 //! - [`plan`]: `edit_plan`, `tone_table`, `colour_matrix`, and the drawing
 //!   rules the page's `EditedImage` follows.
 //! - [`metadata`]: the EXIF and XMP an edited file keeps from its original.
+//! - [`preset`]: the built-in presets and the owner's, as the
+//!   `edit.presets` setting holds them (issue 255).
 //! - [`reference`]: `preview_reference`, the drawing rules in Rust, for
 //!   the agreement tests.
 //! - [`render`]: the renderer that writes edited pictures.
@@ -20,6 +22,7 @@ pub mod auto;
 pub mod metadata;
 pub mod model;
 pub mod plan;
+pub mod preset;
 pub mod reference;
 pub mod render;
 pub mod save;

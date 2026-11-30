@@ -46,6 +46,7 @@ export const defaultSettings: Settings = {
     quality: 90,
     metadata: "keep",
   },
+  "edit.presets": [],
 };
 
 /** The ranges the fake checks, like Rust's `setting_out_of_range`. */

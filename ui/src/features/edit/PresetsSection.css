@@ -1,0 +1,63 @@
+/* Edit mode's Presets section: docs/06-editing-and-file-actions.md,
+   "Presets" (issue 255); docs/09-visual-design.md for the tokens. */
+
+.ow-presets {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* One row of swatches that scrolls sideways when the pane is narrow. */
+.ow-presets__list {
+  display: flex;
+  flex: 1;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-x: auto;
+  padding: var(--space-1);
+}
+
+.ow-presets__item {
+  position: relative;
+  flex: none;
+}
+
+.ow-presets__swatch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.ow-presets__swatch:hover {
+  border-color: var(--line-strong);
+}
+
+.ow-presets__picture {
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--stage);
+}
+
+.ow-presets__name {
+  max-width: 64px;
+  overflow: hidden;
+  font: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The owner's preset's menu sits over the picture's top right corner. */
+.ow-presets__more {
+  position: absolute;
+  top: 0;
+  right: 0;
+}

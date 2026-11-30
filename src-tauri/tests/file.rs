@@ -465,3 +465,53 @@ fn the_page_answers_the_close_handshake() {
     let f = fixture();
     assert!(invoke(&f.window, "app_close_ready", json!({})).is_ok());
 }
+
+#[test]
+fn a_preset_is_applied_to_the_photos_and_undone_in_one_step() {
+    // Issue 255.
+    use owlbum_core::edit::PhotoEdit;
+    use owlbum_core::edit::preset::BuiltinPreset;
+    use owlbum_core::edit::store::Turned;
+    let f = fixture();
+    f.open();
+    let (a, b) = (f.id_of("a.png"), f.id_of("b.png"));
+    let presets: Vec<BuiltinPreset> = f.call("edit_presets", json!({})).unwrap();
+    assert_eq!(presets.len(), 9);
+    let warm = presets.iter().find(|p| p.id == "warm").unwrap();
+    f.call::<serde_json::Value>(
+        "edit_set",
+        json!({ "photo_id": a, "edit": { "rotate": 90, "flip": false } }),
+    )
+    .unwrap();
+    let look = json!({ "colour": warm.colour, "tone": warm.tone });
+    let out: Turned = f
+        .call(
+            "edit_apply_preset",
+            json!({ "photo_ids": [a, b], "look": look }),
+        )
+        .unwrap();
+    assert_eq!(out.changed, [a, b]);
+    let detail: serde_json::Value = f.call("photo_detail", json!({ "id": a })).unwrap();
+    let edit: PhotoEdit = serde_json::from_value(detail["edit"].clone()).unwrap();
+    assert_eq!((edit.rotate, edit.colour), (90, warm.colour));
+
+    let plans: Vec<serde_json::Value> = f
+        .call(
+            "edit_preset_plans",
+            json!({ "photo_id": b, "looks": [look, { "colour": {} }] }),
+        )
+        .unwrap();
+    assert_eq!(plans.len(), 2);
+    assert!(plans[0]["colour"].is_object() && plans[1]["colour"].is_null());
+
+    let undone: serde_json::Value = f.call("album_undo", json!({})).unwrap();
+    assert_eq!(undone["label"], "apply preset");
+
+    let bad = f
+        .call::<Turned>(
+            "edit_apply_preset",
+            json!({ "photo_ids": [a], "look": { "tone": {} } }),
+        )
+        .unwrap_err();
+    assert_eq!(bad["code"], "edit_invalid");
+}

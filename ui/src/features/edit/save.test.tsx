@@ -146,8 +146,9 @@ describe("the save items of the photo menu", () => {
     await waitFor(async () =>
       expect(await menuLabels()).toContain("Save all (2)"),
     );
-    expect((await menuLabels()).slice(3, 8)).toEqual([
+    expect((await menuLabels()).slice(3, 9)).toEqual([
       "Flip horizontally",
+      "Apply preset",
       "Save",
       "Save as…",
       "Save all (2)",

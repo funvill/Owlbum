@@ -18,6 +18,7 @@ use serde_json::{Map, Value};
 use ts_rs::TS;
 
 use crate::appdata::db::sqlite_error;
+use crate::edit::preset::{self, EditPreset};
 use crate::error::AppResult;
 use crate::files::copies::CopyOptions;
 use crate::{AppError, ErrorCode, text};
@@ -199,6 +200,10 @@ pub struct Settings {
     /// The choices of the photo menu's Save as… dialog, the folder
     /// included (docs/06-editing-and-file-actions.md, "Save copies").
     pub save_copies: CopyOptions,
+    /// The owner's own edit presets, in the order they were saved
+    /// (docs/06-editing-and-file-actions.md, "Presets"; issue 255).
+    #[serde(rename = "edit.presets")]
+    pub edit_presets: Vec<EditPreset>,
 }
 
 impl Default for Settings {
@@ -233,6 +238,7 @@ impl Default for Settings {
             theme: Theme::System,
             language: None,
             save_copies: CopyOptions::default(),
+            edit_presets: Vec::new(),
         }
     }
 }
@@ -284,7 +290,12 @@ pub const KEYS: &[(&str, Check)] = &[
         v.is_object()
             && serde_json::from_value::<CopyOptions>(v.clone()).is_ok_and(|o| o.in_range())
     }),
+    ("edit.presets", preset::valid_list),
 ];
+
+/// The key of the owner's presets: read one by one, so one bad preset is
+/// dropped and the rest are kept.
+const PRESETS: &str = "edit.presets";
 
 /// A BCP 47 language tag of the simple kind a locale file is named by:
 /// a two- or three-letter language, then subtags of letters and digits
@@ -348,7 +359,14 @@ pub fn get(conn: &Connection) -> AppResult<Settings> {
         let Some(check) = check_of(&key) else {
             continue;
         };
-        if let Ok(value) = serde_json::from_str::<Value>(&text)
+        let value = serde_json::from_str::<Value>(&text).map(|v| {
+            if key == PRESETS {
+                preset::clean_list(&v)
+            } else {
+                v
+            }
+        });
+        if let Ok(value) = value
             && check(&value)
         {
             merged.insert(key, value);
@@ -460,6 +478,7 @@ mod tests {
                     "quality": 90,
                     "metadata": "keep",
                 },
+                "edit.presets": [],
             })
         );
     }
@@ -716,6 +735,40 @@ mod tests {
         assert_eq!(s.cache_limit_gb, 20);
         assert!(!s.reopen_last, "the good row is still used");
         assert_eq!(rows(&c).len(), 4, "bad rows are not deleted");
+    }
+
+    #[test]
+    fn a_bad_stored_preset_is_dropped_and_the_rest_kept() {
+        let c = conn();
+        let stored = json!([
+            { "name": "Mine", "colour": { "warmth": 20 }, "tone": { "curve": [[0.2, 0.1]] } },
+            { "name": "Broken", "colour": "red" },
+            { "name": "Also", "colour": { "contrast": 5 } },
+        ]);
+        c.execute(
+            "INSERT INTO settings (key, value) VALUES ('edit.presets', ?1), ('thumb_size', '200')",
+            [stored.to_string()],
+        )
+        .unwrap();
+        let s = get(&c).unwrap();
+        assert_eq!(s.thumb_size, 200);
+        let names: Vec<&str> = s.edit_presets.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["Mine", "Also"]);
+        assert_eq!(s.edit_presets[0].colour.warmth, 20.0);
+        assert_eq!(s.edit_presets[0].tone.curve, vec![[0.2, 0.1]]);
+    }
+
+    #[test]
+    fn presets_are_checked_when_written() {
+        let c = conn();
+        let one = json!({ "name": "Mine", "colour": { "warmth": 20 }, "tone": {} });
+        let s = set(&c, &patch(json!({ "edit.presets": [one] }))).unwrap();
+        assert_eq!(s.edit_presets.len(), 1);
+        let twice = json!({ "edit.presets": [one, { "name": "MINE", "colour": {} }] });
+        let err = set(&c, &patch(twice)).unwrap_err();
+        assert_eq!(err.code, ErrorCode::SettingOutOfRange);
+        assert!(set(&c, &patch(json!({ "edit.presets": [{ "name": "x" }] }))).is_err());
+        assert_eq!(get(&c).unwrap().edit_presets.len(), 1);
     }
 
     #[test]

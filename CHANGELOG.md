@@ -28,6 +28,14 @@ the window's title shows the version that is running.
   curve: click the line to add a point, drag it, and double-click or
   press Delete to remove it. Both work from the keyboard and each has
   its own Reset.
+- Edit presets. Edit mode has a **Presets** row at the top: Warm, Cool,
+  Punchy, Soft, Vivid, Matte, B&W, B&W high contrast and Sepia, each
+  shown on a small copy of the photo, then your own. A click sets the
+  light and colour; the crop and turn stay. **Save as preset…** keeps
+  the current light and colour under a name, for every album on this
+  computer, and your presets can be renamed and deleted. The photo menu
+  has **Apply preset**, which gives the selected photos a preset in one
+  step that Ctrl+Z takes back.
 
 ### Changed
 

@@ -1,3 +1,4 @@
+import type { BuiltinPreset } from "../bindings/BuiltinPreset";
 import type { EditCommands } from "../bindings/edit";
 import type { EditPlan } from "../bindings/EditPlan";
 import type { PhotoEdit } from "../bindings/PhotoEdit";
@@ -43,6 +44,12 @@ export const FAKE_IDENTITY: PhotoEdit = {
   },
 };
 
+/** Two built-in presets for page tests; Rust has nine (issue 255). */
+export const FAKE_PRESETS: BuiltinPreset[] = [
+  { id: "warm", colour: { ...FAKE_IDENTITY.colour, warmth: 40, saturation: 10 }, tone: FAKE_IDENTITY.tone },
+  { id: "bw", colour: { ...FAKE_IDENTITY.colour, contrast: 15, mono: "bw" }, tone: FAKE_IDENTITY.tone },
+];
+
 /**
  * The fake backend's `edit_` commands: plans of a 4032 × 3024 photo; every
  * change succeeds and changes every photo sent.
@@ -67,6 +74,9 @@ export const editHandlers: AreaHandlers<EditCommands> = {
   }),
   edit_set: ({ edit }) => ({ changed: true, plan: edit === null ? null : fakePlan(4032, 3024, edit.rotate), revision: 2 }),
   edit_turn: ({ photo_ids }) => ({ changed: photo_ids, skipped: 0, revision: 2 }),
+  edit_presets: () => structuredClone(FAKE_PRESETS),
+  edit_preset_plans: ({ looks }) => looks.map((_, i) => fakePlan(4032, 3024, 0, { key: `fakepreset${i}` })),
+  edit_apply_preset: ({ photo_ids }) => ({ changed: photo_ids, skipped: 0, revision: 2 }),
   edit_revert: ({ photo_ids }) => ({ changed: photo_ids, revision: 2 }),
   edit_status: () => ({ edited: 0, copy_only: 0, waiting: 0, saving: 0 }),
   edit_save_to_file: ({ photo_ids }) => ({ saved: photo_ids, failed: [], skipped: 0, warnings: [], revision: 2 }),

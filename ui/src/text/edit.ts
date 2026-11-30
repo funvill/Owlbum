@@ -118,6 +118,41 @@ export const editText = {
   saved: (n: number) => (n === 1 ? "Saved 1 photo" : `Saved ${n} photos`),
   savedSomeFailed: (saved: number, names: readonly string[]) =>
     `Saved ${saved}, ${names.length} failed: ${names.slice(0, 3).join(", ")}${names.length > 3 ? "…" : ""}`,
+  /** Presets (docs/06, "Presets"; issue 255). */
+  presets: {
+    section: "Presets",
+    builtin: {
+      warm: "Warm",
+      cool: "Cool",
+      punchy: "Punchy",
+      soft: "Soft",
+      vivid: "Vivid",
+      matte: "Matte",
+      bw: "B&W",
+      bw_high: "B&W high contrast",
+      sepia: "Sepia",
+    } as Record<string, string>,
+    apply: (name: string) => `Apply ${name}`,
+    save: "Save as preset…",
+    saveTitle: "Save as preset",
+    renameTitle: "Rename preset",
+    name: "Name",
+    nameEmpty: "Type a name",
+    nameTooLong: (max: number) => `Use at most ${max} characters`,
+    exists: (name: string) => `A preset called ${name} already exists. Replace it?`,
+    replace: "Replace",
+    saveButton: "Save",
+    renameButton: "Rename",
+    cancel: "Cancel",
+    more: (name: string) => `More for ${name}`,
+    rename: "Rename…",
+    remove: "Delete",
+    removed: (name: string) => `Deleted the preset ${name}`,
+    failed: (message: string) => `Couldn't save the presets: ${message}`,
+    menu: "Apply preset",
+    menuTooltip: "Give the photos a preset's light and colour; their crop and turn are kept",
+    menuLoading: "Loading the presets…",
+  },
   /** Save all leaves out photos it cannot write over (owner's feedback on 0.2.0, issue 236). */
   skippedCopyOnly: (k: number) =>
     k === 1

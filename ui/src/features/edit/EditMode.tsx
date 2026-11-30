@@ -27,6 +27,7 @@ import { beforeButtonHandlers, holdBefore, useBeforeStore } from "./before";
 import { ASPECTS, HANDLES, aspectRatio, canSwap, resizeCrop, type Handle } from "./crop";
 import { drawPlan } from "./drawing";
 import { EditedImage } from "./EditedImage";
+import { PresetsSection } from "./PresetsSection";
 import { ToneControls } from "./ToneControls";
 import {
   autoColour,
@@ -266,6 +267,7 @@ function EditToolbar() {
 
   return (
     <>
+      <PresetsSection />
       <div className="ow-edit__row">
         <Segmented
           label={t.aspect}

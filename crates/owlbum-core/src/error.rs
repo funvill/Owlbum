@@ -101,6 +101,9 @@ pub enum ErrorCode {
     TaggerInvalid,
     /// Taggers: no tagger has that id.
     NoSuchTagger,
+    /// Local program: "Test on this photo" got no usable reply; the
+    /// message says why.
+    ProgramFailed,
     /// `file_trash` could not run at all; per-file failures are in its
     /// reply.
     TrashFailed,

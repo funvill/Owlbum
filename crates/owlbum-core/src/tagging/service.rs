@@ -19,9 +19,10 @@ use super::custom;
 use super::download::{self, Fetch, Job, Outcome};
 use super::hf::{self, HfSearch};
 use super::install::{self, InstallState};
+use super::local::{self, ProgramReply};
 use super::meaning::{self, MeaningResult, MeaningState};
 use super::ort_fetch::{self, Pin};
-use super::runtime::{Active, Runtime, Work};
+use super::runtime::{Active, Picture, Runtime, Work};
 use super::store;
 use super::tagger::{self, Tagger, TaggerDraft, TaggerList, WordList};
 use super::tags::{self, PhotoTags, TagsContext};
@@ -658,6 +659,9 @@ impl Tagging {
         if t.paused {
             return None;
         }
+        if t.method == Method::LocalProgram {
+            return Active::program(t);
+        }
         let m = self
             .catalogue()
             .get(t.model_id.as_deref()?)
@@ -985,6 +989,64 @@ impl Tagging {
         c.choices.remove(i);
         self.set_catalogue(&c);
         Ok(())
+    }
+
+    /// `tagging_program_test` (docs/07-tagging.md, "Local program"): runs
+    /// a Local program, as given and not yet saved, on one photo of the
+    /// open album, and answers its reply. Nothing is written.
+    ///
+    /// # Errors
+    ///
+    /// `tagger_invalid` (field `program` or `time_limit`) for a program
+    /// that cannot be saved; `photo_not_found`; `program_failed` with the
+    /// sentence the tagger's failed row would hold.
+    pub fn test_program(&self, id: i64, draft: &TaggerDraft) -> AppResult<ProgramReply> {
+        let mut d = draft.clone();
+        d.method = Method::LocalProgram;
+        if d.name.trim().is_empty() {
+            // The name is not what is tested.
+            d.name = "Test".into();
+        }
+        let d = tagger::check(&d, &[], &self.catalogue())?;
+        let work = self
+            .runtime
+            .album_work()
+            .ok_or_else(|| AppError::new(ErrorCode::PhotoNotFound, words::PROGRAM_NO_ALBUM))?;
+        let (rgb, name) = match work.pictures.picture(id) {
+            Picture::Ready(rgb, name) => (rgb, name),
+            Picture::Gone => {
+                return Err(AppError::new(
+                    ErrorCode::PhotoNotFound,
+                    crate::text::photo::NOT_FOUND,
+                ));
+            }
+            Picture::Unreadable(_) => {
+                return Err(AppError::new(
+                    ErrorCode::ProgramFailed,
+                    words::COULD_NOT_READ_PHOTO,
+                ));
+            }
+        };
+        let path = work.pictures.path(id);
+        let Some(program) = d.options.program.as_ref() else {
+            return Err(AppError::new(ErrorCode::TaggerInvalid, words::PROGRAM_NEEDED));
+        };
+        let input = local::Input {
+            rgb: &rgb,
+            path: path.as_deref(),
+            name: &name,
+        };
+        let deadline = Deadline::after(local::time_limit(d.options.time_limit));
+        let scoring = local::scoring(d.options.threshold, d.options.max_labels);
+        local::run(program, &input, &deadline, &scoring).map_err(|f| {
+            let message = match f {
+                local::Failure::Failed(m) => m,
+                local::Failure::Timeout | local::Failure::Stopped => {
+                    words::PROGRAM_TIMEOUT.to_owned()
+                }
+            };
+            AppError::new(ErrorCode::ProgramFailed, message)
+        })
     }
 
     /// One photo's tags for the details panel.

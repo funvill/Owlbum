@@ -17,8 +17,7 @@ id: string,
  */
 name: string, method: Method, 
 /**
- * The catalogue model it runs (null only for a Local program, issue
- * 286).
+ * The catalogue model it runs (null for a Local program).
  */
 model_id: string | null, options: TaggerOptions, 
 /**

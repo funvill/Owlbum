@@ -176,8 +176,79 @@ pub fn tagger_name_reserved(name: &str) -> String {
     format!("{name} is a search word; choose another name for the tagger.")
 }
 
-pub const LOCAL_PROGRAM_LATER: &str =
-    "Taggers that run a program on this computer come in a later version.";
+pub const PROGRAM_NEEDED: &str = "Give the program to run or the address to send the photo to.";
+pub const PROGRAM_EMPTY: &str = "Give the program to run.";
+pub const PROGRAM_ARGS: &str =
+    "A program can have at most 50 arguments, each at most 4,096 characters.";
+pub const PROGRAM_TIME_LIMIT: &str = "The time limit must be from 1 to 600 seconds.";
+pub const PROGRAM_BODY: &str =
+    "The request body must be JSON of at most 64 KB, for example with \"{image}\" where the photo goes.";
+pub const LOCAL_URL_SCHEME: &str =
+    "Use an http:// address on this computer, such as http://localhost:11434/api/generate.";
+pub const LOCAL_URL_BAD: &str = "That is not an address Owlbum can use.";
+
+/// An address whose host is not this computer.
+pub fn local_url_not_loopback(host: &str) -> String {
+    format!(
+        "{host} is not this computer. Only localhost, 127.0.0.1 and [::1] are allowed, so the photo never leaves the computer."
+    )
+}
+
+/// The program could not be started.
+pub fn program_not_started(program: &str, reason: &str) -> String {
+    format!("Couldn't start {program}: {reason}")
+}
+
+/// The program ended with an error code; `said` is the end of what it
+/// wrote to stderr.
+pub fn program_failed(code: Option<i32>, said: &str) -> String {
+    let code = code.map_or_else(|| "was stopped".to_owned(), |c| format!("ended with code {c}"));
+    if said.is_empty() {
+        format!("The program {code}.")
+    } else {
+        format!("The program {code}: {said}")
+    }
+}
+
+pub const PROGRAM_OUTPUT_OPEN: &str = "The program ended, but its output did not.";
+pub const PROGRAM_TOO_MUCH: &str = "The reply is larger than 1 MB.";
+pub const PROGRAM_TIMEOUT: &str = "The program took longer than its time limit.";
+pub const PROGRAM_NEEDS_PATH: &str = "This photo's file can't be found, so {path} has nothing to name.";
+pub const ENDPOINT_REDIRECT: &str =
+    "The address answered with a redirect. Owlbum does not follow redirects; give the final address.";
+
+/// The local address could not be reached.
+pub fn endpoint_unreachable(reason: &str) -> String {
+    format!("Couldn't reach the address on this computer: {reason}")
+}
+
+/// The local address answered with an error status.
+pub fn endpoint_status(status: u16, said: &str) -> String {
+    if said.is_empty() {
+        format!("The address answered {status}.")
+    } else {
+        format!("The address answered {status}: {said}")
+    }
+}
+
+pub const REPLY_NOT_JSON: &str =
+    "The reply is not JSON. Expected {\"text\": \"…\", \"labels\": [\"…\"]}.";
+pub const REPLY_NOT_OBJECT: &str =
+    "The reply must be a JSON object with \"text\", \"labels\" or both.";
+pub const REPLY_TEXT: &str = "In the reply, \"text\" must be a string.";
+pub const REPLY_LABELS: &str = "In the reply, \"labels\" must be a list.";
+pub const REPLY_TOO_MANY: &str = "The reply has more than 1,000 labels.";
+pub const REPLY_EMPTY: &str = "The reply has no text and no labels.";
+
+/// A label of the reply that is neither a string nor {"label", "score"}.
+pub fn reply_label(n: usize) -> String {
+    format!(
+        "Label {n} of the reply must be a string or {{\"label\": \"…\", \"score\": 0.9}} with a score from 0 to 1."
+    )
+}
+
+pub const PROGRAM_NO_PHOTO: &str = "Select a photo to test on.";
+pub const PROGRAM_NO_ALBUM: &str = "Open an album to test on one of its photos.";
 pub const TAGGER_MODEL_WRONG: &str = "Choose a model that this kind of tagger can run.";
 pub const TAGGER_WORDS_WRONG: &str = "This model can't use that word list. CLIP models take the keyword list or your own words; species models take the species list.";
 pub const TAGGER_WORDS_EMPTY: &str = "Give at least one word to look for.";

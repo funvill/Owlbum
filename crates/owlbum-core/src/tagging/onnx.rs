@@ -1147,6 +1147,7 @@ impl TagBackend for OnnxBackend {
                 Runner::ClipSpecies(ClipSpecies::load(model, dir, threads, deadline)?)
             }
             Family::Fake => return Err(load_err("a fake model cannot run here")),
+            Family::Program => return Err(load_err("a local program has no model")),
         };
         self.runners.push((model, runner));
         Ok(())

@@ -6,6 +6,7 @@ import type { HfSearch } from "./HfSearch";
 import type { ModelInfo } from "./ModelInfo";
 import type { ModelsState } from "./ModelsState";
 import type { PhotoTags } from "./PhotoTags";
+import type { ProgramReply } from "./ProgramReply";
 import type { RetryCleared } from "./RetryCleared";
 import type { RuntimeDownloadProgress } from "./RuntimeDownloadProgress";
 import type { TaggerDraft } from "./TaggerDraft";
@@ -20,6 +21,7 @@ export type TaggingCommands = {
   tagging_hf_search: { args: { query: string }; result: HfSearch };
   tagging_models: { args: Record<string, never>; result: ModelsState };
   tagging_pause: { args: { paused: boolean }; result: null };
+  tagging_program_test: { args: { id: number; tagger: TaggerDraft }; result: ProgramReply };
   tagging_regenerate: { args: { id: number; tagger: string | null }; result: PhotoTags };
   tagging_remove: { args: { model: string }; result: null };
   tagging_restart: { args: Record<string, never>; result: null };

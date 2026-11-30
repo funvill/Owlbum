@@ -335,7 +335,8 @@ fn add_checks_the_tagger_and_takes_the_ids_of_the_old_parts() {
     );
     assert_eq!(
         field(&refused(draft("A", Method::LocalProgram, D))),
-        "method"
+        "program",
+        "a Local program needs its command or address"
     );
     assert_eq!(field(&refused(draft("  ", Method::Describe, D))), "name");
     assert_eq!(field(&refused(draft("Tag", Method::Describe, D))), "name");
@@ -1857,4 +1858,168 @@ fn a_change_to_the_list_lets_a_stopped_tagger_pick_its_photos_up() {
     // Not Try again: any change to the list clears the set and the queue.
     fx.tagging.pause_tagger(tagger::DESCRIBE_ID, false).unwrap();
     assert_eq!(fx.finished().done, 1);
+}
+
+// ------------------------------------------------------ local program --
+
+/// A Local program draft that POSTs to `url`.
+fn program_draft(name: &str, url: &str) -> TaggerDraft {
+    TaggerDraft {
+        name: name.to_owned(),
+        method: Method::LocalProgram,
+        model_id: None,
+        options: tagger::TaggerOptions {
+            program: Some(local::Program::Endpoint {
+                url: url.to_owned(),
+                body: None,
+            }),
+            ..tagger::TaggerOptions::default()
+        },
+    }
+}
+
+#[test]
+fn a_local_program_tags_every_photo_without_the_model_runtime() {
+    let server = local::test_server::Server::start(local::test_server::ok(
+        r#"{"text": "A test photo.", "labels": ["Fixture", {"label": "low", "score": 0.1}]}"#,
+    ));
+    let mut fx = Fx::new(&["a.jpg", "b.jpg"]);
+    let mut d = program_draft("Mine", &server.url);
+    d.options.threshold = Some(0.5);
+    let list = fx.tagging.add_tagger(&d).unwrap();
+    let t = &list.taggers[0];
+    assert_eq!((t.method, t.model_id.as_deref()), (Method::LocalProgram, None));
+    let id = t.id.clone();
+    assert!(id.starts_with("t-"));
+    fx.open();
+    let s = fx.finished();
+    assert_eq!((s.total, s.done, s.failed), (2, 2, 0));
+    let row = fx.tagger_row("a.jpg", &id, local::MODEL.id).unwrap();
+    assert_eq!(row.status, store::Status::Done);
+    assert_eq!(row.tagger_name, "Mine");
+    assert_eq!(row.description.as_deref(), Some("A test photo."));
+    let labels: Vec<_> = row.keywords.iter().map(|k| k.label.as_str()).collect();
+    assert_eq!(labels, ["fixture"], "the threshold keeps the label at 1");
+    assert_eq!(server.hits(), 2);
+    assert_eq!(
+        fx.factory_calls.load(Ordering::Relaxed),
+        0,
+        "no model runtime is started for a Local program"
+    );
+}
+
+#[test]
+fn a_failing_local_program_stops_after_three_losses() {
+    let server =
+        local::test_server::Server::start(|_, _| (500, Vec::new(), "no model".to_owned()));
+    let mut fx = Fx::new(&["a.jpg", "b.jpg", "c.jpg", "d.jpg", "e.jpg"]);
+    let list = fx
+        .tagging
+        .add_tagger(&program_draft("Mine", &server.url))
+        .unwrap();
+    let id = list.taggers[0].id.clone();
+    fx.open();
+    let s = fx.until("the tagger to stop", |s| {
+        s.not_working.contains(&id) && !s.running && s.failed == 3
+    });
+    assert_eq!(s.failed, 3, "{s:?}");
+    assert_eq!(server.hits(), 3, "nothing is sent after the third loss");
+    let row = fx.tagger_row("a.jpg", &id, local::MODEL.id).unwrap();
+    assert_eq!(row.status, store::Status::Failed);
+    assert_eq!(
+        row.error.as_deref(),
+        Some(words::endpoint_status(500, "no model").as_str())
+    );
+}
+
+#[test]
+fn a_local_program_runs_beside_models_when_the_model_runtime_will_not_start() {
+    let tmp = tempfile::tempdir().unwrap();
+    let data = AppData::open(tmp.path()).unwrap();
+    let events = Arc::new(Recorder::default());
+    let runtime = Runtime::new(
+        Arc::new(|| {
+            Err(StartError {
+                reason: "no library".to_owned(),
+                missing: true,
+            })
+        }),
+        data.dir().join("models"),
+        1,
+        events.clone(),
+        Limits::default(),
+    );
+    let server = local::test_server::Server::start(local::test_server::ok(r#"{"text": "Seen."}"#));
+    let root = tmp.path().join("album");
+    write_jpeg(&root.join("a.jpg"), 1);
+    let m = fake::catalogue().get(K).unwrap();
+    fake::install(&data.dir().join("models"), m);
+    install::verify(&install::model_dir(&data.dir().join("models"), m), m, false);
+    let album = Album::open(&root, &OpenOptions::default()).unwrap();
+    let scanner = Arc::new(Scanner::new(Arc::new(album), ScanEnv::new(events.clone())));
+    scanner.scan_and_wait(Request::default());
+    let program = Tagger {
+        id: "t-000000000001".into(),
+        name: "Mine".into(),
+        method: Method::LocalProgram,
+        model_id: None,
+        options: program_draft("Mine", &server.url).options,
+        paused: false,
+    };
+    runtime.set_active(vec![
+        Active::of(&part_tagger(K), m).unwrap(),
+        Active::program(&program).unwrap(),
+    ]);
+    runtime.attach(Some(AlbumWork {
+        pictures: Arc::new(NamedPictures(Arc::clone(scanner.album()))),
+        album: Arc::clone(scanner.album()),
+        scanning: Arc::new(|| false),
+    }));
+    let start = Instant::now();
+    while server.hits() == 0 {
+        assert!(start.elapsed() < Duration::from_secs(10));
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let s = runtime.status();
+    assert_eq!(s.not_working, [tagger::KEYWORDS_ID], "only the model's tagger");
+    assert_eq!(s.problem, None, "the Local program keeps running");
+    runtime.shutdown();
+    runtime.attach(None);
+    drop(runtime);
+    scanner.cancel();
+    drop(scanner);
+}
+
+#[test]
+fn test_on_this_photo_answers_the_reply_or_the_error_and_writes_nothing() {
+    let good = local::test_server::Server::start(local::test_server::ok(
+        r#"{"text": "A test photo.", "labels": ["one", "two"]}"#,
+    ));
+    let bad = local::test_server::Server::start(local::test_server::ok("not json"));
+    let mut fx = Fx::new(&["a.jpg"]);
+    let mut d = program_draft("", &good.url);
+    assert_eq!(
+        fx.tagging.test_program(1, &d).unwrap_err().code,
+        ErrorCode::PhotoNotFound,
+        "no album open"
+    );
+    fx.open();
+    let id = fx.id("a.jpg");
+    d.options.max_labels = Some(1);
+    let reply = fx.tagging.test_program(id, &d).unwrap();
+    assert_eq!(reply.text.as_deref(), Some("A test photo."));
+    assert_eq!(reply.labels.len(), 1);
+    let e = fx
+        .tagging
+        .test_program(id, &program_draft("", &bad.url))
+        .unwrap_err();
+    assert_eq!(e.code, ErrorCode::ProgramFailed);
+    assert_eq!(e.message, words::REPLY_NOT_JSON);
+    let far = fx
+        .tagging
+        .test_program(id, &program_draft("", "http://example.com/tag"))
+        .unwrap_err();
+    assert_eq!(field(&far), "program");
+    assert_eq!(fx.rows(), 0, "a test writes no row");
+    assert!(fx.tagging.tagger_list().is_empty(), "nor a tagger");
 }

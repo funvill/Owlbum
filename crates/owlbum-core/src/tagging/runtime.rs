@@ -26,6 +26,7 @@ use super::backend::{
 };
 use super::catalogue::{Family, Method, ModelChoice};
 use super::install;
+use super::local::{self, Program};
 use super::results::{self, Scoring};
 use super::store::{self, TagRow};
 use super::tagger::{self, Tagger, WordList};
@@ -131,6 +132,8 @@ pub enum Work {
     Describe,
     MatchWords(List, Scoring),
     Classify(Scoring),
+    /// A Local program: what to run, its time limit, how labels are kept.
+    Program(Arc<Program>, Duration, Scoring),
 }
 
 /// A tagger as the tagging thread runs it: one of the list whose model is
@@ -158,7 +161,11 @@ impl Active {
                 Work::MatchWords(list, scoring)
             }
             Method::Classify => Work::Classify(scoring),
-            Method::LocalProgram => return None,
+            Method::LocalProgram => Work::Program(
+                Arc::new(t.options.program.clone()?),
+                local::time_limit(t.options.time_limit),
+                scoring,
+            ),
         };
         Some(Self {
             id: t.id.clone(),
@@ -166,6 +173,19 @@ impl Active {
             model,
             work,
         })
+    }
+
+    /// The Local program tagger `t`, which runs no model.
+    pub fn program(t: &Tagger) -> Option<Self> {
+        if t.method != Method::LocalProgram {
+            return None;
+        }
+        Self::of(t, &local::MODEL)
+    }
+
+    /// True for a Local program, which needs no model runtime.
+    pub fn is_program(&self) -> bool {
+        matches!(self.work, Work::Program(..))
     }
 
     /// Its (tagger, model) key in the album.
@@ -192,6 +212,12 @@ pub enum Picture {
 /// Where the tagging thread gets pictures.
 pub trait Pictures: Send + Sync {
     fn picture(&self, id: i64) -> Picture;
+
+    /// The photo's file, for a Local program's `{path}`; None when it is
+    /// not known.
+    fn path(&self, _id: i64) -> Option<PathBuf> {
+        None
+    }
 }
 
 /// The open album, as the tagging thread sees it.
@@ -529,6 +555,11 @@ impl Runtime {
         });
         self.shared.flush_tags(true);
         Ok(cleared)
+    }
+
+    /// The open album's work, for "Test on this photo".
+    pub fn album_work(&self) -> Option<AlbumWork> {
+        self.state().album.clone()
     }
 
     /// The status, as the event carries it. Reading it changes nothing.
@@ -945,17 +976,31 @@ fn run(shared: &Arc<Shared>, epoch: u64) {
             shared.set_text(&**b);
         }
         let next = pick(shared);
-        if let Next::Tag { .. } | Next::Regenerate { .. } = next
-            && backend.is_none()
-        {
+        // The model runtime starts only when a model is needed: a list of
+        // Local programs runs without it.
+        let needs_models = match &next {
+            Next::Tag { taggers, .. } => taggers.iter().any(|t| !t.is_program()),
+            Next::Regenerate { .. } => true,
+            _ => false,
+        };
+        if needs_models && backend.is_none() {
             match (shared.factory)() {
                 Ok(b) => backend = Some(b),
                 Err(e) => {
                     let mut s = shared.lock();
-                    s.problem = Some(words::runtime_failed(&e.reason));
-                    s.runtime_missing = e.missing;
-                    let ids: Vec<String> = s.active.iter().map(|a| a.id.clone()).collect();
+                    let ids: Vec<String> = s
+                        .active
+                        .iter()
+                        .filter(|a| !a.is_program())
+                        .map(|a| a.id.clone())
+                        .collect();
                     s.not_working.extend(ids);
+                    if s.active.iter().all(|a| !a.is_program()) {
+                        s.problem = Some(words::runtime_failed(&e.reason));
+                        s.runtime_missing = e.missing;
+                    }
+                    // The photo picked goes back: the Local programs tag it.
+                    s.list = None;
                     drop(s);
                     if let Next::Regenerate { job, .. } = &next {
                         answer(
@@ -1034,10 +1079,9 @@ fn run(shared: &Arc<Shared>, epoch: u64) {
                 first_of_focus,
             } => {
                 last_work = Instant::now();
-                let Some(b) = backend.as_mut() else { continue };
                 tag(
                     shared,
-                    &mut **b,
+                    backend.as_deref_mut(),
                     &work,
                     &Turn {
                         id,
@@ -1273,7 +1317,7 @@ struct Turn<'a> {
 /// Tags one photo with the active taggers.
 fn tag(
     shared: &Shared,
-    b: &mut dyn TagBackend,
+    mut b: Option<&mut (dyn TagBackend + 'static)>,
     work: &AlbumWork,
     turn: &Turn<'_>,
     taggers: &[Active],
@@ -1345,6 +1389,55 @@ fn tag(
                 ));
                 continue;
             };
+            if shared.lock().not_working.contains(&t.id) {
+                continue;
+            }
+            if let Work::Program(program, limit, scoring) = &t.work {
+                let path = work.pictures.path(id);
+                let input = local::Input {
+                    rgb,
+                    path: path.as_deref(),
+                    name: &name,
+                };
+                let deadline = Deadline::new(*limit, Arc::clone(stop));
+                running(
+                    shared,
+                    epoch,
+                    generation,
+                    RunKind::Photo,
+                    id,
+                    Some(t),
+                    m,
+                    *limit,
+                    None,
+                );
+                let outcome = local::run(program, &input, &deadline, scoring);
+                if !returned(shared, epoch) || !current() {
+                    return;
+                }
+                match outcome {
+                    Ok(reply) => {
+                        shared.lock().losses.remove(&t.id);
+                        rows.push(program_row(t, reply, made_at));
+                    }
+                    Err(local::Failure::Stopped) => return,
+                    Err(f) => {
+                        // Every failure of a program counts towards the
+                        // three losses: a program that is missing or
+                        // broken stops after three photos.
+                        let message = match f {
+                            local::Failure::Failed(m) => m,
+                            _ => words::PROGRAM_TIMEOUT.to_owned(),
+                        };
+                        rows.push(TagRow::failed(&t.id, &t.name, m.id, &message, made_at));
+                        loss(shared, None, t);
+                    }
+                }
+                continue;
+            }
+            let Some(b) = b.as_deref_mut() else {
+                continue;
+            };
             if shared.lock().not_working.contains(&t.id)
                 || !ensure_loaded(shared, b, m, (epoch, generation, id))
             {
@@ -1358,6 +1451,7 @@ fn tag(
                 Work::Describe => shared.limits.describe,
                 Work::MatchWords(..) => shared.limits.keywords,
                 Work::Classify(_) => shared.limits.species,
+                Work::Program(_, limit, _) => limit,
             };
             let deadline = Deadline::new(limit, Arc::clone(stop));
             running(
@@ -1394,10 +1488,10 @@ fn tag(
                         words::TOOK_TOO_LONG,
                         made_at,
                     ));
-                    loss(shared, b, t);
+                    loss(shared, Some(b), t);
                 }
                 Ok(Err(BackendError::Lost(_) | BackendError::Load(_))) | Err(_) => {
-                    loss(shared, b, t);
+                    loss(shared, Some(b), t);
                     // No row: the photo is tried again.
                     if let Some(l) = shared.lock().list.as_mut() {
                         l.insert(id);
@@ -1608,9 +1702,11 @@ fn states(
 
 /// A tagger's run lost its model: the model is unloaded, and the tagger
 /// stops after [`MAX_LOSSES`] in a row.
-fn loss(shared: &Shared, b: &mut dyn TagBackend, t: &Active) {
-    b.unload(t.model.id);
-    shared.set_text(b);
+fn loss(shared: &Shared, b: Option<&mut dyn TagBackend>, t: &Active) {
+    if let Some(b) = b {
+        b.unload(t.model.id);
+        shared.set_text(b);
+    }
     let mut s = shared.lock();
     let n = s.losses.entry(t.id.clone()).or_insert(0);
     *n += 1;
@@ -1656,8 +1752,25 @@ fn run_tagger(
         Work::Classify(scoring) => {
             row.keywords = b.classify(m.id, scoring, image, deadline)?;
         }
+        Work::Program(..) => return Err(BackendError::Lost("not a model".into())),
     }
     Ok(row)
+}
+
+/// A Local program's reply as a row: the text as a description, the labels
+/// as keywords.
+fn program_row(t: &Active, reply: local::ProgramReply, made_at: i64) -> TagRow {
+    let mut row = TagRow::done(&t.id, &t.name, t.model.id, made_at);
+    row.description = reply.text;
+    row.keywords = reply
+        .labels
+        .into_iter()
+        .map(|l| results::KeywordScore {
+            label: l.label,
+            score: l.score,
+        })
+        .collect();
+    row
 }
 
 /// Pictures from the album's thumbnails: the medium thumbnail, made if it
@@ -1668,6 +1781,15 @@ pub struct ThumbPictures {
 }
 
 impl Pictures for ThumbPictures {
+    fn path(&self, id: i64) -> Option<PathBuf> {
+        let overlay = Mutex::new(crate::scan::memory::Overlay::default());
+        crate::thumbs::lookup::by_id(&self.album, &overlay, id)
+            .ok()
+            .flatten()
+            .map(|p| p.path)
+            .filter(|p| p.exists())
+    }
+
     fn picture(&self, id: i64) -> Picture {
         let overlay = Mutex::new(crate::scan::memory::Overlay::default());
         let photo = match crate::thumbs::lookup::by_id(&self.album, &overlay, id) {

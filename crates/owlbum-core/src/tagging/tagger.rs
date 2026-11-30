@@ -14,6 +14,7 @@ use ts_rs::TS;
 pub use super::catalogue::Method;
 use super::catalogue::{Catalogue, Family, ModelChoice};
 use super::classify;
+use super::local::{self, Program};
 use super::results::{MAX_KEYWORDS, Scoring};
 use super::zeroshot;
 use crate::error::{AppError, ErrorCode};
@@ -72,6 +73,11 @@ pub struct TaggerOptions {
     pub threshold: Option<f32>,
     /// The most labels kept for a photo, 1 to 100.
     pub max_labels: Option<u32>,
+    /// Local program: the command or the address on this computer.
+    pub program: Option<Program>,
+    /// Local program: the most seconds a photo may take, 1 to 600; null:
+    /// 60.
+    pub time_limit: Option<u32>,
 }
 
 /// One tagger of the list.
@@ -84,8 +90,7 @@ pub struct Tagger {
     /// Chosen by the user, unique ignoring case.
     pub name: String,
     pub method: Method,
-    /// The catalogue model it runs (null only for a Local program, issue
-    /// 286).
+    /// The catalogue model it runs (null for a Local program).
     pub model_id: Option<String>,
     #[serde(default)]
     pub options: TaggerOptions,
@@ -171,7 +176,7 @@ fn list_fits(model: &ModelChoice, list: WordList) -> bool {
         Family::Clip => matches!(list, WordList::Keywords | WordList::Own),
         Family::ClipSpecies => list == WordList::Species,
         Family::Fake => true,
-        Family::Florence2 | Family::Classifier => false,
+        Family::Florence2 | Family::Classifier | Family::Program => false,
     }
 }
 
@@ -189,8 +194,8 @@ pub fn clean_word(word: &str) -> String {
 ///
 /// # Errors
 ///
-/// `tagger_invalid` with `details.field` (`name`, `method`, `model`,
-/// `words`, `threshold`, `max_labels`).
+/// `tagger_invalid` with `details.field` (`name`, `model`, `words`,
+/// `program`, `time_limit`, `threshold`, `max_labels`).
 pub fn check(
     draft: &TaggerDraft,
     others: &[Tagger],
@@ -214,7 +219,7 @@ pub fn check(
         return Err(invalid(words::tagger_name_taken(&name), "name"));
     }
     if draft.method == Method::LocalProgram {
-        return Err(invalid(words::LOCAL_PROGRAM_LATER, "method"));
+        return check_program(name, draft);
     }
     let model = draft
         .model_id
@@ -231,6 +236,8 @@ pub fn check(
     } else {
         options.words = None;
     }
+    options.program = None;
+    options.time_limit = None;
     let mut own: Vec<String> = Vec::new();
     for w in &options.own_words {
         let w = clean_word(w);
@@ -247,6 +254,17 @@ pub fn check(
         }
     }
     options.own_words = own;
+    check_numbers(&options)?;
+    Ok(TaggerDraft {
+        name,
+        method: draft.method,
+        model_id: Some(model.id.to_owned()),
+        options,
+    })
+}
+
+/// The threshold and the most labels, shared by every method but Describe.
+fn check_numbers(options: &TaggerOptions) -> Result<(), AppError> {
     if options
         .threshold
         .is_some_and(|t| !(t.is_finite() && t > 0.0 && t <= 1.0))
@@ -256,10 +274,39 @@ pub fn check(
     if options.max_labels.is_some_and(|n| n == 0 || n > MAX_LABELS) {
         return Err(invalid(words::TAGGER_MAX_LABELS, "max_labels"));
     }
+    Ok(())
+}
+
+/// A Local program draft (docs/07-tagging.md, "Local program"): a command
+/// or a loopback address, a time limit, and the numbers. It has no model
+/// and no word list.
+fn check_program(name: String, draft: &TaggerDraft) -> Result<TaggerDraft, AppError> {
+    let program = draft
+        .options
+        .program
+        .as_ref()
+        .ok_or_else(|| invalid(words::PROGRAM_NEEDED, "program"))?;
+    let program = local::check(program).map_err(|m| invalid(m, "program"))?;
+    if draft
+        .options
+        .time_limit
+        .is_some_and(|s| s == 0 || s > local::MAX_TIME_LIMIT)
+    {
+        return Err(invalid(words::PROGRAM_TIME_LIMIT, "time_limit"));
+    }
+    let options = TaggerOptions {
+        words: None,
+        own_words: Vec::new(),
+        threshold: draft.options.threshold,
+        max_labels: draft.options.max_labels,
+        program: Some(program),
+        time_limit: draft.options.time_limit,
+    };
+    check_numbers(&options)?;
     Ok(TaggerDraft {
         name,
-        method: draft.method,
-        model_id: Some(model.id.to_owned()),
+        method: Method::LocalProgram,
+        model_id: None,
         options,
     })
 }
@@ -300,6 +347,9 @@ pub fn valid_list(v: &Value) -> bool {
 /// its own threshold and most labels, else the defaults of its method and
 /// list, which are those of earlier versions' parts.
 pub fn scoring(t: &Tagger, model: &ModelChoice) -> Scoring {
+    if t.method == Method::LocalProgram {
+        return local::scoring(t.options.threshold, t.options.max_labels);
+    }
     let (threshold, floor, max) = match (t.method, words_for(t.options.words, model)) {
         (Method::MatchWords, Some(WordList::Keywords)) => (
             model.keyword_threshold.unwrap_or(KEYWORD_THRESHOLD),
@@ -537,7 +587,8 @@ mod tests {
         );
         assert_eq!(
             code(&draft("Run", Method::LocalProgram, "fake-describe-small")),
-            "method"
+            "program",
+            "a Local program needs its command or address"
         );
         assert_eq!(
             code(&draft("Words", Method::MatchWords, "fake-describe-small")),
@@ -588,6 +639,54 @@ mod tests {
         assert!(!valid_list(&v));
         assert!(valid_list(&json!([])));
         assert!(valid_list(&serde_json::to_value(&list).unwrap()));
+    }
+
+    #[test]
+    fn a_local_program_is_checked_without_a_model() {
+        let cat = fake::catalogue();
+        let mut d = draft("Mine", Method::LocalProgram, "fake-describe-small");
+        d.options.words = Some(WordList::Own);
+        d.options.own_words = vec!["x".into()];
+        d.options.program = Some(Program::Endpoint {
+            url: "localhost:11434/api/generate".into(),
+            body: None,
+        });
+        let ok = check(&d, &[], &cat).unwrap();
+        assert_eq!(ok.model_id, None, "no model is kept");
+        assert_eq!(ok.options.words, None);
+        assert!(ok.options.own_words.is_empty());
+        assert_eq!(
+            ok.options.program,
+            Some(Program::Endpoint {
+                url: "http://localhost:11434/api/generate".into(),
+                body: None
+            })
+        );
+        // Rename sends the whole draft back: it passes again.
+        assert_eq!(check(&ok, &[], &cat).unwrap(), ok);
+        let field = |d: &TaggerDraft| {
+            check(d, &[], &cat).unwrap_err().details.unwrap()["field"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        let mut far = ok.clone();
+        far.options.program = Some(Program::Endpoint {
+            url: "http://example.com/tag".into(),
+            body: None,
+        });
+        assert_eq!(field(&far), "program");
+        let mut slow = ok.clone();
+        slow.options.time_limit = Some(601);
+        assert_eq!(field(&slow), "time_limit");
+        let mut many = ok.clone();
+        many.options.max_labels = Some(0);
+        assert_eq!(field(&many), "max_labels");
+        // Another method drops a program's options.
+        let mut back = draft("Back", Method::Describe, "fake-describe-small");
+        back.options = ok.options.clone();
+        let other = check(&back, &[], &cat).unwrap();
+        assert_eq!((other.options.program, other.options.time_limit), (None, None));
     }
 
     #[test]

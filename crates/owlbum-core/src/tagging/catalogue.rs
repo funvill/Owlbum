@@ -17,8 +17,8 @@ pub enum Method {
     /// A CLIP-family model against a word list: the words that match, and
     /// a vector for search by meaning when the model makes one.
     MatchWords,
-    /// A program on this computer (issue 286). Reserved: no tagger can use
-    /// it yet.
+    /// A program on this computer (docs/07-tagging.md, "Local program"):
+    /// text and labels from a command or a local address. No model.
     LocalProgram,
 }
 
@@ -49,6 +49,9 @@ pub enum Family {
     ClipSpecies,
     /// The fake catalogue's models, run by the fake backend in tests.
     Fake,
+    /// A Local program tagger's stand-in ([`super::local::MODEL`]): no
+    /// files, never loaded.
+    Program,
 }
 
 /// Smaller or larger, as Settings shows it.

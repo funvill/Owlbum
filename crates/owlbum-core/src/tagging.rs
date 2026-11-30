@@ -29,6 +29,7 @@ pub mod fake;
 pub mod hf;
 pub mod hosts;
 pub mod install;
+pub mod local;
 pub mod meaning;
 pub mod onnx;
 pub mod ort_fetch;

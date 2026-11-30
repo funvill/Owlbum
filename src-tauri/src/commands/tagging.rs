@@ -8,6 +8,7 @@ use owlbum_core::tagging::backend::{BackendFactory, StartError, TagBackend};
 use owlbum_core::tagging::catalogue::Catalogue;
 use owlbum_core::tagging::download::HttpFetch;
 use owlbum_core::tagging::hf::HfSearch;
+use owlbum_core::tagging::local::ProgramReply;
 use owlbum_core::tagging::onnx::{self, OnnxBackend};
 use owlbum_core::tagging::runtime::{Limits, Runtime as TagRuntime, TaggingProgress};
 use owlbum_core::tagging::service::{
@@ -39,6 +40,7 @@ area! {
         tagging_tagger_move,
         tagging_tagger_pause,
         tagging_tagger_meaning,
+        tagging_program_test,
         tagging_status,
         tagging_pause,
         tagging_restart,
@@ -226,6 +228,17 @@ command! {
     pub async fn tagging_tagger_meaning<R: Runtime>(id: Option<String>; app: AppHandle<R>) -> TaggerList {
         let t = need(&app)?;
         off_main(text::appdata::SAVING_SETTINGS, move || t.set_meaning(id.as_deref())).await
+    }
+}
+
+command! {
+    /// "Test on this photo" (docs/07-tagging.md, "Local program"): runs a
+    /// Local program tagger as given, not yet saved, on one photo of the
+    /// open album and answers its reply. Writes nothing. Errors:
+    /// `tagger_invalid`, `photo_not_found`, `program_failed`.
+    pub async fn tagging_program_test<R: Runtime>(id: i64, tagger: TaggerDraft; app: AppHandle<R>) -> ProgramReply {
+        let t = need(&app)?;
+        off_main(text::appdata::READING_SETTINGS, move || t.test_program(id, &tagger)).await
     }
 }
 

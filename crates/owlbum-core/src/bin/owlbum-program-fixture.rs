@@ -5,7 +5,8 @@
 //! - `reply <file>`: answers text naming the file and two labels, after
 //!   checking the file is there;
 //! - `args <a> <b> …`: answers the arguments it got, joined by `|`;
-//! - `image <file>`: checks the file is a JPEG and answers a label;
+//! - `image <file>`: checks the file is a JPEG and answers its path and
+//!   a label;
 //! - `fail`: writes to stderr and ends with code 3;
 //! - `sleep`: waits 30 seconds;
 //! - `garbage`: answers text that is not JSON;
@@ -46,7 +47,8 @@ fn main() {
                 eprintln!("not a JPEG: {file}");
                 std::process::exit(2);
             }
-            let _ = writeln!(out, r#"{{"labels": ["picture"]}}"#);
+            let reply = serde_json::json!({ "text": file, "labels": ["picture"] });
+            let _ = writeln!(out, "{reply}");
         }
         "fail" => {
             eprintln!("the model file is missing");

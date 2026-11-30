@@ -225,7 +225,7 @@ The webview is restricted by policy:
 
 - A Content-Security-Policy with `default-src 'self'`; images from `owlbum:`, `data:`, `blob:` and the tile host only; media from `owlbum:` only; bundled fonts only; inline styles allowed (tile positions and the map need them); and connections to Tauri's IPC only. The exact string, including the Windows forms of the custom scheme, is in [Desktop, release and tests](08-desktop-and-release.md).
 - Navigation away from the app's own page is refused, and new windows are refused.
-- The page has no general HTTP capability; it has no way to ask Rust to fetch an arbitrary URL. The one URL the page can name is a Local program tagger's address, which Rust refuses unless its host is `localhost`, `127.0.0.1` or `[::1]`.
+- The page has no general HTTP capability; it has no way to ask Rust to fetch an arbitrary URL. Beyond photo ids, the page can name two things for a Local program tagger ([Tagging](07-tagging.md), "Local program"), and only when the user saves or tests one in Settings: an address, which Rust refuses unless its host is `localhost`, `127.0.0.1` or `[::1]`; and a program on this computer with its arguments, which Rust runs once per photo as a process of its own, never through a shell.
 
 This is a policy, not an interception layer. Tauri offers no way to inspect and cancel every webview request, so Owlbum does not claim a proof that nothing else is contacted. A page test asserts that the built page contains no remote URL other than the tile host.
 
@@ -233,7 +233,7 @@ Two more network facts, stated on the site (the About box no longer carries a ne
 
 ## Capabilities
 
-Tauri capabilities grant the one window only the app's own commands and events. **No plugin is granted to the page.** Every plugin (dialog, drag, clipboard, opener, updater) is called from Rust behind an Owlbum command that takes photo ids. In particular a drag is started from Rust, never by the drag plugin's own page command, which takes paths.
+Tauri capabilities grant the one window only the app's own commands and events. **No plugin is granted to the page.** Every plugin (dialog, drag, clipboard, opener, updater) is called from Rust behind an Owlbum command that takes photo ids. In particular a drag is started from Rust, never by the drag plugin's own page command, which takes paths. The one command that names a program to run is `tagging_program_test`, with `tagging_tagger_add` and `tagging_tagger_update` saving one; that is the Local program tagger the user typed, not a plugin.
 
 ## Names and folders
 

@@ -85,23 +85,17 @@ fn arguments_are_passed_as_given_with_no_shell() {
 #[test]
 fn image_is_a_jpeg_of_the_thumbnail_and_is_deleted_after() {
     let (_dir, path) = photo();
-    let before = std::fs::read_dir(std::env::temp_dir())
-        .unwrap()
-        .filter(|e| {
-            e.as_ref()
-                .is_ok_and(|e| e.file_name().to_string_lossy().starts_with("owlbum-photo-"))
-        })
-        .count();
     let r = run_on(&command(&["image", "{image}"]), &path, TEN).unwrap();
     assert_eq!(r.labels[0].label, "picture");
-    let after = std::fs::read_dir(std::env::temp_dir())
-        .unwrap()
-        .filter(|e| {
-            e.as_ref()
-                .is_ok_and(|e| e.file_name().to_string_lossy().starts_with("owlbum-photo-"))
-        })
-        .count();
-    assert!(after <= before, "the picture was left behind");
+    let given = std::path::PathBuf::from(r.text.unwrap());
+    assert!(
+        given
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .starts_with("owlbum-photo-")
+    );
+    assert!(!given.exists(), "the picture was left behind: {given:?}");
 }
 
 #[test]

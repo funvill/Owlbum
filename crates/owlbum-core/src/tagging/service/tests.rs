@@ -2035,3 +2035,24 @@ fn test_on_this_photo_answers_the_reply_or_the_error_and_writes_nothing() {
     assert_eq!(fx.rows(), 0, "a test writes no row");
     assert!(fx.tagging.tagger_list().is_empty(), "nor a tagger");
 }
+
+#[test]
+fn the_album_s_pictures_give_a_program_the_photo_s_own_file() {
+    let mut fx = Fx::new(&["sub/a b.jpg"]);
+    fx.open();
+    let app = AppData::open(&fx._tmp.path().join("thumbs-data")).unwrap();
+    let pictures = crate::tagging::runtime::ThumbPictures {
+        album: Arc::clone(fx.album()),
+        thumbs: crate::thumbs::Thumbs::open(app).unwrap(),
+    };
+    let id = fx.id("a b.jpg");
+    let path = pictures.path(id).unwrap();
+    assert_eq!(path, fx.root.join("sub").join("a b.jpg"));
+    assert!(path.is_absolute());
+    assert!(
+        !path.to_string_lossy().starts_with(r"\\?\"),
+        "a plain path a program can open: {path:?}"
+    );
+    assert!(matches!(pictures.picture(id), Picture::Ready(..)));
+    assert_eq!(pictures.path(id + 1000), None);
+}

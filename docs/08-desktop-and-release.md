@@ -980,7 +980,7 @@ The page describes the program by what it does for the user (owner's request, 20
 
 The buttons link to the release page rather than to a file, because file names carry the version and a static page cannot know it.
 
-**Screenshots.** Ten real screenshots in `site/img/shots/` (overview, keepers, search, filter, presets, levels, apply-preset, map, save-copies, viewer), taken from the 0.2.2 build in the dark theme on a folder of workshop photos the owner approved for publishing, location included. Each is a WebP cropped to the part of the window its section is about, with a small "Owlbum 0.2.2" mark in a bottom corner, and links to itself. Retake them when the program's look changes. The site's colours follow [Visual design](09-visual-design.md).
+**Screenshots.** Ten real screenshots in `site/img/shots/` (overview, keepers, search, filter, presets, levels, apply-preset, map, save-copies, viewer), taken from the 0.2.2 build in the dark theme on a folder of workshop photos the owner approved for publishing, location included. Each is a 1280 x 800 WebP (16:10, the window's shape: a 1280 x 800 crop of the 1600 x 1000 window, or the whole window scaled down), so the page shows every one at the same width; the overview is the whole window at 1600 x 1000. Each has a small "Owlbum 0.2.2" mark in a bottom corner and links to itself. Retake them when the program's look changes. The site's colours follow [Visual design](09-visual-design.md).
 
 ## Tests
 

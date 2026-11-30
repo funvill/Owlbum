@@ -121,7 +121,8 @@ code { overflow-wrap: anywhere; font-size: 0.9em; background: var(--panel-2); pa
 .lead { font-size: 19px; margin: 0 0 24px; max-width: 720px; }
 .hero__actions { display: flex; gap: 12px 20px; align-items: center; flex-wrap: wrap; margin: 0 0 40px; }
 
-/* Sections: a heading, a few paragraphs, then the screenshot at its own size. */
+/* Sections: a heading, a few paragraphs, then the screenshot. Every
+   screenshot is 16:10 and shown at the full width of the column. */
 .band { padding: 56px 0; border-top: 1px solid var(--line-soft); }
 .band--strong { background: var(--stage); }
 .band p, .band li { max-width: 70ch; }
@@ -129,7 +130,7 @@ code { overflow-wrap: anywhere; font-size: 0.9em; background: var(--panel-2); pa
 .shot { margin: 28px 0 0; }
 .shot img {
   display: block;
-  max-width: 100%;
+  width: 100%;
   height: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius);

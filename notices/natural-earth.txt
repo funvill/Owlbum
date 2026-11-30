@@ -1,9 +1,11 @@
 Natural Earth
 
-Owlbum's country outlines (crates/owlbum-core/data/countries.bin), used for
-the Country row and the country search, are made from Natural Earth's
-1:10m Admin 0 - Countries, version 5.1.2 (https://www.naturalearthdata.com),
-simplified by scripts/countries.mjs.
+Owlbum's country outlines (crates/owlbum-core/data/countries.bin) and
+state and province outlines (crates/owlbum-core/data/places.bin), used for
+the details panel's Location row, are made from Natural Earth's 1:10m
+Admin 0 - Countries and Admin 1 - States, Provinces, version 5.1.2
+(https://www.naturalearthdata.com), simplified by scripts/countries.mjs and
+scripts/places.mjs.
 
 Natural Earth data is in the public domain. No permission is needed to use
 it. Made with Natural Earth. Free vector and raster map data @

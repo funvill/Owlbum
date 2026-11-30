@@ -50,7 +50,11 @@ the window's title shows the version that is running.
 - On a tile, the star now sits in the bottom-right corner, left of the
   photo score. Video and GIF badges stay in the bottom-left corner.
 - In the details panel's Place section, the **Country** row is now
-  called **Location**. It still shows the country.
+  called **Location**, and shows the city, state or province and country,
+  such as "Vancouver, British Columbia, Canada". The city is the nearest
+  one of 15,000 people or more within 25 km; parts that are not known are
+  left out. It is all worked out on your computer from data bundled with
+  Owlbum, which makes the installer about 1.6 MB larger.
 - The top bar's **Open folder** button is now **Open**, and the **Close
   folder** button is gone from the top bar. Close folder is still in the
   More menu and on Ctrl+W.

@@ -1,0 +1,14 @@
+GeoNames
+
+Owlbum's list of cities (crates/owlbum-core/data/places.bin), used for the
+city in the details panel's Location row, is made from GeoNames'
+cities15000 file (https://download.geonames.org/export/dump/), the dump of
+30 November 2026, by scripts/places.mjs. Owlbum keeps each city's name and
+position, leaves some places out (see that script) and adds the state or
+province and country from Natural Earth's outlines.
+
+The GeoNames data is licensed under the Creative Commons Attribution 4.0
+International licence (CC BY 4.0),
+https://creativecommons.org/licenses/by/4.0/. Data from GeoNames,
+https://www.geonames.org. The data is provided "as is" without warranty or
+any representation of accuracy, timeliness or completeness.

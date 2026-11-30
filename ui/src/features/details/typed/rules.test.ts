@@ -118,6 +118,8 @@ describe("location", () => {
       typed: true,
       name: "London",
       country: null,
+      region: null,
+      city: null,
     },
   });
   const b = (lat: string, lon: string, name = "") => ({ lat, lon, name });

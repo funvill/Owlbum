@@ -91,7 +91,7 @@ describe("DetailsPanel", () => {
     expect(row("Path")).toBe("D:\\Photos\\2024\\Trip\\IMG_0042.jpg");
     expect(row("Lens")).toBe("Fixture 24-70mm F2.8");
     expect(row("Shutter")).toBe("1/250 s");
-    expect(row("Location")).toBe("France");
+    expect(row("Location")).toBe("Paris, Île-de-France, France");
     expect(row("Coordinates")).toBe("48.85837, 2.29448");
 
     await screen.findByRole("img", { name: /Histogram/ });
@@ -258,7 +258,7 @@ describe("DetailsPanel", () => {
       await userEvent.click(screen.getByRole("button", { name }));
     }
     await waitFor(() => expect(calls(fake, "file_copy_text")).toHaveLength(5));
-    expect(copied).toEqual(["12 Jun 2024, 14:03", "Fixture 24-70mm F2.8", "France", "48.85837, 2.29448", "Owlbum"]);
+    expect(copied).toEqual(["12 Jun 2024, 14:03", "Fixture 24-70mm F2.8", "Paris, Île-de-France, France", "48.85837, 2.29448", "Owlbum"]);
     // Path keeps its own button, and the rows' text is unchanged.
     expect(screen.queryByRole("button", { name: "Copy Path" })).toBeNull();
     expect(row("Taken")).toBe("12 Jun 2024, 14:03");
@@ -269,7 +269,7 @@ describe("DetailsPanel", () => {
       { id: 5 },
       {
         photo_detail: ({ id }) =>
-          fakeDetail(id, { place: { lat: null, lon: null, gps: null, typed: false, name: null, country: null } }),
+          fakeDetail(id, { place: { lat: null, lon: null, gps: null, typed: false, name: null, country: null, region: null, city: null } }),
       },
     );
     await screen.findByText("Taken");
@@ -387,7 +387,7 @@ describe("DetailsPanel", () => {
       { id: 5 },
       {
         photo_detail: ({ id }) =>
-          fakeDetail(id, { place: { lat: null, lon: null, gps: null, typed: false, name: null, country: null } }),
+          fakeDetail(id, { place: { lat: null, lon: null, gps: null, typed: false, name: null, country: null, region: null, city: null } }),
       },
     );
     await screen.findByText("Taken");
@@ -400,7 +400,7 @@ describe("DetailsPanel", () => {
       { id: 5 },
       {
         photo_detail: ({ id }) =>
-          fakeDetail(id, { place: { lat: null, lon: null, gps: null, typed: false, name: null, country: null } }),
+          fakeDetail(id, { place: { lat: null, lon: null, gps: null, typed: false, name: null, country: null, region: null, city: null } }),
       },
     );
     await screen.findByText("Taken");
@@ -418,7 +418,7 @@ describe("DetailsPanel", () => {
       { id: 5 },
       {
         photo_detail: ({ id }) =>
-          fakeDetail(id, { place: { lat: 30, lon: -40, gps: { lat: 30, lon: -40 }, typed: false, name: null, country: null } }),
+          fakeDetail(id, { place: { lat: 30, lon: -40, gps: { lat: 30, lon: -40 }, typed: false, name: null, country: null, region: null, city: null } }),
       },
     );
     await screen.findByText("Taken");

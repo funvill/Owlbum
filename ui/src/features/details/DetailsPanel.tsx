@@ -36,7 +36,7 @@ import { showOnMap } from "../map/focus";
 import { PickPlaceButton } from "../map/PlacePicker";
 import { ScoreCard } from "../organise/ScoreCard";
 import { Copyable } from "./copy";
-import { cameraRows, factRows, formatCoordinates, type FactRow } from "./facts";
+import { cameraRows, factRows, formatCoordinates, locationText, type FactRow } from "./facts";
 import { HistogramSection } from "./HistogramChart";
 import {
   dropAt,
@@ -312,13 +312,14 @@ function PlaceFacts({
   saver: InfoSaver;
 }) {
   // Coordinates and Location are labels; Pick on map sets them (owner's
-  // feedback, issue 208), and Place name is the one box. Location shows the
-  // country until city and state come (owner's feedback on 0.2.2, issue 267).
-  const { lat, lon, country } = detail.place;
+  // feedback, issue 208), and Place name is the one box. Location is the
+  // city, state or province and country (owner's feedback on 0.2.2, issue 267).
+  const { lat, lon } = detail.place;
   const located = lat !== null && lon !== null;
+  const location = locationText(detail.place);
   const rows: FactRow[] = [
     { label: t.coordinates, value: located ? formatCoordinates(lat, lon) : t.noPlace },
-    { label: t.location, value: located && country !== null ? country : t.noPlace },
+    { label: t.location, value: located && location !== null ? location : t.noPlace },
   ];
   return (
     <>

@@ -9,6 +9,7 @@ import {
   formatShutter,
   formatSize,
   formatTaken,
+  locationText,
   ratioName,
   shapeName,
 } from "./facts";
@@ -154,6 +155,19 @@ describe("Place and clipping", () => {
   it("writes coordinates to 5 decimals, latitude first", () => {
     expect(formatCoordinates(48.858372, 2.294481)).toBe("48.85837, 2.29448");
     expect(formatCoordinates(-33.9, 151)).toBe("-33.90000, 151.00000");
+  });
+
+  it("writes the location as city, state or province, country, leaving out what is not known", () => {
+    const at = (city: string | null, region: string | null, country: string | null) => locationText({ city, region, country });
+    expect(at("Vancouver", "British Columbia", "Canada")).toBe("Vancouver, British Columbia, Canada");
+    expect(at(null, "British Columbia", "Canada")).toBe("British Columbia, Canada");
+    expect(at("Vatican City", null, "Vatican City")).toBe("Vatican City");
+    expect(at(null, null, "France")).toBe("France");
+    // A part that repeats the one before it is said once.
+    expect(at("Berlin", "Berlin", "Germany")).toBe("Berlin, Germany");
+    expect(at("Luxembourg", "Luxembourg", "Luxembourg")).toBe("Luxembourg");
+    // No country: no location at all.
+    expect(at(null, null, null)).toBeNull();
   });
 
   it("writes clipping as percentages, marking 2.0 % or more", () => {

@@ -826,7 +826,15 @@ A move counts only the sections shown for this photo: on a video, Move down on C
 | Exposure | "+0.7 EV", "−1 EV" (a real minus sign) or "0 EV". |
 | Flash | "Fired" or "Did not fire". |
 
-**Place rows.** **Location** (it was **Country**; renamed on the owner's feedback on 0.2.2, #263) shows, for now, the country that contains the photo's effective place, or "…" while it is being looked up, or absent when none is found. A place at sea within 12 nautical miles (22.2 km) of a coast is in that coast's country, which also covers the simplified coastline (see [How typed fields save](#how-typed-fields-save)); farther out there is none. City and state or province are to be added to it in #267. **Coordinates** is latitude then longitude, each to 5 decimals.
+**Place rows.** **Location** (it was **Country**; renamed on the owner's feedback on 0.2.2, #263, and given the city and region in #267) reads **city, state or province, country**, for example "Vancouver, British Columbia, Canada", or "None" when there is no place or no country. Parts that are not known are left out, and a part that repeats the one before it is said once ("Berlin, Germany", not "Berlin, Berlin, Germany"). Its copy button copies the whole line. All three come from data bundled with Owlbum (`owlbum_core::info::locality`; nothing is fetched):
+
+- **Country**: the country that contains the photo's effective place. A place at sea within 12 nautical miles (22.2 km) of a coast is in that coast's country, which also covers the simplified coastline (see [How typed fields save](#how-typed-fields-save)); farther out there is none, and then no region or city either.
+- **State or province**: the Natural Earth admin-1 area of that country that contains the place, else the one of that country with the nearest border within the same 22.2 km. Where admin-1 is finer than a state or province, the larger unit is used: the region for France, Italy and Spain (Île-de-France, Lombardia, Cataluña), the nation for the United Kingdom (England, Scotland, Wales, Northern Ireland). Elsewhere it is Natural Earth's English name (Bavaria, Kyōto Prefecture). An area Natural Earth gives no name has none.
+- **City**: the nearest GeoNames city of 15,000 people or more within **25 km**, in the same country and, when both are known, the same state or province (so a place in Ottawa is never named after Gatineau across the river). Sections of a city are left out, and so is a place within 15 km of a city of at least a million people that has five times its population (a photo at the Eiffel Tower is in "Paris", not "Paris 15 Vaugirard"). Farther than 25 km from any city, the row gives the state or province and country alone.
+
+**Coordinates** is latitude then longitude, each to 5 decimals.
+
+The city and state or province are not searchable: like the country, they are worked out when the panel asks and are not stored in the album, and the text search covers what is stored (the typed place name among them; [Organising](05-organising.md#text-search)).
 
 ### EXIF section
 
@@ -1243,7 +1251,8 @@ type PhotoDetail = {
   place: {
     lat: number | null; lon: number | null;          // effective
     gps: { lat: number; lon: number } | null;         // from the file
-    typed: boolean; name: string | null; country: string | null;
+    typed: boolean; name: string | null;
+    country: string | null; region: string | null; city: string | null;  // the Location row
   };
   camera: {
     camera: string | null; lens: string | null; focal_mm: number | null; focal35_mm: number | null;
@@ -1278,8 +1287,9 @@ type Session = Partial<Query> & {   // the Query's own fields (05), less open_st
 - **Timeline groups.** A photo at `2026-07-14T23:30:00` is in day `2026-07-14` whatever the computer's time zone. Three photos on two days plus one undated give keys `2026-07-14`, `2026-07-15`, `none` with the right `start`, `count` and `photos`. A span of 90 days gives Day and 91 gives Month under `auto`. Order is oldest first with ties in name order, whatever sort is set. 100,000 photos over ten years group in under 100 ms.
 - **Map points.** Only photos with a valid effective place are in `points`; a typed place wins over GPS; `unlocated` is the rest; stacks are unfolded.
 - **Typed info.** Each date form in the date table is accepted or refused as stated; 30 February and year 1700 are refused; a date equal to the camera's clears the override. Each location rule in the table. People: trimming, case-insensitive de-duplication, first spelling wins across photos. Empty text is stored as NULL. Every change answers `view_only` in a view-only album and writes nothing.
-- **Photo detail.** Effective date and place follow the override rules; `country` is right for a point inside a country and null in mid-ocean; a video has `duration_ms`; an unknown id answers `photo_not_found`.
+- **Photo detail.** Effective date and place follow the override rules; `country`, `region` and `city` are right for a point inside a country and null in mid-ocean; a video has `duration_ms`; an unknown id answers `photo_not_found`.
 - **Country outlines.** Cities, points a few kilometres either side of a border, enclaves (Lesotho, San Marino, Vatican City, Monaco), mid-ocean (none), the sea near a coast, both sides of the antimeridian and longitude ±180, the poles, bad input, and each disputed area named in [Which country](#how-typed-fields-save). Every country's central point is inside it. 100,000 lookups take about half a second in an unoptimised build. The search's matching, order and limit.
+- **Regions and cities.** Vancouver, Paris (not an arrondissement), London, Sydney, Kyoto and Burnaby give their city, state or province and country; Strasbourg and Kehl, and Ottawa and Gatineau, keep to their side of a border; a rural point has a region and no city; open sea and bad input have nothing; both sides of the antimeridian work.
 - **Histogram.** A pure red fixture puts every red count in the last bin; an edited photo's histogram equals the unedited file's, because the histogram describes the file.
 - **Album status.** Each row of the locking table in [Data](02-data.md) gives the matching `view_only` value; a conflict-named file beside the database sets `conflict_file`; a scoped open reports `root` and `scope`; a failed `quick_check` answers `album_damaged`, and `restore_backup` renames the damaged file and opens for writing.
 - **Problems.** The fixture's unsupported and unreadable files are counted, listed by `album_unsupported` and `album_scan_errors`, and absent from every result.

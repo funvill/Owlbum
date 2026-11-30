@@ -175,6 +175,8 @@ fn the_gps_place_is_effective_until_a_place_is_typed() {
             typed: false,
             name: None,
             country: Some("France".into()),
+            region: Some("Île-de-France".into()),
+            city: Some("Paris".into()),
         }
     );
 
@@ -190,6 +192,7 @@ fn the_gps_place_is_effective_until_a_place_is_typed() {
     assert!(d.place.typed);
     assert_eq!(d.place.name.as_deref(), Some("Rome"));
     assert_eq!(d.place.country.as_deref(), Some("Vatican City"));
+    assert_eq!(d.place.city, None, "Rome is across the border, in Italy");
     assert_eq!(d.place.gps.map(|g| g.lat), Some(48.85837));
 
     // Mid-Atlantic: no country.
@@ -201,6 +204,7 @@ fn the_gps_place_is_effective_until_a_place_is_typed() {
     );
     let d = detail(&album, id).unwrap();
     assert_eq!(d.place.country, None);
+    assert_eq!((d.place.region, d.place.city), (None, None));
 }
 
 #[test]
@@ -223,6 +227,8 @@ fn a_photo_with_no_place_has_none() {
             typed: false,
             name: None,
             country: None,
+            region: None,
+            city: None,
         }
     );
     assert_eq!(d.date.effective, None);

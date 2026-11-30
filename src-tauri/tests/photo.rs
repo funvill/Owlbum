@@ -140,6 +140,7 @@ fn a_trip_photo_answers_its_details() {
     assert_eq!(d.camera.iso, Some(100));
     // The lake is near Vancouver.
     assert_eq!(d.place.country.as_deref(), Some("Canada"));
+    assert_eq!(d.place.region.as_deref(), Some("British Columbia"));
     assert!(d.date.effective.is_some());
     // The scan finished, so the analysis is there.
     assert!(d.clipping.is_some());

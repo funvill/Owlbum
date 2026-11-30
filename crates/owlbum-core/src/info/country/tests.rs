@@ -163,7 +163,7 @@ fn a_hundred_thousand_lookups_are_quick() {
     eprintln!(
         "read {} countries, {} band edges in {:?}",
         o.countries.len(),
-        o.edges.len(),
+        o.shapes.edges.len(),
         start.elapsed()
     );
     outlines();

@@ -51,11 +51,14 @@ const RENAME = {
   "Spratly Islands": "Spratly Islands",
 };
 
+/** The name a Natural Earth admin-0 feature is listed under. */
+export const countryName = (p) => RENAME[p.ADMIN] ?? p.NAME_EN;
+
 function sourceUrl(scale) {
   return `https://raw.githubusercontent.com/nvkelso/natural-earth-vector/${RELEASE}/geojson/ne_${scale}_admin_0_countries.geojson`;
 }
 
-async function readSource(scale, input) {
+export async function readSource(scale, input) {
   let bytes;
   if (input !== undefined) {
     bytes = readFileSync(input);
@@ -78,7 +81,7 @@ async function readSource(scale, input) {
 }
 
 /** Douglas-Peucker on an open ring, keeping its first and farthest points. */
-function simplify(ring, tolerance) {
+export function simplify(ring, tolerance) {
   if (tolerance <= 0 || ring.length <= 4) return ring;
   const keep = new Uint8Array(ring.length);
   // Split the closed ring at the point farthest from the first, so both
@@ -135,7 +138,7 @@ function simplify(ring, tolerance) {
 }
 
 /** Even-odd over every ring, as the Rust lookup does. */
-function insideAny(rings, [x, y]) {
+export function insideAny(rings, [x, y]) {
   let inside = false;
   for (const ring of rings) {
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -174,7 +177,7 @@ export function buildCountries(geojson, tolerance) {
   const countries = [];
   for (const feature of geojson.features) {
     const p = feature.properties;
-    const name = RENAME[p.ADMIN] ?? p.NAME_EN;
+    const name = countryName(p);
     const g = feature.geometry;
     const polygons = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
     const rings = [];
@@ -201,7 +204,7 @@ export function buildCountries(geojson, tolerance) {
   return countries;
 }
 
-function varint(out, value) {
+export function varint(out, value) {
   let v = value >>> 0;
   while (v >= 0x80) {
     out.push((v & 0x7f) | 0x80);
@@ -210,7 +213,7 @@ function varint(out, value) {
   out.push(v);
 }
 
-const zigzag = (n) => ((n << 1) ^ (n >> 31)) >>> 0;
+export const zigzag = (n) => ((n << 1) ^ (n >> 31)) >>> 0;
 
 export function encode(countries) {
   const out = [...Buffer.from("OWLCTRY1", "ascii")];

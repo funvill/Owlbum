@@ -100,6 +100,12 @@ pub struct Place {
     /// The country that holds the effective place, from the bundled
     /// outlines; null when there is no place or it is out at sea.
     pub country: Option<String>,
+    /// The state or province of that country that holds the effective
+    /// place, from the bundled outlines; null when not known.
+    pub region: Option<String>,
+    /// The nearest city in that country and region, within 25 km of the
+    /// effective place; null when there is none.
+    pub city: Option<String>,
 }
 
 /// A latitude and longitude in degrees.
@@ -267,9 +273,9 @@ fn build(
         .zip(f.gps_lon)
         .map(|(lat, lon)| LatLon { lat, lon });
     let effective = t.loc.or(gps.map(|g| (g.lat, g.lon)));
-    let country = effective
-        .and_then(|(lat, lon)| crate::info::country::country_at(lat, lon))
-        .map(str::to_owned);
+    let at = effective
+        .map(|(lat, lon)| crate::info::locality::locality_at(lat, lon))
+        .unwrap_or_default();
     PhotoDetail {
         id,
         rel_dir: rows::rel_dir(&rel_path).to_owned(),
@@ -296,7 +302,9 @@ fn build(
             gps,
             typed: t.loc.is_some(),
             name: t.loc_name,
-            country,
+            country: at.country.map(str::to_owned),
+            region: at.region.map(str::to_owned),
+            city: at.city.map(str::to_owned),
         },
         camera: camera(f.camera.clone(), f.exif.as_deref()),
         clipping: clipping(f.analysis.as_deref()),

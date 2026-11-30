@@ -77,7 +77,7 @@ describe("the Filter submenu's rows", () => {
     const entries = filterEntries(
       detail({
         date: { effective: null, camera: null, typed: null },
-        place: { lat: null, lon: null, gps: null, typed: false, name: null, country: null },
+        place: { lat: null, lon: null, gps: null, typed: false, name: null, country: null, region: null, city: null },
         people: [],
         width: 100,
         height: 100,

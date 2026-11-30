@@ -36,6 +36,8 @@ export function fakeDetail(id: number, changes: Partial<PhotoDetail> = {}): Phot
       typed: false,
       name: null,
       country: "France",
+      region: "Île-de-France",
+      city: "Paris",
     },
     camera: {
       camera: "Owlbum Fixture One",

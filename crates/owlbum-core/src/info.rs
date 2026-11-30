@@ -8,5 +8,7 @@ pub mod detail;
 pub mod exif_list;
 /// One photo's histogram (`photo_histogram`, #23).
 pub mod histogram;
+/// States, provinces and cities, the rest of the Location row (#267).
+pub mod locality;
 /// Typed info and the album's people (`photo_set_info`, `album_people`, #24).
 pub mod typed;

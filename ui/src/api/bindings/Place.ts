@@ -25,4 +25,14 @@ name: string | null,
  * The country that holds the effective place, from the bundled
  * outlines; null when there is no place or it is out at sea.
  */
-country: string | null, };
+country: string | null, 
+/**
+ * The state or province of that country that holds the effective
+ * place, from the bundled outlines; null when not known.
+ */
+region: string | null, 
+/**
+ * The nearest city in that country and region, within 25 km of the
+ * effective place; null when there is none.
+ */
+city: string | null, };

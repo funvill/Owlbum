@@ -5,6 +5,7 @@
 import type { Camera } from "../../api/bindings/Camera";
 import type { Clipping } from "../../api/bindings/Clipping";
 import type { PhotoDetail } from "../../api/bindings/PhotoDetail";
+import type { Place } from "../../api/bindings/Place";
 import { detailsText as t } from "../../text/details";
 
 /** One labelled row. */
@@ -137,6 +138,22 @@ export function cameraRows(c: Camera): FactRow[] {
 /** Latitude then longitude, each to 5 decimals. */
 export function formatCoordinates(lat: number, lon: number): string {
   return `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+}
+
+/**
+ * The Location row's text: "Vancouver, British Columbia, Canada", leaving
+ * out the parts not known and a part that repeats the one before it
+ * ("Berlin, Germany", not "Berlin, Berlin, Germany"). Null with no country.
+ */
+export function locationText(place: Pick<Place, "city" | "region" | "country">): string | null {
+  if (place.country === null) return null;
+  const parts: string[] = [];
+  for (const part of [place.city, place.region, place.country]) {
+    if (part === null || part === "") continue;
+    if (parts.at(-1)?.toLocaleLowerCase() === part.toLocaleLowerCase()) continue;
+    parts.push(part);
+  }
+  return t.locationParts(parts);
 }
 
 /** The clipping line's two parts; `high` marks 2.0 % or more. */

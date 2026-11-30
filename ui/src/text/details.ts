@@ -88,6 +88,8 @@ export const detailsText = {
   coordinates: "Coordinates",
   placeName: "Place name",
   noPlace: "None",
+  /** The Location row: city, state or province, country, the known ones. */
+  locationParts: (parts: string[]) => parts.join(", "),
   nameNeedsCoordinates: "Pick the place on the map first",
 
   // Typed info (docs/04-browsing.md, "How typed fields save")

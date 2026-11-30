@@ -19,7 +19,6 @@ export const detailsText = {
     histogram: "Histogram",
     place: "Place",
     people: "People",
-    date: "Date and time",
     notes: "Notes",
     exif: "EXIF",
   },
@@ -101,6 +100,8 @@ export const detailsText = {
   addName: "Add a name, press Enter",
   suggestions: "Names used in this album",
   dateTaken: "Date and time taken",
+  /** The pen button on the Photo section's Taken row (owner's feedback on 0.2.3, issue 278). */
+  editTaken: "Change the date and time",
   datePlaceholder: "YYYY-MM-DD HH:MM",
   pickDate: "Pick the date and time",
   useCameraDate: "Use the camera's date",

@@ -108,7 +108,6 @@ describe("DetailsPanel", () => {
       "Histogram",
       "Place",
       "People",
-      "Date and time",
       "Notes",
       "EXIF",
     ]);
@@ -330,7 +329,7 @@ describe("DetailsPanel", () => {
       },
     );
     await screen.findByText("Taken");
-    expect(row("Taken")).toBe("31 Dec 1999, 23:59 changed");
+    expect(row("Taken")).toBe("31 Dec 1999, 23:59 changedUse the camera's date");
   });
 
   it("says when there are no camera details", async () => {
@@ -483,7 +482,7 @@ describe("DetailsPanel", () => {
       expect(headers().slice(0, 2)).toEqual(["Camera", "Photo"]);
       expect(section("Photo")).toHaveFocus();
       expect(within(panel()).getByText(/^Photo moved to 2 of/)).toHaveAttribute("role", "status");
-      await waitFor(() => expect(saved(fake).at(-1)).toEqual(["camera", "photo", "whatsinit", "histogram", "place", "people", "date", "notes", "exif"]));
+      await waitFor(() => expect(saved(fake).at(-1)).toEqual(["camera", "photo", "whatsinit", "histogram", "place", "people", "notes", "exif"]));
 
       await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
       expect(headers()[0]).toBe("Photo");
@@ -505,7 +504,7 @@ describe("DetailsPanel", () => {
       await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
       expect(headers().indexOf("Camera")).toBe(headers().indexOf("Place") + 1);
       await waitFor(() =>
-        expect(saved(fake).at(-1)).toEqual(["photo", "whatsinit", "place", "camera", "histogram", "people", "date", "notes", "exif"]),
+        expect(saved(fake).at(-1)).toEqual(["photo", "whatsinit", "place", "camera", "histogram", "people", "notes", "exif"]),
       );
     });
 

@@ -20,7 +20,6 @@ export const SECTION_IDS: readonly SectionId[] = [
   "histogram",
   "place",
   "people",
-  "date",
   "notes",
   "exif",
 ];

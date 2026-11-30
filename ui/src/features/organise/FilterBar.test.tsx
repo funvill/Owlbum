@@ -58,7 +58,16 @@ describe("FilterBar", () => {
     expect(within(bar).queryByRole("checkbox", { name: "Stack similar" })).not.toBeInTheDocument();
   });
 
-  it("orders the filtered row: Showing, Filters, Clear filters, then the chips, with the panel kept open (issue 228)", async () => {
+  it("puts Filters before the count (issue 278)", async () => {
+    await grid().start();
+    render(<FilterBar />);
+    const bar = screen.getByRole("search", { name: "Filter photos" });
+    const count = await within(bar).findByText("3 photos");
+    const filters = within(bar).getByRole("button", { name: "Filters" });
+    expect(filters.compareDocumentPosition(count) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+  });
+
+  it("orders the filtered row: Filters, Showing, Clear filters, then the chips, with the panel kept open (issues 228, 278)", async () => {
     await grid().start();
     render(<Bars />);
     await userEvent.click(screen.getByRole("button", { name: "Filters" }));
@@ -72,8 +81,8 @@ describe("FilterBar", () => {
     const clear = within(row).getByRole("button", { name: "Clear filters" });
     const chip = within(row).getAllByText(/./, { selector: ".ow-chip__label" })[0]!;
     const follows = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-    expect(follows(showing, filters)).toBe(true);
-    expect(follows(filters, clear)).toBe(true);
+    expect(follows(filters, showing)).toBe(true);
+    expect(follows(showing, clear)).toBe(true);
     expect(follows(clear, chip)).toBe(true);
   });
 

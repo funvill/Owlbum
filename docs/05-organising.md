@@ -424,16 +424,16 @@ The bar is shown while an album is open and has at least one photo. It is a sear
 top bar:  [Search photos…            ]
           Try star:yes …
 +----------------------------------------------------------------------------------------------------------+
-| 2,140 photos [Filters v]                                                                                 |
+| [Filters v] 2,140 photos                                                                                 |
 +----------------------------------------------------------------------------------------------------------+
   or, while a filter or search is on (the filtered row):
-| Showing 312 of 2,140 [Filters · 1 v] [Clear filters] (Photos with 'lake' ×) (Starred ×) (2024-06-01 → …) |
+| [Filters · 1 v] Showing 312 of 2,140 [Clear filters] (Photos with 'lake' ×) (Starred ×) (2024-06-01 → …) |
 +----------------------------------------------------------------------------------------------------------+
 ```
 
 | Control | Behaviour |
 |---|---|
-| **Filters** (filter bar) | A button after the count that opens the panel (owner's feedback on 0.1.7, #228; it was in the top bar beside the search box). The row stays the same element when the filtered look comes and goes, so the panel stays open while a filter is turned on. It reads "Filters", or "Filters · N" when N panel filters are on, and takes the `--accent` border and text while N > 0. Its chevron turns over while the panel is open. The panel drops from it, its left edge on the button's. |
+| **Filters** (filter bar) | A button at the start of the row, before the count, that opens the panel (owner's feedback on 0.2.3, #278; it came after the count from #228, and was in the top bar beside the search box before that). The row stays the same element when the filtered look comes and goes, so the panel stays open while a filter is turned on. It reads "Filters", or "Filters · N" when N panel filters are on, and takes the `--accent` border and text while N > 0. Its chevron turns over while the panel is open. The panel drops from it, its left edge on the button's. |
 | Count | "2,140 photos" or "1 photo", with digit grouping. Shown only while no filter is on. It is the `total` from `query_run`. |
 
 The bar is 38 px high (`--size-control` plus `--space-3`) and never wraps. In a narrow window (under 1100 px) the count shows the number alone, keeping its word for screen readers and in its tooltip ("2,140 photos"). The map is sealed in its own layer, so the bar and the panel always sit above the map's controls.
@@ -451,10 +451,10 @@ In a narrow window it gives up room in the order [Visual design](09-visual-desig
 
 ### The filtered row
 
-While a filter or search text is on, the bar's row is the filtered row instead: a region labelled "Active filters" on `--panel-2`, in this order from the left (owner's feedback on 0.1.4, #196, and on 0.1.7, #228):
+While a filter or search text is on, the bar's row is the filtered row instead: a region labelled "Active filters" on `--panel-2`, in this order from the left (owner's feedback on 0.1.4, #196, on 0.1.7, #228, and on 0.2.3, #278):
 
+- **Filters.** The Filters button (#228), first (#278; it followed the count before).
 - **Count.** "Showing X of Y", with digit grouping, announced politely.
-- **Filters.** The Filters button (#228).
 - **Clear filters.** A small button ("Clear filter" before #228). It empties the search box and its error, and clears every filter.
 - **Chips.** The search text's chip first, "Photos with 'lake'" (id `search`; #196), then one chip per filter that is on, in the order of [the list of filters](#the-list-of-filters). Each has a × button named "Remove filter {chip text}" with the tooltip "Remove this filter". Removing the search chip empties the search box and clears the search text, keeping every filter; its `remove` is the filter as it is. Rust supplies the chips; the page draws them and never builds chip text itself. The search chip is not a panel filter: `panel_count` leaves it out.
 

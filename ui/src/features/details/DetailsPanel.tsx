@@ -6,7 +6,9 @@
 // the file name heading and the Close details button were taken out on the
 // owner's feedback (issue 167). The owner puts the sections in their own
 // order by dragging a header, or with its menu or Alt+Up and Alt+Down
-// (issue 266).
+// (issue 266). Taken is changed in place with the pen button on its row;
+// the Date and time section that held the box was taken out (owner's
+// feedback on 0.2.3, issue 278).
 //
 // The panel holds no current photo of its own. The page's one current
 // photo (the grid's, settled by every `query_run`) is passed in, so the
@@ -49,7 +51,7 @@ import {
   useSections,
   type Sections,
 } from "./sections";
-import { DateField, LocationField, NotesFields, PeopleField, useInfoSaver } from "./typed";
+import { CameraDateLink, DateEditor, LocationField, NotesFields, PeopleField, useInfoSaver } from "./typed";
 import type { InfoSaver } from "./typed/save";
 import { useDetail, type DetailState } from "./useDetail";
 import { WhatsInIt } from "./WhatsInIt";
@@ -80,28 +82,20 @@ function copyable(row: FactRow): boolean {
 
 /**
  * Label and value rows. A row with a real value gets a copy button after
- * it (owner's feedback on 0.2.2, issue 263); Path has its own.
+ * it (owner's feedback on 0.2.2, issue 263). `children` may draw a row's
+ * whole value instead (Path, with its own button, and Taken).
  */
 function Rows({ rows, children }: { rows: FactRow[]; children?: (row: FactRow) => ReactNode }) {
   return (
     <dl className="ow-details__rows">
-      {rows.map((row) => {
-        const shown = children?.(row) ?? row.value;
-        return (
-          <Fragment key={row.label}>
-            <dt className="ow-details__label">{row.label}</dt>
-            <dd className="ow-details__value">
-              {copyable(row) ? (
-                <Copyable label={row.label} text={row.value}>
-                  {shown}
-                </Copyable>
-              ) : (
-                shown
-              )}
-            </dd>
-          </Fragment>
-        );
-      })}
+      {rows.map((row) => (
+        <Fragment key={row.label}>
+          <dt className="ow-details__label">{row.label}</dt>
+          <dd className="ow-details__value">
+            {children?.(row) ?? (copyable(row) ? <Copyable label={row.label} text={row.value} /> : row.value)}
+          </dd>
+        </Fragment>
+      ))}
     </dl>
   );
 }
@@ -234,22 +228,99 @@ function Section({
 }
 
 /**
- * The Photo section: the fact rows, with Taken's "changed" badge, and the
+ * The Taken row's value (owner's feedback on 0.2.3, issue 278): the date
+ * with its "changed" badge, and while the pointer is over the row or focus
+ * is in it, a pen button beside the copy button that turns the value into
+ * the date and time editor. A view-only album has no pen. "Use the
+ * camera's date" stays under it while a typed date exists.
+ */
+function TakenValue({
+  row,
+  detail,
+  disabledReason,
+  saver,
+}: {
+  row: FactRow;
+  detail: PhotoDetail;
+  disabledReason: string | null;
+  saver: InfoSaver;
+}) {
+  const [editing, setEditing] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const refocus = useRef(false);
+  useLayoutEffect(() => {
+    if (editing || !refocus.current) return;
+    refocus.current = false;
+    wrap.current?.querySelector<HTMLElement>(".ow-details__edit")?.focus();
+  }, [editing]);
+
+  const pen =
+    disabledReason === null ? (
+      <IconButton
+        icon="pencil"
+        label={t.editTaken}
+        className="ow-details__copy ow-details__edit"
+        onClick={() => setEditing(true)}
+      />
+    ) : null;
+  return (
+    <div ref={wrap} className="ow-details__taken">
+      {editing ? (
+        <DateEditor
+          detail={detail}
+          saver={saver}
+          onClose={(again) => {
+            refocus.current = again;
+            setEditing(false);
+          }}
+        />
+      ) : (
+        <>
+          <Copyable label={row.label} text={copyable(row) ? row.value : null} actions={pen}>
+            {row.value}
+            {detail.date.typed !== null && (
+              <>
+                {" "}
+                <Tooltip text={t.changedTooltip}>
+                  <span className="ow-details__badge" tabIndex={0}>
+                    <Pill tone="accent">{t.changed}</Pill>
+                  </span>
+                </Tooltip>
+              </>
+            )}
+          </Copyable>
+          <CameraDateLink
+            detail={detail}
+            disabledReason={disabledReason}
+            onUse={() => void saver.save("date", { date_override: null })}
+          />
+        </>
+      )}
+      <span role="status" className="ow-typed__saved">
+        {saver.saved === "date" ? t.saved : ""}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * The Photo section: the fact rows, with Taken changed in place, and the
  * Path row (the file's absolute path with a button that copies it).
  */
-function PhotoFacts({ detail }: { detail: PhotoDetail }) {
+function PhotoFacts({
+  detail,
+  disabledReason,
+  saver,
+}: {
+  detail: PhotoDetail;
+  disabledReason: string | null;
+  saver: InfoSaver;
+}) {
   return (
     <Rows rows={[...factRows(detail), { label: t.path, value: detail.abs_path }]}>
       {(row) =>
-        row.label === t.taken && detail.date.typed !== null ? (
-          <>
-            {row.value}{" "}
-            <Tooltip text={t.changedTooltip}>
-              <span className="ow-details__badge" tabIndex={0}>
-                <Pill tone="accent">{t.changed}</Pill>
-              </span>
-            </Tooltip>
-          </>
+        row.label === t.taken ? (
+          <TakenValue row={row} detail={detail} disabledReason={disabledReason} saver={saver} />
         ) : row.label === t.path ? (
           <span className="ow-details__path">
             <span className="ow-details__path-text ow-selectable">{row.value}</span>
@@ -354,7 +425,7 @@ function SectionBody({
   const typed = { detail, disabledReason, saver };
   switch (id) {
     case "photo":
-      return <PhotoFacts detail={detail} />;
+      return <PhotoFacts {...typed} />;
     case "whatsinit":
       return <WhatsInIt detail={detail} disabledReason={disabledReason} />;
     case "camera":
@@ -365,8 +436,6 @@ function SectionBody({
       return <PlaceFacts {...typed} />;
     case "people":
       return <PeopleField {...typed} />;
-    case "date":
-      return <DateField {...typed} />;
     case "notes":
       return <NotesFields {...typed} />;
     case "exif":

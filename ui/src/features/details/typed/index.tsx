@@ -331,14 +331,67 @@ export function PeopleField({ detail, disabledReason, saver }: TypedProps) {
   );
 }
 
-/** The Date and time section's body. */
-export function DateField({ detail, disabledReason, saver }: TypedProps) {
+/**
+ * The "Use the camera's date" link, shown while a typed date exists; it
+ * reads "Clear the date" when the file has no date of its own to go back to.
+ */
+export function CameraDateLink({
+  detail,
+  disabledReason,
+  onUse,
+}: {
+  detail: PhotoDetail;
+  disabledReason: string | null;
+  onUse(): void;
+}) {
+  if (detail.date.typed === null) return null;
+  return (
+    <button
+      type="button"
+      className="ow-typed__link"
+      disabled={disabledReason !== null}
+      title={disabledReason ?? undefined}
+      onClick={onUse}
+    >
+      <Icon name={detail.date.camera === null ? "x" : "undo"} size="sm" />
+      {detail.date.camera === null ? t.clearDate : t.useCameraDate}
+    </button>
+  );
+}
+
+export interface DateEditorProps {
+  detail: PhotoDetail;
+  saver: InfoSaver;
+  /**
+   * The editor is done. `refocus` is true when it closed from inside
+   * (Enter, Esc, the picker or the link), so focus goes back to the pen
+   * button; false when focus left it.
+   */
+  onClose(refocus: boolean): void;
+}
+
+/**
+ * The Taken row's date and time editor (owner's feedback on 0.2.3, issue
+ * 278; it was the Date and time section's box before). A text box that
+ * follows the date rules, and beside it the calendar button that opens the
+ * browser's date and time picker (issue 208). Enter, a picked date or focus
+ * leaving the editor saves and closes it; a value that breaks the rules
+ * shows its error and keeps it open. Esc puts the value back and closes.
+ * Only shown in an album that can be changed.
+ */
+export function DateEditor({ detail, saver, onClose }: DateEditorProps) {
   const id = useId();
   const errorId = `${id}-error`;
   const { draft, setDraft, settle, reset } = useDraft(shownDate(detail));
   const [error, setError] = useState<string | null>(null);
   const sent = useSent<string | null>(`${detail.date.effective}|${detail.date.typed}`);
-  const disabled = disabledReason !== null;
+  const cancelled = useRef(false);
+  const box = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    box.current?.focus();
+    box.current?.select();
+  }, []);
 
   const send = (value: string | null, text: string) => {
     if (!sent.once(value)) return;
@@ -348,100 +401,109 @@ export function DateField({ detail, disabledReason, saver }: TypedProps) {
     });
   };
 
-  const commit = (leaving: boolean, text = draft) => {
+  /** Applies the date rules to `text`: false when it is not a date, so the editor stays. */
+  const commit = (leaving: boolean, text = draft): boolean => {
     const outcome = dateOutcome(text, detail);
     switch (outcome.kind) {
       case "none":
         if (!leaving) setError(null);
-        return;
+        return true;
       case "restore":
         if (!leaving) {
           reset(shownDate(detail));
           setError(null);
         }
-        return;
+        return true;
       case "error":
         if (!leaving) setError(outcome.message);
-        return;
+        return false;
       case "send":
         if (!leaving) setError(null);
         send(outcome.value, text);
+        return true;
     }
+  };
+  const finish = (refocus: boolean, text = draft) => {
+    if (commit(false, text)) onClose(refocus);
   };
   // The calendar and clock (owner's feedback, issue 208): a date and time
   // input kept out of sight, opened by the button beside the box.
   const picker = useRef<HTMLInputElement>(null);
   const picked = parseDate(draft) ?? "";
+  // Moving to another photo, or the panel closing, saves a valid value.
   useOnLeave(() => {
-    if (!disabled) commit(true);
+    if (!cancelled.current) commit(true);
   });
 
   return (
-    <div className="ow-details__typed">
-      <Label htmlFor={id} text={t.dateTaken} field="date" saver={saver} />
+    <div
+      className="ow-typed__date-editor"
+      onBlur={(e) => {
+        if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
+        finish(false);
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        cancelled.current = true;
+        onClose(true);
+      }}
+    >
       <div className="ow-typed__date">
-      <input
-        id={id}
-        className="ow-input"
-        type="text"
-        value={draft}
-        placeholder={t.datePlaceholder}
-        disabled={disabled}
-        title={disabledReason ?? undefined}
-        aria-invalid={error !== null || undefined}
-        aria-describedby={error !== null ? errorId : undefined}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={() => commit(false)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") commit(false);
-        }}
-      />
-      <input
-        ref={picker}
-        className="ow-typed__picker"
-        type="datetime-local"
-        step={1}
-        tabIndex={-1}
-        aria-label={t.pickDate}
-        value={picked}
-        disabled={disabled}
-        onChange={(e) => {
-          const text = e.target.value.replace("T", " ");
-          if (text === "") return;
-          setDraft(text);
-          commit(false, text);
-        }}
-      />
-      <IconButton
-        icon="calendar"
-        label={t.pickDate}
-        disabledReason={disabledReason ?? undefined}
-        onClick={() => {
-          const el = picker.current;
-          if (el === null) return;
-          if (typeof el.showPicker === "function") el.showPicker();
-          else el.focus();
-        }}
-      />
+        <input
+          ref={box}
+          id={id}
+          className="ow-input"
+          type="text"
+          aria-label={t.dateTaken}
+          value={draft}
+          placeholder={t.datePlaceholder}
+          aria-invalid={error !== null || undefined}
+          aria-describedby={error !== null ? errorId : undefined}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            finish(true);
+          }}
+        />
+        <input
+          ref={picker}
+          className="ow-typed__picker"
+          type="datetime-local"
+          step={1}
+          tabIndex={-1}
+          aria-label={t.pickDate}
+          value={picked}
+          onChange={(e) => {
+            const text = e.target.value.replace("T", " ");
+            if (text === "") return;
+            setDraft(text);
+            finish(true, text);
+          }}
+        />
+        <IconButton
+          icon="calendar"
+          label={t.pickDate}
+          onClick={() => {
+            const el = picker.current;
+            if (el === null) return;
+            if (typeof el.showPicker === "function") el.showPicker();
+            else el.focus();
+          }}
+        />
       </div>
       <FieldError id={errorId} message={error} />
-      {detail.date.typed !== null && (
-        <button
-          type="button"
-          className="ow-typed__link"
-          disabled={disabled}
-          title={disabledReason ?? undefined}
-          onClick={() => {
-            const camera = detail.date.camera?.replace("T", " ") ?? "";
-            setDraft(camera);
-            setError(null);
-            send(null, camera);
-          }}
-        >
-          <Icon name={detail.date.camera === null ? "x" : "undo"} size="sm" />
-          {detail.date.camera === null ? t.clearDate : t.useCameraDate}
-        </button>
-      )}
+      <CameraDateLink
+        detail={detail}
+        disabledReason={null}
+        onUse={() => {
+          cancelled.current = true;
+          send(null, detail.date.camera?.replace("T", " ") ?? "");
+          onClose(true);
+        }}
+      />
     </div>
   );
 }

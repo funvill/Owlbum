@@ -292,8 +292,8 @@ A row of five parts: the thumbnail column, a 6px splitter, the preview pane, a 6
 | | [tile][tile][tile]        | |6 |  | 2024/Trip/IMG_0042.jpg [Starred]    |  |6 | | > Histogram           | |
 | | [ .. ][ .. ][ .. ]        | |px|  | [Hidden] [2 of 5 in stack]          |  |px| | > Place               | |
 | |   (placeholders for rows  | |  |  | [Edited]  (badge: see 06)           |  |  | | > People              | |
-| |    not fetched yet)       | |  |  |        ... edit actions (see 06)    |  |  | | > Date and time       | |
-| |                           | |  |  |                                     |  |  | | > Description & notes | |
+| |    not fetched yet)       | |  |  |        ... edit actions (see 06)    |  |  | | > Notes               | |
+| |                           | |  |  |                                     |  |  | | > EXIF                | |
 | +---------------------------+ |  |  +------------------------------------+  |  | +-----------------------+ |
 +-------------------------------+--+------------------------------------------+--+---------------------------+
 ```
@@ -732,7 +732,9 @@ The panel shows the current photo. With no current photo the column is an empty 
 | +-----------------------------------+ |
 | (note: view-only / save error)        |
 | v Photo                               |
-|   Taken       12 Jun 2024, 14:03 [changed] [copy]
+|   Taken       12 Jun 2024, 14:03 [changed] [pencil] [copy]
+|               Use the camera's date   (while a typed date exists)
+|     or, after the pencil: [2024-06-12 14:03:00] [calendar]
 |   Size        4032 × 3024 px · 3.1 MB [copy]   fact rows: grid 88px | 1fr; [copy] shows on hover or focus
 |   Resolution  12.2 MP · 4:3           |
 |   Shape       Landscape               |
@@ -753,9 +755,6 @@ The panel shows the current photo. With no current photo the column is an empty 
 | v People                              |
 |   (Ann x) (Bob x)                     |
 |   [Add a name, press Enter]           |
-| v Date and time                       |
-|   [2024-06-12 14:03:00  ] [calendar]  |
-|   Use the camera's date               |
 | v Notes                               |
 |   NOTES [text area, 4 rows]           |
 | v EXIF                                |
@@ -768,7 +767,7 @@ The panel shows the current photo. With no current photo the column is an empty 
 
 **No head.** The panel has no head: no file name and no close button (owner's feedback, #167): the Path row names the file, and Ctrl+D still selects nothing.
 
-**Icons on buttons.** The panel's buttons carry an icon from Owlbum's set (see [Visual design](09-visual-design.md#icons)) as well as their words (owner's feedback, #183): Copy path and the value copy buttons `copy`, Regenerate `rescan`, Pick on map `map-pin`, Show on map `map`, Use the camera's date `undo`, Clear the date `x`. Links inside a sentence (Settings, Retry) and the chips stay as they are.
+**Icons on buttons.** The panel's buttons carry an icon from Owlbum's set (see [Visual design](09-visual-design.md#icons)) as well as their words (owner's feedback, #183): Copy path and the value copy buttons `copy`, Regenerate `rescan`, Pick on map `map-pin`, Show on map `map`, Use the camera's date `undo`, Clear the date `x`, Taken's change button `pencil`. Links inside a sentence (Settings, Retry) and the chips stay as they are.
 
 **Loading.** The panel calls `photo_detail(id)` when the current photo changes, and again when an `album_changed` event arrives for a revision newer than the detail's `revision` (also when such an event arrived while the detail was being read). While the first answer is on its way, the body is empty; the previous photo's facts are never shown for the new one. If the read fails, the body says "The details of this photo could not be read." An answer for a photo that is no longer current is thrown away.
 
@@ -778,7 +777,7 @@ The panel shows the current photo. With no current photo the column is an empty 
 
 Each section has a header button with a chevron (down when open, right when folded) and `aria-expanded`. All are open by default. The state is kept in the setting `sections`, a JSON object `{ [id]: boolean }`; a missing id counts as open. A folded section renders nothing, so a folded Histogram costs nothing.
 
-The owner puts the sections in their own order (owner's feedback on 0.2.2, #266). The order is kept in the setting `sections.order`, a list of section ids; the table below gives the default order. A section a later version adds goes at the end until it is moved.
+The owner puts the sections in their own order (owner's feedback on 0.2.2, #266). The order is kept in the setting `sections.order`, a list of section ids; the table below gives the default order. A section a later version adds goes at the end until it is moved; a section a later version takes out is dropped from a saved order (the `date` section, Date and time, went on the owner's feedback on 0.2.3, #278: Taken is changed in place in the Photo section instead).
 
 - **Drag.** Press a section's header and move the pointer at least 4 px: the section fades and a 2 px line in the accent colour shows, in the gap above or below a section, where it will land (no line where the drop would change nothing). Letting go there moves it and saves the order; the click that ends a drag does not fold the section. Escape ends the drag and leaves the order as it was.
 - **Menu.** Right-clicking a header (or Shift+F10 on it) opens a menu: **Move up** (Alt+↑), **Move down** (Alt+↓) and, after a rule, **Reset order**, which puts the default order back. Move up is disabled on the top section, Move down on the bottom one and Reset order when the order is already the default, each with its reason as a tooltip.
@@ -794,7 +793,6 @@ A move counts only the sections shown for this photo: on a video, Move down on C
 | `histogram` | Histogram | See [Histogram](#histogram). Not shown for videos. |
 | `place` | Place | The Place name box, then the Coordinates and Location rows as labels ("None" when there is no place or no country), then Pick on map and Show on map (owner's feedback, #208: the Location search and the Latitude and Longitude boxes were taken out; Pick on map sets the coordinates). |
 | `people` | People | The People field. |
-| `date` | Date and time | The Date and time field. |
 | `notes` | Notes | The Notes field. The typed Description was folded into Notes (owner's feedback, #208; album migration 2, see [Data](02-data.md#schema)). |
 | `exif` | EXIF | Every EXIF tag the file carries, in file order, one row each: the tag's EXIF name (tooltip: the name and its group, `Image`, `Exif`, `GPS` or `Interop`) and its value as text. The name column is 120 px; a longer name is clipped with an ellipsis and never runs over its value, and the column gap always stays between them (#208). Read with `photo_exif(id)` while the section is open; "No EXIF data in this file" when there are none, "The EXIF data could not be read." when the read fails. See [EXIF section](#exif-section). |
 
@@ -802,7 +800,7 @@ A move counts only the sections shown for this photo: on a video, Move down on C
 
 | Row | Text |
 |---|---|
-| Taken | The effective date as "12 Jun 2024, 14:03" (day, short month, year, 24-hour time), or "Unknown". It is formatted from the written digits and never passed through the computer's time zone. A **changed** badge follows when the date was typed here; its tooltip is "The date was changed here; the camera's is kept in the photo". |
+| Taken | The effective date as "12 Jun 2024, 14:03" (day, short month, year, 24-hour time), or "Unknown". It is formatted from the written digits and never passed through the computer's time zone. A **changed** badge follows when the date was typed here; its tooltip is "The date was changed here; the camera's is kept in the photo". While the pointer is over the row or focus is in it, a `pencil` icon button "Change the date and time" shows beside the copy button (also on "Unknown", which has no copy button); pressing it turns the value into the Date and time editor in place (see [How typed fields save](#how-typed-fields-save)). A view-only album shows no pencil. While a typed date exists, **Use the camera's date** (or **Clear the date**) stays under the value. "Saved" shows under it after a save (owner's feedback on 0.2.3, #278; the separate Date and time section was taken out). |
 | Size | "W × H px · size". Size is "x.x GB" from 1 GB, "x.x MB" from 1 MB, else "N KB" with a minimum of 1. 1 MB is 1,048,576 bytes. |
 | Length | Videos only. The same text as the tile's length. |
 | Resolution | "x.x MP · ratio". Megapixels are `W × H / 1,000,000` to one decimal. |
@@ -860,7 +858,7 @@ Every typed change goes through `photo_set_info([id], patch)`. A null in the pat
 |---|---|---|---|
 | Notes | Text area, 4 rows, resizable downwards, label "Notes" | On blur. Enter adds a line. | `{ notes }`: the text with leading and trailing spaces removed, or null when that is empty. Not sent when unchanged or already on its way. (The Description box was folded into Notes, #208; `photo_set_info` still takes `description`, which the page no longer sends.) |
 | People | Chips, plus a text box with the placeholder "Add a name, press Enter" and suggestions | Enter, a comma (also inside pasted text), or blur with text in the box adds a name. A chip's **x** removes one. Backspace in an empty box removes the last chip. | `{ people }`: the whole list, or null when empty. |
-| Date and time | One-line text box, label "Date and time taken", and a `calendar` button "Pick the date and time" that opens the browser's date and time picker (#208) | On blur or Enter; a picked date and time at once. | `{ date_override }`; see the rules below. |
+| Date and time (Taken, in the Photo section) | Opened by Taken's `pencil` button (#278), in place of the value: a one-line text box named "Date and time taken", focused with its text selected, and a `calendar` button "Pick the date and time" that opens the browser's date and time picker (#208) | Enter, or focus leaving the editor (the calendar button and the link are inside it), saves and closes it; a picked date and time saves and closes at once. A value that breaks the rules shows its error and keeps the editor open. Esc puts the value back and closes, sending nothing. Closing with Enter, Esc or the picker puts focus back on the pencil. | `{ date_override }`; see the rules below. |
 | Place name | One-line text box, label "Place name". Off, with the tooltip "Pick the place on the map first", while the photo has no coordinates. The **Pick on map** button opens the [place picker](#the-place-picker). | On blur or Enter. | `{ location: { lat, lon, name } }` with the photo's current coordinates, or `{ location: null }`; see the rules below. |
 
 **People rules.**
@@ -869,7 +867,7 @@ Every typed change goes through `photo_set_info([id], patch)`. A null in the pat
 - Names are compared ignoring case. A name already on the photo is not added twice. When a name matches a person already known in the album, the album's spelling is used (first spelling wins, as [Data](02-data.md) says).
 - Suggestions come from `album_people`, which [Organising](05-organising.md#people-suggestions) defines together with the rules: names already on the photo are left out, typing narrows the list to names with a word that starts with the typed text (ignoring case and accents), at most 8 are shown, most used first.
 
-**Date rules.** The box shows the effective date as `YYYY-MM-DD HH:MM:SS`, or is empty with the placeholder "YYYY-MM-DD HH:MM" when the photo has no date. The text box stays the way to type a date; beside it the `calendar` button opens the browser's date and time picker (an `<input type="datetime-local">` kept out of sight, opened with `showPicker()`), and a date picked there is put in the box and saved at once by the same rules (owner's feedback, #208).
+**Date rules.** The editor's box shows the effective date as `YYYY-MM-DD HH:MM:SS`, or is empty with the placeholder "YYYY-MM-DD HH:MM" when the photo has no date. The text box stays the way to type a date; beside it the `calendar` button opens the browser's date and time picker (an `<input type="datetime-local">` kept out of sight, opened with `showPicker()`), and a date picked there is put in the box and saved at once by the same rules (owner's feedback, #208).
 
 | What was typed | Result |
 |---|---|

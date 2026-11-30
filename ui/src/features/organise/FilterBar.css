@@ -1,6 +1,6 @@
 /* docs/05-organising.md, "The filter bar"; docs/09-visual-design.md: 38 px.
-   It starts under the search box: the count, Filters, then Clear filters and
-   the chips (issue 228). */
+   It starts under the search box: Filters, the count, then Clear filters and
+   the chips (issue 278; issue 228 had the count first). */
 .ow-filter-bar {
   position: relative;
   z-index: var(--z-bar);
@@ -30,7 +30,7 @@
   overflow: hidden;
 }
 
-/* The Filters button, in the filter row after the count. */
+/* The Filters button, first in the filter row. */
 .ow-filters {
   position: relative;
   flex: none;

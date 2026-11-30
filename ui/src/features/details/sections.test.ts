@@ -14,8 +14,9 @@ describe("section order", () => {
       "histogram",
       "place",
       "people",
-      "date",
     ]);
+    // A stored order from before the Date and time section went (issue 278).
+    expect(wholeOrder(["date", "notes"])).not.toContain("date");
     expect(isDefaultOrder(wholeOrder([]))).toBe(true);
     expect(isDefaultOrder(wholeOrder(["exif"]))).toBe(false);
   });

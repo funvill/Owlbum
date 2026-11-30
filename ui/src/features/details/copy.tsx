@@ -23,29 +23,36 @@ async function copyValue(label: string, text: string): Promise<void> {
 /**
  * A value with its copy button after it. The button shows while the
  * pointer is over the row or focus is inside it. `block` wraps a block
- * such as a paragraph.
+ * such as a paragraph. `actions` go before the copy button and show with
+ * it (the Taken row's pen, issue 278); a null `text` has nothing to copy,
+ * so no copy button.
  */
 export function Copyable({
   label,
   text,
   block = false,
+  actions,
   children,
 }: {
   label: string;
-  text: string;
+  text: string | null;
   block?: boolean;
+  actions?: ReactNode;
   children?: ReactNode;
 }) {
   const Wrap = block ? "div" : "span";
   return (
     <Wrap className="ow-details__copyable">
       <Wrap className="ow-details__copy-text">{children ?? text}</Wrap>
-      <IconButton
-        icon="copy"
-        label={t.copyValue(label)}
-        className="ow-details__copy"
-        onClick={() => void copyValue(label, text)}
-      />
+      {actions}
+      {text !== null && (
+        <IconButton
+          icon="copy"
+          label={t.copyValue(label)}
+          className="ow-details__copy"
+          onClick={() => void copyValue(label, text)}
+        />
+      )}
     </Wrap>
   );
 }

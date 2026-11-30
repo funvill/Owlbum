@@ -71,4 +71,5 @@ export const iconPaths = {
   "full-screen": "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7", // maximize-2
   "exit-full-screen": "M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7", // minimize-2
   "more": "M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", // ellipsis
+  "pencil": "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497zM15 5l4 4", // pencil
 } as const;

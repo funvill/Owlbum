@@ -311,7 +311,6 @@ pub const SECTION_IDS: &[&str] = &[
     "histogram",
     "place",
     "people",
-    "date",
     "notes",
     "exif",
 ];
@@ -509,7 +508,7 @@ mod tests {
                 "panel.grid_place": "left",
                 "panel.strip_height": 200,
                 "sections": {},
-                "sections.order": ["photo", "whatsinit", "camera", "histogram", "place", "people", "date", "notes", "exif"],
+                "sections.order": ["photo", "whatsinit", "camera", "histogram", "place", "people", "notes", "exif"],
                 "view": "grid",
                 "timeline_unit": null,
                 "stack_similar": true,
@@ -786,7 +785,6 @@ mod tests {
                 "camera",
                 "place",
                 "people",
-                "date",
                 "exif"
             ]
         );
@@ -813,6 +811,22 @@ mod tests {
             get(&c).unwrap().sections_order,
             Settings::default().sections_order
         );
+    }
+
+    #[test]
+    fn a_saved_order_from_before_the_date_section_went_reads_without_it() {
+        // Owner's feedback on 0.2.3 (#278): the Date and time section was
+        // taken out; Taken is changed in the Photo section.
+        let c = conn();
+        c.execute(
+            "INSERT INTO settings (key, value) VALUES ('sections.order', ?1)",
+            [r#"["date", "notes", "photo"]"#],
+        )
+        .unwrap();
+        let s = get(&c).unwrap();
+        assert_eq!(&s.sections_order[..2], ["notes", "photo"]);
+        assert!(!s.sections_order.iter().any(|id| id == "date"));
+        assert_eq!(s.sections_order.len(), SECTION_IDS.len());
     }
 
     #[test]

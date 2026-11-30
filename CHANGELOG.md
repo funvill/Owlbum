@@ -35,6 +35,18 @@ the window's title shows the version that is running.
 - Levels and curve is one chart: the curve is drawn over a clearer
   histogram, and the Levels handles sit right under it on the same scale.
   The chart is as wide as the panel.
+- The date a photo was taken is changed in place: point at the **Taken**
+  row in the Photo section and click the pencil beside the copy button,
+  then type a date or pick one with the calendar button. **Enter** or
+  clicking away saves it, **Esc** puts it back. **Use the camera's date**
+  stays under the row while a typed date exists.
+- The filter bar starts with the **Filters** button, then the photo count
+  (or "Showing X of Y"), then **Clear filters** and the filter chips.
+
+### Removed
+
+- The separate **Date and time** section of the details panel. A saved
+  section order that held it still works.
 
 ## [0.2.3] - 2026-11-30
 

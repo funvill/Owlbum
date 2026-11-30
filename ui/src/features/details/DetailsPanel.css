@@ -47,6 +47,16 @@
   opacity: 1;
 }
 
+/* The Taken row (issue 278): the value, or the date and time editor, then
+   the "Use the camera's date" link and the Saved status. */
+.ow-details__taken,
+.ow-typed__date-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
 /* A section's buttons: Pick on map and Show on map in Place. */
 .ow-details__actions {
   display: flex;

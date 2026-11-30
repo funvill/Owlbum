@@ -132,24 +132,40 @@ describe("typed fields", () => {
     expect(patches(fake)).toEqual([{ ids: [1], patch: { notes: "Unsaved" } }]);
   });
 
-  it("does not send an invalid date when leaving, and shows the date message on blur", async () => {
+  /** Opens the Taken row's date and time editor with its pen button (issue 278). */
+  async function openTaken(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
+    await user.click(await screen.findByRole("button", { name: "Change the date and time" }));
+    return screen.getByRole("textbox", { name: "Date and time taken" });
+  }
+
+  it("has no Date and time section; Taken's pen opens the editor in place (issue 278)", async () => {
+    const user = userEvent.setup();
+    setup({ id: 1 });
+    await screen.findByText("Taken");
+    expect(screen.queryByRole("button", { name: "Date and time" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Date and time taken" })).toBeNull();
+    const date = await openTaken(user);
+    expect(date).toHaveFocus();
+    expect(date).toHaveValue("2024-06-12 14:03:00");
+    expect(date.closest("dd")?.previousElementSibling).toHaveTextContent("Taken");
+    expect(screen.getByRole("button", { name: "Pick the date and time" })).toBeInTheDocument();
+  });
+
+  it("does not send an invalid date when leaving, and keeps the editor open with the date message", async () => {
     const user = userEvent.setup();
     const { fake, show } = setup({ id: 1 });
-    const date = await screen.findByRole("textbox", {
-      name: "Date and time taken",
-    });
-    expect(date).toHaveValue("2024-06-12 14:03:00");
+    const date = await openTaken(user);
     await user.clear(date);
-    await user.type(date, "2024-02-30");
-    await user.tab();
+    await user.type(date, "2024-02-30{Enter}");
     expect(await screen.findByText("That is not a valid date and time. Use YYYY-MM-DD HH:MM.")).toBeInTheDocument();
+    expect(date).toBeInTheDocument();
     expect(patches(fake)).toEqual([]);
     show({ id: 2 });
     await screen.findByText(/IMG_0002\.jpg$/);
     expect(patches(fake)).toEqual([]);
   });
 
-  it("sends a typed date, and Use the camera's date clears it", async () => {
+  it("sends a typed date on Enter and closes with focus on the pen; Use the camera's date clears it", async () => {
     const user = userEvent.setup();
     const { fake } = setup(
       { id: 1 },
@@ -161,16 +177,40 @@ describe("typed fields", () => {
         },
       }),
     );
-    const date = await screen.findByRole("textbox", {
-      name: "Date and time taken",
-    });
+    const date = await openTaken(user);
     await user.clear(date);
     await user.type(date, "2021-05-05 08:00{Enter}");
+    expect(screen.queryByRole("textbox", { name: "Date and time taken" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Change the date and time" })).toHaveFocus();
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Use the camera's date" }));
     expect(patches(fake).map((p) => p.patch)).toEqual([
       { date_override: "2021-05-05T08:00:00" },
       { date_override: null },
     ]);
+  });
+
+  it("saves when focus leaves the editor, and Esc puts the value back", async () => {
+    const user = userEvent.setup();
+    const { fake } = setup({ id: 1 });
+    let date = await openTaken(user);
+    await user.clear(date);
+    await user.type(date, "2001-02-03");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("textbox", { name: "Date and time taken" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Change the date and time" })).toHaveFocus();
+    expect(patches(fake)).toEqual([]);
+
+    date = await openTaken(user);
+    expect(date).toHaveValue("2024-06-12 14:03:00");
+    await user.clear(date);
+    await user.type(date, "2001-02-03");
+    // The calendar button is inside the editor: moving to it saves nothing yet.
+    await user.click(screen.getByRole("button", { name: "Pick the date and time" }));
+    expect(patches(fake)).toEqual([]);
+    await user.click(screen.getByRole("textbox", { name: "Notes" }));
+    expect(patches(fake).map((p) => p.patch)).toEqual([{ date_override: "2001-02-03T12:00:00" }]);
+    expect(screen.queryByRole("textbox", { name: "Date and time taken" })).toBeNull();
   });
 
   it("reads Clear the date when the file has no date", async () => {
@@ -246,13 +286,15 @@ describe("typed fields", () => {
   });
 
   it("sets the date and time from the picker", async () => {
+    const user = userEvent.setup();
     const { fake } = setup({ id: 1 });
+    await openTaken(user);
     const picker = await screen.findByLabelText("Pick the date and time", { selector: "input" });
     expect((picker as HTMLInputElement).value).toMatch(/^2024-06-12T14:03/);
     expect(screen.getByRole("button", { name: "Pick the date and time" })).toBeInTheDocument();
     fireEvent.change(picker, { target: { value: "2021-05-05T08:00" } });
     await waitFor(() => expect(patches(fake).map((p) => p.patch)).toEqual([{ date_override: "2021-05-05T08:00:00" }]));
-    expect(screen.getByRole("textbox", { name: "Date and time taken" })).toHaveValue("2021-05-05 08:00");
+    expect(screen.queryByRole("textbox", { name: "Date and time taken" })).toBeNull();
   });
 
   it("disables every field in a view-only album", async () => {
@@ -276,8 +318,9 @@ describe("typed fields", () => {
       ...within(panel).getAllByRole("combobox"),
       screen.getByRole("button", { name: "Use the camera's date" }),
     ];
-    expect(controls.length).toBeGreaterThanOrEqual(5);
-    expect(screen.getByRole("button", { name: "Pick the date and time" })).toHaveAttribute("aria-disabled", "true");
+    expect(controls.length).toBeGreaterThanOrEqual(4);
+    // No pen on Taken in a view-only album (issue 278).
+    expect(screen.queryByRole("button", { name: "Change the date and time" })).toBeNull();
     for (const c of controls) expect(c).toBeDisabled();
   });
 });

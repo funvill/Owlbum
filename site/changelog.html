@@ -33,6 +33,7 @@
       <h1 id="page-heading">Changelog</h1>
       <p class="lead">What changed in each version of Owlbum, newest first. Versions below 1.0.0 are test builds.</p>
       <ul class="plain toc">
+      <li><a href="#v0-2-3">0.2.3</a> <span class="muted">2026-11-30</span></li>
       <li><a href="#v0-2-2">0.2.2</a> <span class="muted">2026-11-29</span></li>
       <li><a href="#v0-2-1">0.2.1</a> <span class="muted">2026-11-28</span></li>
       <li><a href="#v0-2-0">0.2.0</a> <span class="muted">2026-11-28</span></li>
@@ -47,6 +48,41 @@
       </ul>
     </div>
   </section>
+
+<section id="v0-2-3" class="band" aria-labelledby="v0-2-3-heading">
+  <div class="wrap narrow">
+    <h2 id="v0-2-3-heading"><a href="https://github.com/funvill/Owlbum/tree/2ff88ce">0.2.3</a> <span class="muted">2026-11-30</span></h2>
+    <h3>Added</h3>
+    <ul class="plain">
+      <li>Edit mode has a <strong>Show original</strong> toggle beside Before. While it is on, the preview shows the original and the edited photo together: side by side in a wide preview, one above the other in a tall one. It stays on until you turn it off or finish editing.</li>
+      <li>In the details panel, each value (the Photo, Camera and Place rows, every EXIF value and the "What's in it" description) has a small copy button that shows when you point at the row. It copies that one value, since the panel's text cannot be selected.</li>
+      <li>The photo score card in the details panel shows a gold star left of the score when the photo is starred.</li>
+      <li><strong>More &gt; Open recent</strong> lists the last ten folders you opened. A folder that is not there now is greyed out.</li>
+      <li>The About box says who made Owlbum: "Created by Steven Smethurst @funvill", with @funvill opening the author's blog in your browser.</li>
+      <li>You can put the details panel's sections in your own order: drag a section by its header, or right-click the header for <strong>Move up</strong>, <strong>Move down</strong> and <strong>Reset order</strong> (Alt+Up and Alt+Down also move a focused header). The order is kept in your settings.</li>
+      <li>Owlbum's website has a user manual, a search help page that lists every search word with examples, and a changelog page. <strong>More &gt; Manual</strong> opens the manual in your browser, and a <strong>More…</strong> link at the end of the search examples under the search box opens the search help page.</li>
+    </ul>
+    <h3>Changed</h3>
+    <ul class="plain">
+      <li>In edit mode the edit controls take the thumbnail panel's place, so the photo keeps the whole preview. With the thumbnails at the left the controls are a column that scrolls down; with them along the bottom the groups sit side by side in a taller strip that scrolls across. Hidden thumbnails show for editing and hide again after. Done or Cancel brings the thumbnails back.</li>
+      <li>Settings is wider and groups its settings in tabs down the left: General, Editing, Appearance, Maps, Photo tagging and Updates. It opens at the tab you used last, and the tagging notes' Settings link opens it at Photo tagging. The arrow keys move between the tabs.</li>
+      <li>On a tile, the star now sits in the bottom-right corner, left of the photo score. Video and GIF badges stay in the bottom-left corner.</li>
+      <li>In the details panel's Place section, the <strong>Country</strong> row is now called <strong>Location</strong>, and shows the city, state or province and country, such as "Vancouver, British Columbia, Canada". The city is the nearest one of 15,000 people or more within 25 km; parts that are not known are left out. It is all worked out on your computer from data bundled with Owlbum, which makes the installer about 1.6 MB larger.</li>
+      <li>The top bar's <strong>Open folder</strong> button is now <strong>Open</strong>, and the <strong>Close folder</strong> button is gone from the top bar. Close folder is still in the More menu and on Ctrl+W.</li>
+      <li>The search box fills the width of the top bar.</li>
+      <li>The About box's buttons are in two rows, so none sticks out of the box, and OK sits alone on the second.</li>
+    </ul>
+    <h3>Removed</h3>
+    <ul class="plain">
+      <li>The <strong>Copy</strong> button in the details panel's Photo section, which copied all of the panel's details at once. Each value has its own copy button instead.</li>
+      <li>The About box no longer has the "Everything stays on this computer" paragraph.</li>
+    </ul>
+    <h3>Fixed</h3>
+    <ul class="plain">
+      <li>A search where no photo matches the words, but some match by meaning, no longer shows an empty band above them. The grid starts with "No photos match the words. Also matching by meaning:" and the photos.</li>
+    </ul>
+  </div>
+</section>
 
 <section id="v0-2-2" class="band" aria-labelledby="v0-2-2-heading">
   <div class="wrap narrow">

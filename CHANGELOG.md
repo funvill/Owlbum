@@ -9,6 +9,8 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-11-30
+
 ### Added
 
 - Edit mode has a **Show original** toggle beside Before. While it is on,
@@ -618,7 +620,8 @@ The first test build: milestones 0 (foundation), 1 (browse) and 2
   text search, undo, and Tidy.
 - Timeline and map views, and reopening where you were.
 
-[Unreleased]: https://github.com/funvill/Owlbum/compare/6b54429...HEAD
+[Unreleased]: https://github.com/funvill/Owlbum/compare/2ff88ce...HEAD
+[0.2.3]: https://github.com/funvill/Owlbum/tree/2ff88ce
 [0.2.2]: https://github.com/funvill/Owlbum/tree/6b54429
 [0.2.1]: https://github.com/funvill/Owlbum/tree/460f83e
 [0.2.0]: https://github.com/funvill/Owlbum/releases/tag/v0.2.0

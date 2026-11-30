@@ -17,7 +17,12 @@ method: Method,
  * picks another: `keywords` for CLIP, `species` for a CLIP species
  * model.
  */
-words: WordList | null, size: Size, label: string, bytes: number, licence: string, seconds_per_photo: number, state: InstallState, bytes_present: number, 
+words: WordList | null, 
+/**
+ * Whether its taggers keep a vector for each photo, so search by
+ * meaning can use them (a Match words model with `dim`).
+ */
+makes_vectors: boolean, size: Size, label: string, bytes: number, licence: string, seconds_per_photo: number, state: InstallState, bytes_present: number, 
 /**
  * The Hugging Face repository.
  */

@@ -22,6 +22,7 @@ function model(
     id,
     method,
     words: method === "match_words" ? "keywords" : null,
+    makes_vectors: method === "match_words",
     size,
     label,
     bytes,
@@ -39,6 +40,7 @@ export function fakeCustomModel(repo: string, bytes = 33_774_613, licence = "mit
     id: `hf-${repo.toLowerCase().replace(/[^a-z0-9]/g, "-")}-c8b21183`,
     method: "classify",
     words: null,
+    makes_vectors: false,
     size: "smaller",
     label: repo,
     bytes,
@@ -159,6 +161,25 @@ function fixedId(d: TaggerDraft): string | undefined {
   return undefined;
 }
 
+/** The search's filter words, which no tagger may be named (the fake's copy of the Rust check). */
+const SEARCH_KEYS = [
+  "star", "shape", "hidden", "from", "to", "folder", "has", "is", "tag", "object", "person", "kind", "no", "format",
+];
+
+/** Refuses a draft's name as `tagging_tagger_add` and `_update` do (docs/07-tagging.md, "Taggers"). */
+function checkName(d: TaggerDraft, others: Tagger[]): void {
+  const name = d.name.trim();
+  const refuse = (message: string): never => {
+    const e: AppError = { code: "tagger_invalid", message, details: { field: "name" } };
+    throw e;
+  };
+  if (name === "") refuse("Give the tagger a name.");
+  if ([...name].length > 60) refuse("A tagger's name can be at most 60 characters.");
+  if (/[:"]/.test(name)) refuse("A tagger's name can't hold a colon or a quotation mark.");
+  if (SEARCH_KEYS.includes(name.toLowerCase())) refuse(`${name} is a search word; choose another name for the tagger.`);
+  if (others.some((t) => t.name.toLowerCase() === name.toLowerCase())) refuse(`There is already a tagger called ${name}.`);
+}
+
 /**
  * The fake backend's `tagging_` commands: no model is installed, so tagging
  * is off. Each fake backend keeps its own tagger list.
@@ -197,6 +218,7 @@ export function createTaggingFake(): AreaHandlers<TaggingCommands> {
     },
     tagging_taggers: () => list(),
     tagging_tagger_add: ({ tagger }) => {
+      checkName(tagger, taggers);
       const fixed = fixedId(tagger);
       const id =
         fixed !== undefined && !taggers.some((t) => t.id === fixed)
@@ -207,6 +229,7 @@ export function createTaggingFake(): AreaHandlers<TaggingCommands> {
     },
     tagging_tagger_update: ({ id, tagger }) => {
       const t = find(id);
+      checkName(tagger, taggers.filter((x) => x !== t));
       taggers = taggers.map((x) => (x === t ? fill(x, tagger) : x));
       return list();
     },

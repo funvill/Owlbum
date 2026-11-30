@@ -1,0 +1,204 @@
+import { useEffect, useId, useRef, useState } from "react";
+import type { ModelInfo } from "../../api/bindings/ModelInfo";
+import type { ModelsState } from "../../api/bindings/ModelsState";
+import type { Tagger } from "../../api/bindings/Tagger";
+import { Button, MenuButton, TextField, type MenuEntry } from "../../controls";
+import { Icon } from "../../icons";
+import { taggingSettingsText as t } from "../../text/app";
+import { ConfirmStrip, ModelActions } from "./TaggingModels";
+import { modelSize, modelSpeed } from "./taggers";
+
+interface TaggerRowProps {
+  tagger: Tagger;
+  index: number;
+  state: ModelsState;
+  onAsk: (m: ModelInfo) => void;
+  onCancelDownload: () => void;
+  onPause: (paused: boolean) => void;
+  /** Saves a new name; resolves to the refusal's message, or null when saved. */
+  onRename: (name: string) => Promise<string | null>;
+  onMove: (to: number) => void;
+  onRemove: () => void;
+}
+
+/**
+ * One tagger of the list: its name, method and model, the model's size and
+ * speed, its install state with Download and progress, a Pause switch and a
+ * menu with Rename, Move up, Move down and Remove (issue 284).
+ */
+export function TaggerRow({ tagger, index, state, onAsk, onCancelDownload, onPause, onRename, onMove, onRemove }: TaggerRowProps) {
+  const id = useId();
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [renameError, setRenameError] = useState<string | undefined>(undefined);
+  const [removing, setRemoving] = useState(false);
+  const renameForm = useRef<HTMLFormElement>(null);
+  const editing = renaming !== null;
+  useEffect(() => {
+    if (!editing) return;
+    const input = renameForm.current?.querySelector("input");
+    input?.focus();
+    input?.select();
+  }, [editing]);
+  const model = state.models.find((m) => m.id === tagger.model_id);
+  const count = state.taggers.taggers.length;
+  const notWorking = state.not_working.includes(tagger.id);
+
+  const save = async () => {
+    if (renaming === null) return;
+    const name = renaming.trim();
+    if (name === tagger.name) {
+      setRenaming(null);
+      return;
+    }
+    const refused = await onRename(name);
+    if (refused === null) {
+      setRenaming(null);
+      setRenameError(undefined);
+    } else setRenameError(refused);
+  };
+
+  const entries: MenuEntry[] = [
+    {
+      id: "rename",
+      label: t.rename,
+      onSelect: () => {
+        setRenameError(undefined);
+        setRenaming(tagger.name);
+      },
+    },
+    {
+      id: "up",
+      label: t.moveUp,
+      ...(index === 0 ? { disabledReason: t.alreadyFirst } : {}),
+      onSelect: () => onMove(index - 1),
+    },
+    {
+      id: "down",
+      label: t.moveDown,
+      ...(index === count - 1 ? { disabledReason: t.alreadyLast } : {}),
+      onSelect: () => onMove(index + 1),
+    },
+    "separator",
+    { id: "remove", label: t.removeTagger, danger: true, onSelect: () => setRemoving(true) },
+  ];
+
+  const status = [
+    tagger.paused ? t.paused : null,
+    notWorking ? t.notWorking : null,
+  ].filter((s): s is string => s !== null);
+
+  return (
+    <li className="ow-tagger" aria-labelledby={`${id}-name`}>
+      <div className="ow-tagging-settings__row">
+        <div className="ow-check__text ow-tagger__text">
+          {renaming === null ? (
+            <span className="ow-check__label">
+              <strong id={`${id}-name`}>{tagger.name}</strong>
+              {status.length > 0 && <span className="ow-tagger__status"> · {status.join(" · ")}</span>}
+            </span>
+          ) : (
+            <form
+              ref={renameForm}
+              id={`${id}-name`}
+              aria-label={t.renameLabel(tagger.name)}
+              className="ow-tagger__rename"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void save();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.stopPropagation();
+                  setRenaming(null);
+                }
+              }}
+            >
+              <TextField
+                label={t.renameLabel(tagger.name)}
+                hideLabel
+                value={renaming}
+                maxLength={60}
+                onChange={setRenaming}
+                {...(renameError !== undefined ? { error: renameError } : {})}
+              />
+              <Button size="sm" type="submit">
+                {t.save}
+              </Button>
+              <Button size="sm" onClick={() => setRenaming(null)}>
+                {t.cancel}
+              </Button>
+            </form>
+          )}
+          <span className="ow-check__description">
+            {t.taggerLine(t.methods[tagger.method], model === undefined ? (tagger.model_id ?? t.noModel) : model.label)}
+          </span>
+          {model !== undefined && (
+            <span className="ow-check__description">
+              {t.details(modelSize(model.bytes), modelSpeed(model.seconds_per_photo), model.licence)}
+            </span>
+          )}
+          {model === undefined && tagger.model_id !== null && <span className="ow-check__description">{t.modelGone}</span>}
+          {model !== undefined && model.state !== "ok" && state.downloading?.model !== model.id && (
+            <span className="ow-check__description">{t.waiting}</span>
+          )}
+        </div>
+        <div className="ow-tagging-settings__actions">
+          {model !== undefined && (
+            <ModelActions
+              model={model}
+              state={state}
+              notWorking={notWorking}
+              removable={false}
+              onAsk={() => onAsk(model)}
+              onCancel={onCancelDownload}
+            />
+          )}
+          <PauseSwitch name={tagger.name} paused={tagger.paused} onChange={onPause} />
+          <MenuButton label={t.menu(tagger.name)} icon="more" entries={entries} />
+        </div>
+      </div>
+      {removing && (
+        <ConfirmStrip
+          question={t.confirmRemoveTagger(tagger.name)}
+          confirm={t.removeTagger}
+          danger
+          onCancel={() => setRemoving(false)}
+          onConfirm={() => {
+            setRemoving(false);
+            onRemove();
+          }}
+        />
+      )}
+    </li>
+  );
+}
+
+interface PauseSwitchProps {
+  name: string;
+  paused: boolean;
+  onChange: (paused: boolean) => void;
+}
+
+/** "Pause", a switch named for its tagger: on means the tagger is paused. */
+function PauseSwitch({ name, paused, onChange }: PauseSwitchProps) {
+  return (
+    <label className="ow-check ow-tagger__pause">
+      <span className="ow-check__box">
+        <input
+          type="checkbox"
+          role="switch"
+          className="ow-check__input"
+          checked={paused}
+          aria-label={t.pauseLabel(name)}
+          onChange={(e) => onChange(e.target.checked)}
+        />
+        <Icon name="check" size="sm" className="ow-check__mark" />
+      </span>
+      <span className="ow-check__text">
+        <span className="ow-check__label" aria-hidden="true">
+          {t.pause}
+        </span>
+      </span>
+    </label>
+  );
+}

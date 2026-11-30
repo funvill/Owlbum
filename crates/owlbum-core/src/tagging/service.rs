@@ -43,6 +43,9 @@ pub struct ModelInfo {
     /// picks another: `keywords` for CLIP, `species` for a CLIP species
     /// model.
     pub words: Option<WordList>,
+    /// Whether its taggers keep a vector for each photo, so search by
+    /// meaning can use them (a Match words model with `dim`).
+    pub makes_vectors: bool,
     pub size: Size,
     pub label: String,
     pub bytes: u64,
@@ -695,6 +698,7 @@ impl Tagging {
                 id: m.id.to_owned(),
                 method: m.method,
                 words: tagger::words_for(None, m),
+                makes_vectors: m.makes_vectors(),
                 size: m.size,
                 label: m.label.to_owned(),
                 bytes: m.bytes(),

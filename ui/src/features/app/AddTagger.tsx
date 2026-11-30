@@ -1,0 +1,293 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { api, toAppError } from "../../api";
+import type { HfModel } from "../../api/bindings/HfModel";
+import type { Method } from "../../api/bindings/Method";
+import type { ModelInfo } from "../../api/bindings/ModelInfo";
+import type { ModelsState } from "../../api/bindings/ModelsState";
+import type { TaggerList } from "../../api/bindings/TaggerList";
+import type { WordList } from "../../api/bindings/WordList";
+import { Button, RadioGroup, SelectField, TextArea, TextField } from "../../controls";
+import { taggingSettingsText as t } from "../../text/app";
+import { ModelSearch } from "./TaggingModels";
+import {
+  METHODS,
+  TEMPLATES,
+  draftOf,
+  formFor,
+  formProblems,
+  listsFor,
+  modelSize,
+  modelsOf,
+  withMethod,
+  withModel,
+  type FormProblems,
+  type TaggerForm,
+  type TemplateId,
+} from "./taggers";
+
+interface AddTaggerProps {
+  state: ModelsState;
+  /** Adds a model found on Hugging Face and starts its download; null when it could not be added. */
+  onAddModel: (m: HfModel) => Promise<ModelInfo | null>;
+  /** The tagger was added: the list as Owlbum saved it. */
+  onAdded: (list: TaggerList) => void;
+  onClose: () => void;
+}
+
+/** The problems with one field left out. */
+function without<K extends string>(problems: Partial<Record<K, string>>, field: K): Partial<Record<K, string>> {
+  const rest = { ...problems };
+  delete rest[field];
+  return rest;
+}
+
+/** The fields a refusal of `tagging_tagger_add` can name (`details.field`). */
+type Field = keyof FormProblems | "words" | "method";
+
+/**
+ * Add tagger…: pick a template (Description, Objects, Keywords, Species,
+ * Your own words or Blank), then set the name, method, model and options
+ * (issue 284). The model comes from the catalogue or from the Hugging Face
+ * search. Owlbum checks the tagger; a refusal shows under its field.
+ */
+export function AddTagger({ state, onAddModel, onAdded, onClose }: AddTaggerProps) {
+  const w = t.add;
+  const titleId = useId();
+  const box = useRef<HTMLElement>(null);
+  const [template, setTemplate] = useState<TemplateId>("description");
+  const [form, setForm] = useState<TaggerForm | null>(null);
+  const [problems, setProblems] = useState<Partial<Record<Field, string>>>({});
+  const [general, setGeneral] = useState<string | null>(null);
+  const [finding, setFinding] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const step = form === null ? "template" : "details";
+
+  // Each step starts at its first control.
+  useEffect(() => {
+    box.current?.querySelector<HTMLElement>("input, select, textarea")?.focus();
+  }, [step]);
+
+  const next = () => {
+    const f = formFor(template, state.models, state.taggers.taggers);
+    setForm(f);
+    setProblems({});
+    setGeneral(null);
+    setFinding(template === "species" && f.model === "");
+  };
+
+  const change = (f: TaggerForm, field?: Field) => {
+    setForm(f);
+    if (field !== undefined) setProblems((p) => without(p, field));
+  };
+
+  const submit = async () => {
+    if (form === null || saving) return;
+    const found = formProblems(form, state.taggers.taggers);
+    setProblems(found);
+    setGeneral(null);
+    if (Object.keys(found).length > 0) {
+      box.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+      return;
+    }
+    setSaving(true);
+    try {
+      const list = await api().invoke("tagging_tagger_add", { tagger: draftOf(form) });
+      onAdded(list);
+    } catch (e) {
+      const err = toAppError(e);
+      const details = err.details;
+      const field =
+        details !== null && typeof details === "object" && !Array.isArray(details) && typeof details.field === "string"
+          ? (details.field as Field)
+          : null;
+      if (field !== null && field !== "method") setProblems({ [field]: err.message });
+      else setGeneral(err.message);
+      setSaving(false);
+    }
+  };
+
+  const addModel = async (found: HfModel) => {
+    const added = await onAddModel(found);
+    if (added === null) return false;
+    setForm((f) => (f === null ? f : withModel({ ...f, method: added.method }, added.id, [...state.models, added])));
+    setProblems((p) => without(p, "model"));
+    return true;
+  };
+
+  const err = (field: Field) => (problems[field] !== undefined ? { error: problems[field] } : {});
+
+  return (
+    <section ref={box} className="ow-tagging-settings__add" aria-labelledby={titleId}>
+      <h4 id={titleId} className="ow-settings__subheading">
+        {w.title}
+      </h4>
+      {form === null ? (
+        <form
+          className="ow-tagging-settings__add-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            next();
+          }}
+        >
+          <RadioGroup
+            label={w.templates}
+            value={template}
+            options={TEMPLATES.map((id) => ({ value: id, label: w.template[id].label, description: w.template[id].note }))}
+            onChange={(v) => setTemplate(v as TemplateId)}
+          />
+          <div className="ow-tagging-settings__add-buttons">
+            <Button onClick={onClose}>{w.cancel}</Button>
+            <Button kind="primary" type="submit">
+              {w.next}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <form
+          className="ow-tagging-settings__add-form"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
+        >
+          <TextField label={w.name} value={form.name} maxLength={60} onChange={(v) => change({ ...form, name: v }, "name")} {...err("name")} />
+          <SelectField
+            label={w.method}
+            value={form.method}
+            options={METHODS.map((m) => ({ value: m, label: t.methods[m] }))}
+            onChange={(v) => change(withMethod(form, v as Method, state.models), "model")}
+          />
+          <p className="ow-settings__note">{t.methodNotes[form.method]}</p>
+          <ModelChoice
+            form={form}
+            models={state.models}
+            onChange={(id) => change(withModel(form, id, state.models), "model")}
+            error={problems.model}
+          />
+          {form.method !== "describe" && (
+            <Button size="sm" aria-expanded={finding} onClick={() => setFinding((v) => !v)}>
+              {finding ? w.hideFind : w.findModel}
+            </Button>
+          )}
+          {finding && form.method !== "describe" && <ModelSearch onAdd={addModel} />}
+          {form.method === "match_words" && (
+            <WordsChoice form={form} models={state.models} onChange={(f) => change(f, "words")} error={problems.words} />
+          )}
+          {form.method !== "describe" && (
+            <div className="ow-tagging-settings__numbers">
+              <TextField
+                label={w.threshold}
+                type="number"
+                inputMode="decimal"
+                min={0}
+                max={1}
+                step={0.01}
+                value={form.threshold}
+                onChange={(v) => change({ ...form, threshold: v }, "threshold")}
+                {...err("threshold")}
+              />
+              <TextField
+                label={w.maxLabels}
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={100}
+                step={1}
+                value={form.maxLabels}
+                onChange={(v) => change({ ...form, maxLabels: v }, "max_labels")}
+                {...err("max_labels")}
+              />
+            </div>
+          )}
+          {general !== null && (
+            <p className="ow-tagging-settings__error" role="alert">
+              {general}
+            </p>
+          )}
+          <div className="ow-tagging-settings__add-buttons">
+            <Button
+              onClick={() => {
+                setForm(null);
+                setFinding(false);
+              }}
+            >
+              {w.back}
+            </Button>
+            <Button onClick={onClose}>{w.cancel}</Button>
+            <Button kind="primary" type="submit" busy={saving}>
+              {w.submit}
+            </Button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
+
+interface ModelChoiceProps {
+  form: TaggerForm;
+  models: readonly ModelInfo[];
+  onChange: (id: string) => void;
+  error: string | undefined;
+}
+
+/** The models of the form's method, with "not downloaded yet" on those that are not installed. */
+function ModelChoice({ form, models, onChange, error }: ModelChoiceProps) {
+  const w = t.add;
+  const options = modelsOf(models, form.method).map((m) => ({
+    value: m.id,
+    label: w.modelOption(m.label, modelSize(m.bytes), m.state === "ok" ? "" : w.notDownloaded),
+  }));
+  return (
+    <SelectField
+      label={w.model}
+      value={form.model}
+      options={form.model === "" ? [{ value: "", label: w.chooseModel }, ...options] : options}
+      onChange={onChange}
+      {...(error !== undefined ? { error } : {})}
+    />
+  );
+}
+
+interface WordsChoiceProps {
+  form: TaggerForm;
+  models: readonly ModelInfo[];
+  onChange: (f: TaggerForm) => void;
+  error: string | undefined;
+}
+
+/** A Match words tagger's list, and the editor for own words. */
+function WordsChoice({ form, models, onChange, error }: WordsChoiceProps) {
+  const w = t.add;
+  const lists = listsFor(models.find((m) => m.id === form.model));
+  if (lists.length === 0) return null;
+  const own = form.words === "own";
+  return (
+    <>
+      {lists.length > 1 && (
+        <SelectField
+          label={w.words}
+          value={form.words ?? lists[0] ?? "keywords"}
+          options={lists.map((l) => ({ value: l, label: w.wordLists[l] }))}
+          onChange={(v) => onChange({ ...form, words: v as WordList })}
+          {...(error !== undefined && !own ? { error } : {})}
+        />
+      )}
+      {error !== undefined && lists.length === 1 && !own && (
+        <p className="ow-tagging-settings__error" role="alert">
+          {error}
+        </p>
+      )}
+      {own && (
+        <TextArea
+          label={w.ownWords}
+          value={form.own}
+          placeholder={w.ownPlaceholder}
+          onChange={(v) => onChange({ ...form, own: v })}
+          {...(error !== undefined ? { error } : {})}
+        />
+      )}
+    </>
+  );
+}

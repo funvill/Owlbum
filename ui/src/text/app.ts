@@ -108,23 +108,97 @@ export const taggingSettingsText = {
   intro:
     "Runs on this computer. The models are downloaded from Hugging Face only when you ask, and nothing else leaves the computer.",
   loading: "Loading photo tagging…",
-  parts: {
-    describe: {
-      title: "Descriptions and objects",
-      note: "A sentence about each photo, and the things in it.",
-    },
-    keywords: {
-      title: "Keywords and search by meaning",
-      note: "Keywords for each photo, and search that finds photos by what you mean.",
-    },
-    species: {
-      title: "Species",
-      note: "Names the bird, insect or plant in each photo, with a model you add from Hugging Face. Its names become keywords.",
-    },
+  /** The list of taggers (docs/07-tagging.md, "Settings → Photo tagging"; issue 284). */
+  taggers: "Taggers",
+  noTaggers: "No taggers yet, so photo tagging is off. Add one to start.",
+  methods: {
+    describe: "Describe",
+    match_words: "Match words",
+    classify: "Classify",
+    local_program: "Local program",
   },
-  off: "Off",
-  /** The names of the taggers this page makes, one for each group (docs/07-tagging.md, "Taggers"). */
-  taggerNames: { describe: "Description", keywords: "Keywords", species: "Species" },
+  methodNotes: {
+    describe: "Writes a sentence about each photo, and lists the things in it with counts.",
+    match_words: "Compares each photo with a list of words and keeps the closest ones.",
+    classify: "Runs an image classifier, such as a bird or plant model, and keeps its best labels.",
+    local_program: "Runs a program on this computer.",
+  },
+  /** A row's first line under the name: "Match words · CLIP base (smaller)". */
+  taggerLine: (method: string, model: string) => `${method} · ${model}`,
+  noModel: "no model chosen",
+  modelGone: "Its model is not on this computer. Remove this tagger, or add its model again.",
+  paused: "Paused",
+  notWorking: "Not working",
+  waiting: "Waits until its model is downloaded.",
+  pause: "Pause",
+  pauseLabel: (name: string) => `Pause ${name}`,
+  menu: (name: string) => `More for ${name}`,
+  rename: "Rename",
+  moveUp: "Move up",
+  moveDown: "Move down",
+  removeTagger: "Remove",
+  alreadyFirst: "It is already first.",
+  alreadyLast: "It is already last.",
+  renameLabel: (name: string) => `New name for ${name}`,
+  save: "Save",
+  confirmRemoveTagger: (name: string) =>
+    `Remove the tagger ${name}? The results it already wrote stay in your albums.`,
+  /** Search by meaning (docs/07-tagging.md, "Search by meaning"). */
+  meaning: {
+    label: "Search by meaning uses",
+    first: "The first tagger that can",
+    firstNamed: (name: string) => `The first tagger that can (now ${name})`,
+    none: "Search by meaning needs a Match words tagger with a CLIP model, such as one made from the Keywords template.",
+  },
+  /** Models on this computer, with Remove. */
+  models: {
+    title: "Models on this computer",
+    usedBy: (names: string) => `Used by ${names}`,
+    unused: "Not used by any tagger",
+    removeLabel: (label: string) => `Remove the model ${label}`,
+    confirm: (label: string, taggers: string) =>
+      taggers === ""
+        ? `Remove ${label}? Its files are deleted from this computer.`
+        : `Remove ${label}? Its files are deleted, and the taggers that use it (${taggers}) are removed. Results already in albums stay.`,
+  },
+  /** Add tagger… (issue 284). */
+  add: {
+    open: "Add tagger…",
+    title: "Add a tagger",
+    templates: "Start from",
+    template: {
+      description: { label: "Description", note: "A sentence about each photo, with Florence-2." },
+      objects: { label: "Objects", note: "The things in each photo with counts, such as \"dog ×2\", with Florence-2." },
+      keywords: { label: "Keywords", note: "Keywords from a list of 564 words, with CLIP. Also gives search by meaning." },
+      species: { label: "Species", note: "The bird, insect or plant, with a model you find on Hugging Face." },
+      own: { label: "Your own words", note: "Looks for words you give, such as receipt, whiteboard, screenshot, with CLIP." },
+      blank: { label: "Blank", note: "Choose everything yourself." },
+    },
+    next: "Next",
+    back: "Back",
+    cancel: "Cancel",
+    submit: "Add tagger",
+    name: "Name",
+    method: "Method",
+    model: "Model",
+    chooseModel: "Choose a model",
+    modelOption: (label: string, size: string, state: string) => (state === "" ? `${label} (${size})` : `${label} (${size}) · ${state}`),
+    notDownloaded: "not downloaded yet",
+    findModel: "Find a model on Hugging Face",
+    hideFind: "Hide the Hugging Face search",
+    words: "Word list",
+    wordLists: { keywords: "Owlbum's 564 keywords", species: "Owlbum's species list", own: "Your own words" },
+    ownWords: "Your words, separated by commas or new lines",
+    ownPlaceholder: "receipt, whiteboard, screenshot",
+    threshold: "Threshold (0 to 1; empty: the model's default)",
+    maxLabels: "Most labels to keep (1 to 100; empty: the default)",
+    needsName: "Give the tagger a name.",
+    nameTaken: (name: string) => `There is already a tagger called ${name}.`,
+    badThreshold: "The threshold must be above 0 and at most 1.",
+    badMaxLabels: "The most labels to keep must be from 1 to 100.",
+    needsModel: "Choose a model that this kind of tagger can run.",
+    downloadAfter: "The tagger waits until its model is downloaded; download it from the tagger's row.",
+  },
   sizes: { smaller: "smaller", larger: "larger" },
   details: (bytes: string, speed: string, licence: string) => `${bytes} · ${speed} · ${licence}`,
   lessThanASecond: "less than a second a photo",

@@ -466,6 +466,29 @@ mod tests {
     }
 
     #[test]
+    fn every_search_key_is_refused_as_a_name_in_any_case() {
+        // `<tagger name>:value` (issue 285) must never read as a filter.
+        let cat = fake::catalogue();
+        for key in crate::query::parse::KEYS {
+            for name in [key.to_owned(), key.to_uppercase(), format!(" {key} ")] {
+                let e = check(
+                    &draft(&name, Method::Describe, "fake-describe-small"),
+                    &[],
+                    &cat,
+                )
+                .unwrap_err();
+                assert_eq!(e.details.unwrap()["field"], "name", "{name}");
+            }
+        }
+        assert!(check(
+            &draft("Tags", Method::Describe, "fake-describe-small"),
+            &[],
+            &cat
+        )
+        .is_ok());
+    }
+
+    #[test]
     fn a_draft_is_checked_and_tidied() {
         let cat = fake::catalogue();
         let others = [tagger("describe", "Description")];

@@ -106,6 +106,83 @@ afterEach(() => {
   delete (HTMLElement.prototype as { clientHeight?: number }).clientHeight;
 });
 
+describe("The edit panel's sections (owner's feedback on 0.2.3, issue 278)", () => {
+  const header = (name: string) => screen.getByRole("button", { name });
+
+  it("names each section with a header that folds it; all but Levels and curve start open", async () => {
+    await edit(1);
+    const names = ["Presets", "Crop and turn", "Light", "Levels and curve", "Colour"];
+    const tools = screen.getByRole("toolbar", { name: "Edit tools" });
+    const headers = within(tools).getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+    expect(headers).toEqual(names);
+    expect(names.map((n) => header(n).getAttribute("aria-expanded"))).toEqual(["true", "true", "true", "false", "true"]);
+    // The action buttons come after every section.
+    const last = tools.lastElementChild!;
+    expect(within(last as HTMLElement).getByRole("button", { name: "Done" })).toBeInTheDocument();
+  });
+
+  it("folding a section hides its controls and keeps the state in the sections setting", async () => {
+    await edit(1);
+    expect(screen.getByRole("slider", { name: "Exposure" })).toBeInTheDocument();
+    fireEvent.click(header("Light"));
+    expect(header("Light")).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("slider", { name: "Exposure" })).toBeNull();
+    await waitFor(() => expect(calls("app_settings_set")).toContainEqual({ patch: { sections: { "edit.light": false } } }));
+    fireEvent.click(header("Crop and turn"));
+    expect(screen.queryByRole("slider", { name: "Straighten" })).toBeNull();
+    await waitFor(() =>
+      expect(useSettingsStore.getState().settings?.sections).toEqual({ "edit.light": false, "edit.crop": false }),
+    );
+  });
+
+  it("a folded section stays folded the next time edit mode opens", async () => {
+    stored = { ...stored, sections: { "edit.presets": false, "edit.colour": false } };
+    useSettingsStore.setState({ settings: stored });
+    await edit(1);
+    expect(header("Presets")).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("group", { name: "Presets" })).toBeNull();
+    expect(calls("edit_preset_plans")).toHaveLength(0);
+    expect(screen.queryByRole("slider", { name: "Warmth" })).toBeNull();
+    expect(screen.getByRole("slider", { name: "Exposure" })).toBeInTheDocument();
+  });
+
+  it("puts each slider on its own line in the label, track and value columns", async () => {
+    await edit(1);
+    const light = screen.getByRole("group", { name: "Light" });
+    expect(light).toHaveClass("ow-edit__sliders");
+    const lines = light.querySelectorAll(".ow-edit__slider");
+    expect(lines).toHaveLength(7);
+    lines.forEach((line) => expect(line.querySelector(".ow-slider__label")).not.toBeNull());
+  });
+});
+
+describe("The preset swatches (issue 278)", () => {
+  it("are as wide as the grid's thumbnails and draw the small thumbnail up to 160 px", async () => {
+    useSettingsStore.setState({ settings: { ...stored, thumb_size: 128 } });
+    await edit(1);
+    await waitFor(() => expect(presets().querySelectorAll(".ow-edited")).toHaveLength(2));
+    const picture = presets().querySelector<HTMLElement>(".ow-presets__picture")!;
+    expect(picture.style.width).toBe("128px");
+    expect(picture.style.height).toBe("96px");
+    expect(presets().querySelector("img")!.getAttribute("src")).toMatch(/\/s$/);
+  });
+
+  it("draw the medium thumbnail above 160 px", async () => {
+    useSettingsStore.setState({ settings: { ...stored, thumb_size: 240 } });
+    await edit(1);
+    await waitFor(() => expect(presets().querySelectorAll(".ow-edited")).toHaveLength(2));
+    expect(presets().querySelector<HTMLElement>(".ow-presets__picture")!.style.width).toBe("240px");
+    expect(presets().querySelector("img")!.getAttribute("src")).toMatch(/\/m$/);
+  });
+
+  it("puts Save as preset… on its own line under the swatches", async () => {
+    await edit(1);
+    const save = within(presets()).getByRole("button", { name: "Save as preset…" });
+    expect(presets().querySelector(".ow-presets__list")!.contains(save)).toBe(false);
+    expect(save.closest(".ow-presets__save")).not.toBeNull();
+  });
+});
+
 describe("edit mode's Presets section", () => {
   it("shows the built-in presets, then the owner's, each drawn through its own plan", async () => {
     setup([mine]);

@@ -1,27 +1,39 @@
 // Edit mode's Presets section (docs/06-editing-and-file-actions.md,
-// "Presets"; issue 255): a row of swatches, built-in presets first, then
-// the owner's. Each swatch is the photo's small thumbnail drawn through
-// that preset's whole-frame plan (one `edit_preset_plans` call for all).
+// "Presets"; issue 255): swatches tiled in rows that wrap, built-in presets
+// first, then the owner's, each as wide as the grid's thumbnails (issue
+// 278). Each swatch is the photo's thumbnail (small, or medium above
+// MEDIUM_FROM) drawn through that preset's whole-frame plan (one
+// `edit_preset_plans` call for all).
 // Clicking one sets the draft's colour and tone; Cancel undoes it as any
 // other change. Save as preset… keeps the draft's colour and tone under a
 // name, in the app settings; the owner's presets have a small menu with
 // Rename… and Delete.
 
-import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { api, thumbUrl } from "../../api";
 import type { EditPlan } from "../../api/bindings/EditPlan";
 import { Button, Dialog, MenuButton, TextField } from "../../controls";
 import { editText } from "../../text/edit";
+import { useGridStore } from "../grid";
 import { EditedImage } from "./EditedImage";
+import { EditSection } from "./EditSection";
 import { setLook, useEditStore } from "./mode";
 import { deleteOwnPreset, nameProblem, ownPreset, renameOwnPreset, saveOwnPreset, usePresets, type Preset } from "./presets";
 import "./PresetsSection.css";
 
 const t = editText.presets;
 
-/** A swatch's picture box, in CSS pixels. */
-const SWATCH_W = 64;
-const SWATCH_H = 48;
+/** Above this width a swatch draws the medium thumbnail, not the small one. */
+export const MEDIUM_FROM = 160;
+
+/** The widest swatch, so one still fits the edit column at its narrowest (360 px). */
+export const SWATCH_MAX = 300;
+
+/** A swatch's picture box, in CSS pixels: the thumbnail size (at most SWATCH_MAX), 4:3. */
+export function swatchSize(thumbSize: number): { w: number; h: number } {
+  const w = Math.min(thumbSize, SWATCH_MAX);
+  return { w, h: Math.round((w * 3) / 4) };
+}
 
 /** The swatches' plans, in list order; null until they arrive. */
 function useSwatchPlans(presets: Preset[] | null): (EditPlan | null)[] {
@@ -49,12 +61,27 @@ function useSwatchPlans(presets: Preset[] | null): (EditPlan | null)[] {
 /** The name dialog: Save as preset, or Rename. */
 type Naming = { kind: "save" } | { kind: "rename"; from: string };
 
+/**
+ * The Presets section of the edit panel, with the swatch width in
+ * `--_swatch` for its layout.
+ */
 export function PresetsSection() {
+  const thumbSize = useGridStore((s) => s.thumbSize);
+  return (
+    <EditSection id="presets" title={t.section} style={{ "--_swatch": `${swatchSize(thumbSize).w}px` } as CSSProperties}>
+      <PresetsBody />
+    </EditSection>
+  );
+}
+
+function PresetsBody() {
   const presets = usePresets();
   const plans = useSwatchPlans(presets);
   const thumbKey = useEditStore((s) => s.thumbKey);
+  const thumbSize = useGridStore((s) => s.thumbSize);
   const [naming, setNaming] = useState<Naming | null>(null);
-  const src = thumbUrl(thumbKey, "s");
+  const { w, h } = swatchSize(thumbSize);
+  const src = thumbUrl(thumbKey, w > MEDIUM_FROM ? "m" : "s");
 
   return (
     <div className="ow-presets" role="group" aria-label={t.section}>
@@ -68,8 +95,8 @@ export function PresetsSection() {
               title={p.name}
               onClick={() => setLook(p.look.colour, p.look.tone)}
             >
-              <span className="ow-presets__picture" style={{ width: SWATCH_W, height: SWATCH_H }}>
-                {plans[i] != null && <EditedImage plan={plans[i]} src={src} boxW={SWATCH_W} boxH={SWATCH_H} fit="cover" />}
+              <span className="ow-presets__picture" style={{ width: w, height: h }}>
+                {plans[i] != null && <EditedImage plan={plans[i]} src={src} boxW={w} boxH={h} fit="cover" />}
               </span>
               <span className="ow-presets__name">{p.name}</span>
             </button>
@@ -88,9 +115,11 @@ export function PresetsSection() {
           </div>
         ))}
       </div>
-      <Button size="sm" icon="plus" onClick={() => setNaming({ kind: "save" })}>
-        {t.save}
-      </Button>
+      <div className="ow-presets__save">
+        <Button size="sm" icon="plus" onClick={() => setNaming({ kind: "save" })}>
+          {t.save}
+        </Button>
+      </div>
       {naming !== null && <NameDialog naming={naming} onClose={() => setNaming(null)} />}
     </div>
   );

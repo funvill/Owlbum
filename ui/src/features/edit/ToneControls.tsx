@@ -1,7 +1,8 @@
 // Edit mode's Levels and curve section (docs/06-editing-and-file-actions.md,
-// "Toolbar"; issue 253): the black, midtones and white handles under the
-// photo's histogram, and a curve editor over a faint copy of it. Each
-// change goes into the draft, which asks for a plan as the sliders do.
+// "Toolbar"; issue 253): one chart, the curve editor over the photo's
+// histogram, with the levels' black, midtones and white handles on a track
+// right under it on the same axis (owner's feedback on 0.2.3, issue 278).
+// Each change goes into the draft, which asks for a plan as the sliders do.
 
 import {
   useEffect,
@@ -15,9 +16,7 @@ import {
 import type { Histogram } from "../../api/bindings/Histogram";
 import type { Levels } from "../../api/bindings/Levels";
 import { Button } from "../../controls";
-import { Icon } from "../../icons";
 import { editText as t } from "../../text/edit";
-import { useSettingsStore } from "../app/settings";
 import { areaPath } from "../details/HistogramChart";
 import { useHistogram } from "../details/useDetail";
 import { setCurve, setLevels, useEditStore } from "./mode";
@@ -34,42 +33,20 @@ import {
   withWhite,
   type Point,
 } from "./tone";
+import { EditSection, editSectionKey } from "./EditSection";
 import "./ToneControls.css";
 
 /** The `sections` setting's key for this section; missing means folded. */
-export const TONE_SECTION_KEY = "edit.levels_curve";
+export const TONE_SECTION_KEY = editSectionKey("levels_curve");
 
 /** One arrow-key step of a curve point, in either direction. */
 const CURVE_STEP = 0.01;
 
-/** The section's open state, kept in the `sections` setting. */
-function useOpen(): [boolean, () => void] {
-  const stored = useSettingsStore((s) => s.settings?.sections);
-  const update = useSettingsStore((s) => s.update);
-  const [local, setLocal] = useState<boolean | null>(null);
-  const open = local ?? stored?.[TONE_SECTION_KEY] ?? false;
-  const toggle = () => {
-    setLocal(!open);
-    void update({ sections: { ...stored, [TONE_SECTION_KEY]: !open } });
-  };
-  return [open, toggle];
-}
-
 export function ToneControls() {
-  const [open, toggle] = useOpen();
-  const bodyId = useId();
   return (
-    <div className="ow-tone">
-      <button type="button" className="ow-tone__toggle" aria-expanded={open} aria-controls={open ? bodyId : undefined} onClick={toggle}>
-        <Icon name={open ? "chevron-down" : "chevron-right"} size="sm" />
-        {t.levelsCurve}
-      </button>
-      {open && (
-        <div id={bodyId} className="ow-tone__body">
-          <ToneBody />
-        </div>
-      )}
-    </div>
+    <EditSection id="levels_curve" title={t.levelsCurve} className="ow-tone">
+      <ToneBody />
+    </EditSection>
   );
 }
 
@@ -79,21 +56,38 @@ function ToneBody() {
   const thumbKey = useEditStore((s) => s.thumbKey);
   const state = useHistogram(photoId ?? 0, thumbKey);
   const histogram = state.kind === "ready" ? state.histogram : null;
+  // The curve's box and the levels' track are the chart's full width, so
+  // they share one x axis.
   return (
-    <>
-      <LevelsControl histogram={histogram} />
+    <div className="ow-tone__chart">
       <CurveEditor histogram={histogram} />
-    </>
+      <LevelsControl />
+      <div className="ow-tone__resets">
+        <Button size="sm" icon="reset" onClick={() => setLevels({ black: 0, white: 1, gamma: 1 })}>
+          {t.resetLevels}
+        </Button>
+        <Button size="sm" icon="reset" onClick={() => setCurve([])}>
+          {t.resetCurve}
+        </Button>
+      </div>
+    </div>
   );
 }
 
-/** The faint luminance histogram behind both controls. */
+/**
+ * The luminance histogram behind the curve. Its height is scaled to the
+ * tallest bin away from the two ends, so a clipped black or white spike
+ * does not flatten the rest; the spike runs off the top.
+ */
 function Luma({ histogram }: { histogram: Histogram | null }) {
   if (histogram === null || histogram.l.length === 0) return null;
-  const max = Math.max(0, ...histogram.l);
+  const l = histogram.l;
+  const inner = l.length > 2 ? Math.max(0, ...l.slice(1, -1)) : 0;
+  const max = inner > 0 ? inner : Math.max(0, ...l);
+  const clipped = l.map((c) => Math.min(c, max));
   return (
-    <svg className="ow-tone__histogram" aria-hidden="true" viewBox={`0 0 ${histogram.l.length} 80`} preserveAspectRatio="none">
-      <path d={areaPath(histogram.l, max)} />
+    <svg className="ow-tone__histogram" aria-hidden="true" viewBox={`0 0 ${l.length} 80`} preserveAspectRatio="none">
+      <path d={areaPath(clipped, max)} />
     </svg>
   );
 }
@@ -116,7 +110,8 @@ function moveHandle(l: Levels, h: Handle, f: number): Levels {
 
 const HANDLES: Handle[] = ["black", "midtones", "white"];
 
-function LevelsControl({ histogram }: { histogram: Histogram | null }) {
+/** The levels' handles, on a track as wide as the curve's box, right under it. */
+function LevelsControl() {
   const levels = useEditStore((s) => s.draft.tone.levels);
   const trackRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; handle: Handle } | null>(null);
@@ -168,16 +163,7 @@ function LevelsControl({ histogram }: { histogram: Histogram | null }) {
   };
 
   return (
-    <div className="ow-tone__part" role="group" aria-label={t.levels}>
-      <div className="ow-tone__head">
-        <span className="ow-tone__title">{t.levels}</span>
-        <Button size="sm" icon="reset" onClick={() => setLevels({ black: 0, white: 1, gamma: 1 })}>
-          {t.resetLevels}
-        </Button>
-      </div>
-      <div className="ow-tone__levels-chart">
-        <Luma histogram={histogram} />
-      </div>
+    <div className="ow-tone__levels" role="group" aria-label={t.levels}>
       <div ref={trackRef} className="ow-tone__track">
         {HANDLES.map((h) => (
           <span
@@ -338,12 +324,6 @@ function CurveEditor({ histogram }: { histogram: Histogram | null }) {
 
   return (
     <div className="ow-tone__part" role="group" aria-label={t.curve}>
-      <div className="ow-tone__head">
-        <span className="ow-tone__title">{t.curve}</span>
-        <Button size="sm" icon="reset" onClick={() => setCurve([])}>
-          {t.resetCurve}
-        </Button>
-      </div>
       <div
         ref={boxRef}
         className="ow-tone__curve"

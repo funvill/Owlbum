@@ -444,8 +444,10 @@ Edit mode edits one photo. The photo stays in the preview pane, which it fills, 
 
 The edit stage fills the preview pane, over the caption. The edit panel (the toolbar, "Edit tools") sits where the thumbnail panel sits ([Browsing](04-browsing.md#hiding-and-moving-the-panels)):
 
-- **Thumbnails at the left:** a column that scrolls down, as wide as the thumbnail column but at least 360 px so the aspect control and the sliders fit (never past the column's maximum, so the preview keeps its 300). The groups run down it in the order below; the last row (Auto to Done) stays in sight at the bottom.
-- **Thumbnails along the bottom:** a strip, with the groups side by side scrolling across; a group taller than the strip scrolls down on its own. While editing the strip is 300 px tall (less when the preview would be left under 200 px); the stored `panel.strip_height` is not changed, so the strip returns to its own height after. The last group (Auto to Done) stays in sight at the right end.
+- **Sections:** the controls are in five named sections, **Presets**, **Crop and turn**, **Light**, **Levels and curve** and **Colour**, in that order, then the action row (Auto to Done), which is not a section (owner's feedback on 0.2.3, #278). Each section has a header like the details panel's: a button with a chevron, the section's name and `aria-expanded`, inside an `h3`. Clicking it folds or opens the section; a folded section's controls are not mounted (a folded Presets section asks for no swatch plans, a folded Levels and curve asks for no histogram). Whether each is open is kept in the `sections` setting under `edit.presets`, `edit.crop`, `edit.light`, `edit.levels_curve` and `edit.colour` ([Data](02-data.md)); a missing entry means open, except `edit.levels_curve`, which is folded until opened.
+- **Sliders:** one to a line, in three columns, label, track and value. Every slider list in the panel uses the same column widths (the label column at least 6rem, the value column at least 3.5rem, each wider only when a label or value needs it), so labels and tracks line up across the sections. Each slider takes its list's columns through CSS subgrid; the shared `Slider` control is unchanged elsewhere.
+- **Thumbnails at the left:** a column that scrolls down, as wide as the thumbnail column but at least 360 px so the aspect control and the sliders fit (never past the column's maximum, so the preview keeps its 300). The sections run down it in the order above; the action row (Auto to Done) stays in sight at the bottom.
+- **Thumbnails along the bottom:** a strip, with the sections side by side scrolling across; a section taller than the strip scrolls down on its own, and a folded one is only as wide as its header. Presets is two swatches wide; Levels and curve shows a 180 px chart with its two reset buttons beside it. While editing the strip is 300 px tall (less when the preview would be left under 200 px); the stored `panel.strip_height` is not changed, so the strip returns to its own height after. The action row (Auto to Done) stays in sight at the right end.
 - **Thumbnails hidden:** the panel shows for editing, at the place the thumbnails would take, and hides again when editing ends. No setting is written.
 - The panel has no splitter, and the "Show thumbnails" edge button is not shown while editing.
 - The thumbnails' three-mode button stays at the preview's top left (owner's feedback on 0.2.3, #278). While editing its name is "Leave edit mode and show the thumbnails" and it leaves edit mode as Esc does: at once with no changes, after "Discard your changes to this photo?" with changes (see [Ending edit mode](#ending-edit-mode)). Once edit mode has ended, shown thumbnails come back where they were, and hidden ones take the button's next mode, Left.
@@ -455,18 +457,22 @@ The edit stage fills the preview pane, over the caption. The edit panel (the too
 | EDIT PANEL (in the        |  | EDIT STAGE (fills the pane; 24 px kept round  |  | DETAILS   |
 |  thumbnail column's place;|  |   the frame so handles can be grabbed)        |  |           |
 |  scrolls down)            |  |  +-----------------------------------------+  |  |           |
-| [preset swatches ...]     |  |  | whole frame: flipped, turned,            |  |  |           |
-| [Free|Original|Square|... |  |  |   straightened, colour applied           |  |  |           |
-|  [⇄] [↺] [↻] [⇋]          |  |  |   ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░     |  |  |           |
-| Straighten [==o==] +2.5°  |  |  |   ░░  ■--------■--------■  ░░ outside   |  |  |           |
-| Light: Exposure, Contrast,|  |  |   ░░  |    :   |   :    |  ░░ the box  |  |  |           |
-|  Highlights, Shadows,     |  |  |   ░░  ■--------+--------■  ░░ is dimmed |  |  |           |
-|  Whites, Blacks,          |  |  |   ░░  |    :   |   :    |  ░░ 8 handles|  |  |           |
-|  Brightness               |  |  |   ░░  ■--------■--------■  ░░ drag     |  |  |           |
-| v Levels and curve        |  |  |                                inside =  |  |  |           |
-| Colour: Warmth, Tint,     |  |  |                                move      |  |  |           |
-|  Saturation [Colour|B&W|  |  |  +-----------------------------------------+  |  |           |
-|  Sepia]                   |  +-----------------------------------------------+  |           |
+| v Presets                 |  |  | whole frame: flipped, turned,            |  |  |           |
+| [swatch] [swatch] ...     |  |  |   straightened, colour applied           |  |  |           |
+| name     name    (wrap)   |  |  |   ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░     |  |  |           |
+| [+ Save as preset…]       |  |  |   ░░  ■--------■--------■  ░░ outside   |  |  |           |
+| v Crop and turn           |  |  |   ░░  |    :   |   :    |  ░░ the box  |  |  |           |
+| [Free|Original|Square|... |  |  |   ░░  ■--------+--------■  ░░ is dimmed |  |  |           |
+| [⇄] [↺] [↻] [⇋]           |  |  |   ░░  |    :   |   :    |  ░░ 8 handles|  |  |           |
+| Straighten [====o==] +2.5°|  |  |   ░░  ■--------■--------■  ░░ drag     |  |  |           |
+| v Light                   |  |  |                                inside =  |  |  |           |
+| Exposure   [====o==]   +10|  |  |                                move      |  |  |           |
+| Contrast   [====o==]     0|  |  +-----------------------------------------+  |  |           |
+| ... one slider a line     |  |                                               |  |           |
+| > Levels and curve        |  |                                               |  |           |
+| v Colour                  |  |                                               |  |           |
+| Warmth     [====o==]     0|  |                                               |  |           |
+| ... [Colour|B&W|Sepia]    |  +-----------------------------------------------+  |           |
 |---------------------------|  | caption: file name and badges only (no action |  |           |
 | [Auto] [Show original]    |  |   buttons while editing)                      |  |           |
 | [Before] [Reset]          |  |                                               |  |           |
@@ -476,13 +482,13 @@ The edit stage fills the preview pane, over the caption. The edit panel (the too
 Thumbnails along the bottom: the stage and the details over the strip.
 +--------------------------------------------------------------------------------------------+
 | EDIT PANEL (300 px tall while editing; scrolls across)                                      |
-| [Presets]  | [Aspect] [⇄][↺][↻][⇋] | Light sliders | v Levels and | Colour sliders | [Auto]   |
-|  swatches  |  Straighten           |  (scroll down)|   curve      | [Colour|B&W| | [Show    |
-|            |                       |               |              |  Sepia]      | original]|
-|            |                       |               |              |              | [Before] |
-|            |                       |               |              |              | [Reset]  |
-|            |                       |               |              |              | [Cancel] |
-|            |                       |               |              |              | [Done]   |
+| v Presets  | v Crop and            | v Light       | > Levels and | v Colour       | [Auto]   |
+| swatches,  | turn                  | one slider    | curve        | sliders        | [Show    |
+| 2 across,  | [Aspect]              | a line        | (folded)     | [Colour|B&W|   | original]|
+| [+ Save as | [⇄][↺][↻][⇋]          | (scrolls      |              | Sepia]         | [Before] |
+| preset…]   | Straighten            | down)         |              |                | [Reset]  |
+|            |                       |               |              |                | [Cancel] |
+|            |                       |               |              |                | [Done]   |
 +--------------------------------------------------------------------------------------------+
 ```
 
@@ -510,18 +516,18 @@ Thumbnails along the bottom: the stage and the details over the strip.
 
 | Control | Behaviour |
 |---|---|
-| **Presets** (the first row) | A row of swatches, built-in ones first, then the owner's, and **Save as preset…**. See [Presets](#presets). |
-| **Aspect** (segmented group, label "Aspect ratio") | Free, Original, Square, 4:5, 3:2, 16:9. Disabled until the picture's size is known. Choosing one refits the crop. Pressing the active one again changes nothing. |
+| **Presets** (the first section) | Swatches tiled in rows that wrap, built-in ones first, then the owner's, and **Save as preset…** on its own line under them. See [Presets](#presets). |
+| **Aspect** (segmented group, label "Aspect ratio"; in **Crop and turn** with Swap, the turns, Flip and Straighten) | Free, Original, Square, 4:5, 3:2, 16:9. Disabled until the picture's size is known. Choosing one refits the crop. Pressing the active one again changes nothing. |
 | **Swap** (icon button, "Swap portrait and landscape") | Enabled for 4:5, 3:2, 16:9, and for Original on a photo that is not square. Flips the ratio and refits. |
 | **Rotate left**, **Rotate right** (tooltips "Rotate left ([)" and "Rotate right (])") | `rotate_left` or `rotate_right` on the draft. For 4:5, 3:2 and 16:9 the swap state flips too, so the box turns with the photo. |
 | **Flip** (tooltip "Flip horizontally") | `flip` on the draft. |
 | **Straighten** | A slider from −45 to 45 in steps of 0.5, followed by the value as "+2.5°", "-3°" or "0°". The crop stays in fractions of the frame. |
-| **Light** group | Sliders **Exposure**, **Contrast**, **Highlights**, **Shadows**, **Whites**, **Blacks**, **Brightness**, in that order. Exposure, Highlights, Shadows, Whites and Blacks set the tone step; Contrast and Brightness the colour step. |
-| **Colour** group | Sliders **Warmth**, **Tint**, **Saturation**, then a segmented control **Colour / B&W / Sepia** (label "Colour, black and white or sepia") for mono. |
+| **Light** section | Sliders **Exposure**, **Contrast**, **Highlights**, **Shadows**, **Whites**, **Blacks**, **Brightness**, in that order. Exposure, Highlights, Shadows, Whites and Blacks set the tone step; Contrast and Brightness the colour step. |
+| **Colour** section (the last) | Sliders **Warmth**, **Tint**, **Saturation**, then a segmented control **Colour / B&W / Sepia** (label "Colour, black and white or sepia") for mono. |
 | Light and colour sliders | From −100 to 100 in steps of 1, each followed by its value as "+10", "-20" or "0". |
-| **Levels and curve** (a section below the Light group) | A disclosure button with a chevron and `aria-expanded`. Folded by default; its state is kept in the `sections` setting under `edit.levels_curve` (missing means folded). While it is open it asks for the photo's histogram (`photo_histogram`) and shows **Levels** and **Curve** side by side, wrapping in a narrow pane. Folded, it asks nothing. Each change goes into the draft and asks for a plan as the sliders do (at most one call in flight, the newest draft next). |
-| **Levels** | The photo's luminance histogram with three handles under it, each a slider in the accessibility tree: **Black point** (a black square) and **White point** (a white square, the same in both themes) (valued 0 to 255; arrow keys step 1 whole level, with Shift 10) and **Midtones** (valued 0 to 100 as its place between black and white, its text the gamma such as "1.00"; arrow keys step 1, with Shift 10). Black and white cannot cross: black stays at least 0.02 below white, and white 0.02 above black. The midtones handle sits at `black + (white − black) × 0.5^gamma`, the input that becomes mid grey, so dragging it sets `gamma = log(p) / log(0.5)` for its place `p`, within 0.1 to 10. **Reset levels** puts back `{0, 1, 1}`. Values are rounded to four decimals (gamma to three). |
-| **Curve** | A 200 px square over a faint histogram, with a dashed diagonal and quarter grid lines in `--line` and the curve in `--accent`. The line is drawn with the same monotone cubic as Rust's `curve_value`, for display only. The editor always holds both ends, (0, y) and (1, y); the straight line is stored as an empty curve. A press anywhere that is not a point adds a point on the line at that x (at most 16 points, ends included, and not within 0.01 of a neighbour in x) and picks it up to drag. A dragged point stays at least 0.01 from its neighbours in x and within 0 to 1 in y; the ends move only up and down. A double-click on a point removes it (never an end); the point is the one the last press hit, since the box captures the pointer. **Reset curve** puts back the straight line. The points are sent as they are; Rust clamps and smooths. |
+| **Levels and curve** (a section below the Light section) | Folded by default; its state is kept in the `sections` setting under `edit.levels_curve` (missing means folded). While it is open it asks for the photo's histogram (`photo_histogram`) and shows one chart (owner's feedback on 0.2.3, #278): the **Curve** editor over the photo's luminance histogram, with the **Levels** handles on a track directly under it on the same x axis, then the three values and **Reset levels** and **Reset curve**. The chart fills the panel's width up to 400 px, with 9 px at each side so the end handles and points can be grabbed; along the bottom strip it is 180 px wide with the reset buttons beside it. Folded, it asks nothing. Each change goes into the draft and asks for a plan as the sliders do (at most one call in flight, the newest draft next). |
+| **Levels** | Three handles on a track under the curve (no histogram of its own: the curve's is the one shown), each a slider in the accessibility tree: **Black point** (a black square) and **White point** (a white square, the same in both themes) (valued 0 to 255; arrow keys step 1 whole level, with Shift 10) and **Midtones** (valued 0 to 100 as its place between black and white, its text the gamma such as "1.00"; arrow keys step 1, with Shift 10). Black and white cannot cross: black stays at least 0.02 below white, and white 0.02 above black. The midtones handle sits at `black + (white − black) × 0.5^gamma`, the input that becomes mid grey, so dragging it sets `gamma = log(p) / log(0.5)` for its place `p`, within 0.1 to 10. **Reset levels** puts back `{0, 1, 1}`. Values are rounded to four decimals (gamma to three). |
+| **Curve** | A square as wide as the chart over the luminance histogram, drawn as the details panel draws luminance (`--hist-luma` at `--hist-fill`, with an outline) and scaled to the tallest bin other than the two ends, so a clipped black or white spike runs off the top instead of flattening the rest. It has a dashed diagonal and quarter grid lines in `--line` and the curve in `--accent`. The line is drawn with the same monotone cubic as Rust's `curve_value`, for display only. The editor always holds both ends, (0, y) and (1, y); the straight line is stored as an empty curve. A press anywhere that is not a point adds a point on the line at that x (at most 16 points, ends included, and not within 0.01 of a neighbour in x) and picks it up to drag. A dragged point stays at least 0.01 from its neighbours in x and within 0 to 1 in y; the ends move only up and down. A double-click on a point removes it (never an end); the point is the one the last press hit, since the box captures the pointer. **Reset curve** puts back the straight line. The points are sent as they are; Rust clamps and smooths. |
 | Curve from the keyboard | The points are sliders with one tab stop (roving `tabIndex`; the selected point has it). Left and Right pick the previous or next point; Shift+Left and Shift+Right move it by 0.01 in x; Up and Down (with or without Shift) move it by 0.01 in y; Insert adds a point on the line halfway to the next point (from the white end, halfway to the one before) and picks it; Delete or Backspace removes it (not the ends), and the point before it is picked. Each point's `aria-valuetext` is "input 50, output 70" (0 to 100), and a hidden text with `aria-live` off names the selected point and its values. These keys do not reach edit mode's own keys. |
 | Any slider | A double-click resets it to 0. Its tooltip is "Double-click to reset". Arrow keys move it by one step while it has focus. |
 | **Auto** (tooltip "Set light and colour from the photo") | Calls `edit_auto` and sets every light and colour field it returns ([Auto](#auto)). Mono, the curve and the geometry of the draft are kept. A failure shows "Couldn't work out Auto for this photo." and changes nothing. |
@@ -553,7 +559,7 @@ A preset is a named light-and-colour setting: a `Colour` and a `Tone`, never geo
 
 **The owner's presets** live in the `edit.presets` setting ([Data](02-data.md)), so they work in every album on this computer and are not in the album database. Each is `{ name, colour, tone }`. A name is 1 to 60 characters after trimming, and unique ignoring case; there are at most 100. Writing a list that breaks a rule answers `setting_out_of_range`. Reading drops a stored preset that cannot be used (no name, no colour object, a repeated name) and keeps the rest, clamped as an edit is.
 
-**In edit mode** the Presets row is the first of the toolbar. Each swatch is the photo's small thumbnail drawn through that preset's whole-frame plan; one `edit_preset_plans(photo_id, looks)` call answers the plans of every swatch, in order. Its accessible name is "Apply <name>". Clicking one sets the draft's colour and tone; the sliders follow, and Cancel undoes it as it does any other change. **Save as preset…** opens a dialog asking for a name (Enter saves it; it never reaches Done) and saves the draft's colour and tone. A name in use asks "A preset called <name> already exists. Replace it?"; **Replace** puts the new one in the old one's place. Each of the owner's swatches has a small menu ("More for <name>") with **Rename…** (the same dialog; renaming onto another preset's name asks the same question) and **Delete** (a toast says "Deleted the preset <name>").
+**In edit mode** the Presets section is the first of the edit panel. The swatches tile in rows that wrap, with no sideways scroll; each is as wide as the grid's thumbnails (the thumbnail size, at most 300 px so one fits the 360 px column) and three quarters as tall, with its name under it, cut with an ellipsis at the swatch's width (owner's feedback on 0.2.3, #278). Each swatch is the photo's small thumbnail, or the medium one when the swatch is wider than 160 px, drawn through that preset's whole-frame plan; one `edit_preset_plans(photo_id, looks)` call answers the plans of every swatch, in order. Its accessible name is "Apply <name>". Clicking one sets the draft's colour and tone; the sliders follow, and Cancel undoes it as it does any other change. **Save as preset…**, on its own line under the swatches, opens a dialog asking for a name (Enter saves it; it never reaches Done) and saves the draft's colour and tone. A name in use asks "A preset called <name> already exists. Replace it?"; **Replace** puts the new one in the old one's place. Each of the owner's swatches has a small menu ("More for <name>") with **Rename…** (the same dialog; renaming onto another preset's name asks the same question) and **Delete** (a toast says "Deleted the preset <name>").
 
 **In the photo menu**, **Apply preset ▸** opens a submenu of the same list, built-in ones, a separator, then the owner's. A choice calls `edit_apply_preset(photo_ids, look)` for all targets, see [The photo menu](#the-photo-menu).
 

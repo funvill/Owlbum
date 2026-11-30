@@ -42,7 +42,8 @@ export const editText = {
   rotateRight: "Rotate right",
   flip: "Flip horizontally",
   straighten: "Straighten",
-  /** The slider groups (issue 252). */
+  /** The edit panel's sections (issue 252; owner's feedback on 0.2.3, issue 278). */
+  cropTurn: "Crop and turn",
   light: "Light",
   colour: "Colour",
   exposure: "Exposure",

@@ -75,6 +75,21 @@ describe("The Levels and curve section", () => {
   });
 });
 
+describe("One chart (issue 278)", () => {
+  it("puts the levels' handles on a track right under the curve, on the same axis", () => {
+    open();
+    const box = screen.getByRole("slider", { name: "Black end" }).parentElement!;
+    const track = screen.getByRole("slider", { name: "Black point" }).parentElement!;
+    const chart = box.closest(".ow-tone__chart")!;
+    expect(chart).not.toBeNull();
+    expect(chart.contains(track)).toBe(true);
+    // The curve's group comes first, the levels' track straight after it.
+    expect(box.closest('[role="group"]')!.nextElementSibling).toBe(track.parentElement);
+    // Only one histogram is drawn: the one behind the curve.
+    expect(document.querySelectorAll(".ow-tone__levels-chart")).toHaveLength(0);
+  });
+});
+
 describe("Levels", () => {
   it("steps the black and white points with the arrow keys and sends the draft to edit_plan", async () => {
     open();

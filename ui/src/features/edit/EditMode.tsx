@@ -31,6 +31,7 @@ import { ASPECTS, HANDLES, aspectRatio, canSwap, resizeCrop, type Handle } from 
 import { drawPlan } from "./drawing";
 import { DiscardQuestion } from "./DiscardQuestion";
 import { EditedImage } from "./EditedImage";
+import { EditSection } from "./EditSection";
 import { PresetsSection } from "./PresetsSection";
 import { ToneControls } from "./ToneControls";
 import {
@@ -120,8 +121,10 @@ export function EditMode() {
 
 /**
  * The edit controls, in the thumbnail panel's place while editing (issue
- * 264): a scrolling column when the thumbnails sit at the left, groups side
- * by side scrolling across (`across`) when they sit along the bottom.
+ * 264): a scrolling column when the thumbnails sit at the left, sections
+ * side by side scrolling across (`across`) when they sit along the bottom.
+ * Each section folds under its header (issue 278); the action buttons stay
+ * pinned at the end.
  */
 export function EditPanel({ across }: { across: boolean }) {
   const keepFocusOnStage = (e: ReactMouseEvent) => {
@@ -319,68 +322,76 @@ function EditToolbar() {
   return (
     <>
       <PresetsSection />
-      <div className="ow-edit__group">
-      <div className="ow-edit__row">
-        <Segmented
-          label={t.aspect}
-          value={aspect}
-          options={ASPECTS.map((a) => ({ value: a, label: t.aspects[a], disabled: plan === null }))}
-          onChange={(v) => chooseAspect(v as (typeof ASPECTS)[number])}
-        />
-        <IconButton
-          icon="swap"
-          label={t.swap}
-          pressed={swappable ? swapped : undefined}
-          disabledReason={swappable ? undefined : t.swapUnavailable}
-          onClick={swapAspect}
-        />
-        <IconButton icon="rotate-ccw" label={t.rotateLeft} shortcut={primaryKey("edit.rotate_left")} onClick={() => void transformDraft("rotate_left")} />
-        <IconButton icon="rotate-cw" label={t.rotateRight} shortcut={primaryKey("edit.rotate_right")} onClick={() => void transformDraft("rotate_right")} />
-        <IconButton icon="flip-h" label={t.flip} onClick={() => void transformDraft("flip")} />
-      </div>
-      <div className="ow-edit__row">
-        <EditSlider label={t.straighten} value={draft.straighten} min={-45} max={45} step={0.5} format={t.degrees} onChange={setStraighten} />
-      </div>
-      </div>
-      <div className="ow-edit__row ow-edit__row--colour" role="group" aria-label={t.light}>
-        {LIGHT.map((s) =>
-          "tone" in s ? (
-            <EditSlider
-              key={s.tone}
-              label={t[s.tone]}
-              value={draft.tone[s.tone]}
-              min={-100}
-              max={100}
-              step={1}
-              format={t.amount}
-              onChange={(v) => setTone(s.tone, v)}
-            />
-          ) : (
-            <EditSlider
-              key={s.colour}
-              label={t[s.colour]}
-              value={draft.colour[s.colour]}
-              min={-100}
-              max={100}
-              step={1}
-              format={t.amount}
-              onChange={(v) => setColour(s.colour, v)}
-            />
-          ),
-        )}
-      </div>
+      <EditSection id="crop" title={t.cropTurn}>
+        <div className="ow-edit__row">
+          <Segmented
+            label={t.aspect}
+            value={aspect}
+            options={ASPECTS.map((a) => ({ value: a, label: t.aspects[a], disabled: plan === null }))}
+            onChange={(v) => chooseAspect(v as (typeof ASPECTS)[number])}
+          />
+        </div>
+        <div className="ow-edit__row">
+          <IconButton
+            icon="swap"
+            label={t.swap}
+            pressed={swappable ? swapped : undefined}
+            disabledReason={swappable ? undefined : t.swapUnavailable}
+            onClick={swapAspect}
+          />
+          <IconButton icon="rotate-ccw" label={t.rotateLeft} shortcut={primaryKey("edit.rotate_left")} onClick={() => void transformDraft("rotate_left")} />
+          <IconButton icon="rotate-cw" label={t.rotateRight} shortcut={primaryKey("edit.rotate_right")} onClick={() => void transformDraft("rotate_right")} />
+          <IconButton icon="flip-h" label={t.flip} onClick={() => void transformDraft("flip")} />
+        </div>
+        <div className="ow-edit__sliders">
+          <EditSlider label={t.straighten} value={draft.straighten} min={-45} max={45} step={0.5} format={t.degrees} onChange={setStraighten} />
+        </div>
+      </EditSection>
+      <EditSection id="light" title={t.light}>
+        <div className="ow-edit__sliders" role="group" aria-label={t.light}>
+          {LIGHT.map((s) =>
+            "tone" in s ? (
+              <EditSlider
+                key={s.tone}
+                label={t[s.tone]}
+                value={draft.tone[s.tone]}
+                min={-100}
+                max={100}
+                step={1}
+                format={t.amount}
+                onChange={(v) => setTone(s.tone, v)}
+              />
+            ) : (
+              <EditSlider
+                key={s.colour}
+                label={t[s.colour]}
+                value={draft.colour[s.colour]}
+                min={-100}
+                max={100}
+                step={1}
+                format={t.amount}
+                onChange={(v) => setColour(s.colour, v)}
+              />
+            ),
+          )}
+        </div>
+      </EditSection>
       <ToneControls />
-      <div className="ow-edit__row ow-edit__row--colour" role="group" aria-label={t.colour}>
-        {COLOURS.map((c) => (
-          <EditSlider key={c} label={t[c]} value={draft.colour[c]} min={-100} max={100} step={1} format={t.amount} onChange={(v) => setColour(c, v)} />
-        ))}
-        <Segmented
-          label={t.mono}
-          value={draft.colour.mono}
-          options={MONOS.map((m) => ({ value: m, label: t.monos[m] }))}
-          onChange={(v) => setMono(v as Mono)}
-        />
-      </div>
+      <EditSection id="colour" title={t.colour}>
+        <div className="ow-edit__sliders" role="group" aria-label={t.colour}>
+          {COLOURS.map((c) => (
+            <EditSlider key={c} label={t[c]} value={draft.colour[c]} min={-100} max={100} step={1} format={t.amount} onChange={(v) => setColour(c, v)} />
+          ))}
+        </div>
+        <div className="ow-edit__row">
+          <Segmented
+            label={t.mono}
+            value={draft.colour.mono}
+            options={MONOS.map((m) => ({ value: m, label: t.monos[m] }))}
+            onChange={(v) => setMono(v as Mono)}
+          />
+        </div>
+      </EditSection>
       <div className="ow-edit__row ow-edit__row--actions">
         <Tooltip text={t.autoTooltip}>
           <Button size="sm" icon="sliders" onClick={() => void autoColour()}>

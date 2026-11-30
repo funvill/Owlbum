@@ -468,7 +468,7 @@ The label is part of the click target. A radio group with descriptions (as in Se
 
 ### Slider
 
-A 4 px `--panel-3` track, filled with `--accent` up to the thumb. The thumb is a 14 px `--accent` circle. A slider that has a neutral middle (straighten, light and colour) fills from the middle outwards and returns to the middle on double-click. The current value is shown as a number beside it.
+A 4 px `--panel-3` track, filled with `--accent` up to the thumb. The thumb is a 14 px `--accent` circle. A slider that has a neutral middle (straighten, light and colour) fills from the middle outwards and returns to the middle on double-click. The current value is shown as a number beside it. In the edit panel each slider has its own line, and the label, track and value sit in columns shared by every slider in the panel, so they line up ([Editing](06-editing-and-file-actions.md#layout)).
 
 ### Segmented control
 

@@ -131,23 +131,57 @@
   background: var(--edit-bar);
 }
 
-.ow-edit__group {
+/* A named section that folds under its header, like the details panel's
+   (issue 278). */
+.ow-edit__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.ow-edit__heading {
+  margin: 0;
+  font: var(--text-md);
+  font-weight: var(--weight-heading);
+  letter-spacing: var(--tracking-heading);
+}
+
+.ow-edit__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--size-target);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ow-edit__section-body {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  min-width: 0;
 }
 
 /* Cancel and Done stay in sight at the end of the panel. */
 .ow-edit-panel .ow-edit__row--actions {
   position: sticky;
   bottom: 0;
+  margin-top: auto;
   padding: var(--space-3) 0;
   border-top: 1px solid var(--line);
   background: var(--edit-bar);
 }
 
-/* Along the bottom: the groups side by side, scrolling across; each group
-   scrolls down on its own when it is taller than the strip. */
+/* Along the bottom: the sections side by side, scrolling across; each one
+   scrolls down on its own when it is taller than the strip. A folded one
+   is only as wide as its header. */
 .ow-edit-panel--across {
   flex-direction: row;
   align-items: stretch;
@@ -162,11 +196,21 @@
   overflow-y: auto;
 }
 
-.ow-edit-panel--across > .ow-edit__group {
+.ow-edit-panel--across > .ow-edit__section--crop {
   width: 360px;
 }
 
-.ow-edit-panel--across > .ow-tone {
+/* Two swatches across: each is the picture, its button's padding and
+   border; then the gap between them and room for a scroll bar. */
+.ow-edit-panel--across > .ow-edit__section--presets {
+  width: max(280px, calc(2 * (var(--_swatch, 160px) + 2 * var(--space-1) + 2px) + var(--space-2) + 16px));
+}
+
+.ow-edit-panel--across > .ow-edit__section--levels_curve {
+  width: auto;
+}
+
+.ow-edit-panel--across > .ow-edit__section--folded {
   width: auto;
 }
 
@@ -176,6 +220,8 @@
   right: 0;
   align-content: flex-start;
   width: 220px;
+  margin-top: 0;
+  margin-left: auto;
   padding: 0 0 0 var(--space-4);
   border-top: 0;
   border-left: 1px solid var(--line);
@@ -192,8 +238,37 @@
   gap: var(--space-3);
 }
 
-.ow-edit__row > .ow-edit__slider {
-  flex: 1 1 220px;
+/* Sliders one to a line, in label | track | value columns (issue 278). Every
+   slider list in the panel uses the same column widths, so labels and
+   tracks line up across the sections; a longer label widens its own list's
+   column rather than being cut. Each slider (inside its tooltip wrapper)
+   takes the list's columns through subgrid (the tooltip's anchor between
+   them has no box of its own); without subgrid it keeps the same fixed
+   widths. */
+.ow-edit__sliders {
+  --_label: minmax(max-content, 6rem);
+  --_value: minmax(max-content, 3.5rem);
+  display: grid;
+  grid-template-columns: var(--_label) minmax(0, 1fr) var(--_value);
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+}
+
+.ow-edit__sliders .ow-edit__slider,
+.ow-edit__sliders .ow-slider {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 6rem minmax(0, 1fr) 3.5rem;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.ow-edit__sliders .ow-slider {
+  column-gap: var(--space-3);
+}
+
+.ow-edit__sliders .ow-slider__value {
+  min-width: 0;
 }
 
 .ow-edit__slider {

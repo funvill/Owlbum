@@ -1,54 +1,59 @@
 /* Edit mode's Levels and curve section: docs/06-editing-and-file-actions.md,
    "Toolbar" (issue 253); docs/09-visual-design.md for the tokens. */
 
-.ow-tone {
+/* One chart: the curve's square box over the histogram, the levels' track
+   right under it on the same x axis, then the values and the resets. It
+   fills the panel's width, up to 400 px (issue 278). The 9 px at each side
+   is room for the end handles and points, half their hit area. */
+.ow-tone__chart {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 400px;
+  padding: 9px 9px 0;
 }
 
-.ow-tone__toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  align-self: flex-start;
-  min-height: var(--size-target);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
+/* Along the bottom the strip is short: a 180 px chart with the resets
+   beside it. */
+.ow-edit-panel--across .ow-tone__chart {
+  display: grid;
+  grid-template-columns: 198px max-content;
+  column-gap: var(--space-3);
+  align-items: start;
+  width: auto;
+  max-width: none;
 }
 
-/* Levels and the curve side by side, wrapping in a narrow pane. */
-.ow-tone__body {
-  display: flex;
-  flex-wrap: wrap;
+.ow-edit-panel--across .ow-tone__part,
+.ow-edit-panel--across .ow-tone__levels {
+  grid-column: 1;
+}
+
+.ow-edit-panel--across .ow-tone__resets {
+  grid-column: 2;
+  grid-row: 1;
+  flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-5);
+  margin-top: 0;
 }
 
 .ow-tone__part {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
 }
 
-.ow-tone__part:first-child {
-  flex: 1 1 240px;
-  min-width: 0;
-}
-
-.ow-tone__head {
+.ow-tone__levels {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  flex-direction: column;
+  gap: var(--space-1);
 }
 
-.ow-tone__title {
-  color: var(--muted);
+.ow-tone__resets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
 }
 
 .ow-tone__histogram {
@@ -59,15 +64,13 @@
   pointer-events: none;
 }
 
+/* Drawn as the details panel draws its luminance, with an outline, so it
+   reads as a histogram behind the curve. */
 .ow-tone__histogram path {
-  fill: var(--muted);
-  fill-opacity: var(--hist-luma-fill);
-}
-
-.ow-tone__levels-chart {
-  position: relative;
-  height: 64px;
-  border: 1px solid var(--line);
+  fill: var(--hist-luma);
+  fill-opacity: var(--hist-fill);
+  stroke: var(--hist-luma);
+  vector-effect: non-scaling-stroke;
 }
 
 /* The levels handles: 18 px hit areas with a 10 px square, black and white
@@ -75,7 +78,6 @@
 .ow-tone__track {
   position: relative;
   height: 18px;
-  margin: 0 var(--space-2);
   touch-action: none;
 }
 
@@ -119,11 +121,13 @@
   font: var(--text-sm);
 }
 
-/* The curve editor: a 200 px square over a faint histogram. */
+/* The curve editor: a square as wide as the chart, over the histogram. */
 .ow-tone__curve {
   position: relative;
-  width: 200px;
-  height: 200px;
+  box-sizing: border-box;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 1;
   border: 1px solid var(--line);
   cursor: crosshair;
   touch-action: none;

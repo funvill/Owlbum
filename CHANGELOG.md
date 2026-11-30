@@ -23,6 +23,18 @@ the window's title shows the version that is running.
 - The thumbnails' button at the preview's top left stays while editing.
   Pressing it leaves edit mode (asking first if there are changes) and
   shows the thumbnails.
+- The edit panel is in named sections, Presets, Crop and turn, Light,
+  Levels and curve and Colour. Click a section's header to fold it away;
+  Owlbum remembers which sections are open. The buttons from Auto to Done
+  stay at the end.
+- Each slider in the edit panel has its own line, and the names, sliders
+  and values line up in columns.
+- The preset pictures are as large as the thumbnails in the grid and wrap
+  onto more rows instead of scrolling sideways. **Save as preset…** has
+  its own line under them.
+- Levels and curve is one chart: the curve is drawn over a clearer
+  histogram, and the Levels handles sit right under it on the same scale.
+  The chart is as wide as the panel.
 
 ## [0.2.3] - 2026-11-30
 

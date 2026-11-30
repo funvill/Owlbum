@@ -131,6 +131,27 @@ export function UpdateMessageDialog() {
   );
 }
 
+/**
+ * CHANGELOG.md's inline markdown (`code`, **bold** and *emphasis*) as page
+ * elements, the same marks the website's changelog page draws. Anything
+ * else stays as text.
+ */
+export function inline(text: string): ReactNode[] {
+  const parts: ReactNode[] = [];
+  const mark = /`([^`]+)`|\*\*([^*]+)\*\*|\*([^*\s][^*]*)\*/g;
+  let at = 0;
+  for (const m of text.matchAll(mark)) {
+    const i = m.index ?? 0;
+    if (i > at) parts.push(text.slice(at, i));
+    if (m[1] !== undefined) parts.push(<code key={i}>{m[1]}</code>);
+    else if (m[2] !== undefined) parts.push(<strong key={i}>{m[2]}</strong>);
+    else parts.push(<em key={i}>{m[3]}</em>);
+    at = i + m[0].length;
+  }
+  if (at < text.length) parts.push(text.slice(at));
+  return parts;
+}
+
 /** What's new: one bullet per item, under its version when there are several. */
 export function WhatsNewDialog() {
   const shown = useLifecycle((s) => s.whatsNew);
@@ -160,7 +181,7 @@ export function WhatsNewDialog() {
                 <h4 className="ow-whats-new__heading">{s.heading}</h4>
                 <ul>
                   {s.items.map((item) => (
-                    <li key={item}>{item}</li>
+                    <li key={item}>{inline(item)}</li>
                   ))}
                 </ul>
               </div>

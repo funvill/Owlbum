@@ -152,6 +152,16 @@ describe("What's new", () => {
     expect(commands("app_whats_new_seen")).toEqual(["app_whats_new_seen"]);
   });
 
+  it("draws the changelog's bold, code and emphasis marks, not the asterisks", () => {
+    act(() => startLifecycle(startup({ whats_new: [entry("0.2.3", ["Use **More > Open recent** or `Ctrl+W`, *now*."])] })));
+    render(<WhatsNewDialog />);
+    const item = screen.getByRole("listitem");
+    expect(item.textContent).toBe("Use More > Open recent or Ctrl+W, now.");
+    expect(item.querySelector("strong")?.textContent).toBe("More > Open recent");
+    expect(item.querySelector("code")?.textContent).toBe("Ctrl+W");
+    expect(item.querySelector("em")?.textContent).toBe("now");
+  });
+
   it("Help > What's new shows this version's notes and records nothing", async () => {
     const user = userEvent.setup();
     act(() => startLifecycle(startup({})));

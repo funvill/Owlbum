@@ -408,7 +408,11 @@ impl ClipText {
     }
 
     /// Unit vectors of several texts, run as padded batches.
-    fn embed_batch(&self, texts: &[&str], deadline: &Deadline) -> Result<Vec<Vec<f32>>, BackendError> {
+    fn embed_batch(
+        &self,
+        texts: &[&str],
+        deadline: &Deadline,
+    ) -> Result<Vec<Vec<f32>>, BackendError> {
         let ids: Vec<Vec<i64>> = texts
             .iter()
             .map(|t| self.ids(t))
@@ -515,7 +519,10 @@ impl TextEmbedder for ClipText {
 
 /// The text prompts of the keyword list.
 fn keyword_prompts() -> Vec<String> {
-    VOCABULARY.iter().map(|w| format!("a photo of {w}")).collect()
+    VOCABULARY
+        .iter()
+        .map(|w| format!("a photo of {w}"))
+        .collect()
 }
 
 /// The word lists a CLIP model has ready (issue 290): any model can match
@@ -1198,7 +1205,8 @@ impl ClipSpecies {
         // encoder.
         if *words == Words::Species {
             let n = zeroshot::list().len();
-            if let Some(vs) = zeroshot::read_cache(&self.dir, &zeroshot::species_stem(), n, self.dim)
+            if let Some(vs) =
+                zeroshot::read_cache(&self.dir, &zeroshot::species_stem(), n, self.dim)
             {
                 self.lists.species = Some(vs);
                 return Ok(());
@@ -1325,9 +1333,7 @@ impl TagBackend for OnnxBackend {
             Family::Florence2 => Runner::Florence(Box::new(Florence::load(dir, threads)?)),
             Family::Clip => Runner::Clip(Clip::load(model, dir, threads, deadline)?),
             Family::Classifier => Runner::Classifier(Classifier::load(model, dir, threads)?),
-            Family::ClipSpecies => {
-                Runner::ClipSpecies(ClipSpecies::load(dir, model, threads)?)
-            }
+            Family::ClipSpecies => Runner::ClipSpecies(ClipSpecies::load(dir, model, threads)?),
             Family::Fake => return Err(load_err("a fake model cannot run here")),
             Family::Program => return Err(load_err("a local program has no model")),
         };

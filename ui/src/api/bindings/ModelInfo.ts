@@ -20,7 +20,8 @@ method: Method,
 words: WordList | null, 
 /**
  * Whether its taggers keep a vector for each photo, so search by
- * meaning can use them (a Match words model with `dim`).
+ * meaning can use them (a built-in CLIP model or a CLIP species
+ * model).
  */
 makes_vectors: boolean, size: Size, label: string, bytes: number, licence: string, seconds_per_photo: number, state: InstallState, bytes_present: number, 
 /**

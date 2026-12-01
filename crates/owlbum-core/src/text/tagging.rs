@@ -252,7 +252,8 @@ pub fn reply_label(n: usize) -> String {
 pub const PROGRAM_NO_PHOTO: &str = "Select a photo to test on.";
 pub const PROGRAM_NO_ALBUM: &str = "Open an album to test on one of its photos.";
 pub const TAGGER_MODEL_WRONG: &str = "Choose a model that this kind of tagger can run.";
-pub const TAGGER_WORDS_WRONG: &str = "This model can't use a word list. Choose a Match words model.";
+pub const TAGGER_WORDS_WRONG: &str =
+    "This model can't use a word list. Choose a Match words model.";
 pub const TAGGER_WORDS_EMPTY: &str = "Give at least one word to look for.";
 pub const TAGGER_WORDS_MANY: &str = "A word list can have at most 1,000 words.";
 pub const TAGGER_THRESHOLD: &str = "The threshold must be above 0 and at most 1.";

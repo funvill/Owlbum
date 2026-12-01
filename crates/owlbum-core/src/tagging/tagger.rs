@@ -391,7 +391,7 @@ pub fn scoring(t: &Tagger, model: &ModelChoice) -> Scoring {
             MAX_KEYWORDS,
         ),
         (Method::MatchWords, Some(WordList::Species)) if model.family == Family::Clip => (
-            zeroshot::SHARE_THRESHOLD,
+            CLIP_SPECIES_SHARE,
             Some(clip_species_floor(model)),
             classify::MAX_SPECIES,
         ),
@@ -420,11 +420,22 @@ pub fn scoring(t: &Tagger, model: &ModelChoice) -> Scoring {
     }
 }
 
+/// The smallest softmax share a species needs on a built-in CLIP model
+/// (issue 290). On photos with no bird or insect CLIP base gave its best
+/// species at most 0.004 of the share over the 31,344 names; a general
+/// model spreads a real match over look-alike species more than BioCLIP
+/// does, so this is lower than BioCLIP's 0.25.
+pub const CLIP_SPECIES_SHARE: f32 = 0.10;
+
 /// The smallest cosine a species needs on a built-in CLIP model (issue
-/// 290): the model's meaning threshold, the cosine at which a text is
-/// taken to match a picture.
+/// 290): 0.03 above the model's meaning threshold (CLIP base 0.30, large
+/// 0.27). On photos with no bird or insect CLIP base's best species had
+/// a cosine of 0.248 to 0.280.
 fn clip_species_floor(model: &ModelChoice) -> f32 {
-    model.meaning_threshold.unwrap_or(zeroshot::COSINE_FLOOR)
+    model
+        .meaning_threshold
+        .unwrap_or(zeroshot::COSINE_FLOOR - 0.03)
+        + 0.03
 }
 
 /// The default threshold of the keyword list, for a model that names none.
@@ -780,12 +791,11 @@ mod tests {
         assert_eq!(s(&species, WordList::Species), (0.25, Some(0.30), 3));
         // The keyword list on a species model: the keyword list's.
         assert_eq!(s(&species, WordList::Keywords), (0.05, None, MAX_KEYWORDS));
-        // The species list on CLIP: the species share, and CLIP's own
-        // cosine for a text that matches.
-        assert_eq!(
-            s(clip, WordList::Species),
-            (0.25, Some(clip_species_floor(clip)), 3)
-        );
+        // The species list on CLIP: its own share, and a cosine above
+        // CLIP's own for a text that matches.
+        let (share, floor, max) = s(clip, WordList::Species);
+        assert_eq!((share, max), (CLIP_SPECIES_SHARE, 3));
+        assert!((floor.unwrap() - 0.30).abs() < 1e-6, "{floor:?}");
         // Own words: the model's floor either way.
         assert_eq!(s(clip, WordList::Own), (0.25, Some(0.27), 5));
         assert_eq!(s(&species, WordList::Own), (0.25, Some(0.30), 5));

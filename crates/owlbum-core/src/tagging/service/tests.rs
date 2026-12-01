@@ -853,7 +853,9 @@ fn a_word_list_is_made_ready_once_before_the_first_photo() {
         fx.control.prepares(),
         [(K, "species".to_owned()), (K, "own:lake".to_owned())]
     );
-    let birds = fx.tagger_row("robin lake.jpg", tagger::SPECIES_ID, K).unwrap();
+    let birds = fx
+        .tagger_row("robin lake.jpg", tagger::SPECIES_ID, K)
+        .unwrap();
     assert_eq!(birds.keywords[0].label, "robin");
     let owl = fx.tagger_row("owl.jpg", tagger::SPECIES_ID, K).unwrap();
     assert_eq!(owl.keywords[0].label, "owl");

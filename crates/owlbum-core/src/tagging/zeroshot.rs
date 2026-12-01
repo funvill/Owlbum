@@ -447,6 +447,9 @@ mod tests {
         assert_eq!(s[0].kind, "bird");
         assert_eq!(s[0].clip_prompt(), "a photo of a blue jay, a type of bird.");
         let bee = list().iter().find(|s| s.label == "honey bee").unwrap();
-        assert_eq!(bee.clip_prompt(), "a photo of a honey bee, a type of insect.");
+        assert_eq!(
+            bee.clip_prompt(),
+            "a photo of a honey bee, a type of insect."
+        );
     }
 }

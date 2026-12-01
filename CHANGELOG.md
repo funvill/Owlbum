@@ -9,6 +9,8 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+## [0.2.7] - 2026-12-01
+
 ### Changed
 
 - Photos tagged before Owlbum 0.2.6 now count as not tagged yet, so the
@@ -793,7 +795,8 @@ The first test build: milestones 0 (foundation), 1 (browse) and 2
   text search, undo, and Tidy.
 - Timeline and map views, and reopening where you were.
 
-[Unreleased]: https://github.com/funvill/Owlbum/compare/d2ca41c...HEAD
+[Unreleased]: https://github.com/funvill/Owlbum/compare/2b1b9f8...HEAD
+[0.2.7]: https://github.com/funvill/Owlbum/tree/2b1b9f8
 [0.2.6]: https://github.com/funvill/Owlbum/tree/d2ca41c
 [0.2.5]: https://github.com/funvill/Owlbum/tree/2cb4af9
 [0.2.4]: https://github.com/funvill/Owlbum/tree/bd2e891

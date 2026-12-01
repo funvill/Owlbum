@@ -411,7 +411,7 @@
   "stream": false,
   "format": "json"
 }</code></pre>
-      <p>Ollama puts the model's answer in its <code>response</code> field; Owlbum reads it from there. A model running on the processor can take a minute or more a photo, so raise the <strong>time limit</strong> (1 to 600 seconds; 60 if left empty). A program still running at its limit is stopped.</p>
+      <p>Ollama puts the model's answer in its <code>response</code> field; Owlbum reads it from there. A model running on the processor can take a minute or more a photo, so raise the <strong>time limit</strong> (1 to 600 seconds; 60 if left empty). A program still running at its limit is stopped, along with any program it started.</p>
       <p><strong>Test on this photo</strong> runs the program on the photo selected in the grid and shows its answer or what went wrong, without saving anything. A saved Local program tagger has the same button in its row. A tagger whose program fails on three photos in a row stops and is marked Not working; <strong>Try again</strong> on the tagging bar starts it again.</p>
 
       <h3 id="photo-tagging-meaning">Search by meaning</h3>

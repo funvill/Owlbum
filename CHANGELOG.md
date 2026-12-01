@@ -16,6 +16,14 @@ the window's title shows the version that is running.
   has Edit…, which opens its fields as Add tagger… shows them. The
   tagger keeps its place and its results (issue 294).
 
+### Fixed
+
+- A Local program tagger that passes its time limit is now stopped with
+  every program it started. A wrapper such as a `.cmd` file, a shell
+  script or `python script.py` used to leave the program it ran still
+  working in the background; now whatever a command leaves running is
+  stopped when its photo is done (issue 297).
+
 ## [0.2.5] - 2026-11-30
 
 ### Changed

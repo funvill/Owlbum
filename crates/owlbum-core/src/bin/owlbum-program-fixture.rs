@@ -11,6 +11,10 @@
 //! - `sleep`: waits 30 seconds;
 //! - `garbage`: answers text that is not JSON;
 //! - `big`: answers 2 MB.
+//! - `spawn <folder>`: starts a copy of itself as `child <folder>`, which
+//!   would outlive it, then waits 30 seconds;
+//! - `child <folder>`: writes `started` in the folder at once and
+//!   `survived` two seconds later (a test sees whether it was stopped).
 
 use std::io::Write;
 
@@ -57,6 +61,23 @@ fn main() {
         "sleep" => std::thread::sleep(std::time::Duration::from_secs(30)),
         "garbage" => {
             let _ = writeln!(out, "this is not JSON");
+        }
+        "spawn" => {
+            let folder = rest.first().cloned().unwrap_or_default();
+            let me = std::env::current_exe().expect("the fixture's own path");
+            // Not waited for: it is meant to be left behind.
+            #[allow(clippy::zombie_processes)]
+            let _child = std::process::Command::new(me)
+                .args(["child", &folder])
+                .spawn()
+                .expect("the child starts");
+            std::thread::sleep(std::time::Duration::from_secs(30));
+        }
+        "child" => {
+            let folder = std::path::PathBuf::from(rest.first().cloned().unwrap_or_default());
+            let _ = std::fs::write(folder.join("started"), b"");
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            let _ = std::fs::write(folder.join("survived"), b"");
         }
         "big" => {
             let _ = write!(out, r#"{{"text": "{}"}}"#, "x".repeat(2 * 1024 * 1024));

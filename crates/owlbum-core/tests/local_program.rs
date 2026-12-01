@@ -140,3 +140,33 @@ fn a_program_past_its_time_limit_is_killed() {
         start.elapsed()
     );
 }
+
+#[test]
+fn a_child_the_program_started_is_stopped_with_it() {
+    let (_dir, path) = photo();
+    let folder = tempfile::tempdir().unwrap();
+    let start = Instant::now();
+    assert_eq!(
+        run_on(
+            &command(&["spawn", &folder.path().to_string_lossy()]),
+            &path,
+            Duration::from_millis(1500),
+        ),
+        Err(Failure::Timeout)
+    );
+    assert!(
+        start.elapsed() < Duration::from_secs(5),
+        "returned after {:?}",
+        start.elapsed()
+    );
+    assert!(
+        folder.path().join("started").exists(),
+        "the child never started"
+    );
+    // The child writes `survived` two seconds after it starts.
+    std::thread::sleep(Duration::from_secs(3));
+    assert!(
+        !folder.path().join("survived").exists(),
+        "the child outlived the time limit"
+    );
+}

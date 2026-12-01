@@ -9,7 +9,9 @@
 //!   medium thumbnail, written to a temporary file for the run) are filled
 //!   in inside each argument, and each argument stays one argument: nothing
 //!   goes through a shell. The reply is read from stdout; stderr is kept for
-//!   the error. The program is killed when it passes its time limit.
+//!   the error. The program, and everything it started, is killed when it
+//!   passes its time limit; what it leaves running is stopped when the run
+//!   ends ([`tree`]).
 //! - **Endpoint**: an `http://` address on this computer (`localhost`,
 //!   `127.0.0.1` or `[::1]` only). The photo is POSTed as JSON with the
 //!   medium thumbnail as base64 JPEG; a body template makes the request fit
@@ -32,11 +34,14 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
 
+use self::tree::Tree;
 use super::backend::Deadline;
 use super::catalogue::{Family, Licence, Method, ModelChoice, Size};
 use super::results::Scoring;
 use super::tagger::clean_word;
 use crate::text::tagging as words;
+
+mod tree;
 
 /// The time limit when the tagger gives none, in seconds.
 pub const DEFAULT_TIME_LIMIT: u32 = 60;
@@ -399,9 +404,13 @@ fn run_command(
         // CREATE_NO_WINDOW: no console window flashes up for each photo.
         cmd.creation_flags(0x0800_0000);
     }
+    Tree::prepare(&mut cmd);
     let mut child = cmd
         .spawn()
         .map_err(|e| Failure::Failed(words::program_not_started(program, &e.to_string())))?;
+    // Dropped at the end of the run, which stops whatever the program left
+    // running.
+    let mut tree = Tree::of(&child);
     let out = drain(child.stdout.take(), MAX_REPLY);
     let err = drain(child.stderr.take(), MAX_STDERR);
     let status = loop {
@@ -409,8 +418,7 @@ fn run_command(
             Ok(Some(s)) => break s,
             Ok(None) => {}
             Err(e) => {
-                let _ = child.kill();
-                let _ = child.wait();
+                tree.kill(&mut child);
                 return Err(Failure::Failed(words::program_not_started(
                     program,
                     &e.to_string(),
@@ -418,8 +426,7 @@ fn run_command(
             }
         }
         if deadline.expired() {
-            let _ = child.kill();
-            let _ = child.wait();
+            tree.kill(&mut child);
             return Err(if deadline.stopped() {
                 Failure::Stopped
             } else {

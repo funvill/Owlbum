@@ -1243,7 +1243,7 @@ pub enum Program {
 | `{image}` | A JPEG (quality 85) of the photo's medium thumbnail, the picture the models get, written to the temporary folder as `owlbum-photo-<random>.jpg` for this run and deleted when it ends. Use it for a RAW file or a video, which a program may not read. |
 
 - **Reading the answer.** The reply is read from stdout (at most 1 MB). Stdin is empty. Stderr is kept (at most 64 KB) for the error: a program that ends with a code other than 0 fails the run with "The program ended with code {n}: {the end of stderr}". On Windows no console window opens.
-- **The time limit.** A program still running at its limit is killed and the run fails with "The program took longer than its time limit." A program that ends but leaves a child holding its output fails with "The program ended, but its output did not."
+- **The time limit.** A program still running at its limit is killed, together with every program it started, and the run fails with "The program took longer than its time limit." A program that ends but leaves a child holding its output fails with "The program ended, but its output did not." Each command runs in a group of its own (a Job Object on Windows, a process group on Linux), and when the run ends, however it ends, whatever the program left running in that group is stopped, so a wrapper (a `.cmd` file, a shell script, `python script.py`) leaves nothing behind. A server the program needs between photos is started before tagging, not by the program.
 
 ### The address form
 

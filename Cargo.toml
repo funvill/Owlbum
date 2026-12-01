@@ -70,6 +70,10 @@ drag = "2"
 gtk = "0.18"
 uuid = { version = "1", features = ["v4"] }
 windows-sys = "0.61"
+# Local program taggers: the process group a command runs in is killed
+# with it (docs/07-tagging.md, "Local program"). The version the standard
+# library's dependencies already use.
+libc = "0.2"
 # Owlbum as the program that opens pictures (docs/08-desktop-and-release.md,
 # "Opening pictures"): the current user's registry. The version Tauri
 # already depends on.

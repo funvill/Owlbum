@@ -370,6 +370,7 @@ function WordsChoice({ form, models, onChange, error }: WordsChoiceProps) {
           {...(error !== undefined && !own ? { error } : {})}
         />
       )}
+      {form.words === "species" && lists[0] !== "species" && <p className="ow-settings__note">{w.speciesFirstRun}</p>}
       {error !== undefined && lists.length === 1 && !own && (
         <p className="ow-tagging-settings__error" role="alert">
           {error}

@@ -364,7 +364,7 @@
       <p>Photo tagging is a list of <strong>taggers</strong> that you build in Settings &gt; Photo tagging. Each tagger has a name, a way of working (its <em>method</em>) and a model, and runs in turn on every photo:</p>
       <ul>
         <li><strong>Describe</strong> writes a sentence about the photo and lists the things in it, with Florence-2.</li>
-        <li><strong>Match words</strong> compares the photo with a list of words and keeps the closest ones, with CLIP: Owlbum's 564 keywords, or your own words such as "receipt, whiteboard, screenshot".</li>
+        <li><strong>Match words</strong> compares the photo with a list of words and keeps the closest ones, with CLIP or a CLIP species model such as BioCLIP: Owlbum's 564 keywords, Owlbum's list of 31,000 bird and insect species, or your own words such as "receipt, whiteboard, screenshot". Any of these models takes any of these lists. The first time a model uses a long list it reads the whole list, which can take from a few minutes to an hour; the tagging bar shows the model loading meanwhile, and Owlbum keeps the result, so it happens once.</li>
         <li><strong>Classify</strong> runs an image classifier, such as a bird or plant model you find on Hugging Face, and keeps its best labels.</li>
         <li><strong>Local program</strong> sends the photo to a program of your own on this computer, such as a script or a vision model in Ollama, and keeps the text and labels it answers (see <a href="#photo-tagging-local">Local programs</a>).</li>
       </ul>
@@ -392,7 +392,7 @@
       <p>The models need ONNX Runtime, a library from Microsoft that the installer includes. If it is missing, the bar offers to download it (about 6.4 MB on Windows, 11 MB on Linux, from Microsoft's NuGet site). Nothing is downloaded until you choose <strong>Download</strong>.</p>
 
       <h3 id="photo-tagging-custom">Species and other models</h3>
-      <p>The <strong>Species</strong> template names the bird, insect or plant in a photo with a model you find yourself. Type a word such as "bird" in its Hugging Face search, and Owlbum lists the models it can run, saying why it cannot use the others. <strong>Add</strong> downloads the one you pick and makes it the tagger's model. For any Match words or Classify tagger, <strong>Find a model on Hugging Face</strong> opens the same search. Species names become keywords, and show in the Species section of the details panel.</p>
+      <p>The <strong>Species</strong> template names the bird, insect or plant in a photo with a model you find yourself. Type a word such as "bird" in its Hugging Face search, and Owlbum lists the models it can run, saying why it cannot use the others. <strong>Add</strong> downloads the one you pick and makes it the tagger's model. For any Match words or Classify tagger, <strong>Find a model on Hugging Face</strong> opens the same search. Species names become keywords, and show in the Species section of the details panel. A CLIP species model can also serve search by meaning, when you pick its tagger for it; it finds only photos it has tagged since Owlbum 0.2.6.</p>
 
       <h3 id="photo-tagging-local">Local programs</h3>
       <p>A <strong>Local program</strong> tagger lets you use a model Owlbum cannot run itself. Owlbum hands it each photo and keeps what it answers: a sentence, labels, or both. It needs no model download. It can be:</p>

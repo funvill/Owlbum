@@ -15,6 +15,14 @@ the window's title shows the version that is running.
   labels can be changed in Settings > Photo tagging: the tagger's menu
   has Edit…, which opens its fields as Add tagger… shows them. The
   tagger keeps its place and its results (issue 294).
+- A Match words tagger can use any word list with any CLIP model: the
+  species list with CLIP base or large, and the keyword list or your own
+  words with a species model such as BioCLIP. The first time a model
+  uses a long list, it reads the whole list once and keeps the result;
+  the tagging bar shows the model loading meanwhile (issue 290).
+- A species model such as BioCLIP can serve search by meaning when its
+  tagger is picked for it. It finds the photos it tags from this version
+  on (issue 290).
 
 ### Changed
 

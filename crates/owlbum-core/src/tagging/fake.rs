@@ -142,6 +142,8 @@ pub struct FakeControl {
 #[derive(Debug, Default)]
 struct ControlState {
     fail_next_load: bool,
+    fail_next_prepare: bool,
+    prepares: Vec<(&'static str, String)>,
     lost_left: usize,
     delay: Duration,
     hang: Duration,
@@ -158,6 +160,16 @@ impl FakeControl {
     /// The next load fails.
     pub fn fail_next_load(&self) {
         self.state().fail_next_load = true;
+    }
+
+    /// The next word list made ready fails.
+    pub fn fail_next_prepare(&self) {
+        self.state().fail_next_prepare = true;
+    }
+
+    /// The word lists made ready so far: model and list, in order.
+    pub fn prepares(&self) -> Vec<(&'static str, String)> {
+        self.state().prepares.clone()
     }
 
     /// Photos named `lost-…` answer `Lost` this many more times, then work.
@@ -191,6 +203,18 @@ impl FakeControl {
 pub struct FakeBackend {
     control: Arc<FakeControl>,
     loaded: Vec<&'static ModelChoice>,
+    /// The word lists made ready on loaded models: model and list.
+    ready: Vec<(&'static str, String)>,
+}
+
+/// A word list as the fake logs it: `keywords`, `species` or
+/// `own:word,word`.
+fn list_name(words: &Words<'_>) -> String {
+    match words {
+        Words::Keywords => "keywords".into(),
+        Words::Species => "species".into(),
+        Words::Own(own) => format!("own:{}", own.join(",")),
+    }
 }
 
 impl FakeBackend {
@@ -198,6 +222,7 @@ impl FakeBackend {
         Self {
             control,
             loaded: Vec::new(),
+            ready: Vec::new(),
         }
     }
 
@@ -309,6 +334,38 @@ impl TagBackend for FakeBackend {
 
     fn unload(&mut self, model: &str) {
         self.loaded.retain(|m| m.id != model);
+        self.ready.retain(|(m, _)| *m != model);
+    }
+
+    /// Logs the list; the keyword list is ready at load, as on CLIP.
+    fn prepare(
+        &mut self,
+        model: &str,
+        words: &Words<'_>,
+        _deadline: &Deadline,
+    ) -> Result<(), BackendError> {
+        let m = self
+            .loaded
+            .iter()
+            .copied()
+            .find(|m| m.id == model)
+            .ok_or_else(|| BackendError::Lost("not loaded".into()))?;
+        let name = list_name(words);
+        let mut s = self.control.state();
+        s.prepares.push((m.id, name.clone()));
+        if std::mem::take(&mut s.fail_next_prepare) {
+            return Err(BackendError::Load("the fake was told to fail".into()));
+        }
+        self.ready.push((m.id, name));
+        Ok(())
+    }
+
+    fn prepared(&self, model: &str, words: &Words<'_>) -> bool {
+        *words == Words::Keywords
+            || self
+                .ready
+                .iter()
+                .any(|(m, l)| *m == model && *l == list_name(words))
     }
 
     fn loaded(&self) -> Vec<&'static str> {

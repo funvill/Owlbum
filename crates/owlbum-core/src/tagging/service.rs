@@ -45,7 +45,8 @@ pub struct ModelInfo {
     /// model.
     pub words: Option<WordList>,
     /// Whether its taggers keep a vector for each photo, so search by
-    /// meaning can use them (a Match words model with `dim`).
+    /// meaning can use them (a built-in CLIP model or a CLIP species
+    /// model).
     pub makes_vectors: bool,
     pub size: Size,
     pub label: String,
@@ -481,9 +482,18 @@ impl Tagging {
                     .is_some_and(|m| install::quick_state(&self.dir(m), m) == InstallState::Ok)
         };
         let candidates: Vec<&Tagger> = list.iter().filter(ready).collect();
+        // Unless picked, a CLIP species model serves only when no built-in
+        // CLIP model can: it reads taxonomy better than plain text.
+        let species_model = |t: &&&Tagger| {
+            t.model_id
+                .as_deref()
+                .and_then(|m| self.catalogue().get(m))
+                .is_some_and(|m| m.family == Family::ClipSpecies)
+        };
         candidates
             .iter()
             .find(|t| Some(t.id.as_str()) == choice)
+            .or_else(|| candidates.iter().find(|t| !species_model(t)))
             .or_else(|| candidates.first())
             .map(|t| t.id.clone())
     }
@@ -1138,7 +1148,7 @@ impl Tagging {
         let Some(m) = self.meaning_tagger().map(|a| a.model) else {
             return Ok(MeaningResult::nothing(MeaningState::Off));
         };
-        let (Some(dim), Some(threshold)) = (m.dim, m.meaning_threshold) else {
+        let Some(threshold) = m.meaning_threshold.filter(|_| m.makes_vectors()) else {
             return Ok(MeaningResult::nothing(MeaningState::Off));
         };
         let started = Instant::now();
@@ -1153,7 +1163,7 @@ impl Tagging {
             })
             .and_then(|v| {
                 meaning::unit(v)
-                    .filter(|v| v.len() == dim as usize)
+                    .filter(|v| m.dim.is_none_or(|dim| v.len() == dim as usize))
                     .ok_or_else(|| "the text vector is unusable".to_owned())
             });
         let vector = match vector {

@@ -37,6 +37,17 @@ pub struct Species {
     pub label: String,
     /// BioCLIP's "taxonomic + common name" text.
     pub prompt: String,
+    /// "bird" for class Aves, "insect" for class Insecta, else "animal".
+    pub kind: &'static str,
+}
+
+impl Species {
+    /// The text a general CLIP model (not trained on taxonomy) is given:
+    /// the name with its kind, as CLIP's authors prompted bird datasets
+    /// ("a photo of a blue jay, a type of bird.").
+    pub fn clip_prompt(&self) -> String {
+        format!("a photo of a {}, a type of {}.", self.label, self.kind)
+    }
 }
 
 /// Reads the list format: `#` comments, `> kingdom phylum class order
@@ -63,7 +74,13 @@ pub fn parse(text: &str) -> Vec<Species> {
             format!("a photo of {head} {sci} with common name {common}.")
         };
         let label = if common.is_empty() { sci } else { common };
+        let kind = match head.split_whitespace().nth(2) {
+            Some("Aves") => "bird",
+            Some("Insecta") => "insect",
+            _ => "animal",
+        };
         out.push(Species {
+            kind,
             label: label
                 .split_whitespace()
                 .collect::<Vec<_>>()
@@ -79,6 +96,12 @@ pub fn parse(text: &str) -> Vec<Species> {
 pub fn list() -> &'static [Species] {
     static LIST_PARSED: OnceLock<Vec<Species>> = OnceLock::new();
     LIST_PARSED.get_or_init(|| parse(LIST))
+}
+
+/// The labels of the compiled-in list, in its order.
+pub fn labels() -> &'static [&'static str] {
+    static LABELS: OnceLock<Vec<&'static str>> = OnceLock::new();
+    LABELS.get_or_init(|| list().iter().map(|s| s.label.as_str()).collect())
 }
 
 /// The first 16 hex characters of the list's SHA-256: names the cache, so
@@ -147,13 +170,28 @@ pub fn fit_ids(mut ids: Vec<i64>, len: usize, eos: i64) -> Vec<i64> {
     ids
 }
 
-/// The cache of the list's vectors inside a model's folder.
-pub fn cache_path(dir: &Path) -> PathBuf {
-    dir.join(format!("species-{}.f32", list_hash()))
+/// The name of the cache of the species list as a CLIP species model
+/// embeds it (BioCLIP's prompts), inside the model's folder.
+pub fn species_stem() -> String {
+    format!("species-{}", list_hash())
 }
 
-fn part_path(dir: &Path) -> PathBuf {
-    dir.join(format!("species-{}.part", list_hash()))
+/// The name of the cache of any other list of prompts (issue 290): the
+/// keyword list or the species list as another model embeds them. The
+/// hash is over the prompts themselves, so a changed list or prompt is
+/// embedded again; the cache sits in the model's folder, so it is per
+/// model, and goes when the model is removed.
+pub fn prompts_stem(prompts: &[&str]) -> String {
+    format!("words-{}", hash_of(&prompts.join("\n")))
+}
+
+/// The finished cache named `stem` inside a model's folder.
+pub fn cache_path(dir: &Path, stem: &str) -> PathBuf {
+    dir.join(format!("{stem}.f32"))
+}
+
+fn part_path(dir: &Path, stem: &str) -> PathBuf {
+    dir.join(format!("{stem}.part"))
 }
 
 fn header(dim: usize, count: usize) -> Vec<u8> {
@@ -211,9 +249,9 @@ fn write_rows(path: &Path, rows: &[Vec<f32>], dim: usize, count: usize) -> std::
 /// Embeds a batch of prompts into unit vectors.
 pub type Embed<'a, E> = dyn FnMut(&[&str]) -> Result<Vec<Vec<f32>>, E> + 'a;
 
-/// The finished cache when it holds `count` vectors of `dim`.
-pub fn read_cache(dir: &Path, count: usize, dim: usize) -> Option<Vec<Vec<f32>>> {
-    let (d, rows) = read_rows(&cache_path(dir), count)?;
+/// The finished cache named `stem` when it holds `count` vectors of `dim`.
+pub fn read_cache(dir: &Path, stem: &str, count: usize, dim: usize) -> Option<Vec<Vec<f32>>> {
+    let (d, rows) = read_rows(&cache_path(dir, stem), count)?;
     (d == dim && rows.len() == count).then_some(rows)
 }
 
@@ -224,22 +262,23 @@ pub fn read_cache(dir: &Path, count: usize, dim: usize) -> Option<Vec<Vec<f32>>>
 /// is saved and the error it gives is returned.
 pub fn vectors<E>(
     dir: &Path,
+    stem: &str,
     prompts: &[&str],
     dim: usize,
     embed: &mut Embed<'_, E>,
     go_on: &dyn Fn() -> Result<(), E>,
 ) -> Result<Vec<Vec<f32>>, E> {
     let count = prompts.len();
-    if let Some(rows) = read_cache(dir, count, dim) {
+    if let Some(rows) = read_cache(dir, stem, count, dim) {
         return Ok(rows);
     }
-    let mut rows = match read_rows(&part_path(dir), count) {
+    let mut rows = match read_rows(&part_path(dir, stem), count) {
         Some((d, rows)) if d == dim => rows,
         _ => Vec::new(),
     };
     let save = |rows: &[Vec<f32>]| {
-        if let Err(e) = write_rows(&part_path(dir), rows, dim, count) {
-            tracing::warn!(target: "tagging", "saving the species list's progress: {e}");
+        if let Err(e) = write_rows(&part_path(dir, stem), rows, dim, count) {
+            tracing::warn!(target: "tagging", "saving the progress of {stem}: {e}");
         }
     };
     let mut batches = 0;
@@ -253,14 +292,14 @@ pub fn vectors<E>(
         batches += 1;
         if batches % SAVE_EVERY == 0 {
             save(&rows);
-            tracing::info!(target: "tagging", "species list: {} of {count} names", rows.len());
+            tracing::info!(target: "tagging", "{stem}: {} of {count} names", rows.len());
         }
     }
-    match write_rows(&cache_path(dir), &rows, dim, count) {
+    match write_rows(&cache_path(dir, stem), &rows, dim, count) {
         Ok(()) => {
-            let _ = std::fs::remove_file(part_path(dir));
+            let _ = std::fs::remove_file(part_path(dir, stem));
         }
-        Err(e) => tracing::warn!(target: "tagging", "saving the species list: {e}"),
+        Err(e) => tracing::warn!(target: "tagging", "saving {stem}: {e}"),
     }
     Ok(rows)
 }
@@ -368,23 +407,46 @@ mod tests {
             }
         };
         assert_eq!(
-            vectors(dir.path(), &prompts, 2, &mut embed, &stop_after_one).unwrap_err(),
+            vectors(dir.path(), "t", &prompts, 2, &mut embed, &stop_after_one).unwrap_err(),
             "stopped"
         );
         assert_eq!(calls.get(), BATCH);
-        assert!(read_cache(dir.path(), 150, 2).is_none());
+        assert!(read_cache(dir.path(), "t", 150, 2).is_none());
         // The next load goes on from there and finishes.
-        let rows = vectors(dir.path(), &prompts, 2, &mut embed, &|| Ok(())).unwrap();
+        let rows = vectors(dir.path(), "t", &prompts, 2, &mut embed, &|| Ok(())).unwrap();
         assert_eq!(calls.get(), 150);
         assert_eq!(rows.len(), 150);
         assert_eq!(rows[149], [149.0, 1.0]);
-        assert!(!part_path(dir.path()).exists());
+        assert!(!part_path(dir.path(), "t").exists());
         // Then it is read, not embedded.
-        let again = vectors(dir.path(), &prompts, 2, &mut embed, &|| Ok(())).unwrap();
+        let again = vectors(dir.path(), "t", &prompts, 2, &mut embed, &|| Ok(())).unwrap();
         assert_eq!(calls.get(), 150);
         assert_eq!(again, rows);
         // A cache of another size or dimension is not used.
-        assert!(read_cache(dir.path(), 151, 2).is_none());
-        assert!(read_cache(dir.path(), 150, 3).is_none());
+        assert!(read_cache(dir.path(), "t", 151, 2).is_none());
+        assert!(read_cache(dir.path(), "t", 150, 3).is_none());
+        // Another list in the same folder has a cache of its own.
+        assert!(read_cache(dir.path(), "u", 150, 2).is_none());
+    }
+
+    #[test]
+    fn each_list_of_prompts_has_its_own_cache() {
+        let a = prompts_stem(&["a photo of cat", "a photo of dog"]);
+        assert!(a.starts_with("words-") && a.len() == 6 + 16, "{a}");
+        assert_eq!(a, prompts_stem(&["a photo of cat", "a photo of dog"]));
+        assert_ne!(a, prompts_stem(&["a photo of cat"]));
+        assert_ne!(a, prompts_stem(&["a photo of cat", "a photo of dogs"]));
+        // BioCLIP's cache keeps the name earlier versions gave it, so an
+        // embedded list is not embedded again.
+        assert_eq!(species_stem(), format!("species-{}", list_hash()));
+    }
+
+    #[test]
+    fn a_general_clip_model_is_given_the_name_and_its_kind() {
+        let s = parse(SAMPLE);
+        assert_eq!(s[0].kind, "bird");
+        assert_eq!(s[0].clip_prompt(), "a photo of a blue jay, a type of bird.");
+        let bee = list().iter().find(|s| s.label == "honey bee").unwrap();
+        assert_eq!(bee.clip_prompt(), "a photo of a honey bee, a type of insect.");
     }
 }

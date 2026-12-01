@@ -221,6 +221,7 @@ export const taggingSettingsText = {
     hideFind: "Hide the Hugging Face search",
     words: "Word list",
     wordLists: { keywords: "Owlbum's 564 keywords", species: "Owlbum's species list", own: "Your own words" },
+    speciesFirstRun: "The first run reads all 31,000 names of the species list through this model, which can take from a few minutes to an hour. Owlbum keeps the result.",
     ownWords: "Your words, separated by commas or new lines",
     ownPlaceholder: "receipt, whiteboard, screenshot",
     threshold: "Threshold (0 to 1; empty: the model's default)",

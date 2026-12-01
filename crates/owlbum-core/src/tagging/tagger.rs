@@ -168,14 +168,12 @@ pub fn words_for(words: Option<WordList>, model: &ModelChoice) -> Option<WordLis
     }))
 }
 
-/// Whether `model` can use `list`. Version 1 supports the combinations of
-/// earlier versions and own words on the built-in CLIP models; the others
-/// are a later issue.
-fn list_fits(model: &ModelChoice, list: WordList) -> bool {
+/// Whether `model` can use `list`. Every CLIP model, built in or a CLIP
+/// species model, takes every list: its text encoder embeds the list the
+/// first time a tagger uses it, and the list is cached (issue 290).
+fn list_fits(model: &ModelChoice, _list: WordList) -> bool {
     match model.family {
-        Family::Clip => matches!(list, WordList::Keywords | WordList::Own),
-        Family::ClipSpecies => list == WordList::Species,
-        Family::Fake => true,
+        Family::Clip | Family::ClipSpecies | Family::Fake => true,
         Family::Florence2 | Family::Classifier | Family::Program => false,
     }
 }
@@ -379,11 +377,23 @@ pub fn scoring(t: &Tagger, model: &ModelChoice) -> Scoring {
     if t.method == Method::LocalProgram {
         return local::scoring(t.options.threshold, t.options.max_labels);
     }
+    // A model's thresholds are those of its own list: a built-in CLIP
+    // model's are for the keywords, a species model's for the species.
+    // Another list takes that list's defaults (issue 290).
+    let own_list = |list: WordList| words_for(None, model) == Some(list);
     let (threshold, floor, max) = match (t.method, words_for(t.options.words, model)) {
         (Method::MatchWords, Some(WordList::Keywords)) => (
-            model.keyword_threshold.unwrap_or(KEYWORD_THRESHOLD),
+            model
+                .keyword_threshold
+                .filter(|_| own_list(WordList::Keywords))
+                .unwrap_or(KEYWORD_THRESHOLD),
             None,
             MAX_KEYWORDS,
+        ),
+        (Method::MatchWords, Some(WordList::Species)) if model.family == Family::Clip => (
+            zeroshot::SHARE_THRESHOLD,
+            Some(clip_species_floor(model)),
+            classify::MAX_SPECIES,
         ),
         (Method::MatchWords, Some(WordList::Species)) => (
             model.keyword_threshold.unwrap_or(zeroshot::SHARE_THRESHOLD),
@@ -408,6 +418,13 @@ pub fn scoring(t: &Tagger, model: &ModelChoice) -> Scoring {
         floor,
         max: t.options.max_labels.map_or(max, |n| n as usize),
     }
+}
+
+/// The smallest cosine a species needs on a built-in CLIP model (issue
+/// 290): the model's meaning threshold, the cosine at which a text is
+/// taken to match a picture.
+fn clip_species_floor(model: &ModelChoice) -> f32 {
+    model.meaning_threshold.unwrap_or(zeroshot::COSINE_FLOOR)
 }
 
 /// The default threshold of the keyword list, for a model that names none.
@@ -709,17 +726,69 @@ mod tests {
     }
 
     #[test]
-    fn version_1_runs_the_word_lists_it_was_built_for() {
+    fn every_clip_model_takes_every_word_list() {
         let real = Catalogue::real();
         let clip = real.get("clip-base-q8").unwrap();
-        assert!(list_fits(clip, WordList::Keywords) && list_fits(clip, WordList::Own));
-        assert!(!list_fits(clip, WordList::Species));
+        let mut species = *clip;
+        species.family = Family::ClipSpecies;
+        species.dim = None;
+        species.keyword_threshold = Some(zeroshot::SHARE_THRESHOLD);
+        species.meaning_threshold = Some(zeroshot::COSINE_FLOOR);
+        for m in [clip, &species] {
+            for list in [WordList::Keywords, WordList::Species, WordList::Own] {
+                assert!(list_fits(m, list), "{:?} {list:?}", m.family);
+            }
+        }
+        // Both keep vectors for search by meaning; a species model's
+        // length is known only once it loads.
+        assert!(clip.makes_vectors() && species.makes_vectors());
+        let describe = real.get("florence2-base-q8").unwrap();
+        assert!(!list_fits(describe, WordList::Keywords));
+        assert!(!describe.makes_vectors());
         let mut d = draft("Species", Method::MatchWords, "clip-base-q8");
         d.options.words = Some(WordList::Species);
+        let ok = check(&d, &[], &real).unwrap();
+        assert_eq!(ok.options.words, Some(WordList::Species));
+    }
+
+    #[test]
+    fn another_list_takes_that_lists_defaults() {
+        let real = Catalogue::real();
+        let clip = real.get("clip-base-q8").unwrap();
+        let mut species = *clip;
+        species.family = Family::ClipSpecies;
+        species.dim = None;
+        species.keyword_threshold = Some(zeroshot::SHARE_THRESHOLD);
+        species.meaning_threshold = Some(zeroshot::COSINE_FLOOR);
+        let tagger = |words| Tagger {
+            id: "t-1".into(),
+            name: "T".into(),
+            method: Method::MatchWords,
+            model_id: Some("m".into()),
+            options: TaggerOptions {
+                words: Some(words),
+                ..TaggerOptions::default()
+            },
+            paused: false,
+        };
+        let s = |m: &ModelChoice, w| {
+            let s = scoring(&tagger(w), m);
+            (s.threshold, s.floor, s.max)
+        };
+        // Each model's own list, as before.
+        assert_eq!(s(clip, WordList::Keywords), (0.05, None, MAX_KEYWORDS));
+        assert_eq!(s(&species, WordList::Species), (0.25, Some(0.30), 3));
+        // The keyword list on a species model: the keyword list's.
+        assert_eq!(s(&species, WordList::Keywords), (0.05, None, MAX_KEYWORDS));
+        // The species list on CLIP: the species share, and CLIP's own
+        // cosine for a text that matches.
         assert_eq!(
-            check(&d, &[], &real).unwrap_err().details.unwrap()["field"],
-            "words"
+            s(clip, WordList::Species),
+            (0.25, Some(clip_species_floor(clip)), 3)
         );
+        // Own words: the model's floor either way.
+        assert_eq!(s(clip, WordList::Own), (0.25, Some(0.27), 5));
+        assert_eq!(s(&species, WordList::Own), (0.25, Some(0.30), 5));
     }
 
     #[test]

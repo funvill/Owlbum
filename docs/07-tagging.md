@@ -18,7 +18,7 @@ Tagging is a list of **taggers** the user builds (issue 270). A tagger is one jo
 | Method | Id | What it does | Models today |
 |---|---|---|---|
 | Describe | `describe` | A sentence about the photo, and the things in it with their counts. | Florence-2 |
-| Match words | `match_words` | Compares the picture with a word list and keeps the closest words; with CLIP it also stores the picture's vector, which search by meaning uses. | CLIP (keywords or own words), a CLIP species model (the species list) |
+| Match words | `match_words` | Compares the picture with a word list and keeps the closest words; it also stores the picture's vector, which search by meaning uses. | CLIP or a CLIP species model, each with any list: the keywords, the species list or own words (issue 290) |
 | Classify | `classify` | Runs an image classifier and keeps its best labels. | a custom image classifier (Custom models) |
 | Local program | `local_program` | Sends the photo to a program on this computer (a command, or an `http://localhost` address) and keeps the text and labels it answers (see Local program). | none: the program is the user's |
 
@@ -52,16 +52,20 @@ pub struct TaggerOptions {       // each optional: a missing one takes the defau
 |---|---|---|---|
 | Match words, keyword list | the model's keyword threshold (0.05 for CLIP) | none | 12 |
 | Match words, species list | the model's (0.25) | the model's minimum cosine (0.30) | 3 |
-| Match words, own words | 0.25 | the model's meaning threshold (CLIP base 0.27, large 0.24) | 5 |
+| Match words, own words | 0.25 | the model's meaning threshold (CLIP base 0.27, large 0.24; a CLIP species model its minimum cosine, 0.30) | 5 |
 | Classify | the model's (0.25) | none | 3 |
 
-The threshold is the softmax share among the list with CLIP's logit scale of 100 (or the classifier's score). An own word list is turned into vectors by CLIP's text model ("a photo of {word}") the first time a tagger uses it, and kept while the model is loaded. Version 1 matches own words with the built-in CLIP models; other combinations of model and list are issue 290.
+A model's own thresholds are for its own list (a built-in CLIP model's for the keywords, a CLIP species model's for the species). With another list (issue 290) a tagger takes that list's defaults: the keyword list on a CLIP species model 0.05, no floor, 12; the species list on a built-in CLIP model a share of 0.25 with the model's meaning threshold as its floor, 3 (see "Other lists" below for the scores behind them).
+
+The threshold is the softmax share among the list with CLIP's logit scale of 100 (or the classifier's score). An own word list is turned into vectors by the model's text encoder ("a photo of {word}") the first time a tagger uses it, and kept while the model is loaded.
+
+**Other lists** (issue 290). Every CLIP model, built in or a CLIP species model, takes every list. Before a Match words tagger's first photo the tagging thread makes its list **ready** on the loaded model (`TagBackend::prepare`): the keyword list on a built-in CLIP model is ready from the load; any other list is embedded by the model's text encoder, or read from its cache. The keyword list and the species list are cached in the model's folder (so per model, and removed with it), in the format of the species cache (Custom models, layout (b)): BioCLIP's species list keeps its name `species-<list hash>.f32`; any other list is `words-<first 16 hex of the SHA-256 of its prompts>.f32`, so a changed list or prompt is embedded again. Own words are kept in memory only. Making a list ready runs like a load: the tagging bar shows the tagger's model loading, the log counts the names every 8 batches, it has the `species_list` limit (2 hours), closing the album stops it without marking the tagger not working, and the next run goes on from the `.part` file. A list that cannot be made ready puts only that tagger in the not-working set. On a built-in CLIP model the species list is given as "a photo of a {name}, a type of {bird or insect}." (CLIP's own prompt for bird datasets) rather than BioCLIP's taxonomic text. A CLIP species model opens its text encoder only when it must embed something (a list not cached yet, own words, or a search), and keeps it while it is loaded.
 
 **Checks.** `tagging_tagger_add` and `tagging_tagger_update` refuse, with `tagger_invalid` and `details.field`, a bad name (`name`), a Local program with no command or address, or one that is not on this computer (`program`), a time limit outside 1 to 600 seconds (`time_limit`), a model that is not in the catalogue or not of the method (`model`), a list the model cannot use or an empty or too long own list (`words`), a threshold outside (0, 1] (`threshold`) and a most-labels outside 1 to 100 (`max_labels`). A model that is not downloaded may be chosen: the tagger waits until it is.
 
 **Active.** A tagger runs when it is not paused, its model is in the catalogue, of its method and installed (`ok`), and it is not in the not-working set. A Local program has no model: it is active when it is not paused and not in the not-working set. With no active tagger, tagging is off. Each model is loaded once, whatever number of taggers use it.
 
-**Search by meaning** uses one Match words tagger whose model keeps vectors (CLIP): the one the setting `tagging.meaning` names when it can, otherwise the first that can. Vectors are kept per model, not per tagger.
+**Search by meaning** uses one Match words tagger whose model keeps vectors (CLIP, or a CLIP species model since issue 290): the one the setting `tagging.meaning` names when it can, otherwise the first on a built-in CLIP model, otherwise the first that can. Vectors are kept per model, not per tagger. A CLIP species model's vectors have its encoder's length (512 for BioCLIP), and its threshold for search is its minimum cosine (0.30). It stores vectors only for photos it tags from this version on; photos it tagged before have none until they are tagged again (for example after its options change).
 
 **Upgrade.** The first time this version reads the list and finds no `tagging.taggers` row, it makes the list from the settings `tagging.describe`, `tagging.keywords` and `tagging.species` of earlier versions: "Description", "Keywords" and "Species", each only when its part had a model that is still in the catalogue, and saves it. The old settings are left as they were and never read again; an emptied list stays empty.
 
@@ -378,6 +382,8 @@ load(model):            // only when no loaded model has this id
             read the tokenizer; read the image settings and task prompts from preprocessor_config.json
   keywords: open the vision and text sessions; read the tokenizer and preprocessor_config.json;
             embed the 564 vocabulary prompts (see Keywords); check every vector has length model.dim
+  CLIP species model: open the image encoder and check its shapes (its lists are made ready
+            before a tagger's first photo, see "Other lists" under Taggers)
   the whole load has 180 s; after that it fails
 ```
 
@@ -1065,7 +1071,7 @@ The owner's feedback on 0.2.0 (#236, #239): add a model from Hugging Face throug
 
 ### What is supported
 
-A custom model is run by a tagger: an image classifier by a Classify tagger, a CLIP-family species model by a Match words tagger with the species list. In Settings it is found and added in Add tagger… (the Species template opens the search), and becomes the model of the tagger being made; the first such tagger takes the id `species`. Search by meaning stays with CLIP, since these models keep no vectors. Any number can be added.
+A custom model is run by a tagger: an image classifier by a Classify tagger, a CLIP-family species model by a Match words tagger with the species list (or, since issue 290, the keyword list or own words). In Settings it is found and added in Add tagger… (the Species template opens the search), and becomes the model of the tagger being made; the first such tagger takes the id `species`. A CLIP-family model keeps vectors and can serve search by meaning (Taggers, "Search by meaning"); a classifier cannot. Any number can be added.
 
 Two layouts are supported: (a) an **ONNX image classifier**, one picture in and one score for each label out; (b) a **CLIP-family model** such as BioCLIP, an image encoder and a text encoder, run against the species list compiled into Owlbum (#246, below).
 
@@ -1098,7 +1104,7 @@ Designed and verified on #246. A CLIP model gives a vector for a picture and one
 | Prompt | BioCLIP's "taxonomic and common name" text: `a photo of Animalia Chordata Aves Passeriformes Corvidae Cyanocitta cristata with common name Blue Jay.` (without ` with common name ...` when there is none). Token ids are cut to L (keeping the end token) or padded with the end token. |
 | Label | The common name in lower case, spaces collapsed; `genus species` in lower case when there is no common name. |
 
-**The list's vectors are made once and cached.** At the first load the 31,344 prompts run through the text encoder in batches of 64, as unit vectors, into `<model folder>/species-<first 16 hex of the list's SHA-256>.f32` (the 8 bytes `OWLSPV1` and a zero byte, D and N as little-endian u32, then N x D float32; 64 MB for BioCLIP). Every 8 batches the progress is written to `species-<hash>.part`, so a load that is stopped resumes where it stopped. Later loads read the file (about a second). A changed list has another hash and is embedded again. The first load is slow (about 80 to 100 ms a name on the busy 4-thread development machine, so 40 to 50 minutes; less on a faster machine): it has its own limit, `species_list` = 2 hours, instead of the 180 s load limit, and closing the album or Owlbum stops it without marking the part not working. Removing the model deletes its folder with the cache. While it runs the tagging bar shows the part loading; the log says how far it got.
+**The list's vectors are made once and cached.** Before the first photo of a tagger with the species list (a load before issue 290) the 31,344 prompts run through the text encoder in batches of 64, as unit vectors, into `<model folder>/species-<first 16 hex of the list's SHA-256>.f32` (the 8 bytes `OWLSPV1` and a zero byte, D and N as little-endian u32, then N x D float32; 64 MB for BioCLIP). Every 8 batches the progress is written to `species-<hash>.part`, so a load that is stopped resumes where it stopped. Later loads read the file (about a second). A changed list has another hash and is embedded again. The first load is slow (about 80 to 100 ms a name on the busy 4-thread development machine, so 40 to 50 minutes; less on a faster machine): it has its own limit, `species_list` = 2 hours, instead of the 180 s load limit, and closing the album or Owlbum stops it without marking the part not working. Removing the model deletes its folder with the cache. While it runs the tagging bar shows the part loading; the log says how far it got.
 
 Verified model (2026-11-28): [`jsteinshouer/trail-bingo-bioclip-onnx`](https://huggingface.co/jsteinshouer/trail-bingo-bioclip-onnx) @ `25d50dd481d6a748ce78c8bc513a420bf7d3d279`, MIT, BioCLIP (ViT-B/16) exported by open_clip and `torch.onnx`: `image_encoder_fp16.onnx` 172,899,543 bytes (`pixel_values [batch, 3, 224, 224]` to `embeddings [batch, 512]`), `text_encoder_fp16.onnx` 127,573,460 bytes (`input_ids [batch, 77]` to `embeddings [batch, 512]`), weights stored as float16 and computed as float32, `tokenizer.json`; 302 MB in all. Results on Wikipedia photos are on #246; the opt-in test `a_clip_species_model_when_one_is_given` (`OWLBUM_TEST_CLIP`, `OWLBUM_TEST_CLIP_PHOTOS`) runs it through Owlbum's runner. BioCLIP 2 (ViT-L/14) is better, notably on insects, but its exports with both encoders were 858 MB and float16-only (half a second a name, 4 s a photo on the processor) on that date; one fits once a float32-math or int8 export under 600 MB appears. Exports with only an image encoder (most BioCLIP 2 ones) cannot embed the list and are refused ("it has no image and text encoder ONNX files").
 
@@ -1481,6 +1487,8 @@ These run only when `OWLBUM_TEST_MODELS_DIR` names a folder holding downloaded m
 | The text "seaside" scores the harbour fixture above the others, and above the model's meaning threshold. |
 | A search text is answered while a describe run is in progress. |
 | The measured seconds per photo and peak memory are printed. |
+
+Two more by-hand checks of other lists (issue 290) print the scores thresholds are chosen from. `the_species_list_on_a_builtin_clip_when_asked` runs when `OWLBUM_TEST_CLIP_SPECIES` names a built-in CLIP model's folder (named after its id) and `OWLBUM_TEST_SPECIES_PHOTOS` a `;`-separated list of pictures: it makes the species list ready (printing how long the first time took) and prints each photo's best three species with share and cosine, and the cosines of a few search texts. `a_clip_species_model_when_one_is_given` (`OWLBUM_TEST_CLIP`, `OWLBUM_TEST_CLIP_PHOTOS`) does the same for a CLIP species model with its species list, the keyword list and own words.
 
 ### Page tests
 

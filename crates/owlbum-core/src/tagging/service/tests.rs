@@ -822,6 +822,69 @@ fn a_failed_load_stops_the_part_at_once() {
     assert_eq!(fx.finished().done, 1);
 }
 
+/// A Match words draft over another list.
+fn with_list(name: &str, model: &str, list: tagger::WordList) -> TaggerDraft {
+    TaggerDraft {
+        options: tagger::TaggerOptions {
+            words: Some(list),
+            ..tagger::TaggerOptions::default()
+        },
+        ..draft(name, Method::MatchWords, model)
+    }
+}
+
+#[test]
+fn a_word_list_is_made_ready_once_before_the_first_photo() {
+    let mut fx = Fx::new(&["robin lake.jpg", "owl.jpg"]);
+    fx.install(K);
+    set_parts(&fx.tagging, None, None).unwrap();
+    let list = fx
+        .tagging
+        .add_tagger(&with_list("Birds", K, tagger::WordList::Species))
+        .unwrap();
+    assert_eq!(list.taggers[0].id, tagger::SPECIES_ID);
+    fx.tagging
+        .add_tagger(&own_words("Water", K, &["lake"]))
+        .unwrap();
+    fx.open();
+    assert_eq!(fx.finished().done, 2);
+    // Each list once, however many photos: the keyword list needs none.
+    assert_eq!(
+        fx.control.prepares(),
+        [(K, "species".to_owned()), (K, "own:lake".to_owned())]
+    );
+    let birds = fx.tagger_row("robin lake.jpg", tagger::SPECIES_ID, K).unwrap();
+    assert_eq!(birds.keywords[0].label, "robin");
+    let owl = fx.tagger_row("owl.jpg", tagger::SPECIES_ID, K).unwrap();
+    assert_eq!(owl.keywords[0].label, "owl");
+}
+
+#[test]
+fn a_list_that_cannot_be_made_ready_stops_only_its_tagger() {
+    let mut fx = Fx::new(&["robin lake.jpg"]);
+    fx.install(K);
+    set_parts(&fx.tagging, None, Some(K)).unwrap();
+    fx.tagging
+        .add_tagger(&with_list("Birds", K, tagger::WordList::Species))
+        .unwrap();
+    fx.control.fail_next_prepare();
+    fx.open();
+    let s = fx.until("the species tagger to stop", |s| {
+        s.not_working == [tagger::SPECIES_ID] && !s.running
+    });
+    assert_eq!(s.failed, 0);
+    fx.until("the keyword row", |_| fx.rows() == 1);
+    assert_eq!(
+        fx.row("robin lake.jpg", K).unwrap().keywords[0].label,
+        "lake",
+        "the keyword tagger went on"
+    );
+    assert!(
+        fx.tagger_row("robin lake.jpg", tagger::SPECIES_ID, K)
+            .is_none()
+    );
+}
+
 #[test]
 fn a_copy_takes_its_twins_rows_with_no_run() {
     let mut fx = Fx::new(&["lake.jpg"]);

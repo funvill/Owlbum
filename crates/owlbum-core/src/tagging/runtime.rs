@@ -24,13 +24,12 @@ use ts_rs::TS;
 use super::backend::{
     BackendError, BackendFactory, Deadline, TagBackend, TagImage, TextEmbedder, Words,
 };
-use super::catalogue::{Family, Method, ModelChoice};
+use super::catalogue::{Method, ModelChoice};
 use super::install;
 use super::local::{self, Program};
 use super::results::{self, Scoring};
 use super::store::{self, TagRow};
 use super::tagger::{self, Tagger, WordList};
-use super::zeroshot;
 use crate::album::{Album, AlbumChanged, ChangeReason};
 use crate::error::{AppError, AppResult, ErrorCode};
 use crate::events::{Emitter, Event, emit};
@@ -1288,13 +1287,8 @@ fn ensure_loaded(
     }
     let (epoch, generation, id) = turn;
     let dir = install::model_dir(&shared.models, model);
-    // A CLIP species model embeds its species list at its first load: a
-    // long run, which closing the album stops (it resumes next time).
-    let limit = if model.family == Family::ClipSpecies && !zeroshot::cache_path(&dir).is_file() {
-        shared.limits.species_list
-    } else {
-        shared.limits.load
-    };
+    // Word lists are embedded after the load, by `ensure_prepared`.
+    let limit = shared.limits.load;
     let stop = Arc::clone(&shared.lock().stop);
     let deadline = Deadline::new(limit, stop);
     running(
@@ -1343,6 +1337,61 @@ fn ensure_loaded(
             let state = install::verify(&dir, model, true);
             tracing::info!(target: "tagging", "{} after the failed load: {state:?}", model.id);
             Shared::model_not_working(&mut shared.lock(), model.id);
+            shared.publish(true);
+            false
+        }
+    }
+}
+
+/// Makes a Match words tagger's word list ready on its loaded model
+/// (issue 290): embeds it, or reads its cache. The first time this can be
+/// long (31,344 species names), so it has the species list's limit and
+/// shows as loading; closing the album stops it without blame, and it goes
+/// on from where it stopped next time. A list that cannot be made ready
+/// puts the tagger in the not-working set. False when the tagger cannot
+/// run now.
+fn ensure_prepared(
+    shared: &Shared,
+    b: &mut dyn TagBackend,
+    t: &Active,
+    turn: (u64, u64, i64),
+) -> bool {
+    let Work::MatchWords(list, _) = &t.work else {
+        return true;
+    };
+    let words = list.words();
+    if b.prepared(t.model.id, &words) {
+        return true;
+    }
+    let (epoch, generation, id) = turn;
+    let limit = shared.limits.species_list;
+    let stop = Arc::clone(&shared.lock().stop);
+    let deadline = Deadline::new(limit, stop);
+    running(
+        shared,
+        epoch,
+        generation,
+        RunKind::Load,
+        id,
+        None,
+        t.model,
+        limit,
+        None,
+    );
+    let prepared = catch_unwind(AssertUnwindSafe(|| {
+        b.prepare(t.model.id, &words, &deadline)
+    }))
+    .unwrap_or_else(|_| Err(BackendError::Load("preparing the list panicked".into())));
+    if !returned(shared, epoch) {
+        return false;
+    }
+    match prepared {
+        Ok(()) => true,
+        // Stopped, not broken: the album closed or Owlbum is closing.
+        Err(_) if deadline.stopped() => false,
+        Err(e) => {
+            tracing::warn!(target: "tagging", "{}: its word list on {} could not be made ready: {e}", t.name, t.model.id);
+            shared.lock().not_working.insert(t.id.clone());
             shared.publish(true);
             false
         }
@@ -1493,6 +1542,7 @@ fn tag(
             };
             if shared.lock().not_working.contains(&t.id)
                 || !ensure_loaded(shared, b, m, (epoch, generation, id))
+                || !ensure_prepared(shared, b, t, (epoch, generation, id))
             {
                 if !current() {
                     return;
@@ -1789,7 +1839,9 @@ fn run_tagger(
         }
         Work::MatchWords(list, scoring) => {
             let k = b.match_words(m.id, &list.words(), scoring, image, deadline)?;
-            if let Some(dim) = m.dim {
+            if m.makes_vectors() {
+                // A CLIP species model's length is its encoder's.
+                let dim = m.dim.unwrap_or(k.vector.len() as u32);
                 if !results::usable_vector(&k.vector, dim) {
                     return Ok(TagRow::failed(
                         &t.id,

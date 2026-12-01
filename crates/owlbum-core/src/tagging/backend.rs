@@ -101,10 +101,11 @@ pub trait TextEmbedder: Send + Sync {
 /// (docs/07-tagging.md, "Taggers").
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Words<'a> {
-    /// The built-in 564 keywords, embedded when a CLIP model loads.
+    /// The built-in 564 keywords: embedded when a built-in CLIP model
+    /// loads, and by `prepare` (cached on disk) on a CLIP species model.
     Keywords,
-    /// The built-in species list, embedded (and cached on disk) when a CLIP
-    /// species model loads.
+    /// The built-in species list (31,344 names), embedded by `prepare` the
+    /// first time and cached on disk for each model.
     Species,
     /// A tagger's own words, embedded at their first use and kept while the
     /// model stays loaded.
@@ -115,7 +116,7 @@ pub enum Words<'a> {
 /// and is named by its id.
 pub trait TagBackend: Send {
     /// Loads `model` from the files in `dir`. A CLIP model embeds the
-    /// keyword vocabulary here, a CLIP species model the species list.
+    /// keyword vocabulary here; other lists are made ready by `prepare`.
     fn load(
         &mut self,
         model: &'static ModelChoice,
@@ -155,6 +156,26 @@ pub trait TagBackend: Send {
         image: &TagImage,
         deadline: &Deadline,
     ) -> Result<Keyworded, BackendError>;
+    /// Makes `words` ready on the loaded `model` (issue 290): embeds the
+    /// list with the model's text encoder, or reads its cache. The first
+    /// time it can be long (31,344 species names), so the queue runs it
+    /// before the photo, with the species list's limit; a stopped run
+    /// goes on from where it stopped next time. Models that need nothing
+    /// answer at once.
+    fn prepare(
+        &mut self,
+        model: &str,
+        words: &Words<'_>,
+        deadline: &Deadline,
+    ) -> Result<(), BackendError> {
+        let _ = (model, words, deadline);
+        Ok(())
+    }
+    /// Whether `words` is ready on `model`, so no prepare is needed.
+    fn prepared(&self, model: &str, words: &Words<'_>) -> bool {
+        let _ = (model, words);
+        true
+    }
     /// Classify: the best of the classifier's own labels.
     fn classify(
         &mut self,
@@ -163,7 +184,8 @@ pub trait TagBackend: Send {
         image: &TagImage,
         deadline: &Deadline,
     ) -> Result<Vec<KeywordScore>, BackendError>;
-    /// A loaded CLIP model's text side, for search by meaning.
+    /// A loaded CLIP model's text side, for search by meaning (a CLIP
+    /// species model's opens at its first use).
     fn text_embedder(&self, model: &str) -> Option<Arc<dyn TextEmbedder>>;
 }
 

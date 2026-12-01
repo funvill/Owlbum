@@ -124,9 +124,13 @@ pub struct ModelChoice {
 impl ModelChoice {
     /// True when its Match words results carry a vector that search by
     /// meaning can use: it has a vector length and a meaning threshold
-    /// (the built-in CLIP models).
+    /// (the built-in CLIP models), or it is a CLIP species model, whose
+    /// vector length is known once it loads and whose meaning threshold is
+    /// its smallest cosine for a species (issue 290).
     pub fn makes_vectors(&self) -> bool {
-        self.method == Method::MatchWords && self.dim.is_some() && self.meaning_threshold.is_some()
+        self.method == Method::MatchWords
+            && self.meaning_threshold.is_some()
+            && (self.dim.is_some() || self.family == Family::ClipSpecies)
     }
 
     /// The sum of its files' sizes.

@@ -55,10 +55,10 @@ export interface TaggerForm {
   timeLimit: string;
 }
 
-/** The word lists a Match words model can use: CLIP the keywords or own words, a species model its list. */
+/** The word lists a Match words model can use: every CLIP model takes every list (issue 290), its own list first. */
 export function listsFor(model: ModelInfo | undefined): WordList[] {
   if (model === undefined || model.method !== "match_words") return [];
-  return model.words === "species" ? ["species"] : ["keywords", "own"];
+  return model.words === "species" ? ["species", "keywords", "own"] : ["keywords", "own", "species"];
 }
 
 /** The models of a method, installed ones first, then smaller first. */

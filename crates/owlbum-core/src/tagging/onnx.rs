@@ -314,20 +314,92 @@ impl Preprocess {
 
 // ---------------------------------------------------------------- CLIP --
 
-/// CLIP's text side, shared with search.
+/// A CLIP text encoder, shared with search and used to embed word lists.
+/// The built-in CLIP exports take `input_ids` of any length and give
+/// `text_embeds`; a custom export (BioCLIP) names its own input, fixes the
+/// length (77 when free) and may take one text at a time.
 pub struct ClipText {
     session: Mutex<Session>,
     tokenizer: Tokenizer,
+    input: String,
+    /// The output read: by name, or the first.
+    output: Option<&'static str>,
     max_len: usize,
+    /// Every text is cut or padded to `max_len` (a fixed input length).
+    fixed: bool,
+    one_at_a_time: bool,
     eos: i64,
     /// The last 32 search texts and their vectors.
     cache: Mutex<VecDeque<(String, Vec<f32>)>>,
 }
 
+fn end_token(tok: &Tokenizer) -> Result<i64, BackendError> {
+    tok.token_to_id("<|endoftext|>")
+        .map(i64::from)
+        .ok_or_else(|| load_err("the tokenizer has no end token"))
+}
+
 impl ClipText {
+    /// A built-in CLIP model's text model.
+    fn open_builtin(dir: &Path, threads: usize) -> Result<Self, BackendError> {
+        let tokenizer = tokenizer(dir)?;
+        let eos = end_token(&tokenizer)?;
+        Ok(Self {
+            session: Mutex::new(session(dir, "onnx/text_model_quantized.onnx", threads)?),
+            tokenizer,
+            input: "input_ids".into(),
+            output: Some("text_embeds"),
+            max_len: zeroshot::TEXT_LEN,
+            fixed: false,
+            one_at_a_time: false,
+            eos,
+            cache: Mutex::new(VecDeque::new()),
+        })
+    }
+
+    /// A custom CLIP model's text encoder, with the checks of
+    /// docs/07-tagging.md ("Shapes, checked at load").
+    fn open_custom(dir: &Path, file: &str, threads: usize) -> Result<Self, BackendError> {
+        use ort::value::TensorElementType::{Float32, Int64};
+        let tokenizer = tokenizer(dir)?;
+        let eos = end_token(&tokenizer)?;
+        let text = session(dir, file, threads)?;
+        let (Some(ti), Some(to)) = (text.inputs().first(), text.outputs().first()) else {
+            return Err(load_err("its text encoder has no input or no output"));
+        };
+        if text.inputs().len() != 1 || element(ti) != Some(Int64) || element(to) != Some(Float32) {
+            return Err(load_err(
+                "its text encoder does not take token ids and give float32 numbers",
+            ));
+        }
+        let shape = dims(ti);
+        let max_len = shape
+            .get(1)
+            .and_then(|l| usize::try_from(*l).ok())
+            .filter(|l| *l > 1)
+            .unwrap_or(zeroshot::TEXT_LEN);
+        // A text encoder whose batch is fixed takes one text at a time.
+        let one_at_a_time = shape.first().is_some_and(|b| *b > 0);
+        let input = ti.name().to_owned();
+        Ok(Self {
+            session: Mutex::new(text),
+            tokenizer,
+            input,
+            output: None,
+            max_len,
+            fixed: true,
+            one_at_a_time,
+            eos,
+            cache: Mutex::new(VecDeque::new()),
+        })
+    }
+
     fn ids(&self, text: &str) -> Result<Vec<i64>, BackendError> {
         let enc = self.tokenizer.encode(text, true).map_err(lost)?;
         let mut ids: Vec<i64> = enc.get_ids().iter().map(|&i| i64::from(i)).collect();
+        if self.fixed {
+            return Ok(zeroshot::fit_ids(ids, self.max_len, self.eos));
+        }
         if ids.len() > self.max_len {
             ids.truncate(self.max_len - 1);
             ids.push(self.eos);
@@ -335,36 +407,85 @@ impl ClipText {
         Ok(ids)
     }
 
-    /// Unit vectors of several texts, run as one padded batch.
-    fn embed_batch(
-        &self,
-        texts: &[String],
-        deadline: &Deadline,
-    ) -> Result<Vec<Vec<f32>>, BackendError> {
+    /// Unit vectors of several texts, run as padded batches.
+    fn embed_batch(&self, texts: &[&str], deadline: &Deadline) -> Result<Vec<Vec<f32>>, BackendError> {
         let ids: Vec<Vec<i64>> = texts
             .iter()
             .map(|t| self.ids(t))
             .collect::<Result<_, _>>()?;
-        let len = ids.iter().map(Vec::len).max().unwrap_or(1);
-        let mut flat = Vec::with_capacity(ids.len() * len);
-        for row in &ids {
-            flat.extend_from_slice(row);
-            // CLIP's text model reads the end token's place, the first
-            // largest id; padding with the end token keeps that place.
-            flat.extend(std::iter::repeat_n(self.eos, len - row.len()));
+        let size = if self.one_at_a_time {
+            1
+        } else {
+            ids.len().max(1)
+        };
+        let mut out = Vec::with_capacity(ids.len());
+        for group in ids.chunks(size) {
+            let len = group.iter().map(Vec::len).max().unwrap_or(1);
+            let mut flat = Vec::with_capacity(group.len() * len);
+            for row in group {
+                flat.extend_from_slice(row);
+                // CLIP's text model reads the end token's place, the first
+                // largest id; padding with the end token keeps that place.
+                flat.extend(std::iter::repeat_n(self.eos, len - row.len()));
+            }
+            let input =
+                Tensor::from_array((vec![group.len() as i64, len as i64], flat)).map_err(lost)?;
+            let dog = Watchdog::start(deadline)?;
+            let mut session = self.session.lock().unwrap_or_else(|p| p.into_inner());
+            let o = session
+                .run_with_options(ort::inputs![self.input.as_str() => input], &dog.options)
+                .map_err(run_err(deadline))?;
+            let data = match self.output {
+                Some(name) => extract(&o, name)?.data,
+                None => o[0].try_extract_tensor::<f32>().map_err(lost)?.1.to_vec(),
+            };
+            let dim = data.len() / group.len();
+            if dim == 0 || data.len() != dim * group.len() {
+                return Err(lost("the text encoder gave no vectors"));
+            }
+            out.extend(data.chunks(dim).map(|c| results::unit(c.to_vec())));
         }
-        let input = Tensor::from_array((vec![ids.len() as i64, len as i64], flat)).map_err(lost)?;
-        let dog = Watchdog::start(deadline)?;
-        let mut session = self.session.lock().unwrap_or_else(|p| p.into_inner());
-        let out = session
-            .run_with_options(ort::inputs!["input_ids" => input], &dog.options)
-            .map_err(run_err(deadline))?;
-        let o = extract(&out, "text_embeds")?;
-        let dim = (*o.shape.last().unwrap_or(&1)).max(1) as usize;
-        Ok(o.data
-            .chunks(dim)
-            .map(|c| results::unit(c.to_vec()))
-            .collect())
+        Ok(out)
+    }
+
+    /// The unit vectors of a list of prompts: from the cache named `stem`
+    /// in the model's folder `dir`, or embedded (going on from what a
+    /// stopped run left) and cached (issue 290).
+    fn list(
+        &self,
+        dir: &Path,
+        stem: &str,
+        prompts: &[&str],
+        dim: usize,
+        deadline: &Deadline,
+    ) -> Result<Vec<Vec<f32>>, BackendError> {
+        let mut embed = |batch: &[&str]| -> Result<Vec<Vec<f32>>, BackendError> {
+            let vs = self.embed_batch(batch, deadline)?;
+            if vs.iter().any(|v| v.len() != dim) {
+                return Err(load_err(format!(
+                    "its text vectors are not {dim} long like its picture vectors"
+                )));
+            }
+            Ok(vs)
+        };
+        let go_on = || deadline.check();
+        if zeroshot::read_cache(dir, stem, prompts.len(), dim).is_none() {
+            tracing::info!(target: "tagging", "{stem}: embedding {} prompts", prompts.len());
+        }
+        zeroshot::vectors(dir, stem, prompts, dim, &mut embed, &go_on)
+    }
+
+    /// The unit vectors of own words ("a photo of {word}"), kept in memory
+    /// only: own lists are short and change.
+    fn own(&self, words: &[String], deadline: &Deadline) -> Result<Vec<Vec<f32>>, BackendError> {
+        let mut vs = Vec::with_capacity(words.len());
+        for batch in words.chunks(zeroshot::BATCH) {
+            deadline.check()?;
+            let prompts: Vec<String> = batch.iter().map(|w| format!("a photo of {w}")).collect();
+            let prompts: Vec<&str> = prompts.iter().map(String::as_str).collect();
+            vs.extend(self.embed_batch(&prompts, deadline)?);
+        }
+        Ok(vs)
     }
 }
 
@@ -380,7 +501,7 @@ impl TextEmbedder for ClipText {
             return Ok(v.clone());
         }
         let v = self
-            .embed_batch(&[text.to_owned()], deadline)?
+            .embed_batch(&[text], deadline)?
             .pop()
             .ok_or_else(|| lost("no vector"))?;
         let mut cache = self.cache.lock().unwrap_or_else(|p| p.into_inner());
@@ -392,16 +513,122 @@ impl TextEmbedder for ClipText {
     }
 }
 
+/// The text prompts of the keyword list.
+fn keyword_prompts() -> Vec<String> {
+    VOCABULARY.iter().map(|w| format!("a photo of {w}")).collect()
+}
+
+/// The word lists a CLIP model has ready (issue 290): any model can match
+/// any list once its text encoder has embedded it.
+#[derive(Default)]
+struct Lists {
+    keywords: Option<Vec<Vec<f32>>>,
+    species: Option<Vec<Vec<f32>>>,
+    /// Taggers' own word lists, kept while the model is loaded.
+    own: HashMap<Vec<String>, Vec<Vec<f32>>>,
+}
+
+/// How a model's text encoder is given the species list.
+#[derive(Clone, Copy)]
+enum SpeciesPrompt {
+    /// BioCLIP's taxonomic text, cached under the name earlier versions
+    /// gave it.
+    Taxonomic,
+    /// A general CLIP model's "a photo of a blue jay, a type of bird.".
+    Plain,
+}
+
+impl Lists {
+    fn ready(&self, words: &Words<'_>) -> bool {
+        match words {
+            Words::Keywords => self.keywords.is_some(),
+            Words::Species => self.species.is_some(),
+            Words::Own(own) => self.own.contains_key(*own),
+        }
+    }
+
+    /// Embeds `words` with `text` unless it is ready; lists are cached in
+    /// the model's folder `dir`.
+    fn prepare(
+        &mut self,
+        text: &ClipText,
+        dir: &Path,
+        dim: usize,
+        species: SpeciesPrompt,
+        words: &Words<'_>,
+        deadline: &Deadline,
+    ) -> Result<(), BackendError> {
+        if self.ready(words) {
+            return Ok(());
+        }
+        match words {
+            Words::Keywords => {
+                let prompts = keyword_prompts();
+                let prompts: Vec<&str> = prompts.iter().map(String::as_str).collect();
+                let stem = zeroshot::prompts_stem(&prompts);
+                self.keywords = Some(text.list(dir, &stem, &prompts, dim, deadline)?);
+            }
+            Words::Species => {
+                let list = zeroshot::list();
+                let vs = match species {
+                    SpeciesPrompt::Taxonomic => {
+                        let prompts: Vec<&str> = list.iter().map(|s| s.prompt.as_str()).collect();
+                        text.list(dir, &zeroshot::species_stem(), &prompts, dim, deadline)?
+                    }
+                    SpeciesPrompt::Plain => {
+                        let prompts: Vec<String> = list.iter().map(|s| s.clip_prompt()).collect();
+                        let prompts: Vec<&str> = prompts.iter().map(String::as_str).collect();
+                        let stem = zeroshot::prompts_stem(&prompts);
+                        text.list(dir, &stem, &prompts, dim, deadline)?
+                    }
+                };
+                self.species = Some(vs);
+            }
+            Words::Own(own) => {
+                let vs = text.own(own, deadline)?;
+                // A few lists at most are in use; drop the rest.
+                if self.own.len() >= 8 {
+                    self.own.clear();
+                }
+                self.own.insert(own.to_vec(), vs);
+            }
+        }
+        Ok(())
+    }
+
+    /// The words of a ready list that match the picture's unit vector `v`.
+    fn matches(
+        &self,
+        words: &Words<'_>,
+        v: &[f32],
+        scoring: &Scoring,
+    ) -> Result<Vec<KeywordScore>, BackendError> {
+        let not_ready = || BackendError::Lost("its word list is not ready".into());
+        Ok(match words {
+            Words::Keywords => {
+                let vocab = self.keywords.as_ref().ok_or_else(not_ready)?;
+                results::matches(v, vocab, VOCABULARY, scoring)
+            }
+            Words::Species => {
+                let vocab = self.species.as_ref().ok_or_else(not_ready)?;
+                results::matches(v, vocab, zeroshot::labels(), scoring)
+            }
+            Words::Own(own) => {
+                let vocab = self.own.get(*own).ok_or_else(not_ready)?;
+                let labels: Vec<&str> = own.iter().map(String::as_str).collect();
+                results::matches(v, vocab, &labels, scoring)
+            }
+        })
+    }
+}
+
 struct Clip {
-    model: &'static ModelChoice,
     vision: Session,
     text: Arc<ClipText>,
     pre: Preprocess,
-    words: Vec<String>,
-    vocab: Vec<Vec<f32>>,
-    /// Taggers' own word lists and their vectors, embedded at first use
-    /// and kept while the model is loaded.
-    own: HashMap<Vec<String>, Vec<Vec<f32>>>,
+    dir: PathBuf,
+    dim: usize,
+    lists: Lists,
 }
 
 impl Clip {
@@ -409,67 +636,48 @@ impl Clip {
         model: &'static ModelChoice,
         dir: &Path,
         threads: usize,
-        vocabulary: &[&str],
         deadline: &Deadline,
     ) -> Result<Self, BackendError> {
         let vision = session(dir, "onnx/vision_model_quantized.onnx", threads)?;
-        let tok = tokenizer(dir)?;
-        let eos = tok
-            .token_to_id("<|endoftext|>")
-            .ok_or_else(|| load_err("the tokenizer has no end token"))?;
-        let text = Arc::new(ClipText {
-            session: Mutex::new(session(dir, "onnx/text_model_quantized.onnx", threads)?),
-            tokenizer: tok,
-            max_len: 77,
-            eos: i64::from(eos),
-            cache: Mutex::new(VecDeque::new()),
-        });
+        let text = Arc::new(ClipText::open_builtin(dir, threads)?);
         let pre = Preprocess::read(dir, Family::Clip)?;
         let dim = model.dim.unwrap_or(0) as usize;
-        let mut vocab = Vec::with_capacity(vocabulary.len());
-        for batch in vocabulary.chunks(64) {
+        // The keyword list is embedded at load, as before: 564 prompts, a
+        // few seconds, not cached.
+        let prompts = keyword_prompts();
+        let mut vocab = Vec::with_capacity(prompts.len());
+        for batch in prompts.chunks(zeroshot::BATCH) {
             deadline
                 .check()
                 .map_err(|_| load_err("loading took too long"))?;
-            let prompts: Vec<String> = batch.iter().map(|w| format!("a photo of {w}")).collect();
-            let vs = text.embed_batch(&prompts, deadline).map_err(load_err)?;
-            vocab.extend(vs);
+            let batch: Vec<&str> = batch.iter().map(String::as_str).collect();
+            vocab.extend(text.embed_batch(&batch, deadline).map_err(load_err)?);
         }
         if vocab.iter().any(|v| v.len() != dim) {
             return Err(load_err(format!("its vectors are not {dim} long")));
         }
         Ok(Self {
-            model,
             vision,
             text,
             pre,
-            words: vocabulary.iter().map(|w| (*w).to_owned()).collect(),
-            vocab,
-            own: HashMap::new(),
+            dir: dir.to_owned(),
+            dim,
+            lists: Lists {
+                keywords: Some(vocab),
+                ..Lists::default()
+            },
         })
     }
 
-    /// The vectors of a tagger's own words, embedded once.
-    fn own_vectors(
-        &mut self,
-        words: &[String],
-        deadline: &Deadline,
-    ) -> Result<&Vec<Vec<f32>>, BackendError> {
-        if !self.own.contains_key(words) {
-            let mut vs = Vec::with_capacity(words.len());
-            for batch in words.chunks(64) {
-                deadline.check()?;
-                let prompts: Vec<String> =
-                    batch.iter().map(|w| format!("a photo of {w}")).collect();
-                vs.extend(self.text.embed_batch(&prompts, deadline)?);
-            }
-            // A few lists at most are in use; drop the rest.
-            if self.own.len() >= 8 {
-                self.own.clear();
-            }
-            self.own.insert(words.to_vec(), vs);
-        }
-        Ok(&self.own[words])
+    fn prepare(&mut self, words: &Words<'_>, deadline: &Deadline) -> Result<(), BackendError> {
+        self.lists.prepare(
+            &self.text,
+            &self.dir,
+            self.dim,
+            SpeciesPrompt::Plain,
+            words,
+            deadline,
+        )
     }
 
     fn match_words(
@@ -479,26 +687,13 @@ impl Clip {
         image: &TagImage,
         deadline: &Deadline,
     ) -> Result<Keyworded, BackendError> {
+        if let Words::Own(_) = list {
+            // Own words are quick; embedded here if no prepare ran.
+            self.prepare(list, deadline)?;
+        }
         let v = self.picture(image, deadline)?;
-        let keywords = match list {
-            Words::Keywords => {
-                let words: Vec<&str> = self.words.iter().map(String::as_str).collect();
-                results::matches(&v, &self.vocab, &words, scoring)
-            }
-            Words::Own(own) => {
-                let vocab = self.own_vectors(own, deadline)?;
-                let words: Vec<&str> = own.iter().map(String::as_str).collect();
-                results::matches(&v, vocab, &words, scoring)
-            }
-            Words::Species => {
-                return Err(BackendError::Photo(format!(
-                    "{} has no species list",
-                    self.model.id
-                )));
-            }
-        };
         Ok(Keyworded {
-            keywords,
+            keywords: self.lists.matches(list, &v, scoring)?,
             vector: v,
         })
     }
@@ -901,24 +1096,50 @@ fn element(o: &ort::value::Outlet) -> Option<ort::value::TensorElementType> {
     o.dtype().tensor_type()
 }
 
+/// A custom CLIP model's text encoder, opened at its first use (a list to
+/// embed, or a search) and kept while the model is loaded. A model whose
+/// lists are all cached never opens it, which saves its memory.
+struct LazyText {
+    dir: PathBuf,
+    file: &'static str,
+    threads: usize,
+    text: Mutex<Option<Arc<ClipText>>>,
+}
+
+impl LazyText {
+    fn get(&self) -> Result<Arc<ClipText>, BackendError> {
+        let mut text = self.text.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(t) = text.as_ref() {
+            return Ok(Arc::clone(t));
+        }
+        let t = Arc::new(ClipText::open_custom(&self.dir, self.file, self.threads)?);
+        *text = Some(Arc::clone(&t));
+        Ok(t)
+    }
+}
+
+impl TextEmbedder for LazyText {
+    fn embed(&self, text: &str, deadline: &Deadline) -> Result<Vec<f32>, BackendError> {
+        self.get()?.embed(text, deadline)
+    }
+}
+
 /// A CLIP-family species model such as BioCLIP (docs/07-tagging.md,
-/// "Custom models", layout (b)): its image encoder, and the unit vectors of
-/// the species list, made once by its text encoder and cached.
+/// "Custom models", layout (b)): its image encoder, and the lists its text
+/// encoder embeds (the species list by default; issue 290 added the
+/// keyword list and own words), each made once and cached.
 struct ClipSpecies {
     vision: Session,
     input: String,
     spec: Spec,
-    labels: Vec<&'static str>,
-    vocab: Vec<Vec<f32>>,
+    dir: PathBuf,
+    dim: usize,
+    text: Arc<LazyText>,
+    lists: Lists,
 }
 
 impl ClipSpecies {
-    fn load(
-        model: &'static ModelChoice,
-        dir: &Path,
-        threads: usize,
-        deadline: &Deadline,
-    ) -> Result<Self, BackendError> {
+    fn load(dir: &Path, model: &'static ModelChoice, threads: usize) -> Result<Self, BackendError> {
         use ort::value::TensorElementType::Float32;
         let (Some(image_file), Some(text_file)) = (
             super::custom::onnx_file(model),
@@ -953,29 +1174,49 @@ impl ClipSpecies {
             .ok()
             .filter(|d| *d > 0)
             .ok_or_else(|| load_err("its image encoder's output size is not fixed"))?;
-
-        let list = zeroshot::list();
-        let labels: Vec<&'static str> = list.iter().map(|s| s.label.as_str()).collect();
-        let prompts: Vec<&str> = list.iter().map(|s| s.prompt.as_str()).collect();
-        let vocab = match zeroshot::read_cache(dir, prompts.len(), dim) {
-            Some(v) => v,
-            None => embed_list(model, dir, text_file, threads, &prompts, dim, deadline)?,
-        };
         Ok(Self {
             vision,
             input,
             spec,
-            labels,
-            vocab,
+            dir: dir.to_owned(),
+            dim,
+            text: Arc::new(LazyText {
+                dir: dir.to_owned(),
+                file: text_file,
+                threads,
+                text: Mutex::new(None),
+            }),
+            lists: Lists::default(),
         })
     }
 
-    fn species(
-        &mut self,
-        scoring: &Scoring,
-        image: &TagImage,
-        deadline: &Deadline,
-    ) -> Result<Vec<KeywordScore>, BackendError> {
+    fn prepare(&mut self, words: &Words<'_>, deadline: &Deadline) -> Result<(), BackendError> {
+        if self.lists.ready(words) {
+            return Ok(());
+        }
+        // The species list's cache is read without opening the text
+        // encoder.
+        if *words == Words::Species {
+            let n = zeroshot::list().len();
+            if let Some(vs) = zeroshot::read_cache(&self.dir, &zeroshot::species_stem(), n, self.dim)
+            {
+                self.lists.species = Some(vs);
+                return Ok(());
+            }
+        }
+        let text = self.text.get()?;
+        self.lists.prepare(
+            &text,
+            &self.dir,
+            self.dim,
+            SpeciesPrompt::Taxonomic,
+            words,
+            deadline,
+        )
+    }
+
+    /// The picture's unit vector.
+    fn picture(&mut self, image: &TagImage, deadline: &Deadline) -> Result<Vec<f32>, BackendError> {
         let (shape, data) = classify::tensor(&self.spec, image.rgb);
         let input = Tensor::from_array((shape, data)).map_err(lost)?;
         let dog = Watchdog::start(deadline)?;
@@ -984,81 +1225,22 @@ impl ClipSpecies {
             .run_with_options(ort::inputs![self.input.as_str() => input], &dog.options)
             .map_err(run_err(deadline))?;
         let (_, v) = out[0].try_extract_tensor::<f32>().map_err(lost)?;
-        let v = results::unit(v.to_vec());
-        Ok(results::matches(&v, &self.vocab, &self.labels, scoring))
+        Ok(results::unit(v.to_vec()))
     }
-}
 
-/// The species list's unit vectors from the text encoder, resuming what a
-/// stopped load left and caching the result (`zeroshot::vectors`).
-fn embed_list(
-    model: &'static ModelChoice,
-    dir: &Path,
-    text_file: &str,
-    threads: usize,
-    prompts: &[&str],
-    dim: usize,
-    deadline: &Deadline,
-) -> Result<Vec<Vec<f32>>, BackendError> {
-    use ort::value::TensorElementType::{Float32, Int64};
-    let tok = tokenizer(dir)?;
-    let eos = i64::from(
-        tok.token_to_id("<|endoftext|>")
-            .ok_or_else(|| load_err("the tokenizer has no end token"))?,
-    );
-    let mut text = session(dir, text_file, threads)?;
-    let (Some(ti), Some(to)) = (text.inputs().first(), text.outputs().first()) else {
-        return Err(load_err("its text encoder has no input or no output"));
-    };
-    if text.inputs().len() != 1 || element(ti) != Some(Int64) || element(to) != Some(Float32) {
-        return Err(load_err(
-            "its text encoder does not take token ids and give float32 numbers",
-        ));
+    fn match_words(
+        &mut self,
+        list: &Words<'_>,
+        scoring: &Scoring,
+        image: &TagImage,
+        deadline: &Deadline,
+    ) -> Result<Keyworded, BackendError> {
+        let v = self.picture(image, deadline)?;
+        Ok(Keyworded {
+            keywords: self.lists.matches(list, &v, scoring)?,
+            vector: v,
+        })
     }
-    let tshape = dims(ti);
-    let len = tshape
-        .get(1)
-        .and_then(|l| usize::try_from(*l).ok())
-        .filter(|l| *l > 1)
-        .unwrap_or(zeroshot::TEXT_LEN);
-    // A text encoder whose batch is fixed takes one name at a time.
-    let one_at_a_time = tshape.first().is_some_and(|b| *b > 0);
-    let tname = ti.name().to_owned();
-    let mut embed = |batch: &[&str]| -> Result<Vec<Vec<f32>>, BackendError> {
-        let rows: Vec<Vec<i64>> = batch
-            .iter()
-            .map(|p| {
-                let enc = tok.encode(*p, true).map_err(load_err)?;
-                let ids = enc.get_ids().iter().map(|&i| i64::from(i)).collect();
-                Ok(zeroshot::fit_ids(ids, len, eos))
-            })
-            .collect::<Result<_, BackendError>>()?;
-        let size = if one_at_a_time { 1 } else { rows.len().max(1) };
-        let mut out = Vec::with_capacity(rows.len());
-        for g in rows.chunks(size) {
-            let flat: Vec<i64> = g.iter().flatten().copied().collect();
-            let t =
-                Tensor::from_array((vec![g.len() as i64, len as i64], flat)).map_err(load_err)?;
-            let o = text
-                .run(ort::inputs![tname.as_str() => t])
-                .map_err(|e| load_err(format!("the text encoder: {e}")))?;
-            let (_, data) = o[0].try_extract_tensor::<f32>().map_err(load_err)?;
-            if data.len() != g.len() * dim {
-                return Err(load_err(format!(
-                    "its text vectors are not {dim} long like its picture vectors"
-                )));
-            }
-            out.extend(data.chunks(dim).map(|c| results::unit(c.to_vec())));
-        }
-        Ok(out)
-    };
-    let go_on = || {
-        deadline
-            .check()
-            .map_err(|_| load_err("preparing the species list was stopped"))
-    };
-    tracing::info!(target: "tagging", "{}: embedding the species list ({} names)", model.id, prompts.len());
-    zeroshot::vectors(dir, prompts, dim, &mut embed, &go_on)
 }
 
 /// A loaded model, by its method's runner.
@@ -1141,10 +1323,10 @@ impl TagBackend for OnnxBackend {
         self.unload(model.id);
         let runner = match model.family {
             Family::Florence2 => Runner::Florence(Box::new(Florence::load(dir, threads)?)),
-            Family::Clip => Runner::Clip(Clip::load(model, dir, threads, VOCABULARY, deadline)?),
+            Family::Clip => Runner::Clip(Clip::load(model, dir, threads, deadline)?),
             Family::Classifier => Runner::Classifier(Classifier::load(model, dir, threads)?),
             Family::ClipSpecies => {
-                Runner::ClipSpecies(ClipSpecies::load(model, dir, threads, deadline)?)
+                Runner::ClipSpecies(ClipSpecies::load(dir, model, threads)?)
             }
             Family::Fake => return Err(load_err("a fake model cannot run here")),
             Family::Program => return Err(load_err("a local program has no model")),
@@ -1204,14 +1386,35 @@ impl TagBackend for OnnxBackend {
     ) -> Result<Keyworded, BackendError> {
         match self.runner(model)? {
             Runner::Clip(c) => c.match_words(words, scoring, image, deadline),
-            Runner::ClipSpecies(c) if *words == Words::Species => Ok(Keyworded {
-                keywords: c.species(scoring, image, deadline)?,
-                vector: Vec::new(),
-            }),
+            Runner::ClipSpecies(c) => c.match_words(words, scoring, image, deadline),
             _ => Err(BackendError::Photo(format!(
                 "{model} cannot match that word list"
             ))),
         }
+    }
+
+    fn prepare(
+        &mut self,
+        model: &str,
+        words: &Words<'_>,
+        deadline: &Deadline,
+    ) -> Result<(), BackendError> {
+        match self.runner(model)? {
+            Runner::Clip(c) => c.prepare(words, deadline),
+            Runner::ClipSpecies(c) => c.prepare(words, deadline),
+            _ => Ok(()),
+        }
+    }
+
+    fn prepared(&self, model: &str, words: &Words<'_>) -> bool {
+        self.runners
+            .iter()
+            .find(|(m, _)| m.id == model)
+            .is_none_or(|(_, r)| match r {
+                Runner::Clip(c) => c.lists.ready(words),
+                Runner::ClipSpecies(c) => c.lists.ready(words),
+                _ => true,
+            })
     }
 
     fn classify(
@@ -1230,6 +1433,9 @@ impl TagBackend for OnnxBackend {
     fn text_embedder(&self, model: &str) -> Option<Arc<dyn TextEmbedder>> {
         self.runners.iter().find_map(|(m, r)| match r {
             Runner::Clip(c) if m.id == model => Some(Arc::clone(&c.text) as Arc<dyn TextEmbedder>),
+            Runner::ClipSpecies(c) if m.id == model => {
+                Some(Arc::clone(&c.text) as Arc<dyn TextEmbedder>)
+            }
             _ => None,
         })
     }
@@ -1346,14 +1552,69 @@ mod tests {
         }
     }
 
+    /// The opt-in photos: `;`-separated paths, decoded.
+    fn photos_from(list: &str) -> Vec<(String, RgbImage)> {
+        list.split(';')
+            .filter(|p| !p.is_empty())
+            .map(|p| {
+                let bytes = std::fs::read(p).expect("the photo reads");
+                let rgb = image::load_from_memory(&bytes)
+                    .expect("the photo decodes")
+                    .to_rgb8();
+                (p.to_owned(), rgb)
+            })
+            .collect()
+    }
+
+    /// The best `n` of a list for a picture vector: (label, softmax share
+    /// with CLIP's logit scale, cosine), to choose thresholds by.
+    fn best(v: &[f32], vocab: &[Vec<f32>], labels: &[&str], n: usize) -> Vec<(String, f32, f32)> {
+        let shares = results::matches(
+            v,
+            vocab,
+            labels,
+            &Scoring {
+                threshold: 0.0,
+                floor: None,
+                max: n,
+            },
+        );
+        shares
+            .into_iter()
+            .map(|k| {
+                let i = labels.iter().position(|l| *l == k.label).unwrap();
+                (k.label, k.score, results::dot(v, &vocab[i]))
+            })
+            .collect()
+    }
+
+    /// Texts a search by meaning might be given, for its threshold.
+    const QUERIES: &[&str] = &[
+        "a bird",
+        "an insect",
+        "a dog",
+        "a workshop",
+        "a mug",
+        "a beach",
+    ];
+
+    fn any_label() -> Scoring {
+        Scoring {
+            threshold: 0.0,
+            floor: None,
+            max: 1,
+        }
+    }
+
     /// A CLIP species model by hand (docs/07-tagging.md, "Custom models"):
     /// runs only when `OWLBUM_TEST_CLIP` names a folder holding
     /// `tokenizer.json`, `image_encoder_fp16.onnx` and
     /// `text_encoder_fp16.onnx` (the BioCLIP export), and
     /// `OWLBUM_TEST_CLIP_PHOTOS` a `;`-separated list of pictures. The first
-    /// load embeds the whole species list into the folder's cache (long);
+    /// run embeds the whole species list into the folder's cache (long);
     /// with a cache there, the first 64 names are embedded again and must
-    /// match it. Prints each photo's species. Never downloads.
+    /// match it. Prints each photo's species, keywords and own words, and
+    /// the cosines of a few search texts (issue 290). Never downloads.
     #[test]
     fn a_clip_species_model_when_one_is_given() {
         let (Some(dir), Some(photos)) = (
@@ -1389,61 +1650,133 @@ mod tests {
             Family::Classifier,
         )));
         let long = Deadline::after(Duration::from_secs(4 * 60 * 60));
-        let cached = zeroshot::cache_path(&dir).is_file();
+        let cached = zeroshot::cache_path(&dir, &zeroshot::species_stem()).is_file();
         let mut b = OnnxBackend::new().expect("ONNX Runtime starts");
         let t = std::time::Instant::now();
         b.load(m, &dir, default_threads(), &long).expect("loads");
-        println!(
-            "loaded in {:.1} s (cache there: {cached})",
-            t.elapsed().as_secs_f32()
-        );
+        println!("loaded in {:.1} s", t.elapsed().as_secs_f32());
+        for words in [Words::Species, Words::Keywords] {
+            let t = std::time::Instant::now();
+            b.prepare(m.id, &words, &long)
+                .expect("the list is made ready");
+            println!("{words:?} ready in {:.1} s", t.elapsed().as_secs_f32());
+        }
         if cached {
             let list = zeroshot::list();
             let prompts: Vec<&str> = list.iter().take(64).map(|s| s.prompt.as_str()).collect();
-            let fresh = tempfile::tempdir().unwrap();
-            for f in ["tokenizer.json", "text_encoder_fp16.onnx"] {
-                std::fs::copy(dir.join(f), fresh.path().join(f)).unwrap();
-            }
-            let dim = zeroshot::read_cache(&dir, list.len(), 512).map(|v| v[..64].to_vec());
-            let again = embed_list(
-                m,
-                fresh.path(),
-                "text_encoder_fp16.onnx",
-                default_threads(),
-                &prompts,
-                512,
-                &long,
-            )
-            .expect("embeds");
-            if let Some(old) = dim {
-                for (a, b) in old.iter().zip(&again) {
-                    assert!(
-                        results::dot(a, b) > 0.999,
-                        "the text path matches the cache"
-                    );
-                }
+            let text = ClipText::open_custom(&dir, "text_encoder_fp16.onnx", default_threads())
+                .expect("the text encoder opens");
+            let again = text.embed_batch(&prompts, &long).expect("embeds");
+            let Ok(Runner::ClipSpecies(c)) = b.runner(m.id) else {
+                unreachable!()
+            };
+            let old = c.lists.species.as_ref().unwrap();
+            for (a, b) in old.iter().zip(&again) {
+                assert!(
+                    results::dot(a, b) > 0.999,
+                    "the text path matches the cache"
+                );
             }
         }
-        for photo in photos.split(';') {
-            let bytes = std::fs::read(photo).expect("the photo reads");
-            let rgb = image::load_from_memory(&bytes)
-                .expect("the photo decodes")
-                .to_rgb8();
+        let own: Vec<String> = ["bird", "insect", "flower", "dog", "tool", "statue"]
+            .iter()
+            .map(|w| (*w).to_owned())
+            .collect();
+        b.prepare(m.id, &Words::Own(&own), &long).unwrap();
+        let text = b.text_embedder(m.id).expect("a text side");
+        let queries: Vec<Vec<f32>> = QUERIES
+            .iter()
+            .map(|q| text.embed(q, &long).unwrap())
+            .collect();
+        for (photo, rgb) in photos_from(&photos) {
             let img = TagImage {
                 rgb: &rgb,
                 name: "photo.jpg",
             };
-            let scoring = Scoring {
-                threshold: zeroshot::SHARE_THRESHOLD,
-                floor: Some(zeroshot::COSINE_FLOOR),
-                max: classify::MAX_SPECIES,
-            };
             let t = std::time::Instant::now();
-            let species = b
-                .match_words(m.id, &Words::Species, &scoring, &img, &long)
-                .expect("runs")
-                .keywords;
-            println!("{photo}: {species:?} in {:?}", t.elapsed());
+            let k = b
+                .match_words(m.id, &Words::Species, &any_label(), &img, &long)
+                .expect("runs");
+            let took = t.elapsed();
+            let Ok(Runner::ClipSpecies(c)) = b.runner(m.id) else {
+                unreachable!()
+            };
+            let v = &k.vector;
+            let own_labels: Vec<&str> = own.iter().map(String::as_str).collect();
+            println!("{photo} ({took:?})");
+            let species = c.lists.species.as_ref().unwrap();
+            println!("  species {:?}", best(v, species, zeroshot::labels(), 3));
+            let keywords = c.lists.keywords.as_ref().unwrap();
+            println!("  keywords {:?}", best(v, keywords, VOCABULARY, 5));
+            let own_vs = c.lists.own.get(&own).unwrap();
+            println!("  own {:?}", best(v, own_vs, &own_labels, 3));
+            let q: Vec<String> = QUERIES
+                .iter()
+                .zip(&queries)
+                .map(|(t, q)| format!("{t} {:.3}", results::dot(v, q)))
+                .collect();
+            println!("  search {q:?}");
+        }
+    }
+
+    /// The species list on a built-in CLIP model (issue 290), by hand:
+    /// runs only when `OWLBUM_TEST_CLIP_SPECIES` names a downloaded
+    /// built-in CLIP model's folder (its name is the model's id, such as
+    /// `clip-base-q8`) and `OWLBUM_TEST_SPECIES_PHOTOS` a `;`-separated
+    /// list of pictures. The first run embeds the whole list into the
+    /// folder's cache and prints how long it took. Prints each photo's best
+    /// species with their shares and cosines. Never downloads.
+    #[test]
+    fn the_species_list_on_a_builtin_clip_when_asked() {
+        let (Some(dir), Some(photos)) = (
+            std::env::var_os("OWLBUM_TEST_CLIP_SPECIES").map(PathBuf::from),
+            std::env::var("OWLBUM_TEST_SPECIES_PHOTOS").ok(),
+        ) else {
+            return;
+        };
+        let id = dir.file_name().unwrap().to_string_lossy().into_owned();
+        let m = super::super::catalogue::Catalogue::real()
+            .get(&id)
+            .expect("the folder is named after a built-in model");
+        let long = Deadline::after(Duration::from_secs(4 * 60 * 60));
+        let mut b = OnnxBackend::new().expect("ONNX Runtime starts");
+        b.load(m, &dir, default_threads(), &long).expect("loads");
+        let t = std::time::Instant::now();
+        b.prepare(m.id, &Words::Species, &long)
+            .expect("the list is made ready");
+        println!(
+            "{}: species list ready in {:.1} s",
+            m.id,
+            t.elapsed().as_secs_f32()
+        );
+        let text = b.text_embedder(m.id).expect("a text side");
+        let queries: Vec<Vec<f32>> = QUERIES
+            .iter()
+            .map(|q| text.embed(q, &long).unwrap())
+            .collect();
+        for (photo, rgb) in photos_from(&photos) {
+            let img = TagImage {
+                rgb: &rgb,
+                name: "photo.jpg",
+            };
+            let k = b
+                .match_words(m.id, &Words::Species, &any_label(), &img, &long)
+                .expect("runs");
+            let Ok(Runner::Clip(c)) = b.runner(m.id) else {
+                unreachable!()
+            };
+            println!("{photo}");
+            let species = c.lists.species.as_ref().unwrap();
+            println!(
+                "  species {:?}",
+                best(&k.vector, species, zeroshot::labels(), 3)
+            );
+            let q: Vec<String> = QUERIES
+                .iter()
+                .zip(&queries)
+                .map(|(t, q)| format!("{t} {:.3}", results::dot(&k.vector, q)))
+                .collect();
+            println!("  search {q:?}");
         }
     }
 

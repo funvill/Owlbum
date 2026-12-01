@@ -12,7 +12,7 @@ import { seriousFindings } from "../../test/axe";
 import { taggingSettingsText as t } from "../../text/app";
 import { useGridStore } from "../grid/store";
 import { TaggingSettings, modelSize, modelSpeed } from "./TaggingSettings";
-import { formFor, freeName } from "./taggers";
+import { formFor, freeName, listsFor } from "./taggers";
 
 const NO_OPTIONS = { words: null, own_words: [], threshold: null, max_labels: null, program: null, time_limit: null };
 
@@ -108,6 +108,13 @@ describe("the size and speed text", () => {
     expect(freeName("Objects", list)).toBe("Objects");
     expect(formFor("objects", fakeModelsState().models, list)).toMatchObject({ method: "describe", model: "florence2-base-q8" });
     expect(formFor("own", fakeModelsState().models, list)).toMatchObject({ method: "match_words", words: "own" });
+  });
+
+  it("offers every word list on every CLIP model, its own first (issue 290)", () => {
+    const clip = fakeModelsState().models.find((m) => m.id === "clip-base-q8");
+    expect(listsFor(clip)).toEqual(["keywords", "own", "species"]);
+    expect(listsFor(clip === undefined ? undefined : { ...clip, words: "species" })).toEqual(["species", "keywords", "own"]);
+    expect(listsFor(fakeModelsState().models.find((m) => m.method === "describe"))).toEqual([]);
   });
 });
 

@@ -29,6 +29,10 @@ the window's title shows the version that is running.
 
 ### Fixed
 
+- The tagging bar offers to download ONNX Runtime when it is missing
+  and the tagger list holds Local programs as well as model taggers. The
+  Local programs keep tagging meanwhile; before, the model taggers only
+  showed as not working (issue 298).
 - A Local program tagger that passes its time limit is now stopped with
   every program it started. A wrapper such as a `.cmd` file, a shell
   script or `python script.py` used to leave the program it ran still

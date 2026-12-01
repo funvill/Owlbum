@@ -137,6 +137,27 @@ describe("the tagging bar", () => {
     expect(screen.getByRole("progressbar", { name: t.label })).toBeInTheDocument();
   });
 
+  it("offers to download a missing runtime while Local programs keep tagging", async () => {
+    const user = userEvent.setup();
+    const fake = await show(
+      p({ total: 10, done: 2, started: true, running: true, not_working: ["keywords"], runtime_missing: true }),
+    );
+    expect(screen.getByText(t.runtimeMissingSome)).toBeInTheDocument();
+    expect(screen.getByText(t.runtimeMissingSome).closest(".ow-tagging-bar")).toHaveAttribute(
+      "aria-description",
+      t.about.runtimeMissingSome,
+    );
+    expect(commands(fake)).toEqual([]);
+    await user.click(screen.getByRole("button", { name: t.download }));
+    expect(commands(fake)).toEqual(["tagging_runtime_download"]);
+    expect(screen.getByRole("progressbar", { name: t.downloadingRuntime })).toBeInTheDocument();
+    // Once it is in place the model taggers start again and the bar moves on.
+    act(() => fake.emit("runtime_download_progress", { received: 6_400_000, total: 6_400_000, error: null, finished: true }));
+    act(() => fake.emit("tagging_progress", p({ total: 10, done: 3, started: true, running: true })));
+    expect(screen.getByRole("progressbar", { name: t.label })).toBeInTheDocument();
+    expect(screen.queryByText(t.runtimeMissingSome)).toBeNull();
+  });
+
   it("says how many photos could not be tagged, retries them, and closes until the counts change", async () => {
     const user = userEvent.setup();
     const fake = await show(p({ total: 10, done: 9, failed: 1 }));

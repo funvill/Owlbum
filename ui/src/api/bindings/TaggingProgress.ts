@@ -36,7 +36,8 @@ not_working: Array<string>,
  */
 problem: string | null, 
 /**
- * The problem is that ONNX Runtime's library was not found: the bar
- * offers to download it.
+ * ONNX Runtime's library was not found: the bar offers to download
+ * it. Set with `problem` when every tagger needs a model; alone, while
+ * Local programs keep tagging, when some do not (#298).
  */
 runtime_missing: boolean, };

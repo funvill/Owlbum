@@ -2138,6 +2138,10 @@ fn a_local_program_runs_beside_models_when_the_model_runtime_will_not_start() {
         "only the model's tagger"
     );
     assert_eq!(s.problem, None, "the Local program keeps running");
+    assert!(s.runtime_missing, "the bar still offers the download");
+    // With no model tagger left, there is nothing to download for.
+    runtime.set_active(vec![Active::program(&program).unwrap()]);
+    assert!(!runtime.status().runtime_missing);
     runtime.shutdown();
     runtime.attach(None);
     drop(runtime);

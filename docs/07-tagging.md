@@ -650,7 +650,7 @@ tagging_progress {
   running:     boolean,      // the queue is tagging, or loading a model in order to tag
   not_working: string[],     // parts, in the order describe, keywords, species
   problem:     string | null // why tagging stopped by itself
-  runtime_missing: boolean // the problem is that ONNX Runtime was not found ("Downloading the runtime")
+  runtime_missing: boolean // ONNX Runtime was not found ("Downloading the runtime"): with `problem` when every tagger needs a model; alone while Local programs keep tagging (#298)
 }
 ```
 
@@ -895,6 +895,7 @@ The first row that matches wins:
 | `total` is 0 | Nothing. |
 | The bar was dismissed for this folder in this run of Owlbum | Nothing. |
 | `problem` is set, `runtime_missing`, and not `running` | The offer to download ONNX Runtime, with **Download** and **Try again**; while it downloads, its progress and **Cancel** (see "Downloading the runtime"). |
+| `problem` is not set and `runtime_missing` (model taggers and Local programs in the list; the Local programs keep tagging, #298) | The same offer, reading "The model taggers need ONNX Runtime, Microsoft's library for running the models, and it is not on this computer; Local programs keep tagging. Download it (…)?", with **Download** and **Try again**, and the download's progress and **Cancel**. |
 | `problem` is set and not `running` | "Tagging stopped: {problem}" in `--error`, and **Try again** (`tagging_restart`). |
 | `not_working` is not empty and not `running` | "Tagging is not working: a chosen model is damaged or would not load." in `--error`, with **Settings** and **Try again** (`tagging_restart`). |
 | Not `started`, not `running`, not `paused`, and `done + failed < total` | "{n} photos are not tagged yet." ("1 photo is not tagged yet."; n is `total - done - failed`), with **Start tagging** (`tagging_start`) and a dismiss (x) button (owner's feedback on 0.2.4, #299). |
@@ -1318,7 +1319,7 @@ Every failed run (a program that will not start or ends with an error, a time li
 The owner's feedback on 0.1.7 (#227). An installed Owlbum has ONNX Runtime among its resources (see "Packaging"); a bare exe (a test build) or a damaged install may not. When the library is not found, the tagging bar offers to download it instead of only saying "The model runtime would not start".
 
 - **Where tagging looks.** The library the installer put among the resources; else the file named by `OWLBUM_ORT_DYLIB`; else `onnxruntime.dll` next to the program; else `<app data>/runtime/onnxruntime.dll`, where the download puts it. A library that was not found is looked for again at the next start, so Try again (or the end of the download) finds a new one without restarting Owlbum.
-- **Asking first.** `tagging_progress` has `runtime_missing` set when the problem is a missing library. The bar then reads "Tagging needs ONNX Runtime, Microsoft's library for running the models, and it is not on this computer. Download it (about 6.4 MB on Windows or 11 MB on Linux, from Microsoft's NuGet package)?" with **Download** and **Try again**. Nothing is fetched until Download is chosen (principle 1).
+- **Asking first.** `tagging_progress` has `runtime_missing` set when the library is missing. With only model taggers in the list `problem` is set too and the queue stops; with Local programs in the list as well, `problem` stays empty, the model taggers go in the not-working set and the Local programs keep tagging, and the bar makes the same offer in its own words (#298). `runtime_missing` without `problem` is reported only while a model tagger is listed. The bar then reads "Tagging needs ONNX Runtime, Microsoft's library for running the models, and it is not on this computer. Download it (about 6.4 MB on Windows or 11 MB on Linux, from Microsoft's NuGet package)?" with **Download** and **Try again**. Nothing is fetched until Download is chosen (principle 1).
 - **What is fetched.** The same package, version and checks as `scripts/fetch-ort.mjs`, which the installer build uses: `Microsoft.ML.OnnxRuntime` 1.31.1 from `https://www.nuget.org/api/v2/package/…` (which redirects to `globalcdn.nuget.org`). Every hop must be HTTPS to `nuget.org` or a `*.nuget.org` host. The package is about 160 MB, so only its parts are fetched with byte ranges: the zip's end and directory, then `runtimes/win-x64/native/onnxruntime.dll` and the two licence texts (about 6.4 MB in all). A server that will not send ranges fails the download rather than sending the whole package.
 - **The check.** The library must be exactly 17,253,728 bytes with the SHA-256 compiled in (the script's `LIBRARY_SHA256`; a test checks the two agree). The package's own hash cannot be checked from its parts, so the library's is the check. A library that fails is not kept.
 - **Where it goes.** `<app data>/runtime/onnxruntime.dll`, with `onnxruntime-LICENSE.txt` and `onnxruntime-ThirdPartyNotices.txt` beside it; written to `onnxruntime.dll.part` and renamed.

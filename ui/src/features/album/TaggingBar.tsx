@@ -33,6 +33,8 @@ export function taggingAbout(p: TaggingProgress, models: TaggingState["models"],
   const a = t.about;
   const seen = p.done + p.failed;
   if (p.problem !== null && !p.running && p.runtime_missing) return a.runtimeMissing;
+  // Model taggers without the runtime while Local programs keep tagging (issue 298).
+  if (p.problem === null && p.runtime_missing) return a.runtimeMissingSome;
   if (p.problem !== null && !p.running) return a.stopped(p.problem);
   if (p.not_working.length > 0 && !p.running) return a.notWorking;
   if (!p.running && p.paused && seen < p.total) return a.paused(seen, p.total);
@@ -98,8 +100,11 @@ export function TaggingBar() {
   const dismiss = <IconButton icon="x" label={t.dismiss} onClick={() => void dismissTaggingBar(folder)} />;
 
   const seen = p.done + p.failed;
-  // ONNX Runtime is missing: offer to download it, and fetch it only when asked (issue 227).
-  if (p.problem !== null && !p.running && p.runtime_missing) {
+  // ONNX Runtime is missing: offer to download it, and fetch it only when asked (issue 227). With
+  // Local programs in the list there is no problem and they keep tagging, but the offer still shows
+  // (issue 298).
+  const stoppedForRuntime = p.problem !== null && !p.running && p.runtime_missing;
+  if (stoppedForRuntime || (p.problem === null && p.runtime_missing)) {
     if (runtime !== null) {
       const label = t.runtimeProgress(runtime.received, runtime.total);
       return (
@@ -124,7 +129,9 @@ export function TaggingBar() {
     return (
       <Line about={about} error={runtimeError !== null}>
         <>
-          <span className="ow-tagging-bar__text">{runtimeError ?? t.runtimeMissing}</span>
+          <span className="ow-tagging-bar__text">
+            {runtimeError ?? (stoppedForRuntime ? t.runtimeMissing : t.runtimeMissingSome)}
+          </span>
           <Button size="sm" kind="primary" onClick={() => void downloadRuntime()}>
             {t.download}
           </Button>

@@ -160,6 +160,9 @@ export const taggingBarText = {
   // docs/07-tagging.md, "Downloading the runtime": offered when the library is missing, and only fetched when asked.
   runtimeMissing:
     "Tagging needs ONNX Runtime, Microsoft's library for running the models, and it is not on this computer. Download it (about 6.4 MB on Windows or 11 MB on Linux, from Microsoft's NuGet package)?",
+  // The same offer while Local programs keep tagging without it (issue 298).
+  runtimeMissingSome:
+    "The model taggers need ONNX Runtime, Microsoft's library for running the models, and it is not on this computer; Local programs keep tagging. Download it (about 6.4 MB on Windows or 11 MB on Linux, from Microsoft's NuGet package)?",
   download: "Download",
   downloadingRuntime: "Downloading ONNX Runtime",
   runtimeProgress: (received: number, total: number) =>
@@ -189,6 +192,8 @@ export const taggingBarText = {
       `Photo tagging is paused: ${count(seen)} of ${count(total)} done. Resume to go on.`,
     stopped: (problem: string) => `Photo tagging stopped by itself: ${problem}`,
     runtimeMissing: "Photo tagging cannot start: ONNX Runtime is not on this computer. Download offers to fetch it.",
+    runtimeMissingSome:
+      "Photo tagging goes on with the Local programs only: ONNX Runtime, which the model taggers need, is not on this computer. Download offers to fetch it.",
     notWorking: "Photo tagging is not working: a chosen model is damaged or would not load. Settings has the models.",
     finished: (failed: number) =>
       `Photo tagging has finished. ${count(failed)} ${plural(failed, "photo", "photos")} could not be tagged.`,

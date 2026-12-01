@@ -103,8 +103,9 @@ pub struct TaggingProgress {
     pub not_working: Vec<String>,
     /// Why tagging stopped by itself.
     pub problem: Option<String>,
-    /// The problem is that ONNX Runtime's library was not found: the bar
-    /// offers to download it.
+    /// ONNX Runtime's library was not found: the bar offers to download
+    /// it. Set with `problem` when every tagger needs a model; alone, while
+    /// Local programs keep tagging, when some do not (#298).
     pub runtime_missing: bool,
 }
 
@@ -756,7 +757,10 @@ impl Shared {
                 .map(|a| a.id.clone())
                 .collect(),
             problem: s.problem.clone(),
-            runtime_missing: s.runtime_missing,
+            // Without a problem, only while a model tagger is still listed:
+            // a list of Local programs needs no runtime.
+            runtime_missing: s.runtime_missing
+                && (s.problem.is_some() || s.active.iter().any(|a| !a.is_program())),
         }
     }
 
@@ -1031,10 +1035,13 @@ fn run(shared: &Arc<Shared>, epoch: u64) {
                         .map(|a| a.id.clone())
                         .collect();
                     s.not_working.extend(ids);
+                    // With Local programs in the list the queue goes on for
+                    // them, so there is no `problem`; a missing library is
+                    // still offered for download (#298).
                     if s.active.iter().all(|a| !a.is_program()) {
                         s.problem = Some(words::runtime_failed(&e.reason));
-                        s.runtime_missing = e.missing;
                     }
+                    s.runtime_missing = e.missing;
                     // The photo picked goes back: the Local programs tag it.
                     s.list = None;
                     drop(s);

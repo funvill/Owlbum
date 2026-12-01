@@ -2003,9 +2003,16 @@ fn an_album_and_settings_of_version_2_keep_their_results_until_tagged_again() {
         .unwrap();
     old_settings(&fx.data_dir(), Some(D), Some(K), None);
     fx.restart();
-    fx.open();
+    // Without Start tagging, so the counts can be seen before a new run.
+    fx.open_idle();
     let s = fx.until("the counts", |s| s.total == 2 && s.done == 0);
     assert_eq!(s.failed, 0);
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(
+        fx.control.runs().len(),
+        runs,
+        "nothing runs before Start tagging"
+    );
     let version: i64 = fx
         .album()
         .db()
@@ -2050,6 +2057,15 @@ fn an_album_and_settings_of_version_2_keep_their_results_until_tagged_again() {
     // Search by meaning still finds the harbour.
     let engine = crate::query::QueryEngine::new();
     assert_eq!(meaning(&fx, &engine, "seaside").1, [fx.id("harbour.jpg")]);
+    // Start tagging tags both photos again with the taggers' options.
+    fx.tagging.runtime().start();
+    let s = fx.finished();
+    assert_eq!((s.done, s.failed), (2, 0));
+    assert_eq!(
+        fx.control.runs().len(),
+        runs * 2,
+        "both photos are tagged again"
+    );
 }
 
 #[test]

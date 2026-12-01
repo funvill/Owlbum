@@ -9,6 +9,8 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-11-30
+
 ### Added
 
 - A photo tagger's model, word list, own words, threshold and most
@@ -783,7 +785,8 @@ The first test build: milestones 0 (foundation), 1 (browse) and 2
   text search, undo, and Tidy.
 - Timeline and map views, and reopening where you were.
 
-[Unreleased]: https://github.com/funvill/Owlbum/compare/2cb4af9...HEAD
+[Unreleased]: https://github.com/funvill/Owlbum/compare/d2ca41c...HEAD
+[0.2.6]: https://github.com/funvill/Owlbum/tree/d2ca41c
 [0.2.5]: https://github.com/funvill/Owlbum/tree/2cb4af9
 [0.2.4]: https://github.com/funvill/Owlbum/tree/bd2e891
 [0.2.3]: https://github.com/funvill/Owlbum/tree/2ff88ce

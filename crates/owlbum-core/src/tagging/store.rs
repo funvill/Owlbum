@@ -2,8 +2,9 @@
 //! data.md): `tags`, `vectors`, and the derived `photo_labels` and search
 //! columns. Rows are keyed by photo, tagger and model, and keep the hash of
 //! the tagger's options they were made with (issue 289): a row whose hash
-//! is NULL (made before the hash) or the tagger's is **current**; any other
-//! row stays shown until a new run replaces it, but the photo needs work.
+//! is the tagger's is **current**; any other row, including one with NULL
+//! (made before the hash, issue 305), stays shown until a new run replaces
+//! it, but the photo needs work.
 //! Writes run inside a writer transaction; reads take a read-only
 //! connection.
 
@@ -118,7 +119,7 @@ fn keys_sql(keys: &[Key<'_>]) -> String {
 /// The rows of `tags t` that are current for the keys in `v` (columns
 /// `column1` to `column3` of a `VALUES` list).
 const CURRENT_FOR_V: &str = "t.tagger = v.column1 AND t.model_id = v.column2 \
-     AND (t.options_hash IS NULL OR t.options_hash = v.column3)";
+     AND (t.options_hash = v.column3)";
 
 /// The other rows that hold the same picture: the same `file_key` and the
 /// same dHash.
@@ -151,7 +152,7 @@ pub fn has_current(
 ) -> AppResult<bool> {
     conn.query_row(
         "SELECT 1 FROM tags WHERE photo_id = ?1 AND tagger = ?2 AND model_id = ?3
-           AND (?4 IS NULL OR options_hash IS NULL OR options_hash = ?4)",
+           AND (?4 IS NULL OR options_hash = ?4)",
         params![id, tagger, model, hash],
         |_| Ok(()),
     )
@@ -358,7 +359,7 @@ pub fn needs_work(
             "SELECT p.id FROM photos p WHERE {ELIGIBLE}
                AND NOT EXISTS (SELECT 1 FROM tags t WHERE t.photo_id = p.id AND t.tagger = ?2
                                  AND t.model_id = ?3
-                                 AND (t.options_hash IS NULL OR t.options_hash = ?4))
+                                 AND (t.options_hash = ?4))
              ORDER BY p.id"
         ))
         .map_err(failed)?;
@@ -412,7 +413,7 @@ pub fn photo_state(conn: &Connection, id: i64, keys: &[Key<'_>]) -> AppResult<(b
         let status: Option<String> = conn
             .query_row(
                 "SELECT status FROM tags WHERE photo_id = ?1 AND tagger = ?2 AND model_id = ?3
-                   AND (options_hash IS NULL OR options_hash = ?4)",
+                   AND options_hash = ?4",
                 params![id, tagger, model, hash],
                 |r| r.get(0),
             )
@@ -611,6 +612,7 @@ mod tests {
                 })
                 .collect(),
             vector: Some(vec![0.6, 0.8]),
+            options_hash: Some("h".into()),
             ..TagRow::done(tagger, "Keywords", model, 10)
         }
     }
@@ -687,7 +689,10 @@ mod tests {
     #[test]
     fn failed_rows_count_and_clear_with_their_copies() {
         let mut conn = db();
-        let failed = || TagRow::failed("describe", "Description", "d", "bad", 5);
+        let failed = || TagRow {
+            options_hash: Some("h".into()),
+            ..TagRow::failed("describe", "Description", "d", "bad", 5)
+        };
         let tx = conn.transaction().unwrap();
         write(&tx, 1, &[failed()]).unwrap();
         write(&tx, 3, &[failed()]).unwrap();
@@ -713,7 +718,7 @@ mod tests {
     #[test]
     fn a_row_made_with_other_options_needs_work_but_stays_until_replaced() {
         // Issue 289. Photo 1 (and its copy 2) were tagged with options "a",
-        // photo 3 before the hash.
+        // photo 3 before the hash, which never counts as current (#305).
         let mut conn = db();
         let tx = conn.transaction().unwrap();
         write(&tx, 1, &[hashed(&["lake"], Some("a"), 10)]).unwrap();
@@ -721,14 +726,15 @@ mod tests {
         tx.commit().unwrap();
         let key_a = [("keywords", "m", "a")];
         let key_b = [("keywords", "m", "b")];
-        assert_eq!(needs_work(&conn, key_a[0], "").unwrap(), vec![5]);
-        assert_eq!(counts(&conn, &key_a, "").unwrap(), (4, 3, 0));
-        // The options change to "b": the rows of "a" need work, the row
-        // made before the hash does not.
-        assert_eq!(needs_work(&conn, key_b[0], "").unwrap(), vec![1, 2, 5]);
-        assert_eq!(counts(&conn, &key_b, "").unwrap(), (4, 1, 0));
+        assert_eq!(needs_work(&conn, key_a[0], "").unwrap(), vec![3, 5]);
+        assert_eq!(counts(&conn, &key_a, "").unwrap(), (4, 2, 0));
+        // The options change to "b": the rows of "a" need work, and so does
+        // the row made before the hash.
+        assert_eq!(needs_work(&conn, key_b[0], "").unwrap(), vec![1, 2, 3, 5]);
+        assert_eq!(counts(&conn, &key_b, "").unwrap(), (4, 0, 0));
         assert_eq!(photo_state(&conn, 1, &key_b).unwrap(), (false, false));
-        assert_eq!(photo_state(&conn, 3, &key_b).unwrap(), (true, false));
+        assert_eq!(photo_state(&conn, 3, &key_b).unwrap(), (false, false));
+        assert!(!has_current(&conn, 3, "keywords", "m", Some("b")).unwrap());
         assert!(has_current(&conn, 1, "keywords", "m", Some("a")).unwrap());
         assert!(!has_current(&conn, 1, "keywords", "m", Some("b")).unwrap());
         assert!(has_current(&conn, 1, "keywords", "m", None).unwrap());
@@ -743,7 +749,7 @@ mod tests {
         // Tagging 1 again with "b" replaces its row and its copy's.
         write(&tx, 1, &[hashed(&["pond"], Some("b"), 20)]).unwrap();
         tx.commit().unwrap();
-        assert_eq!(needs_work(&conn, key_b[0], "").unwrap(), vec![5]);
+        assert_eq!(needs_work(&conn, key_b[0], "").unwrap(), vec![3, 5]);
         for id in [1, 2] {
             assert_eq!(rows(&conn, id).unwrap()[0].keywords[0].label, "pond");
         }

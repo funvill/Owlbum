@@ -9,6 +9,14 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Changed
+
+- Photos tagged before Owlbum 0.2.6 now count as not tagged yet, so the
+  tagging bar offers Start tagging for them and they are tagged again
+  with each tagger's current options. Their old tags stay shown until
+  then. Before, changing a tagger's options never re-tagged them
+  (issue 305).
+
 ## [0.2.6] - 2026-11-30
 
 ### Added

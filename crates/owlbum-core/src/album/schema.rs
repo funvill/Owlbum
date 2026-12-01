@@ -568,7 +568,7 @@ Windy day"
     #[test]
     fn version_6_keeps_every_row_with_no_options_hash() {
         // Issue 289: rows made before the hash keep their results and have
-        // NULL, which counts as made with the tagger's options.
+        // NULL (which is never current, issue 305).
         let mut conn = Connection::open_in_memory().unwrap();
         migrate_with(&mut conn, &MIGRATIONS[..5], fixed_meta).unwrap();
         conn.execute_batch(

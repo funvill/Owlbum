@@ -79,7 +79,7 @@ The checks run in this order, and a view-only open writes nothing in the album f
 | 3 | `0003_exif_overrides.sql` | Owner's feedback on 0.2.3, #280: the new table `photo_exif_overrides` for EXIF values typed in the details panel ([EXIF section](04-browsing.md#editing-an-exif-value)). Nothing else changes. |
 | 4 | `0004_taggers.sql` | Issue 283: tagging's fixed parts became a list of taggers ([Tagging](07-tagging.md), "Taggers"). `tags.part` becomes `tags.tagger` (the tagger's id; the old part names are the ids of the taggers made from them) and each row also keeps `tagger_name` ("Description", "Keywords", "Species" for the old rows); the key becomes (photo, tagger, model). `photo_labels` gains `tagger`: objects get `describe`, a keyword gets each tagger whose newest done row holds it, and any other keyword is the colour keyword (`colour`). No photo is tagged again. |
 | 5 | `0005_label_tagger_index.sql` | Issue 285: the index `photo_labels_tagger` on `photo_labels(tagger, label)`, for the `<tagger name>:value` search ([Organising](05-organising.md#query-words-in-the-search-box)). Nothing else changes. |
-| 6 | `0006_tag_options_hash.sql` | Issue 289: `tags` gains `options_hash`, the hash of the tagger's options a row was made with, so a photo is tagged again when its tagger's options change ([Tagging](07-tagging.md), "Taggers"). Every existing row gets NULL, which counts as made with the tagger's options of the moment: no photo is tagged again on upgrade. An older Owlbum opens a version 6 album view-only ("This album was last used by a newer Owlbum."). |
+| 6 | `0006_tag_options_hash.sql` | Issue 289: `tags` gains `options_hash`, the hash of the tagger's options a row was made with, so a photo is tagged again when its tagger's options change ([Tagging](07-tagging.md), "Taggers"). Every existing row gets NULL, which is never current (#305): those photos count as not tagged yet and are tagged again at the next Start tagging, keeping their results shown until then. An older Owlbum opens a version 6 album view-only ("This album was last used by a newer Owlbum."). |
 
 ```sql
 CREATE TABLE meta (
@@ -158,7 +158,7 @@ CREATE TABLE tags (
   keywords    TEXT,                     -- Match words, Classify: JSON [{label, score}]
   error       TEXT,
   made_at     INTEGER NOT NULL,
-  options_hash TEXT,                    -- hash of the tagger's options it was made with; NULL: made before version 6
+  options_hash TEXT,                    -- hash of the tagger's options it was made with; NULL: made before version 6, never current
   PRIMARY KEY (photo_id, tagger, model_id)
 ) WITHOUT ROWID;
 

@@ -1987,7 +1987,9 @@ PRAGMA user_version = 2;
 ";
 
 #[test]
-fn an_album_and_settings_of_version_2_keep_their_results_with_no_new_run() {
+fn an_album_and_settings_of_version_2_keep_their_results_until_tagged_again() {
+    // Issue 305: rows made before the options hash are not current, so the
+    // photos count as not tagged, but their results stay shown.
     let mut fx = Fx::new(&["lake dog.jpg", "harbour.jpg"]);
     fx.choose(Some(D), Some(K));
     fx.open();
@@ -2002,10 +2004,8 @@ fn an_album_and_settings_of_version_2_keep_their_results_with_no_new_run() {
     old_settings(&fx.data_dir(), Some(D), Some(K), None);
     fx.restart();
     fx.open();
-    let s = fx.until("the counts", |s| s.total == 2 && s.done == 2);
+    let s = fx.until("the counts", |s| s.total == 2 && s.done == 0);
     assert_eq!(s.failed, 0);
-    std::thread::sleep(Duration::from_millis(200));
-    assert_eq!(fx.control.runs().len(), runs, "nothing is tagged again");
     let version: i64 = fx
         .album()
         .db()
@@ -2017,7 +2017,6 @@ fn an_album_and_settings_of_version_2_keep_their_results_with_no_new_run() {
     assert_eq!(version, 6, "version 2 runs through 3, 4 and 5 to 6");
     let id = fx.id("lake dog.jpg");
     let t = fx.tagging.photo_tags(fx.album(), id).unwrap();
-    assert_eq!(t.state, tags::TagsState::Done);
     let d = section(&t, tagger::DESCRIBE_ID);
     assert_eq!(d.description.as_deref(), Some("A picture of lake dog."));
     assert!(d.can_regenerate);

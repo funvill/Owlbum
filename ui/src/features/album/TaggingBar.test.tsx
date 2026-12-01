@@ -109,6 +109,7 @@ describe("the tagging bar", () => {
     });
     const fake = await show(missing);
     expect(screen.getByText(t.runtimeMissing)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: t.dismiss })).toBeNull();
     expect(commands(fake)).toEqual([]);
     await user.click(screen.getByRole("button", { name: t.download }));
     expect(commands(fake)).toEqual(["tagging_runtime_download"]);
@@ -148,6 +149,8 @@ describe("the tagging bar", () => {
       t.about.runtimeMissingSome,
     );
     expect(commands(fake)).toEqual([]);
+    // The Local programs are tagging, so the bar can be hidden as while it shows progress.
+    expect(screen.getByRole("button", { name: t.dismiss })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: t.download }));
     expect(commands(fake)).toEqual(["tagging_runtime_download"]);
     expect(screen.getByRole("progressbar", { name: t.downloadingRuntime })).toBeInTheDocument();

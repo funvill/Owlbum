@@ -138,6 +138,8 @@ export function TaggingBar() {
           <Button size="sm" onClick={restart}>
             {t.tryAgain}
           </Button>
+          {/* Local programs are tagging: the bar can still be hidden, which pauses them. */}
+          {!stoppedForRuntime && dismiss}
         </>
       </Line>
     );

@@ -1025,7 +1025,11 @@ fn run(shared: &Arc<Shared>, epoch: u64) {
         };
         if needs_models && backend.is_none() {
             match (shared.factory)() {
-                Ok(b) => backend = Some(b),
+                Ok(b) => {
+                    backend = Some(b);
+                    // A library put in place by hand is found here too.
+                    shared.lock().runtime_missing = false;
+                }
                 Err(e) => {
                     let mut s = shared.lock();
                     let ids: Vec<String> = s

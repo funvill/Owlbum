@@ -1701,6 +1701,79 @@ fn two_taggers_share_one_model_and_own_words_are_matched() {
     assert_eq!(section(&tags, &water).name, "Water");
 }
 
+#[test]
+fn a_change_of_options_tags_again_and_the_old_result_stays_until_then() {
+    // Issue 289: rows keep the hash of the options they were made with.
+    let mut fx = Fx::new(&["lake dog.jpg", "harbour boats.jpg"]);
+    fx.install(K);
+    let water = fx
+        .tagging
+        .add_tagger(&own_words("Water", K, &["lake", "river"]))
+        .unwrap()
+        .taggers[0]
+        .id
+        .clone();
+    fx.open();
+    let s = fx.finished();
+    assert_eq!((s.total, s.done, s.failed), (2, 2, 0));
+    let labels = |fx: &Fx| {
+        let mut l: Vec<String> = fx
+            .tagger_row("lake dog.jpg", &water, K)
+            .unwrap()
+            .keywords
+            .into_iter()
+            .map(|k| k.label)
+            .collect();
+        l.sort();
+        l
+    };
+    let made = |fx: &Fx| fx.tagger_row("lake dog.jpg", &water, K).unwrap().made_at;
+    assert_eq!(labels(&fx), ["lake"]);
+    let first = made(&fx);
+
+    // A new name, a pause and a move change no option: nothing again.
+    fx.tagging
+        .update_tagger(&water, &own_words("Lakes", K, &["lake", "river"]))
+        .unwrap();
+    fx.tagging.pause_tagger(&water, true).unwrap();
+    fx.tagging.pause_tagger(&water, false).unwrap();
+    fx.tagging.move_tagger(&water, 0).unwrap();
+    let s = fx.finished();
+    assert_eq!((s.total, s.done), (2, 2));
+    assert_eq!(made(&fx), first);
+
+    // A new own word: both photos need work at once, and the old result
+    // is shown until the new run replaces it.
+    fx.tagging.runtime().pause(true);
+    fx.tagging
+        .update_tagger(&water, &own_words("Lakes", K, &["lake", "river", "dog"]))
+        .unwrap();
+    let s = fx.until("the counts read again", |s| s.total == 2 && s.done == 0);
+    assert_eq!(s.failed, 0);
+    assert_eq!(labels(&fx), ["lake"], "the old result stays");
+    fx.tagging.runtime().pause(false);
+    let s = fx.finished();
+    assert_eq!((s.total, s.done), (2, 2));
+    assert_eq!(labels(&fx), ["dog", "lake"]);
+    assert!(made(&fx) > first);
+    let hashes: Vec<Option<String>> = fx
+        .album()
+        .db()
+        .read(|c| {
+            let mut st = c
+                .prepare("SELECT DISTINCT options_hash FROM tags WHERE tagger = ?1")
+                .unwrap();
+            Ok(st
+                .query_map([&water], |r| r.get(0))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect())
+        })
+        .unwrap();
+    assert_eq!(hashes.len(), 1, "every row has the new hash: {hashes:?}");
+    assert!(hashes[0].is_some());
+}
+
 // ------------------------------------------------------------ upgrade --
 
 /// Writes earlier versions' part settings straight into `app.sqlite`, and
@@ -1876,7 +1949,7 @@ fn an_album_and_settings_of_version_2_keep_their_results_with_no_new_run() {
                 .unwrap())
         })
         .unwrap();
-    assert_eq!(version, 5, "version 2 runs through 3 and 4 to 5");
+    assert_eq!(version, 6, "version 2 runs through 3, 4 and 5 to 6");
     let id = fx.id("lake dog.jpg");
     let t = fx.tagging.photo_tags(fx.album(), id).unwrap();
     assert_eq!(t.state, tags::TagsState::Done);

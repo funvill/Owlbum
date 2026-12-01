@@ -343,6 +343,35 @@ pub fn valid_list(v: &Value) -> bool {
         })
 }
 
+/// The hash of the options a tagger's rows are made with (docs/07-tagging.md,
+/// "Taggers"; issue 289), kept in `tags.options_hash`. A row whose hash is
+/// not the tagger's is made again. It covers what changes the results: the
+/// word list (the one in use, so a missing list and the model's own agree),
+/// the own words, the threshold, the most labels and the program. The
+/// name, the pause, the model (part of the row's key) and the time limit are
+/// left out. The values are hashed as saved, not as their defaults, so a
+/// later version with other defaults does not tag everything again. 16 hex
+/// digits of SHA-256.
+pub fn options_hash(t: &Tagger, model: &ModelChoice) -> String {
+    use sha2::{Digest, Sha256};
+    let o = &t.options;
+    let words = words_for(o.words, model);
+    // Arrays, not objects: the text must not depend on how a map orders
+    // its keys.
+    let program = o.program.as_ref().map(|p| match p {
+        Program::Command { program, args } => serde_json::json!(["command", program, args]),
+        Program::Endpoint { url, body } => serde_json::json!(["endpoint", url, body]),
+    });
+    let own: &[String] = if words == Some(WordList::Own) {
+        &o.own_words
+    } else {
+        &[]
+    };
+    let input = serde_json::json!([words, own, o.threshold, o.max_labels, program]);
+    let digest = Sha256::digest(input.to_string().as_bytes());
+    digest[..8].iter().map(|b| format!("{b:02x}")).collect()
+}
+
 /// How a tagger keeps labels on `model` (docs/07-tagging.md, "Taggers"):
 /// its own threshold and most labels, else the defaults of its method and
 /// list, which are those of earlier versions' parts.
@@ -447,6 +476,75 @@ mod tests {
             options: TaggerOptions::default(),
             paused: false,
         }
+    }
+
+    #[test]
+    fn the_options_hash_follows_the_options_that_change_results() {
+        let cat = fake::catalogue();
+        let model = cat.get("fake-describe-small").unwrap();
+        let t = tagger("describe", "Description");
+        let h = options_hash(&t, model);
+        assert_eq!(
+            h, "f83bcb2b70910f70",
+            "pinned: a change re-tags every album"
+        );
+        let renamed = Tagger {
+            name: "Other".into(),
+            paused: true,
+            ..t.clone()
+        };
+        assert_eq!(
+            options_hash(&renamed, model),
+            h,
+            "name and pause do not count"
+        );
+        let mut slower = t.clone();
+        slower.options.time_limit = Some(120);
+        assert_eq!(
+            options_hash(&slower, model),
+            h,
+            "the time limit does not count"
+        );
+        let mut stricter = t.clone();
+        stricter.options.threshold = Some(0.5);
+        assert_ne!(options_hash(&stricter, model), h);
+        let mut fewer = t.clone();
+        fewer.options.max_labels = Some(2);
+        assert_ne!(options_hash(&fewer, model), h);
+        assert_ne!(options_hash(&fewer, model), options_hash(&stricter, model));
+    }
+
+    #[test]
+    fn the_options_hash_reads_the_word_list_in_use() {
+        let cat = fake::catalogue();
+        let model = cat
+            .all()
+            .iter()
+            .find(|m| {
+                m.method == Method::MatchWords && words_for(None, m) == Some(WordList::Keywords)
+            })
+            .unwrap();
+        let mut t = tagger("keywords", "Keywords");
+        t.method = Method::MatchWords;
+        t.model_id = Some(model.id.into());
+        let h = options_hash(&t, model);
+        t.options.words = Some(WordList::Keywords);
+        assert_eq!(
+            options_hash(&t, model),
+            h,
+            "no list is the model's own list"
+        );
+        t.options.own_words = vec!["boat".into()];
+        assert_eq!(
+            options_hash(&t, model),
+            h,
+            "own words count only with the own list"
+        );
+        t.options.words = Some(WordList::Own);
+        let own = options_hash(&t, model);
+        assert_ne!(own, h);
+        t.options.own_words.push("lake".into());
+        assert_ne!(options_hash(&t, model), own);
     }
 
     #[test]

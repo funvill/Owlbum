@@ -65,7 +65,7 @@ The threshold is the softmax share among the list with CLIP's logit scale of 100
 
 **Upgrade.** The first time this version reads the list and finds no `tagging.taggers` row, it makes the list from the settings `tagging.describe`, `tagging.keywords` and `tagging.species` of earlier versions: "Description", "Keywords" and "Species", each only when its part had a model that is still in the catalogue, and saves it. The old settings are left as they were and never read again; an emptied list stays empty.
 
-Changing a tagger's options keeps its id, so photos it has already tagged keep their results; only photos it has not tagged use the new options (a way to tag again is issue 289).
+**Options changed** (issue 289). Changing a tagger's options keeps its id. Each row of `tags` keeps `options_hash`, a hash of the options it was made with: 16 hex digits of SHA-256 over the word list in use (a missing list counts as the model's own), the own words (with the own list only), the threshold, the most labels and the program, as saved (not as their defaults, so a later version with other defaults tags nothing again). The name, the pause, the model (part of the row's key) and the time limit are left out, so renaming, pausing, moving or a longer time limit tags nothing again. A row is **current** for a tagger when its hash is the tagger's, or NULL (made before album version 6). A photo whose row for an active tagger is not current needs work **at once**: there is no "Tag again" action. The tagging bar counts it as not tagged yet, and once Start tagging has been pressed the queue tags it again with the new options. Its old row stays, and is shown, until the new run replaces it. The decision is the album's, from the hash stored in it; a computer only compares the hash of its tagger's options. Consequences: rows written before version 6 (NULL) are never tagged again by an options change, only photos tagged since; and two computers that share an album and give one tagger id different options tag each other's photos again. Changing the model tags again too, because the model is part of the key.
 
 Terms used below:
 
@@ -526,7 +526,7 @@ The search text is given to the CLIP text model as typed, with no "a photo of" i
 
 ### What is stored
 
-For each photo and each active tagger, one row of `tags`, keyed by (photo, tagger id, model id), with the tagger's name of the moment in `tagger_name`:
+For each photo and each active tagger, one row of `tags`, keyed by (photo, tagger id, model id), with the tagger's name of the moment in `tagger_name` and the hash of its options in `options_hash` (see Taggers):
 
 | Column | Describe row | Match words or Classify row |
 |---|---|---|
@@ -551,8 +551,8 @@ Two rows are **copies** when they have the same `file_key` and the same perceptu
 
 | Situation | Rule |
 |---|---|
-| A result is written for a photo | The same `tags` row, and the same vector, are written for every copy in the album that has no row for that model. `failed` rows are copied too: the same bytes fail the same way. |
-| A new photo appears and a copy of it already has a row | The row is copied to the new photo at once. No model runs. |
+| A result is written for a photo | The same `tags` row, and the same vector, are written for every copy in the album that has no current row for that tagger and model (a copy's row made with other options is replaced). `failed` rows are copied too: the same bytes fail the same way. |
+| A new photo appears and a copy of it already has a row | The row is copied to the new photo at once, when it is current. No model runs. |
 | Regenerate | The new sentence is written to every copy's row for that model. |
 | Try failed photos again | Clearing one copy's failed row clears the others'. |
 | Search by meaning | Copies appear once (see Search by meaning). |
@@ -563,7 +563,7 @@ There is one queue. It serves the open album, and it runs on the tagging thread.
 
 ### What needs work
 
-A photo needs work when it is eligible and some active model has no row for it in `tags`. A `failed` row is a row: a failed photo is not tried again until the user asks.
+A photo needs work when it is eligible and some active tagger has no current row for it in `tags` (see Taggers: a row made with the tagger's earlier options is not current). A current `failed` row is a row: a failed photo is not tried again until the user asks.
 
 The queue does nothing when:
 
@@ -589,8 +589,8 @@ tag(photo):
   if the file is no longer there: skip it (the scanner will mark it missing)
   image = the medium thumbnail, or none
   for m in active models, describe first:
-    if the photo has a row for m: continue
-    if a copy has a row for m: copy it; continue
+    if the photo has a current row for m: continue
+    if a copy has a current row for m: copy it; continue
     if no image:                         row = failed, "Couldn't read the photo."
     else run m with its time limit:
       success                            → row = done, with the results
@@ -643,8 +643,8 @@ The pause is never saved. It is cleared when an album is opened or closed, and w
 ```text
 tagging_progress {
   total:       number,       // eligible photos, when at least one model is active; else 0
-  done:        number,       // of those, photos where every active model has a done row
-  failed:      number,       // of those, photos where some active model has a failed row
+  done:        number,       // of those, photos where every active tagger has a current done row
+  failed:      number,       // of those, photos where some active tagger has a current failed row
   paused:      boolean,
   started:     boolean,      // Start tagging was pressed since the album opened (#299)
   running:     boolean,      // the queue is tagging, or loading a model in order to tag
@@ -968,7 +968,7 @@ The Photo tagging tab of the Settings dialog (the dialog and its tabs are in [De
 | Menu | A button named "More for {name}" with **Rename**, **Edit…**, **Move up**, **Move down** and **Remove**. Move up is disabled on the first row ("It is already first.") and Move down on the last. |
 
 - **Rename** puts a text field (60 characters at most) in place of the name, focused with its text selected, with **Save** and **Cancel**. Enter saves through `tagging_tagger_update` (the same tagger with the new name); Esc cancels without closing Settings. A refusal (a name in use, a search word such as "tag", a colon or quotation mark) shows under the field, which stays open. When renaming ends, the row's menu button has the focus.
-- **Edit…** (issue 294) opens, under the row, the second step of Add tagger… (below) titled "Edit {name}", filled with the tagger's name, method, model, word list, own words (joined with ", "), threshold, most labels and program; an option the tagger leaves to its default is empty. There is no Back. **Save** makes the same page checks as Add tagger (the name may be the tagger's own) and calls `tagging_tagger_update`, so the tagger keeps its id and its pause; a refusal shows under its field as for Add tagger. **Cancel** closes it. Either way the row's menu button has the focus afterwards.
+- **Edit…** (issue 294) opens, under the row, the second step of Add tagger… (below) titled "Edit {name}", filled with the tagger's name, method, model, word list, own words (joined with ", "), threshold, most labels and program; an option the tagger leaves to its default is empty. There is no Back. **Save** makes the same page checks as Add tagger (the name may be the tagger's own) and calls `tagging_tagger_update`, so the tagger keeps its id and its pause; a refusal shows under its field as for Add tagger. **Cancel** closes it. Either way the row's menu button has the focus afterwards. Saved options that differ tag the tagger's photos again (Taggers, "Options changed").
 - **Move up / Move down** call `tagging_tagger_move` with the index above or below.
 - **Remove** opens a strip "Remove the tagger {name}? The results it already wrote stay in your albums." with **Cancel** (focused) and **Remove**, which calls `tagging_tagger_remove`. Add tagger… then has the focus; after Cancel the row's menu button has it.
 - Every change takes the reply (the whole `TaggerList`) as the truth, and reads `tagging_models()` again, since a change clears the not-working set. An error shows in the error line.

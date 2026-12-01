@@ -1,7 +1,11 @@
 //! The album's tagging rows (docs/07-tagging.md, "What is stored"; docs/02-
 //! data.md): `tags`, `vectors`, and the derived `photo_labels` and search
-//! columns. Rows are keyed by photo, tagger and model. Writes run inside a
-//! writer transaction; reads take a read-only connection.
+//! columns. Rows are keyed by photo, tagger and model, and keep the hash of
+//! the tagger's options they were made with (issue 289): a row whose hash
+//! is NULL (made before the hash) or the tagger's is **current**; any other
+//! row stays shown until a new run replaces it, but the photo needs work.
+//! Writes run inside a writer transaction; reads take a read-only
+//! connection.
 
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 
@@ -43,7 +47,14 @@ pub struct TagRow {
     pub error: Option<String>,
     pub made_at: i64,
     pub vector: Option<Vec<f32>>,
+    /// The hash of the options the row was made with
+    /// ([`super::tagger::options_hash`]); None for a row made before it.
+    pub options_hash: Option<String>,
 }
+
+/// A tagger as the album sees it: its id, its model, and the hash of its
+/// options now.
+pub type Key<'a> = (&'a str, &'a str, &'a str);
 
 impl TagRow {
     /// An empty done row of a tagger and model, to be filled in.
@@ -59,6 +70,7 @@ impl TagRow {
             error: None,
             made_at,
             vector: None,
+            options_hash: None,
         }
     }
 
@@ -94,20 +106,19 @@ fn failed(e: rusqlite::Error) -> crate::AppError {
     sqlite_error(text::album::WRITING_DATABASE)(e)
 }
 
-/// (tagger, model) pairs as an SQL `VALUES` list.
-fn pairs_sql(pairs: &[(&str, &str)]) -> String {
-    pairs
-        .iter()
-        .map(|(tagger, model)| {
-            format!(
-                "('{}', '{}')",
-                tagger.replace('\'', "''"),
-                model.replace('\'', "''")
-            )
-        })
+/// (tagger, model, options hash) keys as an SQL `VALUES` list.
+fn keys_sql(keys: &[Key<'_>]) -> String {
+    let q = |s: &str| s.replace('\'', "''");
+    keys.iter()
+        .map(|(tagger, model, hash)| format!("('{}', '{}', '{}')", q(tagger), q(model), q(hash)))
         .collect::<Vec<_>>()
         .join(",")
 }
+
+/// The rows of `tags t` that are current for the keys in `v` (columns
+/// `column1` to `column3` of a `VALUES` list).
+const CURRENT_FOR_V: &str = "t.tagger = v.column1 AND t.model_id = v.column2 \
+     AND (t.options_hash IS NULL OR t.options_hash = v.column3)";
 
 /// The other rows that hold the same picture: the same `file_key` and the
 /// same dHash.
@@ -129,10 +140,19 @@ pub fn copies(conn: &Connection, id: i64) -> AppResult<Vec<i64>> {
     Ok(ids)
 }
 
-fn has_row(tx: &Connection, id: i64, tagger: &str, model: &str) -> AppResult<bool> {
-    tx.query_row(
-        "SELECT 1 FROM tags WHERE photo_id = ?1 AND tagger = ?2 AND model_id = ?3",
-        params![id, tagger, model],
+/// Whether a photo has a current row for the tagger and model: one made
+/// with options of hash `hash`, or before the hash. With no `hash`, any row.
+pub fn has_current(
+    conn: &Connection,
+    id: i64,
+    tagger: &str,
+    model: &str,
+    hash: Option<&str>,
+) -> AppResult<bool> {
+    conn.query_row(
+        "SELECT 1 FROM tags WHERE photo_id = ?1 AND tagger = ?2 AND model_id = ?3
+           AND (?4 IS NULL OR options_hash IS NULL OR options_hash = ?4)",
+        params![id, tagger, model, hash],
         |_| Ok(()),
     )
     .optional()
@@ -147,8 +167,8 @@ fn insert(tx: &Transaction<'_>, id: i64, row: &TagRow) -> AppResult<()> {
         .then(|| serde_json::to_string(&row.keywords).unwrap_or_default());
     tx.execute(
         "INSERT OR REPLACE INTO tags (photo_id, tagger, tagger_name, model_id, status, description,
-                                      objects, keywords, error, made_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                                      objects, keywords, error, made_at, options_hash)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
         params![
             id,
             row.tagger,
@@ -159,7 +179,8 @@ fn insert(tx: &Transaction<'_>, id: i64, row: &TagRow) -> AppResult<()> {
             objects,
             keywords,
             row.error,
-            row.made_at
+            row.made_at,
+            row.options_hash
         ],
     )
     .map_err(failed)?;
@@ -231,8 +252,9 @@ pub fn relabel(tx: &Transaction<'_>, id: i64) -> AppResult<()> {
 }
 
 /// Writes a photo's new rows, and the same rows for every copy that has no
-/// row for that tagger and model; keeps labels and search in step. Answers
-/// every photo written to.
+/// current row for that tagger and model (a copy's row made with other
+/// options is replaced too); keeps labels and search in step. Answers every
+/// photo written to.
 pub fn write(tx: &Transaction<'_>, id: i64, rows: &[TagRow]) -> AppResult<Vec<i64>> {
     let exists: bool = tx
         .query_row("SELECT 1 FROM photos WHERE id = ?1", [id], |_| Ok(()))
@@ -247,7 +269,13 @@ pub fn write(tx: &Transaction<'_>, id: i64, rows: &[TagRow]) -> AppResult<Vec<i6
     for row in rows {
         insert(tx, id, row)?;
         for &c in &twins {
-            if !has_row(tx, c, &row.tagger, &row.model_id)? {
+            if !has_current(
+                tx,
+                c,
+                &row.tagger,
+                &row.model_id,
+                row.options_hash.as_deref(),
+            )? {
                 insert(tx, c, row)?;
                 if !touched.contains(&c) {
                     touched.push(c);
@@ -262,28 +290,43 @@ pub fn write(tx: &Transaction<'_>, id: i64, rows: &[TagRow]) -> AppResult<Vec<i6
 }
 
 /// Gives a photo every row a copy of it has and it lacks, with no model run.
-/// Answers the (tagger, model) pairs it took.
-pub fn take_from_copies(tx: &Transaction<'_>, id: i64) -> AppResult<Vec<(String, String)>> {
+/// For a tagger in `active`, "lacks" means no current row, and only a copy's
+/// current row is taken. Answers the (tagger, model) pairs it took.
+pub fn take_from_copies(
+    tx: &Transaction<'_>,
+    id: i64,
+    active: &[Key<'_>],
+) -> AppResult<Vec<(String, String)>> {
     let mut taken = Vec::new();
     for c in copies(tx, id)? {
-        let pairs: Vec<(String, String)> = {
+        let pairs: Vec<(String, String, Option<String>)> = {
             let mut st = tx
-                .prepare_cached("SELECT tagger, model_id FROM tags WHERE photo_id = ?1")
+                .prepare_cached(
+                    "SELECT tagger, model_id, options_hash FROM tags WHERE photo_id = ?1",
+                )
                 .map_err(failed)?;
-            st.query_map([c], |r| Ok((r.get(0)?, r.get(1)?)))
+            st.query_map([c], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
                 .map_err(failed)?
                 .collect::<Result<_, _>>()
                 .map_err(failed)?
         };
-        for (tagger, model) in pairs {
-            if has_row(tx, id, &tagger, &model)? {
+        for (tagger, model, hash) in pairs {
+            let now = active
+                .iter()
+                .find(|(t, m, _)| *t == tagger && *m == model)
+                .map(|(_, _, h)| *h);
+            if now.is_some_and(|h| hash.as_deref().is_some_and(|x| x != h)) {
+                // The copy's row was made with other options.
+                continue;
+            }
+            if has_current(tx, id, &tagger, &model, now)? {
                 continue;
             }
             tx.execute(
-                "INSERT INTO tags (photo_id, tagger, tagger_name, model_id, status, description,
-                                   objects, keywords, error, made_at)
+                "INSERT OR REPLACE INTO tags (photo_id, tagger, tagger_name, model_id, status,
+                                   description, objects, keywords, error, made_at, options_hash)
                  SELECT ?1, tagger, tagger_name, model_id, status, description, objects, keywords,
-                        error, made_at
+                        error, made_at, options_hash
                  FROM tags WHERE photo_id = ?2 AND tagger = ?3 AND model_id = ?4",
                 params![id, c, tagger, model],
             )
@@ -303,53 +346,49 @@ pub fn take_from_copies(tx: &Transaction<'_>, id: i64) -> AppResult<Vec<(String,
     Ok(taken)
 }
 
-/// The eligible photos in the scope that have no row for `tagger` on
-/// `model`, in id order.
+/// The eligible photos in the scope that have no current row for `tagger`
+/// on `model` with options of hash `hash`, in id order.
 pub fn needs_work(
     conn: &Connection,
-    tagger: &str,
-    model: &str,
+    (tagger, model, hash): Key<'_>,
     scope: &str,
 ) -> AppResult<Vec<i64>> {
     let mut st = conn
         .prepare(&format!(
             "SELECT p.id FROM photos p WHERE {ELIGIBLE}
                AND NOT EXISTS (SELECT 1 FROM tags t WHERE t.photo_id = p.id AND t.tagger = ?2
-                                 AND t.model_id = ?3)
+                                 AND t.model_id = ?3
+                                 AND (t.options_hash IS NULL OR t.options_hash = ?4))
              ORDER BY p.id"
         ))
         .map_err(failed)?;
     let ids = st
-        .query_map(params![scope, tagger, model], |r| r.get(0))
+        .query_map(params![scope, tagger, model, hash], |r| r.get(0))
         .map_err(failed)?
         .collect::<Result<Vec<i64>, _>>()
         .map_err(failed)?;
     Ok(ids)
 }
 
-/// For the status: eligible photos, those where every (tagger, model) pair
-/// has a done row, and those where some pair has a failed row. All zero
-/// with no pair.
-pub fn counts(
-    conn: &Connection,
-    pairs: &[(&str, &str)],
-    scope: &str,
-) -> AppResult<(u64, u64, u64)> {
-    if pairs.is_empty() {
+/// For the status: eligible photos, those where every key has a current
+/// done row, and those where some key has a current failed row. All zero
+/// with no key. A photo whose row was made with other options is neither.
+pub fn counts(conn: &Connection, keys: &[Key<'_>], scope: &str) -> AppResult<(u64, u64, u64)> {
+    if keys.is_empty() {
         return Ok((0, 0, 0));
     }
-    let list = pairs_sql(pairs);
-    let n = pairs.len();
+    let list = keys_sql(keys);
+    let n = keys.len();
     conn.query_row(
         &format!(
             "SELECT count(*),
                     coalesce(sum(done = {n} AND bad = 0), 0),
                     coalesce(sum(bad > 0), 0)
              FROM (SELECT p.id,
-                     (SELECT count(*) FROM tags t WHERE t.photo_id = p.id
-                        AND (t.tagger, t.model_id) IN (VALUES {list}) AND t.status = 'done') AS done,
-                     (SELECT count(*) FROM tags t WHERE t.photo_id = p.id
-                        AND (t.tagger, t.model_id) IN (VALUES {list}) AND t.status = 'failed') AS bad
+                     (SELECT count(*) FROM tags t JOIN (VALUES {list}) v ON {CURRENT_FOR_V}
+                       WHERE t.photo_id = p.id AND t.status = 'done') AS done,
+                     (SELECT count(*) FROM tags t JOIN (VALUES {list}) v ON {CURRENT_FOR_V}
+                       WHERE t.photo_id = p.id AND t.status = 'failed') AS bad
                    FROM photos p WHERE {ELIGIBLE})"
         ),
         params![scope],
@@ -364,15 +403,17 @@ pub fn counts(
     .map_err(failed)
 }
 
-/// Whether one photo is done, failed or neither for the given pairs.
-pub fn photo_state(conn: &Connection, id: i64, pairs: &[(&str, &str)]) -> AppResult<(bool, bool)> {
+/// Whether one photo is done, failed or neither for the given keys, by
+/// its current rows.
+pub fn photo_state(conn: &Connection, id: i64, keys: &[Key<'_>]) -> AppResult<(bool, bool)> {
     let mut done = 0;
     let mut bad = false;
-    for (tagger, model) in pairs {
+    for (tagger, model, hash) in keys {
         let status: Option<String> = conn
             .query_row(
-                "SELECT status FROM tags WHERE photo_id = ?1 AND tagger = ?2 AND model_id = ?3",
-                params![id, tagger, model],
+                "SELECT status FROM tags WHERE photo_id = ?1 AND tagger = ?2 AND model_id = ?3
+                   AND (options_hash IS NULL OR options_hash = ?4)",
+                params![id, tagger, model, hash],
                 |r| r.get(0),
             )
             .optional()
@@ -383,15 +424,15 @@ pub fn photo_state(conn: &Connection, id: i64, pairs: &[(&str, &str)]) -> AppRes
             None => {}
         }
     }
-    Ok((done == pairs.len() && !bad, bad))
+    Ok((done == keys.len() && !bad, bad))
 }
 
-/// Deletes the failed rows of the pairs for the eligible photos in the
-/// scope, and their copies' failed rows. Answers how many photos were
-/// cleared.
-pub fn retry_failed(tx: &Transaction<'_>, pairs: &[(&str, &str)], scope: &str) -> AppResult<u64> {
+/// Deletes the failed rows of the keys' taggers and models (whatever their
+/// options) for the eligible photos in the scope, and their copies' failed
+/// rows. Answers how many photos were cleared.
+pub fn retry_failed(tx: &Transaction<'_>, keys: &[Key<'_>], scope: &str) -> AppResult<u64> {
     let mut cleared = std::collections::BTreeSet::new();
-    for (tagger, model) in pairs {
+    for (tagger, model, _) in keys {
         let ids: Vec<i64> = {
             let mut st = tx
                 .prepare(&format!(
@@ -487,6 +528,8 @@ fn read_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<TagRow> {
         error: r.get(7)?,
         made_at: r.get(8)?,
         vector: None,
+        // Not read: an older album read view-only has no such column.
+        options_hash: None,
     })
 }
 
@@ -599,14 +642,23 @@ mod tests {
             )
             .unwrap();
         assert_eq!(hit, 2);
-        assert_eq!(needs_work(&conn, "keywords", "m", "").unwrap(), vec![3, 5]);
-        assert_eq!(needs_work(&conn, "keywords", "m", "a").unwrap(), vec![3]);
         assert_eq!(
-            needs_work(&conn, "mine", "m", "").unwrap(),
+            needs_work(&conn, ("keywords", "m", "h"), "").unwrap(),
+            vec![3, 5]
+        );
+        assert_eq!(
+            needs_work(&conn, ("keywords", "m", "h"), "a").unwrap(),
+            vec![3]
+        );
+        assert_eq!(
+            needs_work(&conn, ("mine", "m", "h"), "").unwrap(),
             vec![1, 2, 3, 5],
             "another tagger on the same model has its own rows"
         );
-        assert_eq!(counts(&conn, &[("keywords", "m")], "").unwrap(), (4, 2, 0));
+        assert_eq!(
+            counts(&conn, &[("keywords", "m", "h")], "").unwrap(),
+            (4, 2, 0)
+        );
         assert_eq!(counts(&conn, &[], "").unwrap(), (0, 0, 0));
         assert_eq!(rows(&conn, 1).unwrap()[0].tagger_name, "Keywords");
     }
@@ -621,10 +673,10 @@ mod tests {
         tx.execute("UPDATE photos SET file_key = 'k1' WHERE id = 2", [])
             .unwrap();
         assert_eq!(
-            take_from_copies(&tx, 2).unwrap(),
+            take_from_copies(&tx, 2, &[]).unwrap(),
             vec![("keywords".to_owned(), "m".to_owned())]
         );
-        assert!(take_from_copies(&tx, 2).unwrap().is_empty());
+        assert!(take_from_copies(&tx, 2, &[]).unwrap().is_empty());
         tx.commit().unwrap();
         assert_eq!(
             row(&conn, 2, "keywords", "m").unwrap().unwrap().keywords[0].label,
@@ -640,13 +692,101 @@ mod tests {
         write(&tx, 1, &[failed()]).unwrap();
         write(&tx, 3, &[failed()]).unwrap();
         tx.commit().unwrap();
-        let pair = [("describe", "d")];
+        let pair = [("describe", "d", "h")];
         assert_eq!(counts(&conn, &pair, "").unwrap(), (4, 0, 3));
         assert_eq!(photo_state(&conn, 2, &pair).unwrap(), (false, true));
         let tx = conn.transaction().unwrap();
         assert_eq!(retry_failed(&tx, &pair, "a").unwrap(), 2);
         tx.commit().unwrap();
         assert_eq!(counts(&conn, &pair, "").unwrap(), (4, 0, 0));
+    }
+
+    /// A done keywords row made with options of hash `hash`.
+    fn hashed(words: &[&str], hash: Option<&str>, made_at: i64) -> TagRow {
+        TagRow {
+            options_hash: hash.map(str::to_owned),
+            made_at,
+            ..done_keywords("keywords", "m", words)
+        }
+    }
+
+    #[test]
+    fn a_row_made_with_other_options_needs_work_but_stays_until_replaced() {
+        // Issue 289. Photo 1 (and its copy 2) were tagged with options "a",
+        // photo 3 before the hash.
+        let mut conn = db();
+        let tx = conn.transaction().unwrap();
+        write(&tx, 1, &[hashed(&["lake"], Some("a"), 10)]).unwrap();
+        write(&tx, 3, &[hashed(&["harbour"], None, 10)]).unwrap();
+        tx.commit().unwrap();
+        let key_a = [("keywords", "m", "a")];
+        let key_b = [("keywords", "m", "b")];
+        assert_eq!(needs_work(&conn, key_a[0], "").unwrap(), vec![5]);
+        assert_eq!(counts(&conn, &key_a, "").unwrap(), (4, 3, 0));
+        // The options change to "b": the rows of "a" need work, the row
+        // made before the hash does not.
+        assert_eq!(needs_work(&conn, key_b[0], "").unwrap(), vec![1, 2, 5]);
+        assert_eq!(counts(&conn, &key_b, "").unwrap(), (4, 1, 0));
+        assert_eq!(photo_state(&conn, 1, &key_b).unwrap(), (false, false));
+        assert_eq!(photo_state(&conn, 3, &key_b).unwrap(), (true, false));
+        assert!(has_current(&conn, 1, "keywords", "m", Some("a")).unwrap());
+        assert!(!has_current(&conn, 1, "keywords", "m", Some("b")).unwrap());
+        assert!(has_current(&conn, 1, "keywords", "m", None).unwrap());
+        assert_eq!(
+            rows(&conn, 1).unwrap()[0].keywords[0].label,
+            "lake",
+            "the old result stays shown"
+        );
+        // A copy of 1 with a stale row takes nothing from it.
+        let tx = conn.transaction().unwrap();
+        assert!(take_from_copies(&tx, 2, &key_b).unwrap().is_empty());
+        // Tagging 1 again with "b" replaces its row and its copy's.
+        write(&tx, 1, &[hashed(&["pond"], Some("b"), 20)]).unwrap();
+        tx.commit().unwrap();
+        assert_eq!(needs_work(&conn, key_b[0], "").unwrap(), vec![5]);
+        for id in [1, 2] {
+            assert_eq!(rows(&conn, id).unwrap()[0].keywords[0].label, "pond");
+        }
+        let hash: Option<String> = conn
+            .query_row(
+                "SELECT options_hash FROM tags WHERE photo_id = 2",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(hash.as_deref(), Some("b"), "the copy keeps the hash");
+        let labels: Vec<String> = conn
+            .prepare("SELECT label FROM photo_labels WHERE photo_id = 1 AND tagger = 'keywords'")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert_eq!(labels, ["pond"]);
+    }
+
+    #[test]
+    fn a_new_photo_takes_a_copys_current_row_with_its_hash() {
+        let mut conn = db();
+        conn.execute("UPDATE photos SET file_key = 'k9' WHERE id = 2", [])
+            .unwrap();
+        let tx = conn.transaction().unwrap();
+        write(&tx, 1, &[hashed(&["lake"], Some("b"), 10)]).unwrap();
+        tx.execute("UPDATE photos SET file_key = 'k1' WHERE id = 2", [])
+            .unwrap();
+        assert!(
+            take_from_copies(&tx, 2, &[("keywords", "m", "c")])
+                .unwrap()
+                .is_empty(),
+            "a row made with other options is not taken"
+        );
+        assert_eq!(
+            take_from_copies(&tx, 2, &[("keywords", "m", "b")]).unwrap(),
+            vec![("keywords".to_owned(), "m".to_owned())]
+        );
+        tx.commit().unwrap();
+        assert!(has_current(&conn, 2, "keywords", "m", Some("b")).unwrap());
+        assert!(!has_current(&conn, 2, "keywords", "m", Some("c")).unwrap());
     }
 
     #[test]

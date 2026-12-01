@@ -16,6 +16,17 @@ the window's title shows the version that is running.
   has Edit…, which opens its fields as Add tagger… shows them. The
   tagger keeps its place and its results (issue 294).
 
+### Changed
+
+- When a photo tagger's options change (its word list, own words,
+  threshold, most labels or local program), the photos it already tagged
+  are tagged again with the new options: the tagging bar counts them as
+  not tagged yet, and Start tagging tags them. Their old tags stay until
+  then. Renaming, pausing or moving a tagger tags nothing again. Photos
+  tagged before this version are not tagged again by such a change.
+  Albums are upgraded (schema version 6), so earlier versions of Owlbum
+  open them view-only (issue 289).
+
 ### Fixed
 
 - A Local program tagger that passes its time limit is now stopped with

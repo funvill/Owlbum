@@ -148,6 +148,9 @@ pub struct Active {
     pub name: String,
     pub model: &'static ModelChoice,
     pub work: Work,
+    /// The hash of its options ([`tagger::options_hash`]): its rows are
+    /// stamped with it, and a row with another is made again (issue 289).
+    pub options_hash: String,
 }
 
 impl Active {
@@ -176,6 +179,7 @@ impl Active {
             name: t.name.clone(),
             model,
             work,
+            options_hash: tagger::options_hash(t, model),
         })
     }
 
@@ -192,15 +196,25 @@ impl Active {
         matches!(self.work, Work::Program(..))
     }
 
-    /// Its (tagger, model) key in the album.
-    fn key(&self) -> (&str, &str) {
-        (self.id.as_str(), self.model.id)
+    /// Its (tagger, model, options hash) key in the album.
+    fn key(&self) -> store::Key<'_> {
+        (self.id.as_str(), self.model.id, self.options_hash.as_str())
     }
 }
 
-/// The (tagger, model) keys of a list.
-fn keys(active: &[Active]) -> Vec<(&str, &str)> {
+/// The keys of a list.
+fn keys(active: &[Active]) -> Vec<store::Key<'_>> {
     active.iter().map(Active::key).collect()
+}
+
+/// Stamps each row with the options hash of the tagger that made it.
+fn stamp(rows: &mut [TagRow], taggers: &[Active]) {
+    for r in rows {
+        r.options_hash = taggers
+            .iter()
+            .find(|t| t.id == r.tagger && t.model.id == r.model_id)
+            .map(|t| t.options_hash.clone());
+    }
 }
 
 /// What reading a photo's picture gave.
@@ -886,13 +900,14 @@ fn watch(shared: &Arc<Shared>) {
         }
         if let (Some(work), Some((tagger, name))) = (write, &r.tagger) {
             // As a timeout: a failed row for the photo.
-            let row = TagRow::failed(
+            let mut row = TagRow::failed(
                 tagger,
                 name,
                 r.model.id,
                 words::TOOK_TOO_LONG,
                 store::now_ms(),
             );
+            stamp(std::slice::from_mut(&mut row), &shared.lock().active);
             let id = r.id;
             if let Ok(ids) = work
                 .album
@@ -1190,12 +1205,8 @@ fn pick(shared: &Shared) -> Next {
         let scope = work.album.location().scope.clone();
         drop(s);
         let mut set = BTreeSet::new();
-        for (tagger, model) in keys(&taggers) {
-            if let Ok(v) = work
-                .album
-                .db()
-                .read(|c| store::needs_work(c, tagger, model, &scope))
-            {
+        for key in keys(&taggers) {
+            if let Ok(v) = work.album.db().read(|c| store::needs_work(c, key, &scope)) {
                 set.extend(v);
             }
         }
@@ -1359,9 +1370,19 @@ fn tag(
         s.generation == generation && s.epoch == epoch && !stop.load(Ordering::Relaxed)
     };
     // Copies' rows first: no model runs for them.
+    let owned: Vec<(String, &'static str, String)> = taggers
+        .iter()
+        .map(|t| (t.id.clone(), t.model.id, t.options_hash.clone()))
+        .collect();
     if album
         .db()
-        .write(move |tx| store::take_from_copies(tx, id))
+        .write(move |tx| {
+            let active: Vec<store::Key<'_>> = owned
+                .iter()
+                .map(|(t, m, h)| (t.as_str(), *m, h.as_str()))
+                .collect();
+            store::take_from_copies(tx, id, &active)
+        })
         .is_ok_and(|taken| !taken.is_empty())
     {
         album.vectors().stale([id]);
@@ -1370,10 +1391,8 @@ fn tag(
     for t in taggers {
         let has = album
             .db()
-            .read(|c| store::row(c, id, &t.id, t.model.id))
-            .ok()
-            .flatten()
-            .is_some();
+            .read(|c| store::has_current(c, id, &t.id, t.model.id, Some(&t.options_hash)))
+            .unwrap_or(false);
         if !has {
             todo.push(t);
         }
@@ -1527,6 +1546,7 @@ fn tag(
         return;
     }
     if !rows.is_empty() {
+        stamp(&mut rows, taggers);
         let written = album.db().write(move |tx| store::write(tx, id, &rows));
         if let Ok(ids) = &written {
             album.vectors().stale(ids.iter().copied());
@@ -1694,7 +1714,7 @@ fn load_text(
 fn states(
     album: &Album,
     ids: &[i64],
-    keys: &[(&str, &str)],
+    keys: &[store::Key<'_>],
     scope: &str,
 ) -> Vec<Option<(bool, bool)>> {
     album

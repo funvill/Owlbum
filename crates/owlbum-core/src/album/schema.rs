@@ -46,6 +46,10 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 5,
         sql: include_str!("migrations/0005_label_tagger_index.sql"),
     },
+    Migration {
+        version: 6,
+        sql: include_str!("migrations/0006_tag_options_hash.sql"),
+    },
 ];
 
 /// The newest schema version this program knows.
@@ -214,7 +218,7 @@ mod tests {
         for (i, m) in MIGRATIONS.iter().enumerate() {
             assert_eq!(m.version as usize, i + 1);
         }
-        assert_eq!(CURRENT_VERSION, 5);
+        assert_eq!(CURRENT_VERSION, 6);
     }
 
     #[test]
@@ -224,11 +228,11 @@ mod tests {
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 5,
+                version: 6,
                 from: 0
             }
         );
-        assert_eq!(version(&conn).unwrap(), 5);
+        assert_eq!(version(&conn).unwrap(), 6);
         assert_eq!(
             table_names(&conn),
             [
@@ -279,8 +283,8 @@ mod tests {
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 5,
-                from: 5
+                version: 6,
+                from: 6
             }
         );
     }
@@ -293,8 +297,9 @@ mod tests {
             MIGRATIONS[2],
             MIGRATIONS[3],
             MIGRATIONS[4],
+            MIGRATIONS[5],
             Migration {
-                version: 6,
+                version: 7,
                 sql: "ALTER TABLE photos ADD COLUMN extra TEXT;",
             },
         ];
@@ -304,8 +309,8 @@ mod tests {
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 6,
-                from: 5
+                version: 7,
+                from: 6
             }
         );
         conn.prepare("SELECT extra FROM photos").unwrap();
@@ -499,7 +504,7 @@ Windy day"
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 5,
+                version: 6,
                 from: 2
             }
         );
@@ -558,6 +563,39 @@ Windy day"
             [],
         )
         .unwrap();
+    }
+
+    #[test]
+    fn version_6_keeps_every_row_with_no_options_hash() {
+        // Issue 289: rows made before the hash keep their results and have
+        // NULL, which counts as made with the tagger's options.
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate_with(&mut conn, &MIGRATIONS[..5], fixed_meta).unwrap();
+        conn.execute_batch(
+            "INSERT INTO photos (id, rel_path, rel_dir, file_name, size, mtime_ms, file_key, thumb_key,
+                                 kind, format, width, height, scan_version)
+             VALUES (1, 'a.jpg', '', 'a.jpg', 1, 1, 'k1', 't1', 'image', 'jpeg', 1, 1, 1);
+             INSERT INTO tags (photo_id, tagger, tagger_name, model_id, status, description, made_at)
+             VALUES (1, 'describe', 'Description', 'florence2-base-q8', 'done', 'A lake.', 5);",
+        )
+        .unwrap();
+        let state = migrate_with(&mut conn, MIGRATIONS, || panic!("not asked")).unwrap();
+        assert_eq!(
+            state,
+            SchemaState::Current {
+                version: 6,
+                from: 5
+            }
+        );
+        let (description, hash): (String, Option<String>) = conn
+            .query_row(
+                "SELECT description, options_hash FROM tags WHERE photo_id = 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(description, "A lake.");
+        assert_eq!(hash, None);
     }
 
     #[test]

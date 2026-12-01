@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { setApi } from "../../api";
+import { api, setApi } from "../../api";
 import type { ModelInfo } from "../../api/bindings/ModelInfo";
 import type { ModelsState } from "../../api/bindings/ModelsState";
 import type { TaggerDraft } from "../../api/bindings/TaggerDraft";
@@ -78,6 +78,9 @@ const names = () =>
   within(screen.getByRole("list", { name: t.taggers }))
     .getAllByRole("listitem")
     .map((li) => li.querySelector("strong")?.textContent);
+
+/** The taggers as the fake keeps them. */
+const listed = async () => (await api().invoke("tagging_taggers")).taggers;
 
 async function openMenu(user: ReturnType<typeof userEvent.setup>, name: string) {
   await user.click(row(name).getByRole("button", { name: t.menu(name) }));
@@ -450,6 +453,89 @@ describe("Settings → Photo tagging: Add tagger…", () => {
     expect(screen.getByRole("combobox", { name: w.model })).toHaveAccessibleDescription(w.needsModel);
     await user.selectOptions(screen.getByRole("combobox", { name: w.method }), "Match words");
     expect(screen.getByRole("combobox", { name: w.model })).toHaveValue("clip-base-q8");
+  });
+});
+
+describe("Settings → Photo tagging: Edit… (issue 294)", () => {
+  const w = t.add;
+  const OWN: TaggerDraft = {
+    name: "Paperwork",
+    method: "match_words",
+    model_id: "clip-base-q8",
+    options: { ...NO_OPTIONS, words: "own", own_words: ["receipt", "whiteboard"], threshold: 0.3, max_labels: 4 },
+  };
+
+  it("opens the tagger's own values, saves new options through tagging_tagger_update, and keeps its id", async () => {
+    const user = userEvent.setup();
+    const fake = show({}, [DESCRIPTION, OWN]);
+    await taggerList();
+    await user.click(within(await openMenu(user, "Paperwork")).getByRole("menuitem", { name: t.edit }));
+    const panel = screen.getByRole("region", { name: t.editTitle("Paperwork") });
+    const name = within(panel).getByRole("textbox", { name: w.name });
+    expect(name).toHaveValue("Paperwork");
+    await waitFor(() => expect(name).toHaveFocus());
+    expect(within(panel).getByRole("combobox", { name: w.method })).toHaveValue("match_words");
+    expect(within(panel).getByRole("combobox", { name: w.model })).toHaveValue("clip-base-q8");
+    expect(within(panel).getByRole("combobox", { name: w.words })).toHaveValue("own");
+    expect(within(panel).getByRole("textbox", { name: w.ownWords })).toHaveValue("receipt, whiteboard");
+    expect(within(panel).getByRole("spinbutton", { name: w.threshold })).toHaveValue(0.3);
+    expect(within(panel).getByRole("spinbutton", { name: w.maxLabels })).toHaveValue(4);
+    expect(within(panel).queryByRole("button", { name: w.back })).toBeNull();
+    expect(await seriousFindings(document.body)).toEqual([]);
+
+    await user.clear(name);
+    await user.type(name, "description");
+    await user.click(within(panel).getByRole("button", { name: t.save }));
+    expect(name).toHaveAccessibleDescription(w.nameTaken("description"));
+    expect(calls(fake, "tagging_tagger_update")).toEqual([]);
+
+    await user.clear(name);
+    await user.type(name, "Paperwork");
+    await user.type(within(panel).getByRole("textbox", { name: w.ownWords }), ", screenshot");
+    await user.clear(within(panel).getByRole("spinbutton", { name: w.threshold }));
+    await user.type(within(panel).getByRole("spinbutton", { name: w.maxLabels }), "0");
+    await user.click(within(panel).getByRole("button", { name: t.save }));
+    const id = (await listed()).find((x) => x.name === "Paperwork")?.id;
+    expect(calls(fake, "tagging_tagger_update")).toEqual([
+      {
+        id,
+        tagger: {
+          ...OWN,
+          options: { ...OWN.options, own_words: ["receipt", "whiteboard", "screenshot"], threshold: null, max_labels: 40 },
+        },
+      },
+    ]);
+    await waitFor(() => expect(screen.queryByRole("region", { name: t.editTitle("Paperwork") })).toBeNull());
+    expect(names()).toEqual(["Description", "Paperwork"]);
+    expect((await listed()).map((x) => x.id)).toEqual(["describe", id]);
+    await waitFor(() => expect(row("Paperwork").getByRole("button", { name: t.menu("Paperwork") })).toHaveFocus());
+  });
+
+  it("Cancel closes without saving; a Local program opens with its command and arguments", async () => {
+    const user = userEvent.setup();
+    const program: TaggerDraft = {
+      name: "Ollama",
+      method: "local_program",
+      model_id: null,
+      options: { ...NO_OPTIONS, program: { form: "command", program: "tag.exe", args: ["{path}", "--fast"] }, time_limit: 30 },
+    };
+    const fake = show({}, [program]);
+    await taggerList();
+    await user.click(within(await openMenu(user, "Ollama")).getByRole("menuitem", { name: t.edit }));
+    const panel = screen.getByRole("region", { name: t.editTitle("Ollama") });
+    expect(within(panel).getByRole("combobox", { name: w.method })).toHaveValue("local_program");
+    expect(within(panel).getByRole("textbox", { name: t.program.command })).toHaveValue("tag.exe");
+    expect(within(panel).getByRole("textbox", { name: t.program.args })).toHaveValue("{path}\n--fast");
+    expect(within(panel).getByRole("spinbutton", { name: t.program.timeLimit })).toHaveValue(30);
+    await user.click(within(panel).getByRole("button", { name: w.cancel }));
+    expect(screen.queryByRole("region", { name: t.editTitle("Ollama") })).toBeNull();
+    await waitFor(() => expect(row("Ollama").getByRole("button", { name: t.menu("Ollama") })).toHaveFocus());
+    expect(calls(fake, "tagging_tagger_update")).toEqual([]);
+    // Saving unchanged sends the same draft back.
+    await user.click(within(await openMenu(user, "Ollama")).getByRole("menuitem", { name: t.edit }));
+    await user.click(within(screen.getByRole("region", { name: t.editTitle("Ollama") })).getByRole("button", { name: t.save }));
+    await waitFor(() => expect(calls(fake, "tagging_tagger_update")).toHaveLength(1));
+    expect(calls(fake, "tagging_tagger_update")[0]).toMatchObject({ tagger: program });
   });
 });
 

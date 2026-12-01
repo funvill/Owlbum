@@ -163,6 +163,9 @@ export const taggingSettingsText = {
   pauseLabel: (name: string) => `Pause ${name}`,
   menu: (name: string) => `More for ${name}`,
   rename: "Rename",
+  /** Edit… opens the tagger's fields (issue 294). */
+  edit: "Edit…",
+  editTitle: (name: string) => `Edit ${name}`,
   moveUp: "Move up",
   moveDown: "Move down",
   removeTagger: "Remove",

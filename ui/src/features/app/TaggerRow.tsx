@@ -1,10 +1,13 @@
 import { useEffect, useId, useRef, useState } from "react";
+import type { HfModel } from "../../api/bindings/HfModel";
 import type { ModelInfo } from "../../api/bindings/ModelInfo";
 import type { ModelsState } from "../../api/bindings/ModelsState";
 import type { Tagger } from "../../api/bindings/Tagger";
+import type { TaggerList } from "../../api/bindings/TaggerList";
 import { Button, MenuButton, TextField, type MenuEntry } from "../../controls";
 import { Icon } from "../../icons";
 import { taggingSettingsText as t } from "../../text/app";
+import { AddTagger } from "./AddTagger";
 import { ProgramTest } from "./ProgramTest";
 import { ConfirmStrip, ModelActions } from "./TaggingModels";
 import { modelSize, modelSpeed, programLine, renamed } from "./taggers";
@@ -20,21 +23,38 @@ interface TaggerRowProps {
   onRename: (name: string) => Promise<string | null>;
   onMove: (to: number) => void;
   onRemove: () => void;
+  /** Edit…: adds a model found on Hugging Face, as Add tagger… does. */
+  onAddModel: (m: HfModel) => Promise<ModelInfo | null>;
+  /** Edit… saved the tagger: the list as Owlbum saved it. */
+  onEdited: (list: TaggerList) => void;
 }
 
 /**
  * One tagger of the list: its name, method and model, the model's size and
  * speed, its install state with Download and progress, a Pause switch and a
- * menu with Rename, Move up, Move down and Remove (issue 284).
+ * menu with Rename, Edit…, Move up, Move down and Remove (issue 284, issue 294).
  */
-export function TaggerRow({ tagger, index, state, onAsk, onCancelDownload, onPause, onRename, onMove, onRemove }: TaggerRowProps) {
+export function TaggerRow({
+  tagger,
+  index,
+  state,
+  onAsk,
+  onCancelDownload,
+  onPause,
+  onRename,
+  onMove,
+  onRemove,
+  onAddModel,
+  onEdited,
+}: TaggerRowProps) {
   const id = useId();
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameError, setRenameError] = useState<string | undefined>(undefined);
   const [removing, setRemoving] = useState(false);
+  const [changing, setChanging] = useState(false);
   const renameForm = useRef<HTMLFormElement>(null);
   const item = useRef<HTMLLIElement>(null);
-  /** Set when renaming or the Remove strip ends without the row going: its menu button gets the focus back. */
+  /** Set when renaming, Edit… or the Remove strip ends without the row going: its menu button gets the focus back. */
   const back = useRef(false);
   const editing = renaming !== null;
   useEffect(() => {
@@ -44,7 +64,7 @@ export function TaggerRow({ tagger, index, state, onAsk, onCancelDownload, onPau
     input?.select();
   }, [editing]);
   useEffect(() => {
-    if (!back.current || editing || removing) return;
+    if (!back.current || editing || removing || changing) return;
     back.current = false;
     item.current?.querySelector<HTMLElement>("[aria-haspopup=menu]")?.focus();
   });
@@ -81,6 +101,14 @@ export function TaggerRow({ tagger, index, state, onAsk, onCancelDownload, onPau
       },
     },
     {
+      id: "edit",
+      label: t.edit,
+      onSelect: () => {
+        setRemoving(false);
+        setChanging(true);
+      },
+    },
+    {
       id: "up",
       label: t.moveUp,
       ...(index === 0 ? { disabledReason: t.alreadyFirst } : {}),
@@ -93,7 +121,15 @@ export function TaggerRow({ tagger, index, state, onAsk, onCancelDownload, onPau
       onSelect: () => onMove(index + 1),
     },
     "separator",
-    { id: "remove", label: t.removeTagger, danger: true, onSelect: () => setRemoving(true) },
+    {
+      id: "remove",
+      label: t.removeTagger,
+      danger: true,
+      onSelect: () => {
+        setChanging(false);
+        setRemoving(true);
+      },
+    },
   ];
 
   const status = [
@@ -174,7 +210,23 @@ export function TaggerRow({ tagger, index, state, onAsk, onCancelDownload, onPau
           <MenuButton label={t.menu(tagger.name)} icon="more" entries={entries} />
         </div>
       </div>
-      {local && <ProgramTest draft={() => renamed(tagger, tagger.name)} label={t.program.testLabel(tagger.name)} />}
+      {local && !changing && <ProgramTest draft={() => renamed(tagger, tagger.name)} label={t.program.testLabel(tagger.name)} />}
+      {changing && (
+        <AddTagger
+          state={state}
+          editing={tagger}
+          onAddModel={onAddModel}
+          onAdded={(list) => {
+            back.current = true;
+            setChanging(false);
+            onEdited(list);
+          }}
+          onClose={() => {
+            back.current = true;
+            setChanging(false);
+          }}
+        />
+      )}
       {removing && (
         <ConfirmStrip
           question={t.confirmRemoveTagger(tagger.name)}

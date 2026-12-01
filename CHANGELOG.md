@@ -9,6 +9,13 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Added
+
+- A photo tagger's model, word list, own words, threshold and most
+  labels can be changed in Settings > Photo tagging: the tagger's menu
+  has Edit…, which opens its fields as Add tagger… shows them. The
+  tagger keeps its place and its results (issue 294).
+
 ## [0.2.5] - 2026-11-30
 
 ### Changed

@@ -4,6 +4,7 @@ import type { HfModel } from "../../api/bindings/HfModel";
 import type { Method } from "../../api/bindings/Method";
 import type { ModelInfo } from "../../api/bindings/ModelInfo";
 import type { ModelsState } from "../../api/bindings/ModelsState";
+import type { Tagger } from "../../api/bindings/Tagger";
 import type { TaggerList } from "../../api/bindings/TaggerList";
 import type { WordList } from "../../api/bindings/WordList";
 import { Button, RadioGroup, SelectField, TextArea, TextField } from "../../controls";
@@ -15,6 +16,7 @@ import {
   TEMPLATES,
   draftOf,
   formFor,
+  formOf,
   formProblems,
   listsFor,
   modelSize,
@@ -31,9 +33,11 @@ interface AddTaggerProps {
   state: ModelsState;
   /** Adds a model found on Hugging Face and starts its download; null when it could not be added. */
   onAddModel: (m: HfModel) => Promise<ModelInfo | null>;
-  /** The tagger was added: the list as Owlbum saved it. */
+  /** The tagger was added, or saved: the list as Owlbum saved it. */
   onAdded: (list: TaggerList) => void;
   onClose: () => void;
+  /** Edit…: the tagger to change (issue 294). The form opens at its second step with the tagger's values, and saves through `tagging_tagger_update`, so the tagger keeps its id. */
+  editing?: Tagger;
 }
 
 /** The problems with one field left out. */
@@ -53,12 +57,14 @@ type Field = keyof FormProblems | "words" | "method";
  * place of a model, and "Test on this photo" (issue 286). The model comes from the catalogue or from the Hugging Face
  * search. Owlbum checks the tagger; a refusal shows under its field.
  */
-export function AddTagger({ state, onAddModel, onAdded, onClose }: AddTaggerProps) {
+export function AddTagger({ state, onAddModel, onAdded, onClose, editing }: AddTaggerProps) {
   const w = t.add;
   const titleId = useId();
   const box = useRef<HTMLElement>(null);
   const [template, setTemplate] = useState<TemplateId>("description");
-  const [form, setForm] = useState<TaggerForm | null>(null);
+  const [form, setForm] = useState<TaggerForm | null>(editing === undefined ? null : formOf(editing));
+  /** The other taggers: a name must differ from theirs. */
+  const others = editing === undefined ? state.taggers.taggers : state.taggers.taggers.filter((x) => x.id !== editing.id);
   const [problems, setProblems] = useState<Partial<Record<Field, string>>>({});
   const [general, setGeneral] = useState<string | null>(null);
   const [finding, setFinding] = useState(false);
@@ -91,7 +97,7 @@ export function AddTagger({ state, onAddModel, onAdded, onClose }: AddTaggerProp
 
   const submit = async () => {
     if (form === null || saving) return;
-    const found = formProblems(form, state.taggers.taggers);
+    const found = formProblems(form, others);
     setProblems(found);
     setGeneral(null);
     if (Object.keys(found).length > 0) {
@@ -100,7 +106,10 @@ export function AddTagger({ state, onAddModel, onAdded, onClose }: AddTaggerProp
     }
     setSaving(true);
     try {
-      const list = await api().invoke("tagging_tagger_add", { tagger: draftOf(form) });
+      const list =
+        editing === undefined
+          ? await api().invoke("tagging_tagger_add", { tagger: draftOf(form) })
+          : await api().invoke("tagging_tagger_update", { id: editing.id, tagger: draftOf(form) });
       onAdded(list);
     } catch (e) {
       const err = toAppError(e);
@@ -144,7 +153,7 @@ export function AddTagger({ state, onAddModel, onAdded, onClose }: AddTaggerProp
   return (
     <section ref={box} className="ow-tagging-settings__add" aria-labelledby={titleId}>
       <h4 id={titleId} className="ow-settings__subheading">
-        {w.title}
+        {editing === undefined ? w.title : t.editTitle(editing.name)}
       </h4>
       {form === null ? (
         <form
@@ -236,17 +245,19 @@ export function AddTagger({ state, onAddModel, onAdded, onClose }: AddTaggerProp
             </p>
           )}
           <div className="ow-tagging-settings__add-buttons">
-            <Button
-              onClick={() => {
-                setForm(null);
-                setFinding(false);
-              }}
-            >
-              {w.back}
-            </Button>
+            {editing === undefined && (
+              <Button
+                onClick={() => {
+                  setForm(null);
+                  setFinding(false);
+                }}
+              >
+                {w.back}
+              </Button>
+            )}
             <Button onClick={onClose}>{w.cancel}</Button>
             <Button kind="primary" type="submit" busy={saving}>
-              {w.submit}
+              {editing === undefined ? w.submit : t.save}
             </Button>
           </div>
         </form>

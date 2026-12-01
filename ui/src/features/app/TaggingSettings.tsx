@@ -173,6 +173,12 @@ export function TaggingSettings() {
                 onPause={(paused) => void change(() => api().invoke("tagging_tagger_pause", { id: x.id, paused }))}
                 onRename={(name) => change(() => api().invoke("tagging_tagger_update", { id: x.id, tagger: renamed(x, name) }))}
                 onMove={(to) => void change(() => api().invoke("tagging_tagger_move", { id: x.id, to }))}
+                onAddModel={addModel}
+                onEdited={(list) => {
+                  showList(list);
+                  // A change to the list clears the not-working set; read it again.
+                  void read();
+                }}
                 onRemove={() => {
                   focusAdd.current = true;
                   void change(() => api().invoke("tagging_tagger_remove", { id: x.id }));

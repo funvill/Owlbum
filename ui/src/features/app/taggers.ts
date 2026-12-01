@@ -123,6 +123,27 @@ export function formFor(template: TemplateId, models: readonly ModelInfo[], tagg
   }
 }
 
+/** The form an existing tagger opens with in Edit… (issue 294): its own values, blank where it takes a default. */
+export function formOf(x: Tagger): TaggerForm {
+  const o = x.options;
+  const p = o.program;
+  return {
+    name: x.name,
+    method: x.method,
+    model: x.model_id ?? "",
+    words: o.words,
+    own: o.own_words.join(", "),
+    threshold: o.threshold === null ? "" : String(o.threshold),
+    maxLabels: o.max_labels === null ? "" : String(o.max_labels),
+    form: p?.form ?? "command",
+    command: p?.form === "command" ? p.program : "",
+    args: p?.form === "command" ? p.args.join("\n") : "{path}",
+    url: p?.form === "endpoint" ? p.url : "",
+    body: p?.form === "endpoint" ? (p.body ?? "") : "",
+    timeLimit: o.time_limit === null ? "" : String(o.time_limit),
+  };
+}
+
 /** The form after its method changes: the method's first model and that model's list. */
 export function withMethod(form: TaggerForm, method: Method, models: readonly ModelInfo[]): TaggerForm {
   if (method === "local_program") return { ...form, method, model: "", words: null };

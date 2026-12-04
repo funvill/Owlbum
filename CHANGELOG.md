@@ -9,6 +9,8 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+## [0.2.8] - 2026-12-03
+
 ### Added
 
 - Save as… can write 16-bit TIFF copies: choose TIFF (16-bit) under
@@ -803,7 +805,8 @@ The first test build: milestones 0 (foundation), 1 (browse) and 2
   text search, undo, and Tidy.
 - Timeline and map views, and reopening where you were.
 
-[Unreleased]: https://github.com/funvill/Owlbum/compare/2b1b9f8...HEAD
+[Unreleased]: https://github.com/funvill/Owlbum/compare/8fa465a...HEAD
+[0.2.8]: https://github.com/funvill/Owlbum/tree/8fa465a
 [0.2.7]: https://github.com/funvill/Owlbum/tree/2b1b9f8
 [0.2.6]: https://github.com/funvill/Owlbum/tree/d2ca41c
 [0.2.5]: https://github.com/funvill/Owlbum/tree/2cb4af9

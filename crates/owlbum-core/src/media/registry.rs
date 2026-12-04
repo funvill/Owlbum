@@ -29,6 +29,8 @@ pub enum SaveFormat {
     Jpeg,
     Png,
     Webp,
+    /// 16 bits a channel; Save as… only (issue 309).
+    Tiff,
 }
 
 /// What Owlbum may do with a format.

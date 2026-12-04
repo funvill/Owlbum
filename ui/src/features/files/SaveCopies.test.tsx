@@ -265,6 +265,7 @@ describe("the Save as… dialog", () => {
       "JPEG",
       "PNG",
       "WebP (lossless)",
+      "TIFF (16-bit)",
     ]);
     expect(within(dialog).queryByRole("spinbutton", { name: /JPEG quality/ })).toBeNull();
   });

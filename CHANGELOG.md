@@ -9,6 +9,14 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Added
+
+- Save as… can write 16-bit TIFF copies: choose TIFF (16-bit) under
+  Format. RAW photos are developed from the sensor data, so the copy has
+  the camera's full range of tones; colours can differ from the preview.
+  Edits are drawn in 16 bits, and the metadata and colour profile are
+  kept (issue 309).
+
 ## [0.2.7] - 2026-12-01
 
 ### Changed

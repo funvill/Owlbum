@@ -3,8 +3,8 @@
 //! white, resized with Lanczos3 without enlarging, and encoded as an
 //! opaque 4:2:0 JPEG with no metadata.
 
-use fast_image_resize::images::{Image, ImageRef};
-use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
+use fast_image_resize::images::{Image, ImageRef, TypedImage};
+use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer, pixels::U16x4};
 use image::{GrayImage, ImageBuffer, Pixel, RgbImage};
 use jpeg_encoder::{ColorType, Encoder, SamplingFactor};
 
@@ -124,6 +124,24 @@ where
         .unwrap_or_else(|| {
             image::imageops::resize(img, w, h, image::imageops::FilterType::Lanczos3)
         })
+}
+
+/// RGBA samples of 16 bits resized from `from` to `to` (width, height) with
+/// Lanczos3.
+pub fn lanczos_rgba16(px: &[u16], from: (u32, u32), to: (u32, u32)) -> Vec<u16> {
+    let src: Vec<U16x4> = px
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&p| U16x4::new(p))
+        .collect();
+    let mut dst = TypedImage::<U16x4>::new(to.0, to.1);
+    let options = ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::Lanczos3));
+    // Neither fails for a buffer of the stated size.
+    if let Ok(src) = TypedImage::from_pixels(from.0, from.1, src) {
+        let _ = Resizer::new().resize_typed(&src, &mut dst, &options);
+    }
+    dst.pixels().iter().flat_map(|p| p.0).collect()
 }
 
 /// The size of a `w` × `h` picture fitted inside `side` × `side`.

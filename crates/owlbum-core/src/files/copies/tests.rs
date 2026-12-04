@@ -478,6 +478,7 @@ fn every_format_value_reads_back_and_old_settings_still_load() {
         (CopyFormat::Jpeg, "jpeg"),
         (CopyFormat::Png, "png"),
         (CopyFormat::Webp, "webp"),
+        (CopyFormat::Tiff, "tiff"),
     ] {
         assert_eq!(serde_json::to_value(format).unwrap(), text);
     }
@@ -537,4 +538,186 @@ fn typed_exif_values_go_with_location_removed_but_not_with_all_metadata_removed(
     };
     run(&[item], &opts);
     assert_eq!(exif_of(&fs::read(s.out().join("a (2).jpg")).unwrap()), None);
+}
+
+fn tiff_opts(s: &Setup) -> CopyOptions {
+    CopyOptions {
+        format: CopyFormat::Tiff,
+        ..s.opts(CopyMode::Changed)
+    }
+}
+
+/// The TIFF at `name`, decoded, and its tags.
+fn tiff_copy(s: &Setup, name: &str) -> (image::DynamicImage, Tags, Vec<u8>) {
+    let copy = fs::read(s.out().join(name)).unwrap();
+    let img = image::load_from_memory(&copy).unwrap();
+    let tags = Tags::parse(&copy).unwrap();
+    (img, tags, copy)
+}
+
+/// How many samples are not an 8-bit value widened to 16 bits.
+fn deep_samples(img: &image::DynamicImage) -> usize {
+    img.to_rgb16().iter().filter(|&&v| v % 257 != 0).count()
+}
+
+#[test]
+fn a_tiff_copy_of_a_raw_is_developed_in_16_bits() {
+    use crate::media::{Samples, format_of};
+    use owlbum_fixtures::encode::Meta;
+    let s = Setup::new();
+    let picture = image::RgbImage::from_fn(96, 64, |x, y| {
+        image::Rgb([60 + (x + y) as u8, 90 + (x / 2) as u8, 80 + y as u8])
+    });
+    let dng = owlbum_fixtures::dng::dng(
+        &picture,
+        &Meta {
+            make: Some("Owlbum"),
+            taken: Some("2024:06:12 14:03:00".into()),
+            ..Meta::default()
+        },
+    );
+    let item = s.photo("IMG_1.dng", "dng", &dng);
+    // The camera's embedded picture is full size, so it is what every
+    // other copy is made from; it has 8 bits.
+    let handler = format_of("IMG_1.dng").unwrap().handler;
+    let usual = handler.source(&item.path).unwrap();
+    assert!(matches!(usual.samples, Samples::U8(_)));
+    assert_eq!(run(&[item], &tiff_opts(&s)).saved, 1);
+    let (img, tags, _) = tiff_copy(&s, "IMG_1.tif");
+    assert_eq!(img.color(), image::ColorType::Rgb16);
+    assert!(deep_samples(&img) > 1000, "{} deep", deep_samples(&img));
+    assert_eq!(tags.text(Dir::Main, 0x010f), Some("Owlbum"));
+    assert_eq!(tags.text(Dir::Exif, 0x9003), Some("2024:06:12 14:03:00"));
+    assert_eq!(tags.int(Dir::Main, 0x0112), Some(1));
+}
+
+#[test]
+fn a_tiff_copy_keeps_every_16_bit_sample_and_transparency() {
+    let s = Setup::new();
+    let deep = image::ImageBuffer::from_fn(70, 150, |x, y| {
+        image::Rgba([
+            (x * 911) as u16,
+            (y * 433) as u16,
+            (x * y * 7) as u16,
+            0xffff - (x * 301) as u16,
+        ])
+    });
+    let mut png = Vec::new();
+    image::DynamicImage::ImageRgba16(deep.clone())
+        .write_to(&mut io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    let item = s.photo("deep.png", "png", &png);
+    assert_eq!(run(&[item], &tiff_opts(&s)).saved, 1);
+    let (img, _, _) = tiff_copy(&s, "deep.tif");
+    assert_eq!(img.color(), image::ColorType::Rgba16);
+    assert!(img.to_rgba16() == deep, "every sample is the source's");
+}
+
+#[test]
+fn a_tiff_copy_of_a_jpeg_keeps_its_metadata_and_says_srgb() {
+    use image::ImageDecoder;
+    let s = Setup::new();
+    let bytes = encode::jpeg(&owlbum_fixtures::picture::quadrants(40, 30), 90, &camera());
+    let item = s.photo("IMG_1.JPG", "jpeg", &bytes);
+    assert_eq!(run(&[item], &tiff_opts(&s)).saved, 1);
+    let (img, tags, copy) = tiff_copy(&s, "IMG_1.tif");
+    assert_eq!(img.color(), image::ColorType::Rgb16);
+    assert_eq!((img.width(), img.height()), (40, 30));
+    assert_eq!(tags.text(Dir::Main, 0x010f), Some("Owlcam"));
+    let mut d = image::codecs::tiff::TiffDecoder::new(io::Cursor::new(&copy)).unwrap();
+    let icc = d.icc_profile().unwrap().expect("a profile");
+    assert!(crate::media::colour::is_srgb(Some(&icc)));
+}
+
+#[test]
+fn a_tiff_copy_without_metadata_is_still_a_whole_tiff() {
+    let s = Setup::new();
+    let bytes = encode::jpeg(&owlbum_fixtures::picture::quadrants(40, 30), 90, &camera());
+    let item = s.photo("a.jpg", "jpeg", &bytes);
+    let opts = CopyOptions {
+        metadata: CopyMetadata::None,
+        ..tiff_opts(&s)
+    };
+    assert_eq!(run(&[item], &opts).saved, 1);
+    let (img, tags, _) = tiff_copy(&s, "a.tif");
+    assert_eq!((img.width(), img.height()), (40, 30));
+    assert_eq!(tags.text(Dir::Main, 0x010f), None);
+}
+
+#[test]
+fn a_smaller_tiff_copy_stays_deep_and_meets_a_size_limit() {
+    let s = Setup::new();
+    let deep = image::ImageBuffer::from_fn(400, 300, |x, y| {
+        image::Rgb([(x * 163) as u16, (y * 217) as u16, ((x + y) * 93) as u16])
+    });
+    let mut png = Vec::new();
+    image::DynamicImage::ImageRgb16(deep)
+        .write_to(&mut io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    let item = s.photo("deep.png", "png", &png);
+    let opts = CopyOptions {
+        resize: true,
+        long_edge: 100,
+        ..tiff_opts(&s)
+    };
+    assert_eq!(run(std::slice::from_ref(&item), &opts).saved, 1);
+    let (img, _, _) = tiff_copy(&s, "deep.tif");
+    assert_eq!((img.width(), img.height()), (100, 75));
+    assert!(deep_samples(&img) > 10_000);
+    let kept = Kept::default();
+    let spec = CopySpec {
+        edit: &PhotoEdit::default(),
+        target: SaveFormat::Tiff,
+        quality: 90,
+        long_edge: None,
+        max_bytes: Some(50_000),
+        kept: &kept,
+    };
+    let small = render::render_copy(&item.path, item.format.unwrap(), &spec).unwrap();
+    assert!(small.len() <= 50_000, "{} bytes", small.len());
+}
+
+#[test]
+fn a_tiff_chosen_as_tiff_becomes_16_bits() {
+    let s = Setup::new();
+    let mut tif = Vec::new();
+    image::DynamicImage::ImageRgb8(owlbum_fixtures::picture::quadrants(20, 10))
+        .write_to(&mut io::Cursor::new(&mut tif), image::ImageFormat::Tiff)
+        .unwrap();
+    let item = s.photo("scan.tif", "tiff", &tif);
+    assert_eq!(run(&[item], &tiff_opts(&s)).saved, 1);
+    let (img, _, _) = tiff_copy(&s, "scan.tif");
+    assert_eq!(img.color(), image::ColorType::Rgb16);
+}
+
+/// A hand check (issue 309): `OWLBUM_RAWS=<folder> OWLBUM_OUT=<folder>
+/// cargo test --release -p owlbum-core --lib real_raws_to_tiff -- --ignored
+/// --nocapture` writes each RAW of a folder as a TIFF.
+#[test]
+#[ignore = "a hand check with real RAW files"]
+fn real_raws_to_tiff() {
+    let dir = std::env::var_os("OWLBUM_RAWS").expect("OWLBUM_RAWS");
+    let out = std::env::var("OWLBUM_OUT").expect("OWLBUM_OUT");
+    for entry in fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let item = CopySource {
+            format: crate::media::format_of(&name),
+            path,
+            name,
+            id: 1,
+            kind: MediaKind::Raw,
+            animated: false,
+            edit: None,
+            overrides: Vec::new(),
+        };
+        let opts = CopyOptions {
+            folder: Some(out.clone()),
+            mode: CopyMode::Changed,
+            format: CopyFormat::Tiff,
+            ..CopyOptions::default()
+        };
+        let t = std::time::Instant::now();
+        println!("{:?} in {:?}", run(&[item], &opts), t.elapsed());
+    }
 }

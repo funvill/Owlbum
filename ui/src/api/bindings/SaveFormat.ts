@@ -3,4 +3,4 @@
 /**
  * The format an edited copy is written in.
  */
-export type SaveFormat = "jpeg" | "png" | "webp";
+export type SaveFormat = "jpeg" | "png" | "webp" | "tiff";

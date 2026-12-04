@@ -440,11 +440,11 @@ fn webp_blocks(b: &[u8]) -> (Option<Vec<u8>>, Option<Vec<u8>>) {
 /// One 12-byte IFD entry as stored: the value field holds the value when
 /// it fits in 4 bytes, else its offset.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Raw {
-    tag: u16,
-    kind: u16,
-    count: u32,
-    field: [u8; 4],
+pub(super) struct Raw {
+    pub(super) tag: u16,
+    pub(super) kind: u16,
+    pub(super) count: u32,
+    pub(super) field: [u8; 4],
 }
 
 impl Raw {
@@ -461,8 +461,8 @@ impl Raw {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Order {
-    le: bool,
+pub(super) struct Order {
+    pub(super) le: bool,
 }
 
 impl Order {
@@ -480,14 +480,14 @@ impl Order {
             u32::from_be_bytes(b)
         }
     }
-    fn put16(self, v: u16) -> [u8; 2] {
+    pub(super) fn put16(self, v: u16) -> [u8; 2] {
         if self.le {
             v.to_le_bytes()
         } else {
             v.to_be_bytes()
         }
     }
-    fn put32(self, v: u32) -> [u8; 4] {
+    pub(super) fn put32(self, v: u32) -> [u8; 4] {
         if self.le {
             v.to_le_bytes()
         } else {
@@ -495,7 +495,7 @@ impl Order {
         }
     }
     /// A SHORT or LONG value, left-justified in a value field.
-    fn field(self, kind: u16, v: u32) -> [u8; 4] {
+    pub(super) fn field(self, kind: u16, v: u32) -> [u8; 4] {
         if kind == SHORT {
             let s = self.put16(u16::try_from(v).unwrap_or(u16::MAX));
             [s[0], s[1], 0, 0]
@@ -505,7 +505,7 @@ impl Order {
     }
 }
 
-fn order_of<R: Read + Seek>(r: &mut R) -> Option<(Order, u32)> {
+pub(super) fn order_of<R: Read + Seek>(r: &mut R) -> Option<(Order, u32)> {
     let mut h = [0u8; 8];
     r.seek(SeekFrom::Start(0)).ok()?;
     r.read_exact(&mut h).ok()?;
@@ -518,7 +518,7 @@ fn order_of<R: Read + Seek>(r: &mut R) -> Option<(Order, u32)> {
 }
 
 /// The entries of the IFD at `at` and the offset of the next IFD.
-fn read_ifd<R: Read + Seek>(r: &mut R, o: Order, at: u32) -> Option<(Vec<Raw>, u32)> {
+pub(super) fn read_ifd<R: Read + Seek>(r: &mut R, o: Order, at: u32) -> Option<(Vec<Raw>, u32)> {
     r.seek(SeekFrom::Start(u64::from(at))).ok()?;
     let mut n = [0u8; 2];
     r.read_exact(&mut n).ok()?;
@@ -584,7 +584,7 @@ fn set(entries: &mut Vec<Raw>, o: Order, tag: u16, kind: u16, v: u32) {
 }
 
 /// Puts `e` in the sorted list, over an entry of the same tag.
-fn put(entries: &mut Vec<Raw>, e: Raw) {
+pub(super) fn put(entries: &mut Vec<Raw>, e: Raw) {
     match entries.binary_search_by_key(&e.tag, |x| x.tag) {
         Ok(i) => entries[i] = e,
         Err(i) => entries.insert(i, e),
@@ -614,7 +614,7 @@ fn exif_changes(o: Order, exif: &mut Vec<Raw>, c: Changes) {
 
 /// Appends an IFD of `entries` (each value field already final) to `out`,
 /// at an even offset. Answers its offset.
-fn push_ifd(out: &mut Vec<u8>, o: Order, entries: &[Raw], next: u32) -> Option<u32> {
+pub(super) fn push_ifd(out: &mut Vec<u8>, o: Order, entries: &[Raw], next: u32) -> Option<u32> {
     if out.len() % 2 == 1 {
         out.push(0);
     }

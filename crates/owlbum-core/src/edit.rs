@@ -27,6 +27,7 @@ pub mod reference;
 pub mod render;
 pub mod save;
 pub mod store;
+mod tiff;
 
 pub use model::{Colour, CropRect, IDENTITY, PhotoEdit, TurnOp, parse_edit};
 pub use plan::{EditPlan, edit_plan};

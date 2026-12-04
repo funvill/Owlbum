@@ -221,6 +221,11 @@ pub trait MediaHandler: Send + Sync {
     /// Full size at the source's own bit depth with its colour profile
     /// untouched. Used only by the edit renderer.
     fn source(&self, file: &Path) -> Result<SourcePixels, MediaError>;
+    /// As `source`, but from the data with the most bits in it, for a 16-bit
+    /// copy (issue 309): a RAW file's sensor data is always developed.
+    fn source_deep(&self, file: &Path) -> Result<SourcePixels, MediaError> {
+        self.source(file)
+    }
     /// Video only: duration, dimensions, rotation, codecs. None for stills.
     fn probe(&self, file: &Path) -> Result<Option<VideoInfo>, MediaError>;
     /// How expensive `preview` is, for scheduling.

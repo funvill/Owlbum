@@ -129,7 +129,7 @@ function close(): void {
 }
 
 type Format = CopyOptions["format"];
-const FORMATS: readonly Format[] = ["keep", "jpeg", "png", "webp"];
+const FORMATS: readonly Format[] = ["keep", "jpeg", "png", "webp", "tiff"];
 const isFormat = (v: string): v is Format => (FORMATS as readonly string[]).includes(v);
 
 /** Whether a JPEG can be written: JPEG chosen, or the photo's own format in changed copies. */

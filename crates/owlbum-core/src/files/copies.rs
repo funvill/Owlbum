@@ -1,7 +1,7 @@
 //! Save copies of photos into a folder (docs/06-editing-and-file-actions.md,
 //! "Save copies"; owner's feedback, issues 238 and 279): exact copies of
 //! the originals, or changed copies (edits drawn, made smaller, kept under
-//! a size, turned into JPEG, PNG or WebP, metadata removed). Nothing in the
+//! a size, turned into JPEG, PNG, WebP or 16-bit TIFF, metadata removed). Nothing in the
 //! album changes and no file is ever replaced.
 //!
 //! Everything here works on paths, so it runs on temp files in `cargo
@@ -49,6 +49,8 @@ pub enum CopyFormat {
     Png,
     /// Lossless WebP, as an edit saved into a WebP file.
     Webp,
+    /// TIFF, always in 16 bits (issue 309).
+    Tiff,
 }
 
 impl CopyFormat {
@@ -59,6 +61,7 @@ impl CopyFormat {
             CopyFormat::Jpeg => Some(SaveFormat::Jpeg),
             CopyFormat::Png => Some(SaveFormat::Png),
             CopyFormat::Webp => Some(SaveFormat::Webp),
+            CopyFormat::Tiff => Some(SaveFormat::Tiff),
         }
     }
 }
@@ -217,6 +220,10 @@ fn written_as(format: &MediaFormat) -> Option<SaveFormat> {
 
 /// The default extension of a written format, with the dot.
 fn extension_of(format: SaveFormat) -> &'static str {
+    if format == SaveFormat::Tiff {
+        // No format is saved in place as TIFF, so no row is written as it.
+        return ".tif";
+    }
     own_format(format).map_or("", |f| f.extensions[0])
 }
 

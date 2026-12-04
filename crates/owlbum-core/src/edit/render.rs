@@ -20,9 +20,10 @@ use image::codecs::png::PngEncoder;
 use super::metadata::{self, Changes, JPEG_EXIF_MAX, Kept, TagOverride};
 use super::model::PhotoEdit;
 use super::plan::{EditPlan, apply_light, edit_plan};
+use super::tiff;
 use crate::error::{AppError, AppResult, ErrorCode};
 use crate::media::colour;
-use crate::media::{Layout, MediaFormat, Pixels, Samples, SaveFormat, SourcePixels};
+use crate::media::{Layout, MediaError, MediaFormat, Pixels, Samples, SaveFormat, SourcePixels};
 use crate::text;
 
 /// JPEG quality for an edited file.
@@ -248,6 +249,14 @@ impl Rendered<'_> {
         }
     }
 
+    /// The samples in 16 bits: 8-bit ones are widened, 255 to 65,535.
+    fn rgba16(&self) -> Cow<'_, [u16]> {
+        match &self.px {
+            Work::U8(v) => Cow::Owned(v.iter().map(|&s| u16::from(s) * 257).collect()),
+            Work::U16(v) => Cow::Borrowed(v),
+        }
+    }
+
     fn exif(&self, limit: usize) -> Option<Vec<u8>> {
         self.kept.exif_for(
             Changes {
@@ -387,6 +396,26 @@ fn encode_at(r: &Rendered<'_>, format: SaveFormat, quality: u8) -> AppResult<Vec
             e.encode(&r.rgba8(), r.width, r.height, image_webp::ColorType::Rgba8)
                 .map_err(failed)?;
         }
+        SaveFormat::Tiff => {
+            let srgb;
+            let icc = match &r.icc {
+                Some(icc) => icc,
+                None => {
+                    srgb = colour::srgb_profile();
+                    &srgb
+                }
+            };
+            out = tiff::write(tiff::Picture {
+                width: r.width,
+                height: r.height,
+                rgba: &r.rgba16(),
+                alpha: r.has_alpha,
+                exif: r.exif(usize::MAX),
+                xmp: r.kept.xmp.as_deref(),
+                icc,
+            })
+            .ok_or_else(|| failed(text::edit::TOO_BIG_FOR_TIFF))?;
+        }
     }
     Ok(out)
 }
@@ -515,7 +544,11 @@ pub fn render_edit(
 
 /// Decodes `source` at full size and its own depth.
 fn decode(source: &Path, format: &MediaFormat) -> AppResult<SourcePixels> {
-    format.handler.source(source).map_err(|e| {
+    decoded(format.handler.source(source))
+}
+
+fn decoded(picture: Result<SourcePixels, MediaError>) -> AppResult<SourcePixels> {
+    picture.map_err(|e| {
         if e.code == crate::media::MediaErrorCode::TooLarge {
             AppError::new(ErrorCode::EditRenderFailed, text::edit::TOO_LARGE)
         } else {
@@ -555,8 +588,22 @@ const MAX_FIT_TRIES: usize = 16;
 const MIN_FIT_SIDE: u32 = 64;
 
 impl Rendered<'_> {
-    /// The picture resized to `w` × `h` with Lanczos3, in 8 bits.
-    fn scaled(&self, w: u32, h: u32) -> Self {
+    /// The picture resized to `w` × `h` for a `target` file with Lanczos3:
+    /// in 16 bits for a TIFF, else in 8.
+    fn scaled(&self, w: u32, h: u32, target: SaveFormat) -> Self {
+        if target == SaveFormat::Tiff {
+            let px = self.rgba16();
+            let px = crate::thumbs::make::lanczos_rgba16(&px, (self.width, self.height), (w, h));
+            return Rendered {
+                width: w,
+                height: h,
+                has_alpha: self.has_alpha,
+                px: Work::U16(px),
+                icc: self.icc.clone(),
+                kept: self.kept,
+                srgb: self.srgb,
+            };
+        }
         let rgba = self.rgba8().into_owned();
         let px = image::RgbaImage::from_raw(self.width, self.height, rgba)
             .map(|img| crate::thumbs::make::lanczos(&img, w, h).into_raw());
@@ -587,7 +634,7 @@ impl Rendered<'_> {
 /// Renders a copy of `source` by `spec` and answers the file's bytes
 /// (docs/06, "Save copies"): the edit, then the longest side, then the
 /// encode. With a size limit a JPEG's quality is lowered in steps of 10
-/// down to [`MIN_COPY_QUALITY`]; after that (or for PNG and WebP) the
+/// down to [`MIN_COPY_QUALITY`]; after that (or for PNG, WebP and TIFF) the
 /// picture is made smaller until the file fits.
 ///
 /// # Errors
@@ -595,7 +642,11 @@ impl Rendered<'_> {
 /// `edit_render_failed` when the photo cannot be decoded or encoded, or
 /// cannot be made small enough.
 pub fn render_copy(source: &Path, format: &MediaFormat, spec: &CopySpec<'_>) -> AppResult<Vec<u8>> {
-    let picture = decode(source, format)?;
+    let picture = if spec.target == SaveFormat::Tiff {
+        decoded(format.handler.source_deep(source))?
+    } else {
+        decode(source, format)?
+    };
     let full = render_source(picture, spec.edit, spec.kept);
     let base = match spec.long_edge {
         Some(edge) => {
@@ -603,7 +654,7 @@ pub fn render_copy(source: &Path, format: &MediaFormat, spec: &CopySpec<'_>) -> 
             if (w, h) == (full.width, full.height) {
                 full
             } else {
-                full.scaled(w, h)
+                full.scaled(w, h, spec.target)
             }
         }
         None => full,
@@ -632,7 +683,7 @@ pub fn render_copy(source: &Path, format: &MediaFormat, spec: &CopySpec<'_>) -> 
         if w.max(h) < MIN_FIT_SIDE {
             break;
         }
-        smaller = Some(base.scaled(w, h));
+        smaller = Some(base.scaled(w, h, spec.target));
     }
     Err(failed(text::files::COPY_TOO_BIG))
 }

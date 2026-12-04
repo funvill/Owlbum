@@ -8,7 +8,8 @@
 //! embedded picture the camera stored, turned upright; when none is large
 //! enough, the sensor data is developed. `working` and `source` use the
 //! embedded picture when it is at least 90% of the developed size, so zoom
-//! keeps the camera's own colours, and develop otherwise.
+//! keeps the camera's own colours, and develop otherwise. `source_deep`, for
+//! a 16-bit copy, always develops: the embedded picture has 8 bits.
 //!
 //! `rawler` has `todo!` and `panic!` on paths a damaged or unusual file can
 //! reach, so every call into it is caught and turned into a decode error.
@@ -256,6 +257,23 @@ fn exif_of(file: &Path, meta: Option<&RawMetadata>) -> Option<Exif> {
     Some(exif)
 }
 
+/// The picture as the renderer's source.
+fn source_pixels(img: DynamicImage) -> SourcePixels {
+    let (width, height) = (img.width(), img.height());
+    let samples = match img {
+        DynamicImage::ImageRgb8(b) => Samples::U8(b.into_raw()),
+        DynamicImage::ImageRgb16(b) => Samples::U16(b.into_raw()),
+        other => Samples::U16(other.to_rgb16().into_raw()),
+    };
+    SourcePixels {
+        width,
+        height,
+        layout: Layout::Rgb,
+        samples,
+        icc: None,
+    }
+}
+
 impl MediaHandler for Raw {
     fn sniff(&self, head: &[u8]) -> bool {
         sniff::raw_family(head)
@@ -300,21 +318,16 @@ impl MediaHandler for Raw {
     }
 
     fn source(&self, file: &Path) -> Result<SourcePixels, MediaError> {
+        guarded(file, || Ok(source_pixels(open(file)?.best(file)?.0)))
+    }
+
+    fn source_deep(&self, file: &Path) -> Result<SourcePixels, MediaError> {
         guarded(file, || {
-            let (img, _) = open(file)?.best(file)?;
-            let (width, height) = (img.width(), img.height());
-            let samples = match img {
-                DynamicImage::ImageRgb8(b) => Samples::U8(b.into_raw()),
-                DynamicImage::ImageRgb16(b) => Samples::U16(b.into_raw()),
-                other => Samples::U16(other.to_rgb16().into_raw()),
-            };
-            Ok(SourcePixels {
-                width,
-                height,
-                layout: Layout::Rgb,
-                samples,
-                icc: None,
-            })
+            let opened = open(file)?;
+            let facts = opened.facts(file)?;
+            let mut img = opened.develop(file, &facts)?;
+            img.apply_orientation(facts.orientation);
+            Ok(source_pixels(img))
         })
     }
 

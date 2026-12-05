@@ -9,6 +9,8 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+## [0.2.12] - 2026-12-05
+
 ### Added
 
 - Presets in Save as. A preset is a named set of every choice in the
@@ -916,7 +918,8 @@ The first test build: milestones 0 (foundation), 1 (browse) and 2
   text search, undo, and Tidy.
 - Timeline and map views, and reopening where you were.
 
-[Unreleased]: https://github.com/funvill/Owlbum/compare/f59db43...HEAD
+[Unreleased]: https://github.com/funvill/Owlbum/compare/c633902...HEAD
+[0.2.12]: https://github.com/funvill/Owlbum/tree/c633902
 [0.2.11]: https://github.com/funvill/Owlbum/tree/f59db43
 [0.2.10]: https://github.com/funvill/Owlbum/tree/ff81371
 [0.2.9]: https://github.com/funvill/Owlbum/tree/77a3bb2

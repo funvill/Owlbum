@@ -33,6 +33,7 @@
       <h1 id="page-heading">Changelog</h1>
       <p class="lead">What changed in each version of Owlbum, newest first. Versions below 1.0.0 are test builds.</p>
       <ul class="plain toc">
+      <li><a href="#v0-2-12">0.2.12</a> <span class="muted">2026-12-05</span></li>
       <li><a href="#v0-2-11">0.2.11</a> <span class="muted">2026-12-05</span></li>
       <li><a href="#v0-2-10">0.2.10</a> <span class="muted">2026-12-05</span></li>
       <li><a href="#v0-2-9">0.2.9</a> <span class="muted">2026-12-05</span></li>
@@ -56,6 +57,28 @@
       </ul>
     </div>
   </section>
+
+<section id="v0-2-12" class="band" aria-labelledby="v0-2-12-heading">
+  <div class="wrap narrow">
+    <h2 id="v0-2-12-heading"><a href="https://github.com/funvill/Owlbum/tree/c633902">0.2.12</a> <span class="muted">2026-12-05</span></h2>
+    <h3>Added</h3>
+    <ul class="plain">
+      <li>Presets in Save as. A preset is a named set of every choice in the dialog except the folder. Choose one in the new Preset list at the top and the dialog is filled in. Save as preset… keeps up to 100 of your own, and the menu beside it renames or deletes one. Owlbum remembers the folder you last used with each preset (issue 313).</li>
+      <li>Website gallery, a preset that comes with Owlbum, makes copies ready for a website: lossy WebP at quality 85, at most 2,560 pixels on the longest side and under 3 MB, in sRGB, named from the title, with the camera's data and the place, and without serial numbers, people or the star. Photos for a website, a new part of the manual, walks through it (issue 313).</li>
+      <li>Write to a file… and Read from a file…, in the preset menu, save a preset as a small file to share and add the preset in such a file to your list (issue 313).</li>
+      <li>Save as can write lossy WebP. With WebP chosen, untick Lossless for much smaller files at the Quality number. Lossless is ticked to start with, so WebP copies are as before until you change it (issue 313).</li>
+      <li>Convert to sRGB, in Save as, changes a copy's colours to sRGB, which is what web browsers expect (issue 313).</li>
+      <li>File names, in Save as, can name each copy from the photo's title, in lower case with hyphens, such as great-blue-heron-at-dusk.webp. A name already in the folder gets -2 (issue 313).</li>
+      <li>Remove private camera details, in Save as, leaves out the camera and lens serial numbers, the owner's name and the maker's notes, and keeps the rest of the camera's data (issue 313).</li>
+      <li>The star has its own check box in Save as, Star, as a rating of 5, so it can be left out while the title and notes go along (issue 313).</li>
+    </ul>
+    <h3>Changed</h3>
+    <ul class="plain">
+      <li>JPEG quality, in Save as, is now named Quality, since it also sets the quality of a lossy WebP, and the format WebP (lossless) is now named WebP (issue 313).</li>
+      <li>Title, notes, star and your fields, in Save as, became two boxes: Title, notes and your fields, and Star, as a rating of 5 (issue 313).</li>
+    </ul>
+  </div>
+</section>
 
 <section id="v0-2-11" class="band" aria-labelledby="v0-2-11-heading">
   <div class="wrap narrow">

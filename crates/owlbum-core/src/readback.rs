@@ -27,7 +27,7 @@ use crate::album::Album;
 use crate::edit::metadata;
 use crate::error::AppResult;
 use crate::info::fields::{self, Field, FieldKind};
-use crate::info::travel::{fields_of, prop_of};
+use crate::info::travel::{AlbumInfo, fields_of, gather, prop_of};
 use crate::info::typed::{InfoPatch, MAX_NAME_CHARS, set_info_step};
 use crate::scan::walk::Listed;
 use crate::sidecar;
@@ -65,6 +65,20 @@ struct Now {
     people: Vec<String>,
     own: BTreeMap<String, Vec<String>>,
     fields: Vec<Field>,
+    /// What Owlbum would write for the photo now ([`gather`]).
+    mine: Info,
+}
+
+impl Now {
+    /// What the album holds for field `f`.
+    fn held(&self, f: &Field) -> Vec<String> {
+        match f.id.as_str() {
+            fields::TITLE => self.title.clone().into_iter().collect(),
+            fields::NOTES => self.notes.clone().into_iter().collect(),
+            fields::PLACE_NAME => self.place_name.clone().into_iter().collect(),
+            id => self.own.get(id).cloned().unwrap_or_default(),
+        }
+    }
 }
 
 fn now(conn: &Connection, id: i64) -> Option<Now> {
@@ -85,6 +99,7 @@ fn now(conn: &Connection, id: i64) -> Option<Now> {
                     people: Vec::new(),
                     own: BTreeMap::new(),
                     fields: Vec::new(),
+                    mine: Info::default(),
                 })
             },
         )
@@ -103,6 +118,7 @@ fn now(conn: &Connection, id: i64) -> Option<Now> {
         .unwrap_or_default();
     out.own = fields::values(conn, id).unwrap_or_default();
     out.fields = fields_of(conn);
+    out.mine = gather(conn, id, AlbumInfo::ALL);
     Some(out)
 }
 
@@ -168,7 +184,16 @@ fn patch_of(now: &Now, info: &Info, replace: bool) -> Map<String, Value> {
             Some(p) if taken.contains(&p) => continue,
             Some(p) => {
                 taken.push(p);
-                info.list(p).to_vec()
+                // Owlbum writes more under a property than the field
+                // holds (a model's keywords beside the typed ones). Those
+                // come back in a file Owlbum wrote and are nobody's typing.
+                let held = now.held(f);
+                let derived = |v: &String| now.mine.list(p).contains(v) && !held.contains(v);
+                info.list(p)
+                    .iter()
+                    .filter(|v| !derived(v))
+                    .cloned()
+                    .collect()
             }
             None => info
                 .fields

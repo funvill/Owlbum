@@ -208,3 +208,83 @@ fn a_view_only_album_reads_nothing_back() {
     assert!(!apply(fx.album(), 999, &info, false), "no such photo");
     assert!(!apply(fx.album(), fx.id("a.jpg"), &Info::default(), true));
 }
+
+#[test]
+fn what_owlbum_derived_does_not_come_back_as_typed() {
+    let fx = Fx::new(&["a.jpg"]);
+    let mut list = album_fields(fx.album()).unwrap();
+    list.push(Field {
+        id: String::new(),
+        name: "Words".into(),
+        kind: FieldKind::Short,
+        section: FieldSection::Notes,
+        enabled: true,
+        property: "keywords".into(),
+        choices: Vec::new(),
+        builtin: false,
+        used: 0,
+    });
+    set_fields(fx.album(), list).unwrap();
+    let id = fx.id("a.jpg");
+    // A model's keywords and sentence, the star and a place: all written
+    // to the file, none of them typed into Words or Notes.
+    fx.album()
+        .write_photos(move |tx, _| {
+            tx.execute(
+                "INSERT INTO tags (photo_id, tagger, tagger_name, model_id, status, description, made_at)
+                 VALUES (?1, 'describe', 'Describe', 'm', 'done', 'An owl on a branch.', 5)",
+                [id],
+            )
+            .unwrap();
+            tx.execute(
+                "INSERT INTO photo_labels (kind, label, photo_id, tagger)
+                 VALUES ('keyword', 'barred owl', ?1, 'birds')",
+                [id],
+            )
+            .unwrap();
+            Ok(())
+        })
+        .unwrap();
+    crate::sidecar::set_enabled(fx.album(), true).unwrap();
+    fx.set(
+        "a.jpg",
+        json!({ "title": "Mine", "star": true, "people": ["Ada"],
+                "location": { "lat": 49.3, "lon": -123.1, "name": "Park" } }),
+    );
+    fx.settle();
+    let before = held(&fx, "a.jpg");
+    assert_eq!(before.list(Prop::Subject), ["barred owl"]);
+
+    // Another program changes the title and nothing else.
+    let theirs = {
+        let mut only = Info::default();
+        only.add(Prop::Title, "Theirs");
+        let file = fs::read(fx.side("a.jpg")).unwrap();
+        xmp::build(Some(&file), &[Prop::Title], &only, Wrapper::Sidecar)
+            .unwrap()
+            .unwrap()
+    };
+    write_side(&fx, "a.jpg", &theirs, 50);
+    assert_eq!(fx.scan().read_back, 1);
+
+    let after = held(&fx, "a.jpg");
+    assert_eq!(after.text(Prop::Title), Some("Theirs"));
+    let (notes, words): (Option<String>, i64) = fx
+        .album()
+        .db()
+        .read(move |c| {
+            Ok(c.query_row(
+                "SELECT notes, (SELECT COUNT(*) FROM field_values WHERE photo_id = ?1)
+                   FROM photos WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap())
+        })
+        .unwrap();
+    assert_eq!(notes, None, "the model's sentence is not typed notes");
+    assert_eq!(words, 0, "the model's keyword is not a typed value");
+    assert_eq!(after.list(Prop::Subject), before.list(Prop::Subject));
+    assert_eq!(after.list(Prop::People), before.list(Prop::People));
+    assert_eq!(after.gps(), before.gps());
+}

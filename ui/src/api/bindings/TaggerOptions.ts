@@ -32,4 +32,9 @@ program: Program | null,
  * Local program: the most seconds a photo may take, 1 to 600; null:
  * 60.
  */
-time_limit: number | null, };
+time_limit: number | null, 
+/**
+ * Classify: Look closer (issue 310), the model also sees overlapping
+ * parts of the photo, so a small subject is seen larger. Slower.
+ */
+look_closer: boolean, };

@@ -132,3 +132,18 @@
   justify-content: flex-end;
   gap: var(--space-2);
 }
+
+/* Find a model, Add from this computer (issue 310). */
+.ow-tagging-settings__find {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The Birds template's note and its manual button. */
+.ow-tagging-settings__birds {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}

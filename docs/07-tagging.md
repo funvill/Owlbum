@@ -982,7 +982,7 @@ The Photo tagging tab of the Settings dialog (the dialog and its tabs are in [De
 
 **Add tagger…** opens a panel in place of the button, in two steps:
 
-1. **Start from** a template, a radio group: Description, Objects, Keywords, Species, Your own words, Local program, Blank, each with a line saying what it does. **Next** goes on; **Cancel** closes.
+1. **Start from** a template, a radio group: Description, Objects, Keywords, Species, Birds (issue 310), Your own words, Local program, Blank, each with a line saying what it does. **Next** goes on; **Cancel** closes.
 2. **The tagger.** The fields start from the template:
 
 | Template | Name | Method | Model | Word list |
@@ -1073,7 +1073,7 @@ The owner's feedback on 0.2.0 (#236, #239): add a model from Hugging Face throug
 
 A custom model is run by a tagger: an image classifier by a Classify tagger, a CLIP-family species model by a Match words tagger with the species list (or, since issue 290, the keyword list or own words). In Settings it is found and added in Add tagger… (the Species template opens the search), and becomes the model of the tagger being made; the first such tagger takes the id `species`. A CLIP-family model keeps vectors and can serve search by meaning (Taggers, "Search by meaning"); a classifier cannot. Any number can be added.
 
-Two layouts are supported: (a) an **ONNX image classifier**, one picture in and one score for each label out; (b) a **CLIP-family model** such as BioCLIP, an image encoder and a text encoder, run against the species list compiled into Owlbum (#246, below).
+Two layouts are supported: (a) an **ONNX image classifier**, one picture in and one score for each label out; (b) a **CLIP-family model** such as BioCLIP, an image encoder and a text encoder, run against the species list compiled into Owlbum (#246, below). A classifier can also come from (c) **a folder on this computer** (issue 310, below).
 
 #### (a) ONNX image classifier
 
@@ -1082,7 +1082,7 @@ Two layouts are supported: (a) an **ONNX image classifier**, one picture in and 
 | Labels | `config.json`: `id2label` with ids 0 to n-1 and no gaps (transformers), or `label_names` (timm). At least 2, at most 100,000. |
 | Picture settings | `preprocessor_config.json` (transformers): `size` as `{height, width}`, `{shortest_edge}` or a number; `crop_size` with `do_center_crop`; ConvNeXt's `crop_pct` (below 384 it resizes to `shortest_edge / crop_pct` and crops `shortest_edge`); `image_mean`, `image_std`, `rescale_factor`, `do_normalize`, `do_rescale`, `resample` (PIL numbers). Or, with no preprocessor file, timm's `pretrained_cfg`: `input_size`, `mean`, `std`, `crop_pct` (0.875 when missing), `interpolation`. A shortest-edge resize with no crop takes the centre square. |
 | Scores | `problem_type: multi_label_classification` uses a sigmoid on each score; otherwise the softmax over all labels. |
-| The ONNX file | The first of `onnx/model.onnx`, `model.onnx`, `onnx/model_quantized.onnx`, `onnx/model_int8.onnx`, `model_quantized.onnx` the repository has. A model whose weights sit in a separate file (`model.onnx_data`) is not supported. |
+| The ONNX file | The first of `onnx/model.onnx`, `model.onnx`, `onnx/model_quantized.onnx`, `onnx/model_int8.onnx`, `model_quantized.onnx` the repository has. Since issue 310 its weights may sit in an external data file beside it, named `{onnx}.data` or `{onnx}_data`; that file is downloaded too, pinned by its own SHA-256. |
 | Shapes, checked at load | One float input `[batch, 3, height, width]` (a dimension may be free) and an output `[batch, labels]`. A fixed input size the JSON files do not give wins: the picture is squashed to it. A model with another shape fails to load: "This model is not an image classifier Owlbum can run: {reason}." in the log, and the part joins the not-working set. |
 
 Object detectors, segmenters and models that need code from their repository are not supported.
@@ -1106,7 +1106,24 @@ Designed and verified on #246. A CLIP model gives a vector for a picture and one
 
 **The list's vectors are made once and cached.** Before the first photo of a tagger with the species list (a load before issue 290) the 31,344 prompts run through the text encoder in batches of 64, as unit vectors, into `<model folder>/species-<first 16 hex of the list's SHA-256>.f32` (the 8 bytes `OWLSPV1` and a zero byte, D and N as little-endian u32, then N x D float32; 64 MB for BioCLIP). Every 8 batches the progress is written to `species-<hash>.part`, so a load that is stopped resumes where it stopped. Later loads read the file (about a second). A changed list has another hash and is embedded again. The first load is slow (about 80 to 100 ms a name on the busy 4-thread development machine, so 40 to 50 minutes; less on a faster machine): it has its own limit, `species_list` = 2 hours, instead of the 180 s load limit, and closing the album or Owlbum stops it without marking the part not working. Removing the model deletes its folder with the cache. While it runs the tagging bar shows the part loading; the log says how far it got.
 
-Verified model (2026-11-28): [`jsteinshouer/trail-bingo-bioclip-onnx`](https://huggingface.co/jsteinshouer/trail-bingo-bioclip-onnx) @ `25d50dd481d6a748ce78c8bc513a420bf7d3d279`, MIT, BioCLIP (ViT-B/16) exported by open_clip and `torch.onnx`: `image_encoder_fp16.onnx` 172,899,543 bytes (`pixel_values [batch, 3, 224, 224]` to `embeddings [batch, 512]`), `text_encoder_fp16.onnx` 127,573,460 bytes (`input_ids [batch, 77]` to `embeddings [batch, 512]`), weights stored as float16 and computed as float32, `tokenizer.json`; 302 MB in all. Results on Wikipedia photos are on #246; the opt-in test `a_clip_species_model_when_one_is_given` (`OWLBUM_TEST_CLIP`, `OWLBUM_TEST_CLIP_PHOTOS`) runs it through Owlbum's runner. BioCLIP 2 (ViT-L/14) is better, notably on insects, but its exports with both encoders were 858 MB and float16-only (half a second a name, 4 s a photo on the processor) on that date; one fits once a float32-math or int8 export under 600 MB appears. Exports with only an image encoder (most BioCLIP 2 ones) cannot embed the list and are refused ("it has no image and text encoder ONNX files").
+Verified model (2026-11-28): [`jsteinshouer/trail-bingo-bioclip-onnx`](https://huggingface.co/jsteinshouer/trail-bingo-bioclip-onnx) @ `25d50dd481d6a748ce78c8bc513a420bf7d3d279`, MIT, BioCLIP (ViT-B/16) exported by open_clip and `torch.onnx`: `image_encoder_fp16.onnx` 172,899,543 bytes (`pixel_values [batch, 3, 224, 224]` to `embeddings [batch, 512]`), `text_encoder_fp16.onnx` 127,573,460 bytes (`input_ids [batch, 77]` to `embeddings [batch, 512]`), weights stored as float16 and computed as float32, `tokenizer.json`; 302 MB in all. Results on Wikipedia photos are on #246; the opt-in test `a_clip_species_model_when_one_is_given` (`OWLBUM_TEST_CLIP`, `OWLBUM_TEST_CLIP_PHOTOS`) runs it through Owlbum's runner. BioCLIP 2 (ViT-L/14) is better, notably on insects, but its exports with both encoders were 858 MB and float16-only (half a second a name, 4 s a photo on the processor) on that date; one fits once a float32-math or int8 export appears (the limit was then 600 MB; it is 2 GB since issue 310). Exports with only an image encoder (most BioCLIP 2 ones) cannot embed the list and are refused ("it has no image and text encoder ONNX files").
+
+#### (c) A model from this computer
+
+Issue 310: the most accurate classifiers for wildlife (EVA02-Large fine-tuned on iNaturalist 2021 by timm, 92.05% top-1 over 10,000 species) have no ONNX copy on Hugging Face, and Owlbum downloads only from there. The owner chose not to host a converted copy (2026-12-04), so a classifier can also be added from a folder on this computer: **Add from this computer…** beside **Find a model on Hugging Face** in a Classify tagger's form (`tagging_custom_add_folder`, which opens the native folder picker and answers the model, or null when cancelled).
+
+| Piece | Rule |
+|---|---|
+| The folder | Exactly one ONNX file (any name ending in `.onnx`; none: "That folder has no ONNX file (.onnx).", more: "That folder has more than one ONNX file. Keep only the model's, then try again."), its external data file if it has one (`{onnx}.data` or `{onnx}_data`), `config.json` ("That folder has no config.json, which names the model's labels.") and, if present, `preprocessor_config.json`, read as layout (a). Other files are ignored. |
+| Licence | The `license:` line of the front matter of a `README.md` in the folder, as Hugging Face model cards write it; "Not stated" when there is none. |
+| Size | At most 4 GB, all files together. |
+| Copy | The files are copied into `<models>/local-incoming-<random>/` and hashed while they are copied, then the folder is renamed to the model's id, so the original folder can be deleted. A copy that fails is removed ("The model's files could not be copied: {reason}"). The files are vouched for in `verified.json` at once, so the model is ready to use. |
+| Entry | In `custom.json` with `source: "local"`: `repo` is the folder's name (1 to 100 characters), `revision` the first 40 hex characters of the ONNX file's SHA-256, `id` `local-` + the name in lower case with other characters as `-` (at most 40) + `-` + the revision's first 8 characters. Adding the same files again answers the model already added. |
+| Download | Never: `tagging_download` refuses it ("This model was added from this computer. Remove it, then add its folder again."). In Settings a local model whose files are missing or changed shows "Its files are missing or changed. Remove it, then add its folder again." and Remove. |
+
+**The Birds template** (Add tagger…, after Species) makes a Classify tagger named Birds with Look closer on and the most labels 3, on the first model added from this computer that is ready, else none. Its form says how the model is made, with **Open the manual**.
+
+**The conversion script**, `scripts/models/inat21-to-onnx.py` (Python, PyTorch for the processor, timm, onnx, onnxruntime), downloads `timm/eva02_large_patch14_clip_336.merged2b_ft_inat21` at commit `e3840d8ba7d93092d9c23dfb02b5df5d30917f79` (CC-BY-NC-4.0), exports it with `torch.onnx.export` (opset 17, the TorchScript exporter, timm's fused attention off because it does not trace) to one float32 `model.onnx` with a free batch dimension, checks the ONNX file's top 5 against PyTorch's on three random pictures, and writes `config.json` (the model's own: `label_names` and `pretrained_cfg`) and a `README.md` with the licence and credits. Verified 2026-12-04: `model.onnx` 1,270,333,015 bytes, input `pixel_values [batch, 3, 336, 336]`, output `logits [batch, 10000]`, largest score difference 0.00004; labels are `Genus species`. Through Owlbum's runner (the opt-in test `a_custom_classifier_when_one_is_given` with `OWLBUM_TEST_CLASSIFIER_ONNX=model.onnx`) on a debug build, on the medium thumbnail: a gray hairstreak on milkweed 0.94 (0.98 with Look closer), a grizzly bear "ursus arctos" 0.91, a katydid "oak bush-cricket" 0.95 (0.98), each in about 2.3 s (35 to 50 s with Look closer).
 
 ### Results
 
@@ -1117,6 +1134,8 @@ species(picture):
   keep the labels with score >= 0.25, best first (ties: label order),
        one entry for each label, at most 3
 ```
+
+With Look closer (above), `scores` is each label's better score of the whole picture and the surest part.
 
 For a CLIP model:
 
@@ -1131,7 +1150,9 @@ species(picture):
 
 The share alone is not enough for CLIP: a softmax over the list always has a winner, and on photos with no bird or insect (a dog, a fox, a pizza, a rose, a tower) BioCLIP gave its winner up to 0.56 of the softmax over the full list (0.84 over a 430-name subset), but at a cosine of at most 0.283, against 0.33 to 0.36 for real matches; the floor of 0.30 sits between. Both numbers are stored in the model's entry (`threshold`, `min_cosine`).
 
-A classifier's labels are made fit to be keywords: `_` is a space, a leading WordNet id (`n01440764`) and anything after the first comma are dropped, spaces are collapsed, lower case, at most 100 characters. A model whose labels are mostly numbers or `LABEL_n` is refused at Add ("its labels are numbers, not names").
+A classifier's labels are made fit to be keywords: `_` is a space, a leading WordNet id (`n01440764`) and anything after the first comma are dropped, spaces are collapsed, lower case, at most 100 characters. A label that is a `genus species` name in the species list compiled into Owlbum (layout (b)) becomes that species' common name in lower case, such as "ardea herodias" to "great blue heron" (issue 310); other scientific names stay as they are. A model whose labels are mostly numbers or `LABEL_n` is refused at Add ("its labels are numbers, not names").
+
+**Look closer** (issue 310) is a Classify tagger's option (`options.look_closer`, off by default; part of the options hash only when on). The model looks at the whole picture, then at square parts of it: squares the picture's shorter side long, then half of it, each overlapping its neighbours by half and reaching every edge, leaving out any size smaller than the model's input. The part whose highest score is the highest of all is kept, and each label takes the better of its score on the whole picture and on that part; the threshold and the most labels then apply as usual. Only the one part counts: when each label took its best score over every part, parts of fur, bark or water gave confident wrong species (on a bear: "sus scrofa" 0.80 and "weka" 0.49 beside "ursus arctos" 0.91). On the 1,600 px medium thumbnail of a 3:2 photo with a 336 px model that is 26 parts besides the whole, so a photo takes about 27 runs (about 45 s with EVA02-Large on the development machine, against 2.3 s); the time limit of a run is 40 times the classifier's 30 s.
 
 The result is a `tags` row of the tagger (`tagger = 'species'` for the Species tagger) with the species in its `keywords` column (`[{label, score}]`). The newest done species row adds its labels to `photo_labels` as keywords, so search and the keyword filter find them. The details panel shows them as chips in the tagger's own section (`TaggerTags.labels`). A photo with none is `done` with no species.
 
@@ -1145,10 +1166,10 @@ Each search result is judged, and a result Owlbum cannot run says why ("Can't be
 | `pipeline_tag` is `image-classification` | "it is not an image classifier" |
 | One of the ONNX files above | "it has no ONNX file" |
 | A `config.json` | "it has no config.json" |
-| No separate weights file | "its weights are in a separate file" |
+| No other file named after the ONNX file than its external data file (`{onnx}.data`, `{onnx}_data`) | "its weights are in a separate file" |
 | A licence tag | "its licence is not stated" |
-| At most 600 MB, all files together (when sizes are known) | "it is too large ({size}; the limit is 600 MB)" |
-| The ONNX file's SHA-256 is listed (LFS) | "Hugging Face gives no checksum for its ONNX file" |
+| At most 2 GB, all files together (when sizes are known; 600 MB before issue 310) | "it is too large ({size}; the limit is 2.0 GB)" |
+| The ONNX file's SHA-256 is listed (LFS), and its external data file's | "Hugging Face gives no checksum for its ONNX file" |
 
 A CLIP model (layout (b)) is judged by the same rows, except that the classifier rows (pipeline, ONNX file, `config.json`) are replaced by: an image and a text encoder ("it has no image and text encoder ONNX files") and a `tokenizer.json` ("it has no tokenizer.json"); both encoders need their SHA-256 listed and neither may have separate weights.
 
@@ -1176,7 +1197,7 @@ The id is `hf-`, the repository in lower case with every other character as `-`,
 
 What is never done: running any code from a repository (no Python, no `trust_remote_code`, no tokenizer or processor code), fetching any file the entry does not pin, sending an account, token or cookie. Only JSON is read and only the ONNX file is run, by ONNX Runtime, on the processor.
 
-`custom.json` is read at start. An entry that Add could not have made is ignored and logged: its id must be the one its repository and commit give, its files' paths must stay inside the model's folder, every file needs a size and a SHA-256, `config.json` (a CLIP model: `tokenizer.json`, and a text encoder other than its image encoder) and the ONNX file must be among them, a CLIP model needs `min_cosine` between -1 and 1, and the total must be at most 600 MB.
+`custom.json` is read at start. An entry that Add could not have made is ignored and logged: its id must be the one its repository and commit give, its files' paths must stay inside the model's folder, every file needs a size and a SHA-256, `config.json` (a CLIP model: `tokenizer.json`, and a text encoder other than its image encoder) and the ONNX file must be among them, a CLIP model needs `min_cosine` between -1 and 1, and the total must be at most 2 GB. An entry with `source: "local"` (issue 310) instead needs the `local-` id its folder name and ONNX hash give, must be a classifier, and may total 4 GB.
 
 Remove (`tagging_remove`) deletes the files and the entry, and removes the taggers that use the model. Results in albums stay.
 
@@ -1213,7 +1234,7 @@ The search and Add are requests the user makes in Settings, by Rust, to `hugging
 | Limit | Value |
 |---|---|
 | Species models running | One (the chosen one), one photo at a time |
-| A custom model's files | 600 MB in all |
+| A custom model's files | 2 GB in all from Hugging Face; 4 GB from this computer |
 | One picture | 30 s |
 | A CLIP model's first load (embedding the species list) | 2 hours, can be stopped, resumes |
 | Species kept for a photo | 3, each with a score of at least 0.25 (CLIP: and a cosine of at least 0.30) |

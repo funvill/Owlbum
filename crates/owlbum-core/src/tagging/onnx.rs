@@ -1072,7 +1072,42 @@ impl Classifier {
         image: &TagImage,
         deadline: &Deadline,
     ) -> Result<Vec<KeywordScore>, BackendError> {
-        let (shape, data) = classify::tensor(&self.spec, image.rgb);
+        let mut best = self.scores(image.rgb, deadline)?;
+        if scoring.closer {
+            // Look closer (issue 310): the part of the photo the model is
+            // surest about, with the whole photo.
+            let (w, h) = image.rgb.dimensions();
+            let (iw, ih) = self.spec.input_size();
+            let mut surest: Option<Vec<f32>> = None;
+            for (x, y, side) in classify::parts(w, h, iw.min(ih)) {
+                let part = image::imageops::crop_imm(image.rgb, x, y, side, side).to_image();
+                let scores = self.scores(&part, deadline)?;
+                if surest
+                    .as_ref()
+                    .is_none_or(|s| classify::top(&scores) > classify::top(s))
+                {
+                    surest = Some(scores);
+                }
+            }
+            if let Some(s) = surest {
+                classify::keep_best(&mut best, &s);
+            }
+        }
+        Ok(classify::best_of(
+            &self.spec,
+            &best,
+            scoring.threshold,
+            scoring.max,
+        ))
+    }
+
+    /// One picture's score for each label.
+    fn scores(
+        &mut self,
+        rgb: &image::RgbImage,
+        deadline: &Deadline,
+    ) -> Result<Vec<f32>, BackendError> {
+        let (shape, data) = classify::tensor(&self.spec, rgb);
         let input = Tensor::from_array((shape, data)).map_err(lost)?;
         let dog = Watchdog::start(deadline)?;
         let out = self
@@ -1080,12 +1115,7 @@ impl Classifier {
             .run_with_options(ort::inputs![self.input.as_str() => input], &dog.options)
             .map_err(run_err(deadline))?;
         let (_, logits) = out[0].try_extract_tensor::<f32>().map_err(lost)?;
-        Ok(classify::top_labels(
-            &self.spec,
-            logits,
-            scoring.threshold,
-            scoring.max,
-        ))
+        Ok(classify::scores(&self.spec, logits))
     }
 }
 
@@ -1504,9 +1534,12 @@ mod tests {
     /// A custom classifier by hand (docs/07-tagging.md, "Custom models"):
     /// runs only when `OWLBUM_TEST_CLASSIFIER` names a folder holding a
     /// classifier's `config.json`, `preprocessor_config.json` and
-    /// `onnx/model.onnx`, and `OWLBUM_TEST_CLASSIFIER_PHOTO` a picture; it
-    /// prints the species and checks `OWLBUM_TEST_CLASSIFIER_EXPECT`, when
-    /// given, is among them. Never downloads.
+    /// `onnx/model.onnx` (or the file `OWLBUM_TEST_CLASSIFIER_ONNX` names),
+    /// and `OWLBUM_TEST_CLASSIFIER_PHOTO` a picture, shrunk as the medium
+    /// thumbnail is; it prints the species and checks
+    /// `OWLBUM_TEST_CLASSIFIER_EXPECT`, when given, is among them.
+    /// `OWLBUM_TEST_CLASSIFIER_CLOSER=1` turns on Look closer (issue 310).
+    /// Never downloads.
     #[test]
     fn a_custom_classifier_when_one_is_given() {
         let (Some(dir), Some(photo)) = (
@@ -1520,18 +1553,21 @@ mod tests {
             bytes: 1,
             sha256: "0".repeat(64),
         };
+        let onnx = std::env::var("OWLBUM_TEST_CLASSIFIER_ONNX")
+            .unwrap_or_else(|_| "onnx/model.onnx".to_owned());
         let entry = super::super::hf::Entry {
             id: "hf-test-classifier-00000000".into(),
             repo: "test/classifier".into(),
             revision: "0".repeat(40),
             licence: "mit".into(),
-            onnx: "onnx/model.onnx".into(),
-            files: vec![file("config.json"), file("onnx/model.onnx")],
+            onnx: onnx.clone(),
+            files: vec![file("config.json"), file(&onnx)],
             labels: 0,
             threshold: 0.05,
             kind: super::super::hf::Kind::Classifier,
             text_onnx: None,
             min_cosine: None,
+            source: super::super::hf::Source::Hub,
         };
         let m: &'static ModelChoice = Box::leak(Box::new(super::super::custom::choice(
             &entry,
@@ -1540,7 +1576,11 @@ mod tests {
         let mut b = OnnxBackend::new().expect("ONNX Runtime starts");
         let long = Deadline::after(Duration::from_secs(120));
         b.load(m, &dir, default_threads(), &long).expect("loads");
-        let rgb = image::open(&photo).expect("the photo reads").to_rgb8();
+        let full = image::open(&photo).expect("the photo reads");
+        let side = crate::thumbs::make::MEDIUM_SIDE;
+        let rgb = full
+            .resize(side, side, image::imageops::FilterType::Triangle)
+            .to_rgb8();
         let img = TagImage {
             rgb: &rgb,
             name: "photo.jpg",
@@ -1549,7 +1589,9 @@ mod tests {
             threshold: classify::SPECIES_THRESHOLD,
             floor: None,
             max: classify::MAX_SPECIES,
+            closer: std::env::var("OWLBUM_TEST_CLASSIFIER_CLOSER").is_ok_and(|v| v == "1"),
         };
+        let long = Deadline::after(Duration::from_secs(1200));
         let t = std::time::Instant::now();
         let species = b.classify(m.id, &scoring, &img, &long).expect("runs");
         println!("species in {:?}: {species:?}", t.elapsed());
@@ -1583,6 +1625,7 @@ mod tests {
                 threshold: 0.0,
                 floor: None,
                 max: n,
+                closer: false,
             },
         );
         shares
@@ -1609,6 +1652,7 @@ mod tests {
             threshold: 0.0,
             floor: None,
             max: 1,
+            closer: false,
         }
     }
 
@@ -1650,6 +1694,7 @@ mod tests {
             kind: super::super::hf::Kind::Clip,
             text_onnx: Some("text_encoder_fp16.onnx".into()),
             min_cosine: Some(zeroshot::COSINE_FLOOR),
+            source: super::super::hf::Source::Hub,
         };
         let m: &'static ModelChoice = Box::leak(Box::new(super::super::custom::choice(
             &entry,
@@ -1844,6 +1889,7 @@ mod tests {
                         threshold: m.keyword_threshold.unwrap_or(0.05),
                         floor: None,
                         max: results::MAX_KEYWORDS,
+                        closer: false,
                     };
                     let k = b
                         .match_words(m.id, &Words::Keywords, &scoring, &img, &long())
@@ -1864,6 +1910,7 @@ mod tests {
                         threshold: 0.0,
                         floor: None,
                         max: 2,
+                        closer: false,
                     };
                     let t = std::time::Instant::now();
                     let o = b

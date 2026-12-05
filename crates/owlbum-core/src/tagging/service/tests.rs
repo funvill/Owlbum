@@ -1533,6 +1533,7 @@ fn fake_entry() -> hf::Entry {
         kind: hf::Kind::Classifier,
         text_onnx: None,
         min_cosine: None,
+        source: hf::Source::Hub,
     }
 }
 
@@ -1659,6 +1660,55 @@ fn search_and_add_pin_a_model_from_hugging_face() {
     assert!(t.search_models("bird").unwrap().models[0].added);
     t.shutdown();
     // The settings database closes before its folder goes.
+    drop(t);
+}
+
+#[test]
+fn a_model_folder_is_added_ready_to_use_and_never_downloaded() {
+    use hf::tests::ApiFetch;
+    let (t, tmp) = over_api(ApiFetch::default());
+    let fixture = |name: &str| {
+        std::fs::read(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("src/tagging/hf_fixtures")
+                .join(name),
+        )
+        .unwrap()
+    };
+    let folder = tmp.path().join("my birds");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("config.json"), fixture("bird_config.json")).unwrap();
+    std::fs::write(
+        folder.join("preprocessor_config.json"),
+        fixture("bird_preprocessor_config.json"),
+    )
+    .unwrap();
+    std::fs::write(folder.join("model.onnx"), b"weights").unwrap();
+    std::fs::write(
+        folder.join("README.md"),
+        "---
+license: cc-by-nc-4.0
+---
+",
+    )
+    .unwrap();
+    let info = t.add_folder(&folder).unwrap();
+    assert!(info.id.starts_with("local-my-birds-"), "{}", info.id);
+    assert!(info.local);
+    assert_eq!(info.method, Method::Classify);
+    assert_eq!(info.label, "my birds");
+    assert_eq!(info.licence, "cc-by-nc-4.0");
+    assert_eq!(info.state, InstallState::Ok, "hashed while copied");
+    assert_eq!(custom::load(t.models_dir()).len(), 1);
+    // The same folder again answers the same model.
+    assert_eq!(t.add_folder(&folder).unwrap().id, info.id);
+    assert_eq!(custom::load(t.models_dir()).len(), 1);
+    let e = t.download(&info.id).unwrap_err();
+    assert_eq!(e.code, ErrorCode::ModelNotUsable);
+    assert_eq!(e.message, words::LOCAL_ADD_AGAIN);
+    let e = t.add_folder(&tmp.path().join("missing")).unwrap_err();
+    assert_eq!(e.code, ErrorCode::ModelNotUsable);
+    t.shutdown();
     drop(t);
 }
 

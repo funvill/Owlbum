@@ -55,8 +55,11 @@ pub struct ModelInfo {
     pub seconds_per_photo: f32,
     pub state: InstallState,
     pub bytes_present: u64,
-    /// The Hugging Face repository.
+    /// The Hugging Face repository, or the folder's name for a model added
+    /// from this computer.
     pub repo: String,
+    /// Added from a folder on this computer (issue 310): never downloaded.
+    pub local: bool,
 }
 
 /// A download in progress.
@@ -721,6 +724,7 @@ impl Tagging {
                 state,
                 bytes_present: install::bytes_present(&self.dir(m), m),
                 repo: m.repo.to_owned(),
+                local: self.is_local(m.id),
             });
         }
         let d = self.downloads();
@@ -768,6 +772,12 @@ impl Tagging {
     /// `tagging_download`: starts the download on its own thread.
     pub fn download(&self, id: &str) -> AppResult<()> {
         let m = self.model(id)?;
+        if self.is_local(m.id) {
+            return Err(AppError::new(
+                ErrorCode::ModelNotUsable,
+                words::LOCAL_ADD_AGAIN,
+            ));
+        }
         let mut d = self.downloads();
         if d.running
             .as_ref()
@@ -968,6 +978,52 @@ impl Tagging {
                     .push(custom::choice(&entry, self.inner.custom_family));
                 c.entries = entries;
                 self.set_catalogue(&c);
+            }
+        }
+        self.models()
+            .models
+            .into_iter()
+            .find(|m| m.id == id)
+            .ok_or_else(|| AppError::new(ErrorCode::NoSuchModel, words::NO_SUCH_MODEL))
+    }
+
+    /// True for a custom model added from a folder on this computer.
+    fn is_local(&self, id: &str) -> bool {
+        self.custom()
+            .entries
+            .iter()
+            .any(|e| e.id == id && e.source == hf::Source::Local)
+    }
+
+    /// `tagging_custom_add_folder` (issue 310): checks a model folder on
+    /// this computer, copies its files into the models folder, vouches for
+    /// them, and adds it to the species models, ready to use. Adding the
+    /// same files again answers the model already added.
+    ///
+    /// # Errors
+    ///
+    /// `model_not_usable` with the sentence to show.
+    pub fn add_folder(&self, folder: &std::path::Path) -> AppResult<ModelInfo> {
+        let entry = custom::from_folder(folder, &self.inner.models)
+            .map_err(|m| AppError::new(ErrorCode::ModelNotUsable, m))?;
+        let id = entry.id.clone();
+        let mut c = self.custom();
+        if !c.entries.iter().any(|e| e.id == id) {
+            let mut entries = c.entries.clone();
+            entries.push(entry.clone());
+            custom::save(&self.inner.models, &entries)
+                .map_err(|e| AppError::internal(format!("saving the custom models: {e}")))?;
+            c.choices
+                .push(custom::choice(&entry, self.inner.custom_family));
+            c.entries = entries;
+            self.set_catalogue(&c);
+        }
+        drop(c);
+        // Hashed while copying: vouched for at once, so it is ready.
+        if let Some(m) = self.catalogue().get(&id) {
+            let dir = self.dir(m);
+            for f in m.files {
+                let _ = install::vouch(&dir, m, f);
             }
         }
         self.models()

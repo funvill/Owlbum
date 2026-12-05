@@ -156,6 +156,7 @@ pub fn keywords(
             threshold,
             floor: None,
             max: MAX_KEYWORDS,
+            closer: false,
         },
     )
 }
@@ -167,6 +168,9 @@ pub struct Scoring {
     pub threshold: f32,
     pub floor: Option<f32>,
     pub max: usize,
+    /// Classify: Look closer (issue 310), the model also sees parts of the
+    /// photo and each label keeps its best score.
+    pub closer: bool,
 }
 
 /// The labels of a picture whose unit vector is `v`, against the unit

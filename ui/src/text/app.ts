@@ -188,6 +188,7 @@ export const taggingSettingsText = {
     usedBy: (names: string) => `Used by ${names}`,
     unused: "Not used by any tagger",
     removeLabel: (label: string) => `Remove the model ${label}`,
+    addAgain: "Its files are missing or changed. Remove it, then add its folder again.",
     confirm: (label: string, taggers: string) =>
       taggers === ""
         ? `Remove ${label}? Its files are deleted from this computer.`
@@ -203,6 +204,10 @@ export const taggingSettingsText = {
       objects: { label: "Objects", note: "The things in each photo with counts, such as \"dog ×2\", with Florence-2." },
       keywords: { label: "Keywords", note: "Keywords from a list of 564 words, with CLIP. Also gives search by meaning." },
       species: { label: "Species", note: "The bird, insect or plant, with a model you find on Hugging Face." },
+      birds: {
+        label: "Birds",
+        note: "The species of bird, insect, plant or other wildlife, with EVA02 trained on iNaturalist: the most accurate. You make its model once on this computer.",
+      },
       own: { label: "Your own words", note: "Looks for words you give, such as receipt, whiteboard, screenshot, with CLIP." },
       program: { label: "Local program", note: "A program or a local server of your own, such as an Ollama vision model." },
       blank: { label: "Blank", note: "Choose everything yourself." },
@@ -219,6 +224,13 @@ export const taggingSettingsText = {
     notDownloaded: "not downloaded yet",
     findModel: "Find a model on Hugging Face",
     hideFind: "Hide the Hugging Face search",
+    addFolder: "Add from this computer…",
+    addFolderNote: "A folder with an ONNX image classifier and its config.json, such as the Birds model the conversion script makes.",
+    birdsNote:
+      "The Birds model is made once on this computer by a script that comes with Owlbum, then added with Add from this computer. The manual's Birds section shows how. Its licence (CC-BY-NC-4.0) allows any use but commercial use.",
+    openManual: "Open the manual",
+    lookCloser: "Look closer",
+    lookCloserNote: "Also looks at parts of each photo, so a small bird or insect is seen larger. About 20 times slower.",
     words: "Word list",
     wordLists: { keywords: "Owlbum's 564 keywords", species: "Owlbum's species list", own: "Your own words" },
     speciesFirstRun: "The first run reads all 31,000 names of the species list through this model, which can take from a few minutes to an hour. Owlbum keeps the result.",

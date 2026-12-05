@@ -31,6 +31,7 @@ function model(
     state: "absent",
     bytes_present: 0,
     repo: `owlbum-test/${id}`,
+    local: false,
   };
 }
 
@@ -49,6 +50,18 @@ export function fakeCustomModel(repo: string, bytes = 33_774_613, licence = "mit
     state: "absent",
     bytes_present: 0,
     repo,
+    local: false,
+  };
+}
+
+/** A model added from a folder on this computer (issue 310): copied in, so ready at once. */
+export function fakeLocalModel(name = "owlbum-birds-model"): ModelInfo {
+  return {
+    ...fakeCustomModel(name, 1_271_141_574, "cc-by-nc-4.0"),
+    id: `local-${name}-0f3a9c21`,
+    state: "ok",
+    bytes_present: 1_271_141_574,
+    local: true,
   };
 }
 
@@ -138,7 +151,7 @@ export function fakeTagger(id: string, name: string, method: Tagger["method"], m
     name,
     method,
     model_id: model,
-    options: { words: null, own_words: [], threshold: null, max_labels: null, program: null, time_limit: null },
+    options: { words: null, own_words: [], threshold: null, max_labels: null, program: null, time_limit: null, look_closer: false },
     paused: false,
   };
 }
@@ -268,6 +281,7 @@ export function createTaggingFake(): AreaHandlers<TaggingCommands> {
     },
   tagging_hf_search: () => fakeHfSearch(),
   tagging_custom_add: ({ repo }) => fakeCustomModel(repo),
+  tagging_custom_add_folder: () => fakeLocalModel(),
   tagging_status: () => ({ ...idleProgress }),
   tagging_pause: () => null,
   tagging_start: () => null,

@@ -105,6 +105,7 @@
     "allow-query-window",
     "allow-search-meaning",
     "allow-tagging-custom-add",
+    "allow-tagging-custom-add-folder",
     "allow-tagging-download",
     "allow-tagging-download-cancel",
     "allow-tagging-focus",

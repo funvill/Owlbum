@@ -57,6 +57,7 @@ fn main() {
             .unwrap_or(0.05),
         floor: None,
         max: MAX_KEYWORDS,
+        closer: false,
     };
     let seaside = text.as_ref().map(|t| t.embed("seaside", &long()).unwrap());
     for (name, rgb) in &pictures {

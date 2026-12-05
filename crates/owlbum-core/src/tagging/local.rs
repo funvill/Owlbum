@@ -709,6 +709,7 @@ pub fn scoring(threshold: Option<f32>, max_labels: Option<u32>) -> Scoring {
         threshold: threshold.unwrap_or(0.0),
         floor: None,
         max: max_labels.map_or(DEFAULT_MAX_LABELS, |n| n as usize),
+        closer: false,
     }
 }
 

@@ -78,6 +78,9 @@ pub struct TaggerOptions {
     /// Local program: the most seconds a photo may take, 1 to 600; null:
     /// 60.
     pub time_limit: Option<u32>,
+    /// Classify: Look closer (issue 310), the model also sees overlapping
+    /// parts of the photo, so a small subject is seen larger. Slower.
+    pub look_closer: bool,
 }
 
 /// One tagger of the list.
@@ -234,6 +237,9 @@ pub fn check(
     } else {
         options.words = None;
     }
+    if draft.method != Method::Classify {
+        options.look_closer = false;
+    }
     options.program = None;
     options.time_limit = None;
     let mut own: Vec<String> = Vec::new();
@@ -299,6 +305,7 @@ fn check_program(name: String, draft: &TaggerDraft) -> Result<TaggerDraft, AppEr
         max_labels: draft.options.max_labels,
         program: Some(program),
         time_limit: draft.options.time_limit,
+        look_closer: false,
     };
     check_numbers(&options)?;
     Ok(TaggerDraft {
@@ -345,7 +352,8 @@ pub fn valid_list(v: &Value) -> bool {
 /// "Taggers"; issue 289), kept in `tags.options_hash`. A row whose hash is
 /// not the tagger's is made again. It covers what changes the results: the
 /// word list (the one in use, so a missing list and the model's own agree),
-/// the own words, the threshold, the most labels and the program. The
+/// the own words, the threshold, the most labels, the program and Look
+/// closer. The
 /// name, the pause, the model (part of the row's key) and the time limit are
 /// left out. The values are hashed as saved, not as their defaults, so a
 /// later version with other defaults does not tag everything again. 16 hex
@@ -365,7 +373,13 @@ pub fn options_hash(t: &Tagger, model: &ModelChoice) -> String {
     } else {
         &[]
     };
-    let input = serde_json::json!([words, own, o.threshold, o.max_labels, program]);
+    let mut input = serde_json::json!([words, own, o.threshold, o.max_labels, program]);
+    // Added in issue 310: only when on, so other taggers keep their hash.
+    if o.look_closer
+        && let Some(list) = input.as_array_mut()
+    {
+        list.push(serde_json::json!("look_closer"));
+    }
     let digest = Sha256::digest(input.to_string().as_bytes());
     digest[..8].iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -417,6 +431,7 @@ pub fn scoring(t: &Tagger, model: &ModelChoice) -> Scoring {
         threshold: t.options.threshold.unwrap_or(threshold),
         floor,
         max: t.options.max_labels.map_or(max, |n| n as usize),
+        closer: t.method == Method::Classify && t.options.look_closer,
     }
 }
 
@@ -536,6 +551,9 @@ mod tests {
         let mut stricter = t.clone();
         stricter.options.threshold = Some(0.5);
         assert_ne!(options_hash(&stricter, model), h);
+        let mut closer = t.clone();
+        closer.options.look_closer = true;
+        assert_ne!(options_hash(&closer, model), h, "Look closer counts");
         let mut fewer = t.clone();
         fewer.options.max_labels = Some(2);
         assert_ne!(options_hash(&fewer, model), h);

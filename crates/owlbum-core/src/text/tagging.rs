@@ -126,6 +126,25 @@ pub fn not_usable(repo: &str, reason: &str) -> String {
 
 pub const ALREADY_ADDED: &str = "This model is already added.";
 
+// Adding a model from this computer (issue 310).
+
+pub const LOCAL_PICK_TITLE: &str = "Choose the model's folder";
+pub const LOCAL_NO_ONNX: &str = "That folder has no ONNX file (.onnx).";
+pub const LOCAL_MANY_ONNX: &str =
+    "That folder has more than one ONNX file. Keep only the model's, then try again.";
+pub const LOCAL_NO_CONFIG: &str = "That folder has no config.json, which names the model's labels.";
+pub const LICENCE_NOT_STATED: &str = "Not stated";
+pub const LOCAL_ADD_AGAIN: &str =
+    "This model was added from this computer. Remove it, then add its folder again.";
+
+pub fn local_too_large(size: &str, limit: &str) -> String {
+    format!("That model is too large ({size}; the limit is {limit}).")
+}
+
+pub fn local_copy_failed(reason: &str) -> String {
+    format!("The model's files could not be copied: {reason}")
+}
+
 // Why a search result is not usable (each is the `reason` above).
 
 pub const WHY_GATED: &str = "it needs a Hugging Face account (gated)";

@@ -14,7 +14,7 @@ import { useGridStore } from "../grid/store";
 import { TaggingSettings, modelSize, modelSpeed } from "./TaggingSettings";
 import { formFor, freeName, listsFor } from "./taggers";
 
-const NO_OPTIONS = { words: null, own_words: [], threshold: null, max_labels: null, program: null, time_limit: null };
+const NO_OPTIONS = { words: null, own_words: [], threshold: null, max_labels: null, program: null, time_limit: null, look_closer: false };
 
 function draft(name: string, method: TaggerDraft["method"], model: string): TaggerDraft {
   return { name, method, model_id: model, options: { ...NO_OPTIONS } };
@@ -362,7 +362,7 @@ describe("Settings → Photo tagging: Add tagger…", () => {
     await user.click(screen.getByRole("button", { name: w.next }));
   }
 
-  it("offers the seven templates, then fills in the Keywords tagger and adds it", async () => {
+  it("offers the eight templates, then fills in the Keywords tagger and adds it", async () => {
     const user = userEvent.setup();
     const fake = show();
     await user.click(await screen.findByRole("button", { name: w.open }));
@@ -372,6 +372,7 @@ describe("Settings → Photo tagging: Add tagger…", () => {
       "Objects",
       "Keywords",
       "Species",
+      "Birds",
       "Your own words",
       "Local program",
       "Blank",
@@ -391,6 +392,33 @@ describe("Settings → Photo tagging: Add tagger…", () => {
     expect(calls(fake, "tagging_tagger_add")).toEqual([{ tagger: { ...KEYWORDS, options: { ...NO_OPTIONS, words: "keywords" } } }]);
     await waitFor(() => expect(names()).toEqual(["Keywords"]));
     await waitFor(() => expect(screen.getByRole("button", { name: w.open })).toHaveFocus());
+  });
+
+  it("adds a Birds tagger with a model from this computer, looking closer (issue 310)", async () => {
+    const user = userEvent.setup();
+    const fake = show();
+    await start(user, "Birds");
+    expect(screen.getByRole("combobox", { name: w.method })).toHaveValue("classify");
+    expect(screen.getByRole("combobox", { name: w.model })).toHaveValue("");
+    expect(screen.getByText(w.birdsNote)).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: w.lookCloser })).toBeChecked();
+    expect(screen.getByRole("spinbutton", { name: w.maxLabels })).toHaveValue(3);
+    await user.click(screen.getByRole("button", { name: w.openManual }));
+    expect(calls(fake, "app_open_manual")).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: w.addFolder }));
+    await waitFor(() => expect(screen.getByRole("combobox", { name: w.model })).toHaveValue("local-owlbum-birds-model-0f3a9c21"));
+    expect(await seriousFindings(document.body)).toEqual([]);
+    await user.click(screen.getByRole("button", { name: w.submit }));
+    expect(calls(fake, "tagging_tagger_add")).toEqual([
+      {
+        tagger: {
+          name: "Birds",
+          method: "classify",
+          model_id: "local-owlbum-birds-model-0f3a9c21",
+          options: { ...NO_OPTIONS, max_labels: 3, look_closer: true },
+        },
+      },
+    ]);
   });
 
   it("names a copy Keywords 2, and refuses an empty or reserved name under the field", async () => {
@@ -524,7 +552,7 @@ describe("Settings → Photo tagging: Edit… (issue 294)", () => {
       name: "Ollama",
       method: "local_program",
       model_id: null,
-      options: { ...NO_OPTIONS, program: { form: "command", program: "tag.exe", args: ["{path}", "--fast"] }, time_limit: 30 },
+      options: { ...NO_OPTIONS, program: { form: "command", program: "tag.exe", args: ["{path}", "--fast"] }, time_limit: 30, look_closer: false },
     };
     const fake = show({}, [program]);
     await taggerList();
@@ -674,7 +702,7 @@ describe("Settings → Photo tagging: Local program (issue 286)", () => {
           options: {
             ...NO_OPTIONS,
             program: { form: "command", program: "C:\\Tools\\tag.exe", args: ["{path}", "--fast"] },
-            time_limit: 30,
+            time_limit: 30, look_closer: false,
           },
         },
       },
@@ -709,7 +737,7 @@ describe("Settings → Photo tagging: Local program (issue 286)", () => {
           options: {
             ...NO_OPTIONS,
             program: { form: "endpoint", url: "localhost:11434/api/generate", body: null },
-            time_limit: null,
+            time_limit: null, look_closer: false,
           },
         },
       },
@@ -723,7 +751,7 @@ describe("Settings → Photo tagging: Local program (issue 286)", () => {
       name: "Mine",
       method: "local_program",
       model_id: null,
-      options: { ...NO_OPTIONS, program: { form: "command", program: "fail.exe", args: [] }, time_limit: null },
+      options: { ...NO_OPTIONS, program: { form: "command", program: "fail.exe", args: [] }, time_limit: null, look_closer: false },
     };
     const fake = show({}, [saved]);
     await taggerList();

@@ -15,6 +15,7 @@ import type { TaggingProgress } from "./TaggingProgress";
 
 export type TaggingCommands = {
   tagging_custom_add: { args: { repo: string; revision: string }; result: ModelInfo };
+  tagging_custom_add_folder: { args: Record<string, never>; result: ModelInfo | null };
   tagging_download: { args: { model: string }; result: null };
   tagging_download_cancel: { args: Record<string, never>; result: null };
   tagging_focus: { args: { ids: Array<number> }; result: null };

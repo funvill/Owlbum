@@ -52,6 +52,7 @@ area! {
         tagging_runtime_download_cancel,
         tagging_hf_search,
         tagging_custom_add,
+        tagging_custom_add_folder,
     ],
     events: [TaggingProgress, DownloadProgress, RuntimeDownloadProgress],
 }
@@ -357,5 +358,23 @@ command! {
     pub async fn tagging_custom_add<R: Runtime>(repo: String, revision: String; app: AppHandle<R>) -> ModelInfo {
         let t = need(&app)?;
         off_main(text::appdata::READING_SETTINGS, move || t.add_model(&repo, &revision)).await
+    }
+}
+
+command! {
+    /// Adds a model from a folder on this computer (issue 310): opens the
+    /// native folder picker, then checks the folder and copies its files
+    /// into the models folder. Answers the model, ready to use, or null
+    /// when the picker was cancelled. Errors: `model_not_usable`.
+    pub async fn tagging_custom_add_folder<R: Runtime>(; app: AppHandle<R>) -> Option<ModelInfo> {
+        let t = need(&app)?;
+        let desktop = crate::commands::file::desktop(&app)?;
+        off_main(text::appdata::READING_SETTINGS, move || {
+            let Some(folder) = desktop.pick_folder(text::tagging::LOCAL_PICK_TITLE, None) else {
+                return Ok(None);
+            };
+            t.add_folder(&folder).map(Some)
+        })
+        .await
     }
 }

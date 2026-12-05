@@ -63,6 +63,10 @@ pub struct Limits {
     pub progress_event: Duration,
 }
 
+/// How many classifier runs a Look closer photo's time limit allows
+/// (issue 310): the whole photo and its parts, with room to spare.
+const CLOSER_RUNS: u32 = 40;
+
 impl Default for Limits {
     fn default() -> Self {
         Self {
@@ -1553,6 +1557,8 @@ fn tag(
             let limit = match t.work {
                 Work::Describe => shared.limits.describe,
                 Work::MatchWords(..) => shared.limits.keywords,
+                // Look closer runs the model on up to about 30 parts.
+                Work::Classify(s) if s.closer => shared.limits.species * CLOSER_RUNS,
                 Work::Classify(_) => shared.limits.species,
                 Work::Program(_, limit, _) => limit,
             };

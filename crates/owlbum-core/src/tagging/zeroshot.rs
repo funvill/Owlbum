@@ -104,6 +104,31 @@ pub fn labels() -> &'static [&'static str] {
     LABELS.get_or_init(|| list().iter().map(|s| s.label.as_str()).collect())
 }
 
+/// The keyword the list gives a `genus species` name (any case): its
+/// common name in lower case, when it has one (issue 310). A classifier
+/// whose labels are scientific names shows these instead.
+pub fn common_name(scientific: &str) -> Option<&'static str> {
+    use std::collections::HashMap;
+    static NAMES: OnceLock<HashMap<String, &'static str>> = OnceLock::new();
+    let names = NAMES.get_or_init(|| {
+        let mut map = HashMap::new();
+        for line in LIST.lines() {
+            if line.starts_with(['#', '>']) {
+                continue;
+            }
+            if let Some((sci, common)) = line.split_once('\t')
+                && !common.trim().is_empty()
+            {
+                map.entry(sci.trim().to_lowercase())
+                    .or_insert_with(|| common.trim());
+            }
+        }
+        map
+    });
+    let key = scientific.split_whitespace().collect::<Vec<_>>().join(" ");
+    names.get(&key.to_lowercase()).copied()
+}
+
 /// The first 16 hex characters of the list's SHA-256: names the cache, so
 /// a changed list is embedded again.
 pub fn list_hash() -> &'static str {
@@ -154,6 +179,7 @@ pub fn species(
             threshold: share,
             floor: Some(cosine),
             max: MAX_SPECIES,
+            closer: false,
         },
     )
 }

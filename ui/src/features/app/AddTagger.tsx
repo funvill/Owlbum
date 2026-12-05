@@ -7,7 +7,7 @@ import type { ModelsState } from "../../api/bindings/ModelsState";
 import type { Tagger } from "../../api/bindings/Tagger";
 import type { TaggerList } from "../../api/bindings/TaggerList";
 import type { WordList } from "../../api/bindings/WordList";
-import { Button, RadioGroup, SelectField, TextArea, TextField } from "../../controls";
+import { Button, Checkbox, RadioGroup, SelectField, TextArea, TextField } from "../../controls";
 import { taggingSettingsText as t } from "../../text/app";
 import { ProgramTest } from "./ProgramTest";
 import { ModelSearch } from "./TaggingModels";
@@ -33,6 +33,8 @@ interface AddTaggerProps {
   state: ModelsState;
   /** Adds a model found on Hugging Face and starts its download; null when it could not be added. */
   onAddModel: (m: HfModel) => Promise<ModelInfo | null>;
+  /** A model was added from a folder on this computer (issue 310): the models are read again. */
+  onModelsChanged?: () => void;
   /** The tagger was added, or saved: the list as Owlbum saved it. */
   onAdded: (list: TaggerList) => void;
   onClose: () => void;
@@ -51,13 +53,13 @@ function without<K extends string>(problems: Partial<Record<K, string>>, field: 
 type Field = keyof FormProblems | "words" | "method";
 
 /**
- * Add tagger…: pick a template (Description, Objects, Keywords, Species,
+ * Add tagger…: pick a template (Description, Objects, Keywords, Species, Birds,
  * Your own words, Local program or Blank), then set the name, method, model
  * and options (issue 284). A Local program has a command or an address in
  * place of a model, and "Test on this photo" (issue 286). The model comes from the catalogue or from the Hugging Face
  * search. Owlbum checks the tagger; a refusal shows under its field.
  */
-export function AddTagger({ state, onAddModel, onAdded, onClose, editing }: AddTaggerProps) {
+export function AddTagger({ state, onAddModel, onModelsChanged, onAdded, onClose, editing }: AddTaggerProps) {
   const w = t.add;
   const titleId = useId();
   const box = useRef<HTMLElement>(null);
@@ -68,7 +70,12 @@ export function AddTagger({ state, onAddModel, onAdded, onClose, editing }: AddT
   const [problems, setProblems] = useState<Partial<Record<Field, string>>>({});
   const [general, setGeneral] = useState<string | null>(null);
   const [finding, setFinding] = useState(false);
+  const [templateUsed, setTemplateUsed] = useState<TemplateId | null>(null);
   const [saving, setSaving] = useState(false);
+  /** A model added from this computer (issue 310), shown until the models are read again. */
+  const [addedHere, setAddedHere] = useState<ModelInfo[]>([]);
+  const [addingFolder, setAddingFolder] = useState(false);
+  const models = [...state.models.filter((m) => !addedHere.some((a) => a.id === m.id)), ...addedHere];
   const step = form === null ? "template" : "details";
   /** Counts refused saves: after each, the first field with a problem gets the focus. */
   const [refusals, setRefusals] = useState(0);
@@ -88,6 +95,7 @@ export function AddTagger({ state, onAddModel, onAdded, onClose, editing }: AddT
     setProblems({});
     setGeneral(null);
     setFinding(template === "species" && f.model === "");
+    setTemplateUsed(template);
   };
 
   const change = (f: TaggerForm, field?: Field) => {
@@ -131,6 +139,26 @@ export function AddTagger({ state, onAddModel, onAdded, onClose, editing }: AddT
     setForm((f) => (f === null ? f : withModel({ ...f, method: added.method }, added.id, [...state.models, added])));
     setProblems((p) => without(p, "model"));
     return true;
+  };
+
+  /** Add from this computer (issue 310): the folder picker, then the model is checked, copied and chosen. */
+  const addFolder = async () => {
+    if (addingFolder) return;
+    setAddingFolder(true);
+    setGeneral(null);
+    try {
+      const added = await api().invoke("tagging_custom_add_folder");
+      if (added !== null) {
+        setAddedHere((list) => [...list.filter((m) => m.id !== added.id), added]);
+        setForm((f) => (f === null ? f : withModel({ ...f, method: added.method }, added.id, [...models, added])));
+        setProblems((p) => without(p, "model"));
+        onModelsChanged?.();
+      }
+    } catch (e) {
+      setProblems((p) => ({ ...p, model: toAppError(e).message }));
+    } finally {
+      setAddingFolder(false);
+    }
   };
 
   const err = (field: Field) => (problems[field] !== undefined ? { error: problems[field] } : {});
@@ -190,7 +218,7 @@ export function AddTagger({ state, onAddModel, onAdded, onClose, editing }: AddT
             label={w.method}
             value={form.method}
             options={METHODS.map((m) => ({ value: m, label: t.methods[m] }))}
-            onChange={(v) => change(withMethod(form, v as Method, state.models), "model")}
+            onChange={(v) => change(withMethod(form, v as Method, models), "model")}
           />
           <p className="ow-settings__note">{t.methodNotes[form.method]}</p>
           {local ? (
@@ -198,19 +226,38 @@ export function AddTagger({ state, onAddModel, onAdded, onClose, editing }: AddT
           ) : (
             <ModelChoice
               form={form}
-              models={state.models}
-              onChange={(id) => change(withModel(form, id, state.models), "model")}
+              models={models}
+              onChange={(id) => change(withModel(form, id, models), "model")}
               error={problems.model}
             />
           )}
-          {form.method !== "describe" && !local && (
-            <Button size="sm" aria-expanded={finding} onClick={() => setFinding((v) => !v)}>
-              {finding ? w.hideFind : w.findModel}
-            </Button>
+          {templateUsed === "birds" && form.method === "classify" && (
+            <div className="ow-tagging-settings__birds">
+              <p className="ow-settings__note">{w.birdsNote}</p>
+              <Button size="sm" onClick={() => void api().invoke("app_open_manual")}>
+                {w.openManual}
+              </Button>
+            </div>
           )}
+          {form.method !== "describe" && !local && (
+            <div className="ow-tagging-settings__find">
+              <Button size="sm" aria-expanded={finding} onClick={() => setFinding((v) => !v)}>
+                {finding ? w.hideFind : w.findModel}
+              </Button>
+              {form.method === "classify" && (
+                <Button size="sm" busy={addingFolder} onClick={() => void addFolder()}>
+                  {w.addFolder}
+                </Button>
+              )}
+            </div>
+          )}
+          {form.method === "classify" && <p className="ow-settings__note">{w.addFolderNote}</p>}
           {finding && form.method !== "describe" && !local && <ModelSearch onAdd={addModel} />}
+          {form.method === "classify" && (
+            <Checkbox label={w.lookCloser} description={w.lookCloserNote} checked={form.closer} onChange={(v) => change({ ...form, closer: v })} />
+          )}
           {form.method === "match_words" && (
-            <WordsChoice form={form} models={state.models} onChange={(f) => change(f, "words")} error={problems.words} />
+            <WordsChoice form={form} models={models} onChange={(f) => change(f, "words")} error={problems.words} />
           )}
           {form.method !== "describe" && (
             <div className="ow-tagging-settings__numbers">

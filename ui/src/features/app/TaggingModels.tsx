@@ -46,6 +46,15 @@ export function ModelActions({ model, state, notWorking, removable, onAsk, onCan
       {t.remove}
     </Button>
   );
+  // A model added from this computer is never downloaded (issue 310): when it is not usable, it is added again.
+  if (model.local && model.state !== "ok" && model.state !== "checking" && model.state !== "unverified") {
+    return (
+      <>
+        <span className="ow-settings__note">{t.models.addAgain}</span>
+        {remove}
+      </>
+    );
+  }
   switch (model.state) {
     case "absent":
       return (
@@ -77,7 +86,7 @@ export function ModelActions({ model, state, notWorking, removable, onAsk, onCan
     case "ok":
       return (
         <>
-          {notWorking && (
+          {notWorking && !model.local && (
             <Button size="sm" disabledReason={busy} onClick={onAsk}>
               {t.downloadAgain}
             </Button>

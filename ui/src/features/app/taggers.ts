@@ -25,8 +25,8 @@ export function modelSpeed(seconds: number): string {
 export const METHODS: readonly Method[] = ["describe", "match_words", "classify", "local_program"];
 
 /** The templates of Add tagger…, in the order shown. */
-export type TemplateId = "description" | "objects" | "keywords" | "species" | "own" | "program" | "blank";
-export const TEMPLATES: readonly TemplateId[] = ["description", "objects", "keywords", "species", "own", "program", "blank"];
+export type TemplateId = "description" | "objects" | "keywords" | "species" | "birds" | "own" | "program" | "blank";
+export const TEMPLATES: readonly TemplateId[] = ["description", "objects", "keywords", "species", "birds", "own", "program", "blank"];
 
 /** How a Local program is reached: a command, or an address on this computer. */
 export type ProgramForm = "command" | "endpoint";
@@ -53,6 +53,8 @@ export interface TaggerForm {
   body: string;
   /** Local program: the time limit in seconds, or "" for the default. */
   timeLimit: string;
+  /** Classify: Look closer (issue 310). */
+  closer: boolean;
 }
 
 /** The word lists a Match words model can use: every CLIP model takes every list (issue 290), its own list first. */
@@ -95,6 +97,7 @@ export function formFor(template: TemplateId, models: readonly ModelInfo[], tagg
     url: "",
     body: "",
     timeLimit: "",
+    closer: false,
   };
   const name = freeName(template === "blank" ? "" : t.add.template[template].label, taggers);
   switch (template) {
@@ -115,6 +118,11 @@ export function formFor(template: TemplateId, models: readonly ModelInfo[], tagg
         return { ...blank, name, method: "match_words", model: clip.id, words: "species" };
       }
       return { ...blank, name, method: "classify", model: classifier?.id ?? "" };
+    }
+    case "birds": {
+      // A model added from this computer, else none: the form offers Add from this computer (issue 310).
+      const added = first("classify", (m) => m.local && m.state === "ok");
+      return { ...blank, name, method: "classify", model: added?.id ?? "", maxLabels: "3", closer: true };
     }
     case "program":
       return { ...blank, name, method: "local_program" };
@@ -141,6 +149,7 @@ export function formOf(x: Tagger): TaggerForm {
     url: p?.form === "endpoint" ? p.url : "",
     body: p?.form === "endpoint" ? (p.body ?? "") : "",
     timeLimit: o.time_limit === null ? "" : String(o.time_limit),
+    closer: o.look_closer === true,
   };
 }
 
@@ -229,6 +238,7 @@ export function draftOf(form: TaggerForm): TaggerDraft {
       max_labels: describing || form.maxLabels.trim() === "" ? null : Number(form.maxLabels),
       program: local ? programOf(form) : null,
       time_limit: local && form.timeLimit.trim() !== "" ? Number(form.timeLimit) : null,
+      look_closer: form.method === "classify" && form.closer,
     },
   };
 }

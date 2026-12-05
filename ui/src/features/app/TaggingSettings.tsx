@@ -191,6 +191,7 @@ export function TaggingSettings() {
           <AddTagger
             state={state}
             onAddModel={addModel}
+            onModelsChanged={() => void read()}
             onAdded={(list) => {
               showList(list);
               focusAdd.current = true;

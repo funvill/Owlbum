@@ -163,11 +163,22 @@ fn labels(config: &Value) -> Result<Vec<String>, String> {
     if raw.len() > MAX_LABELS {
         return Err(format!("it has more than {MAX_LABELS} labels"));
     }
-    let cleaned: Vec<String> = raw.iter().map(|l| clean_label(l)).collect();
+    let cleaned: Vec<String> = raw.iter().map(|l| named(&clean_label(l))).collect();
     if !labels_are_names(&cleaned) {
         return Err("its labels are numbers, not names".to_owned());
     }
     Ok(cleaned)
+}
+
+/// A cleaned label as it is shown (issue 310): a `genus species` name in
+/// the species list compiled into Owlbum becomes its common name.
+pub fn named(label: &str) -> String {
+    if label.split_whitespace().count() == 2
+        && let Some(common) = super::zeroshot::common_name(label)
+    {
+        return common.to_lowercase();
+    }
+    label.to_owned()
 }
 
 /// Reads a classifier's spec from its `config.json` and, for the
@@ -372,16 +383,85 @@ pub fn species(spec: &Spec, logits: &[f32], threshold: f32) -> Vec<KeywordScore>
 
 /// [`species`] with any cap: at most `max` labels.
 pub fn top_labels(spec: &Spec, logits: &[f32], threshold: f32, max: usize) -> Vec<KeywordScore> {
+    best_of(spec, &scores(spec, logits), threshold, max)
+}
+
+/// One picture's scores from its raw output: softmax shares, or sigmoid
+/// scores for a multi-label model. One for each label.
+pub fn scores(spec: &Spec, logits: &[f32]) -> Vec<f32> {
     let n = logits.len().min(spec.labels.len());
     let logits = &logits[..n];
-    let scores: Vec<f32> = if spec.multi_label {
+    if spec.multi_label {
         logits.iter().map(|x| 1.0 / (1.0 + (-x).exp())).collect()
     } else {
         let top = logits.iter().copied().fold(f32::NEG_INFINITY, f32::max);
         let exps: Vec<f32> = logits.iter().map(|x| (x - top).exp()).collect();
         let sum: f32 = exps.iter().sum::<f32>().max(f32::MIN_POSITIVE);
         exps.iter().map(|e| e / sum).collect()
-    };
+    }
+}
+
+/// The highest of a picture's scores (0 for none).
+pub fn top(scores: &[f32]) -> f32 {
+    scores
+        .iter()
+        .copied()
+        .filter(|s| s.is_finite())
+        .fold(0.0, f32::max)
+}
+
+/// Look closer (issue 310): each label's better score of the whole photo
+/// and the part of it the model is surest about. Only that one part
+/// counts: a label that is best in some other part is most often the
+/// model guessing at a patch of fur, bark or water.
+pub fn keep_best(best: &mut Vec<f32>, scores: &[f32]) {
+    if best.is_empty() {
+        best.extend_from_slice(scores);
+        return;
+    }
+    for (b, s) in best.iter_mut().zip(scores) {
+        if s.is_finite() && *s > *b {
+            *b = *s;
+        }
+    }
+}
+
+/// The parts of a picture Look closer gives the model, after the whole
+/// picture (issue 310): squares the picture's full height (or width), then
+/// half of it, each size overlapping its neighbours by half and reaching
+/// every edge. A size smaller than `least` (the model's input side) is
+/// left out, as it would only be enlarged.
+pub fn parts(width: u32, height: u32, least: u32) -> Vec<(u32, u32, u32)> {
+    let short = width.min(height);
+    let mut out = Vec::new();
+    for side in [short, short / 2] {
+        if side == 0 || side < least {
+            continue;
+        }
+        let along = |length: u32| -> Vec<u32> {
+            let room = length - side;
+            if room == 0 {
+                return vec![0];
+            }
+            let steps = room.div_ceil((side / 2).max(1));
+            (0..=steps)
+                .map(|i| (u64::from(room) * u64::from(i) / u64::from(steps)) as u32)
+                .collect()
+        };
+        for y in along(height) {
+            for x in along(width) {
+                out.push((x, y, side));
+            }
+        }
+    }
+    out
+}
+
+/// The labels from scores already made (one for each label): at least
+/// `threshold`, best first (ties by label order), one entry for each
+/// label, at most `max`.
+pub fn best_of(spec: &Spec, scores: &[f32], threshold: f32, max: usize) -> Vec<KeywordScore> {
+    let n = scores.len().min(spec.labels.len());
     let mut order: Vec<usize> = (0..n)
         .filter(|&i| scores[i].is_finite() && scores[i] >= threshold)
         .collect();
@@ -590,5 +670,66 @@ mod tests {
         let labels: Vec<&str> = got.iter().map(|k| k.label.as_str()).collect();
         assert_eq!(labels, ["jay", "robin", "owl"]);
         assert!(species(&s, &[f32::NAN; 5], 0.1).is_empty());
+    }
+
+    #[test]
+    fn look_closer_parts_reach_every_edge_and_overlap_by_half() {
+        // The medium thumbnail of a 6000 × 4000 photo, a 336 model.
+        let all = parts(1600, 1067, 336);
+        let full: Vec<_> = all.iter().filter(|p| p.2 == 1067).collect();
+        assert_eq!(full.len(), 2);
+        assert_eq!((full[0].0, full[1].0), (0, 533));
+        let half: Vec<_> = all.iter().filter(|p| p.2 == 533).collect();
+        assert_eq!(half.len(), 6 * 4);
+        for (x, y, side) in &all {
+            assert!(x + side <= 1600 && y + side <= 1067);
+        }
+        assert!(half.iter().any(|p| p.0 + p.2 == 1600 && p.1 + p.2 == 1067));
+        // Steps are at most half a part.
+        let xs: Vec<u32> = half.iter().filter(|p| p.1 == 0).map(|p| p.0).collect();
+        assert!(xs.windows(2).all(|w| w[1] - w[0] <= 533 / 2 + 1));
+        // A part smaller than the model's input is left out.
+        assert!(parts(600, 400, 336).iter().all(|p| p.2 == 400));
+        assert_eq!(parts(336, 336, 336), [(0, 0, 336)]);
+    }
+
+    #[test]
+    fn each_label_keeps_its_best_score_over_the_parts() {
+        let mut best = Vec::new();
+        keep_best(&mut best, &[0.1, 0.8, 0.1]);
+        keep_best(&mut best, &[0.7, 0.2, f32::NAN]);
+        assert_eq!(best, [0.7, 0.8, 0.1]);
+        let s = Spec {
+            labels: vec!["heron".into(), "maple".into(), "jay".into()],
+            ..bird()
+        };
+        let got = best_of(&s, &best, 0.5, 3);
+        let labels: Vec<&str> = got.iter().map(|k| k.label.as_str()).collect();
+        assert_eq!(labels, ["maple", "heron"]);
+        assert_eq!(top(&[0.1, f32::NAN, 0.6]), 0.6);
+        assert_eq!(top(&[]), 0.0);
+    }
+
+    #[test]
+    fn scientific_labels_show_their_common_names() {
+        assert_eq!(named("ardea herodias"), "great blue heron");
+        assert_eq!(named("Ardea  Herodias"), "great blue heron");
+        assert_eq!(named("blue jay"), "blue jay");
+        assert_eq!(named("not a species here"), "not a species here");
+        let config = json!({
+            "label_names": ["Ardea herodias", "Cyanocitta stelleri", "Nothing knownus"],
+            "pretrained_cfg": {
+                "input_size": [3, 336, 336],
+                "crop_pct": 1.0,
+                "mean": [0.5, 0.5, 0.5],
+                "std": [0.5, 0.5, 0.5],
+                "interpolation": "bicubic"
+            }
+        });
+        let spec = parse(&config, None).unwrap();
+        assert_eq!(
+            spec.labels,
+            ["great blue heron", "steller's jay", "nothing knownus"]
+        );
     }
 }

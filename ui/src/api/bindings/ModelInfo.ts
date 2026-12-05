@@ -25,6 +25,11 @@ words: WordList | null,
  */
 makes_vectors: boolean, size: Size, label: string, bytes: number, licence: string, seconds_per_photo: number, state: InstallState, bytes_present: number, 
 /**
- * The Hugging Face repository.
+ * The Hugging Face repository, or the folder's name for a model added
+ * from this computer.
  */
-repo: string, };
+repo: string, 
+/**
+ * Added from a folder on this computer (issue 310): never downloaded.
+ */
+local: boolean, };

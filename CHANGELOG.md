@@ -9,6 +9,26 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Added
+
+- A Birds template in Settings > Photo tagging names the bird, insect,
+  plant or other wildlife in a photo with EVA02 trained on iNaturalist
+  (10,000 species), the most accurate model Owlbum can run for this. Its
+  model is made once on your computer with a script that comes with
+  Owlbum; the manual shows how (issue 310).
+- Add from this computer… adds an image classifier from a folder on your
+  computer, such as the Birds model (issue 310).
+- Look closer, an option of Classify taggers, also looks at parts of each
+  photo, so a small bird or insect is seen larger. It is about 20 times
+  slower (issue 310).
+
+### Changed
+
+- A classifier that names species by their scientific names now shows
+  the common name of birds and insects, such as "great blue heron".
+- Models from Hugging Face can be up to 2 GB (was 600 MB), and may keep
+  their weights in a separate file beside the ONNX file (issue 310).
+
 ## [0.2.8] - 2026-12-03
 
 ### Added

@@ -16,8 +16,9 @@ use crate::text::tagging as words;
 
 /// The Hugging Face API.
 pub const API: &str = "https://huggingface.co/api/models";
-/// The most a custom model may download, all files together.
-pub const MAX_BYTES: u64 = 600_000_000;
+/// The most a custom model may download, all files together (600 MB
+/// until issue 310).
+pub const MAX_BYTES: u64 = 2_000_000_000;
 /// Results asked for in one search.
 pub const SEARCH_LIMIT: usize = 30;
 /// Usable results whose sizes are looked up after a search.
@@ -226,7 +227,8 @@ pub struct Judgement {
     /// A CLIP model's text encoder.
     pub text_onnx: Option<String>,
     /// The files to download, in order: config, preprocessor (when
-    /// there is one), the ONNX file; for a CLIP model the tokenizer, the
+    /// there is one), the ONNX file's external data (when it has some),
+    /// the ONNX file; for a CLIP model the tokenizer, the
     /// image encoder, the text encoder.
     pub files: Vec<String>,
     /// The total, when every file's size is listed.
@@ -258,15 +260,25 @@ pub fn judge(l: &Listing) -> Judgement {
     if has(PREPROCESSOR).is_some() {
         files.push(PREPROCESSOR.to_owned());
     }
+    // The ONNX file's external data (issue 310), downloaded beside it.
+    let data: Vec<String> = onnx.as_ref().map_or_else(Vec::new, |o| {
+        l.files
+            .iter()
+            .filter(|f| external_data(o, &f.name))
+            .map(|f| f.name.clone())
+            .collect()
+    });
+    files.extend(data.iter().cloned());
     if let Some(o) = &onnx {
         files.push(o.clone());
     }
     let sizes: Option<Vec<u64>> = files.iter().map(|f| has(f).and_then(|s| s.size)).collect();
     let bytes = sizes.map(|s| s.iter().sum());
+    // Other files named after the ONNX file are not ones Owlbum knows.
     let external = onnx.as_ref().is_some_and(|o| {
         l.files
             .iter()
-            .any(|f| f.name.starts_with(o.as_str()) && f.name != *o)
+            .any(|f| f.name.starts_with(o.as_str()) && f.name != *o && !external_data(o, &f.name))
     });
     let why = if l.gated || l.private {
         Some(words::WHY_GATED.to_owned())
@@ -284,9 +296,9 @@ pub fn judge(l: &Listing) -> Judgement {
         Some(words::why_too_large(&size_text(b), &size_text(MAX_BYTES)))
     } else if bytes.is_some()
         && onnx
-            .as_deref()
-            .and_then(has)
-            .is_some_and(|f| f.sha256.is_none())
+            .iter()
+            .chain(&data)
+            .any(|n| has(n).is_some_and(|f| f.sha256.is_none()))
     {
         Some(words::WHY_NO_CHECKSUM.to_owned())
     } else {
@@ -300,6 +312,15 @@ pub fn judge(l: &Listing) -> Judgement {
         bytes,
         why_not: why,
     }
+}
+
+/// True when `name` is the external data file of the ONNX file `onnx`:
+/// `model.onnx.data` or `model.onnx_data` (issue 310). It is kept beside
+/// the ONNX file, which names it.
+pub fn external_data(onnx: &str, name: &str) -> bool {
+    name.len() > onnx.len()
+        && name.starts_with(onnx)
+        && matches!(&name[onnx.len()..], ".data" | "_data")
 }
 
 /// A CLIP model's image and text encoders: ONNX files whose names say
@@ -418,7 +439,7 @@ fn failed(e: SmallError, repo: Option<&str>) -> String {
     }
 }
 
-fn json(bytes: &[u8]) -> Result<Value, String> {
+pub(super) fn json(bytes: &[u8]) -> Result<Value, String> {
     serde_json::from_slice(bytes).map_err(|_| words::HF_BAD_ANSWER.to_owned())
 }
 
@@ -529,6 +550,48 @@ pub struct Entry {
     /// A CLIP model: the smallest cosine for a species.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_cosine: Option<f32>,
+    /// Where it came from: Hugging Face, or a folder on this computer
+    /// (issue 310). Entries saved before are from Hugging Face.
+    #[serde(default, skip_serializing_if = "Source::is_hub")]
+    pub source: Source,
+}
+
+/// Where a custom model came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Source {
+    /// Added from Hugging Face: `repo` and `revision` pin it, and it is
+    /// downloaded.
+    #[default]
+    Hub,
+    /// Added from a folder on this computer (issue 310): `repo` is the
+    /// folder's name, `revision` the start of its ONNX file's SHA-256, and
+    /// its files were copied in when it was added. It is never downloaded.
+    Local,
+}
+
+impl Source {
+    pub fn is_hub(&self) -> bool {
+        *self == Source::Hub
+    }
+}
+
+/// The id of a model added from a folder: `local-`, the folder's name in
+/// lower case with other characters as `-` (at most 40), and the first 8
+/// characters of its ONNX file's SHA-256.
+pub fn local_id(name: &str, revision: &str) -> String {
+    let name: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
+        .take(40)
+        .collect();
+    format!("local-{name}-{}", &revision[..8.min(revision.len())])
 }
 
 /// The id of a custom model: `hf-`, the repository in lower case with
@@ -616,6 +679,7 @@ pub fn pin(fetch: &dyn Fetch, repo: &str, revision: &str) -> Result<Entry, Strin
         kind: j.kind,
         text_onnx: None,
         min_cosine: None,
+        source: Source::Hub,
     };
     if j.kind == Kind::Clip {
         let text = j
@@ -643,6 +707,9 @@ pub fn pin(fetch: &dyn Fetch, repo: &str, revision: &str) -> Result<Entry, Strin
         texts.push(json(&bytes).map_err(|_| words::not_usable(repo, words::WHY_NO_CONFIG))?);
     }
     let spec = classify::parse(&texts[0], texts.get(1)).map_err(|r| words::not_usable(repo, &r))?;
+    for name in j.files.iter().filter(|n| external_data(&onnx, n)) {
+        entry.files.push(lfs(name)?);
+    }
     entry.files.push(lfs(&onnx)?);
     entry.labels = spec.labels.len() as u32;
     Ok(entry)
@@ -816,9 +883,35 @@ pub(crate) mod tests {
             with(&|l| l.files.retain(|f| f.name != CONFIG)).as_deref(),
             Some(words::WHY_NO_CONFIG)
         );
+        // An external data file is downloaded beside the ONNX file (issue
+        // 310), pinned by its checksum; another file named after it is not
+        // one Owlbum knows.
+        let data = |sha256: Option<String>| Sibling {
+            name: "onnx/model.onnx_data".into(),
+            size: Some(1_000),
+            sha256,
+        };
+        let mut with_data = base.clone();
+        with_data.files.push(data(Some("a".repeat(64))));
+        let j = judge(&with_data);
+        assert_eq!(j.why_not, None);
+        assert_eq!(j.bytes, Some(32_307 + 568 + 33_741_738 + 1_000));
+        assert_eq!(
+            j.files,
+            [
+                CONFIG,
+                PREPROCESSOR,
+                "onnx/model.onnx_data",
+                "onnx/model.onnx"
+            ]
+        );
+        assert_eq!(
+            with(&|l| l.files.push(data(None))).as_deref(),
+            Some(words::WHY_NO_CHECKSUM)
+        );
         assert_eq!(
             with(&|l| l.files.push(Sibling {
-                name: "onnx/model.onnx_data".into(),
+                name: "onnx/model.onnx.bak".into(),
                 size: Some(1),
                 sha256: None
             }))
@@ -832,10 +925,10 @@ pub(crate) mod tests {
         assert_eq!(
             with(&|l| {
                 for f in &mut l.files {
-                    f.size = f.size.map(|s| s * 20);
+                    f.size = f.size.map(|s| s * 80);
                 }
             }),
-            Some(words::why_too_large("675 MB", "600 MB"))
+            Some(words::why_too_large("2.7 GB", "2.0 GB"))
         );
         assert_eq!(
             with(&|l| {
@@ -1091,10 +1184,10 @@ pub(crate) mod tests {
         assert_eq!(
             with(&|l| {
                 for f in &mut l.files {
-                    f.size = f.size.map(|s| s * 2);
+                    f.size = f.size.map(|s| s * 7);
                 }
             }),
-            Some(words::why_too_large("605 MB", "600 MB"))
+            Some(words::why_too_large("2.1 GB", "2.0 GB"))
         );
         // The smallest of several encoders is taken.
         let mut l = base.clone();

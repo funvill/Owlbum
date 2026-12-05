@@ -9,6 +9,44 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Added
+
+- Presets in Save as. A preset is a named set of every choice in the
+  dialog except the folder. Choose one in the new Preset list at the top
+  and the dialog is filled in. Save as preset… keeps up to 100 of your
+  own, and the menu beside it renames or deletes one. Owlbum remembers
+  the folder you last used with each preset (issue 313).
+- Website gallery, a preset that comes with Owlbum, makes copies ready
+  for a website: lossy WebP at quality 85, at most 2,560 pixels on the
+  longest side and under 3 MB, in sRGB, named from the title, with the
+  camera's data and the place, and without serial numbers, people or the
+  star. Photos for a website, a new part of the manual, walks through it
+  (issue 313).
+- Write to a file… and Read from a file…, in the preset menu, save a
+  preset as a small file to share and add the preset in such a file to
+  your list (issue 313).
+- Save as can write lossy WebP. With WebP chosen, untick Lossless for
+  much smaller files at the Quality number. Lossless is ticked to start
+  with, so WebP copies are as before until you change it (issue 313).
+- Convert to sRGB, in Save as, changes a copy's colours to sRGB, which
+  is what web browsers expect (issue 313).
+- File names, in Save as, can name each copy from the photo's title, in
+  lower case with hyphens, such as great-blue-heron-at-dusk.webp. A name
+  already in the folder gets -2 (issue 313).
+- Remove private camera details, in Save as, leaves out the camera and
+  lens serial numbers, the owner's name and the maker's notes, and keeps
+  the rest of the camera's data (issue 313).
+- The star has its own check box in Save as, Star, as a rating of 5, so
+  it can be left out while the title and notes go along (issue 313).
+
+### Changed
+
+- JPEG quality, in Save as, is now named Quality, since it also sets
+  the quality of a lossy WebP, and the format WebP (lossless) is now
+  named WebP (issue 313).
+- Title, notes, star and your fields, in Save as, became two boxes:
+  Title, notes and your fields, and Star, as a rating of 5 (issue 313).
+
 ## [0.2.11] - 2026-12-05
 
 ### Added

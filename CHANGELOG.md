@@ -21,9 +21,10 @@ the window's title shows the version that is running.
 - Website gallery, a preset that comes with Owlbum, makes copies ready
   for a website: lossy WebP at quality 85, at most 2,560 pixels on the
   longest side and under 3 MB, in sRGB, named from the title, with the
-  camera's data and the place, and without serial numbers, people or the
-  star. Photos for a website, a new part of the manual, walks through it
-  (issue 313).
+  camera's data and the place, and without serial numbers, people, the
+  star or the keywords and species photo tagging made. Photos for a
+  website, a new part of the manual, walks through it (issues 313 and
+  314).
 - Write to a file… and Read from a file…, in the preset menu, save a
   preset as a small file to share and add the preset in such a file to
   your list (issue 313).

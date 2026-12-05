@@ -35,7 +35,7 @@ export function fakeWebsitePreset(): CopyPreset {
       names: "title",
       metadata: "keep",
       private: true,
-      album: { typed: true, star: false, place: true, people: false, keywords: true, description: true },
+      album: { typed: true, star: false, place: true, people: false, keywords: false, description: true },
       sidecar: false,
     },
   };

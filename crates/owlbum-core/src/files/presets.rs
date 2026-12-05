@@ -58,6 +58,7 @@ pub fn built_in() -> Vec<CopyPreset> {
             metadata: CopyMetadata::Keep,
             private: true,
             album: AlbumInfo {
+                keywords: false,
                 people: false,
                 star: false,
                 ..AlbumInfo::ALL
@@ -211,8 +212,8 @@ mod tests {
         assert!(o.srgb && o.private && o.edits);
         assert_eq!(o.names, CopyNames::Title);
         assert_eq!(o.metadata, CopyMetadata::Keep);
-        assert!(o.album.typed && o.album.place && o.album.keywords && o.album.description);
-        assert!(!o.album.people && !o.album.star && !o.sidecar);
+        assert!(o.album.typed && o.album.place && o.album.description);
+        assert!(!o.album.people && !o.album.star && !o.album.keywords && !o.sidecar);
     }
 
     #[test]

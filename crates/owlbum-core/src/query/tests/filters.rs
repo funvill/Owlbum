@@ -584,6 +584,7 @@ fn every_filter_field_has_a_chip() {
         folder: Some("Trip".into()),
         has_location: Some(true),
         has_people: Some(true),
+        title: Some(TitleFilter::Yes),
         people: Some(vec!["Ann".into()]),
         tags: Some(vec![tag(TagKind::Keyword, "lake")]),
         low_quality: Some(true),
@@ -611,7 +612,7 @@ fn every_filter_field_has_a_chip() {
         assert!(ids.contains(&id), "no chip for the {field} filter");
     }
     // A Filter with every field set answers as many chips as panel filters.
-    assert_eq!(r.panel_count, 13);
+    assert_eq!(r.panel_count, 14);
 }
 
 #[test]
@@ -928,6 +929,22 @@ fn a_fields_name_is_a_key_and_its_filter_matches_the_words_of_its_values() {
     );
     let r = run(&engine, &album, &filtered(by(parse("title:heron"))));
     assert_eq!(r.chips[0].text, "Title: heron");
+
+    // has:title and no:title.
+    let title = |r: ParsedBox| Filter {
+        title: r.set.title,
+        ..Filter::default()
+    };
+    assert_eq!(passing(&engine, &album, title(parse("has:title"))), [a, b]);
+    let without = passing(&engine, &album, title(parse("NO:Title")));
+    assert!(without.contains(&c) && !without.contains(&a) && !without.contains(&b));
+    let r = run(&engine, &album, &filtered(title(parse("no:title"))));
+    assert_eq!(
+        (r.chips[0].id.as_str(), r.chips[0].text.as_str()),
+        ("title", "No title")
+    );
+    // `no:` still takes the kinds.
+    assert!(parse("no:video").set.kinds.is_some());
 
     // A field that is off is no longer a key; the word stays plain text.
     let mut list = album_fields(&album).unwrap();

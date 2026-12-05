@@ -14,6 +14,7 @@ use ts_rs::TS;
 use crate::album::Album;
 use crate::edit::store::{self as edits, EditStep};
 use crate::error::AppResult;
+use crate::info::fields::{self, FieldStep};
 use crate::info::typed::{self, UndoStep};
 use crate::organise::nudge::{self, NudgeStep};
 
@@ -29,6 +30,8 @@ pub enum Step {
     Score(NudgeStep),
     /// An `edit_set`, `edit_turn` or `edit_revert` call.
     Edit(EditStep),
+    /// An `album_fields_set` that deleted fields of the owner's own (issue 311).
+    Fields(FieldStep),
 }
 
 impl Step {
@@ -38,6 +41,7 @@ impl Step {
             Step::Info(s) => s.label,
             Step::Score(s) => s.label,
             Step::Edit(s) => s.label,
+            Step::Fields(s) => s.label,
         }
     }
 
@@ -47,6 +51,7 @@ impl Step {
             Step::Info(s) => s.before.iter().map(|p| p.id).collect(),
             Step::Score(s) => s.before.iter().map(|(id, _)| *id).collect(),
             Step::Edit(s) => s.before.iter().map(|(id, _)| *id).collect(),
+            Step::Fields(s) => s.ids(),
         }
     }
 }
@@ -80,8 +85,10 @@ impl UndoList {
     /// their rows). A step that still holds another photo is kept as it
     /// is, so its undo answers `partial`.
     pub fn drop_deleted(&self, deleted: &std::collections::HashSet<i64>) {
-        self.steps()
-            .retain(|step| !step.ids().iter().all(|id| deleted.contains(id)));
+        // A deleted field comes back even when none of its photos do.
+        self.steps().retain(|step| {
+            matches!(step, Step::Fields(_)) || !step.ids().iter().all(|id| deleted.contains(id))
+        });
     }
 
     /// Removes the edits of `ids` from every edit step, and drops an edit
@@ -156,6 +163,7 @@ pub fn undo(album: &Album) -> AppResult<Undone> {
         Step::Info(s) => typed::restore_info(album, s),
         Step::Score(s) => nudge::restore(album, s),
         Step::Edit(s) => edits::restore(album, s),
+        Step::Fields(s) => fields::restore_fields(album, s),
     };
     let ids = match written {
         Ok(ids) => ids,
@@ -164,14 +172,18 @@ pub fn undo(album: &Album) -> AppResult<Undone> {
             return Err(e);
         }
     };
-    let outcome = if ids.is_empty() {
+    // A field put back is done even when no photo had a value in it.
+    let field_back = matches!(&step, Step::Fields(_));
+    let outcome = if field_back && ids.len() == step.ids().len() {
+        UndoOutcome::Done
+    } else if ids.is_empty() {
         UndoOutcome::Gone
     } else if ids.len() < step.ids().len() {
         UndoOutcome::Partial
     } else {
         UndoOutcome::Done
     };
-    let revision = if ids.is_empty() {
+    let revision = if ids.is_empty() && !field_back {
         album.revision()
     } else {
         album.next_revision()

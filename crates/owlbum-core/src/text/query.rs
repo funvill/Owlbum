@@ -43,6 +43,9 @@ pub mod chip {
     pub const HAS_LOCATION: &str = "Has location";
     /// `has_people`.
     pub const HAS_PEOPLE: &str = "Has people";
+    /// `title` (issue 311).
+    pub const HAS_TITLE: &str = "Has a title";
+    pub const NO_TITLE: &str = "No title";
     /// `low_quality`.
     pub const LOW_QUALITY: &str = "Low quality";
     /// `near_duplicates`.
@@ -121,7 +124,7 @@ pub mod words {
     /// `from:` after `to:`, or `to:` before `from:`.
     pub const FROM_AFTER_TO: &str = "from must not be after to";
     /// `has:`.
-    pub const HAS: &str = "try has:location or has:people";
+    pub const HAS: &str = "try has:location, has:people or has:title";
     /// `is:`.
     pub const IS: &str = "try is:lowquality or is:duplicate";
     /// `tag:`.

@@ -99,6 +99,16 @@ pub enum StarFilter {
     No,
 }
 
+/// Title filter values (`has:title`, `no:title`; issue 311).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum TitleFilter {
+    /// Has a typed title.
+    Yes,
+    /// Has no typed title.
+    No,
+}
+
 /// Shape filter values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -209,6 +219,10 @@ pub struct Filter {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub has_people: Option<bool>,
+    /// Has, or lacks, a typed title (issue 311).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub title: Option<TitleFilter>,
     /// Every listed person is on the photo.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]

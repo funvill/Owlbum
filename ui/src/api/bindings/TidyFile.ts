@@ -6,7 +6,8 @@
 export type TidyFile = { id: number, file_name: string, 
 /**
  * What the row would lose, as shown beside it: any of "starred",
- * "hidden", "notes", "description", "N people", "date", "place",
+ * "hidden", "title", "notes", "description", "your fields", "N people",
+ * "date", "place",
  * "edit". Empty when it holds nothing typed. Tags are not listed.
  */
 keeps: Array<string>, };

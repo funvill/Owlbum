@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api";
 import type { Field } from "../../api/bindings/Field";
+import { onLeaveAlbum } from "../album/session";
 
 /** The fields while the list is not read yet: Title, Notes and Place name, all on. */
 export const BUILT_IN_FIELDS: readonly Field[] = [
@@ -60,3 +61,9 @@ export function resetAlbumFields(): void {
   last = BUILT_IN_FIELDS;
   reading = null;
 }
+
+// The next album has its own list; the last one's must not show in it.
+onLeaveAlbum(() => {
+  resetAlbumFields();
+  return Promise.resolve();
+});

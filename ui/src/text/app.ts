@@ -415,8 +415,8 @@ export const fieldsText = {
     used === 0
       ? `Delete the field ${name}? No photo has a value in it.`
       : used === 1
-        ? `Delete the field ${name}? 1 photo has a value in it, and that value is deleted too. This cannot be undone.`
-        : `Delete the field ${name}? ${used.toLocaleString("en")} photos have a value in it, and those values are deleted too. This cannot be undone.`,
+        ? `Delete the field ${name}? 1 photo has a value in it, and that value is deleted too. Ctrl+Z brings it back while this album stays open.`
+        : `Delete the field ${name}? ${used.toLocaleString("en")} photos have a value in it, and those values are deleted too. Ctrl+Z brings them back while this album stays open.`,
   removeConfirm: "Delete field",
   addButton: "Add field…",
   full: (max: number) => `An album can have at most ${max} fields of your own.`,

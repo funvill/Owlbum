@@ -209,14 +209,117 @@ pub fn shapes(tx: &Transaction<'_>) -> rusqlite::Result<HashMap<String, Shape>> 
         .collect())
 }
 
-/// True when the built-in field `id` is on. A field the table lacks is on.
-pub fn is_on(conn: &Connection, id: &str) -> rusqlite::Result<bool> {
-    use rusqlite::OptionalExtension;
-    Ok(conn
-        .prepare_cached("SELECT enabled FROM fields WHERE id = ?1")?
-        .query_row([id], |r| r.get::<_, i64>(0))
-        .optional()?
-        .is_none_or(|e| e != 0))
+/// True when the album's database has photo info fields: false for an
+/// album from before version 7 that is read view-only, which then shows
+/// the built-in fields, all on, and has no title.
+pub fn in_schema(conn: &Connection) -> bool {
+    conn.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))
+        .is_ok_and(|v| v >= 7)
+}
+
+/// The built-in fields, all on: what an album from before fields has.
+fn built_in() -> Vec<Field> {
+    let field = |id: &str, kind, section, property: &str| Field {
+        id: id.to_owned(),
+        name: String::new(),
+        kind,
+        section,
+        enabled: true,
+        property: property.to_owned(),
+        choices: Vec::new(),
+        builtin: true,
+        used: 0,
+    };
+    vec![
+        field(TITLE, FieldKind::Short, FieldSection::Notes, "title"),
+        field(NOTES, FieldKind::Long, FieldSection::Notes, "description"),
+        field(
+            PLACE_NAME,
+            FieldKind::Short,
+            FieldSection::Place,
+            "location",
+        ),
+    ]
+}
+
+/// What deleting fields took away, so `album_undo` can put it back
+/// (docs/05-organising.md, "What can be undone").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FieldStep {
+    pub label: &'static str,
+    /// Each deleted field with its place in the list.
+    pub fields: Vec<(Field, i64)>,
+    /// Their values: photo, field, order, value.
+    pub values: Vec<(i64, String, i64, String)>,
+}
+
+impl FieldStep {
+    /// The photos that had a value, once each.
+    pub fn ids(&self) -> Vec<i64> {
+        let mut ids: Vec<i64> = self.values.iter().map(|v| v.0).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        ids
+    }
+}
+
+/// Puts back the fields `step` holds, with their values on the photos that
+/// still have a row, and answers those photos. A field whose name another
+/// field has taken since is left out with its values. Records no undo
+/// step and does not raise the revision; the caller does.
+pub fn restore_fields(album: &Album, step: &FieldStep) -> AppResult<Vec<i64>> {
+    let step = step.clone();
+    album.write_photos(move |tx, _| {
+        let failed = sqlite_error(text::album::WRITING_DATABASE);
+        let now = load(tx).map_err(&failed)?;
+        let mut back: HashSet<String> = HashSet::new();
+        for (f, position) in &step.fields {
+            let taken = now
+                .iter()
+                .any(|n| n.id == f.id || n.name.to_lowercase() == f.name.to_lowercase());
+            if taken {
+                continue;
+            }
+            tx.execute(
+                "INSERT INTO fields (id, name, kind, section, position, enabled, property, choices)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                params![
+                    f.id,
+                    f.name,
+                    f.kind.key(),
+                    f.section.key(),
+                    position,
+                    f.enabled,
+                    f.property,
+                    serde_json::to_string(&f.choices).unwrap_or_else(|_| "[]".into())
+                ],
+            )
+            .map_err(&failed)?;
+            back.insert(f.id.clone());
+        }
+        let mut done: HashSet<i64> = HashSet::new();
+        for (photo, field, ord, value) in &step.values {
+            if !back.contains(field) {
+                continue;
+            }
+            let n = tx
+                .execute(
+                    "INSERT INTO field_values (photo_id, field_id, ord, value)
+                     SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM photos WHERE id = ?1)",
+                    params![photo, field, ord, value],
+                )
+                .map_err(&failed)?;
+            if n > 0 {
+                done.insert(*photo);
+            }
+        }
+        for id in &done {
+            search::reindex(tx, *id)?;
+        }
+        let mut done: Vec<i64> = done.into_iter().collect();
+        done.sort_unstable();
+        Ok(done)
+    })
 }
 
 /// `album_fields()`: the album's fields in order, each with the number of
@@ -224,6 +327,9 @@ pub fn is_on(conn: &Connection, id: &str) -> rusqlite::Result<bool> {
 pub fn album_fields(album: &Album) -> AppResult<Vec<Field>> {
     album.db().read(|conn| {
         let failed = sqlite_error(text::photo::READING_DETAIL);
+        if !in_schema(conn) {
+            return Ok(built_in());
+        }
         let mut fields = load(conn).map_err(&failed)?;
         let mut used: HashMap<String, u32> = HashMap::new();
         let mut st = conn
@@ -378,7 +484,8 @@ fn holders(tx: &Transaction<'_>, id: &str) -> rusqlite::Result<Vec<i64>> {
 
 /// `album_fields_set(fields)`: replaces the album's list of fields. A
 /// field of the owner's own that the list lacks is deleted with its
-/// values. The search text of every photo that held a value of a field
+/// values; that is one undo step, labelled `delete field`. The search text
+/// of every photo that held a value of a field
 /// deleted, turned on or turned off is written again. `view_only` in a
 /// view-only album; `invalid_field` when the list breaks a rule; each
 /// writes nothing. The revision is raised; the caller sends
@@ -387,10 +494,15 @@ pub fn set_fields(album: &Album, list: Vec<Field>) -> AppResult<FieldsChanged> {
     if album.is_view_only() {
         return Err(AppError::new(ErrorCode::ViewOnly, text::photo::VIEW_ONLY));
     }
-    album.write_photos(move |tx, _| {
+    let step = album.write_photos(move |tx, _| {
         let failed = sqlite_error(text::album::WRITING_DATABASE);
         let now = load(tx).map_err(&failed)?;
         let next = checked(&now, list)?;
+        let mut step = FieldStep {
+            label: "delete field",
+            fields: Vec::new(),
+            values: Vec::new(),
+        };
         let was: BTreeMap<&str, bool> = now.iter().map(|f| (f.id.as_str(), f.enabled)).collect();
         // Photos to index again, read while the old values are still there.
         let mut stale: HashSet<i64> = HashSet::new();
@@ -402,6 +514,25 @@ pub fn set_fields(album: &Album, list: Vec<Field>) -> AppResult<FieldsChanged> {
         }
         for f in &now {
             if !next.iter().any(|n| n.id == f.id) {
+                let position: i64 = tx
+                    .query_row("SELECT position FROM fields WHERE id = ?1", [&f.id], |r| {
+                        r.get(0)
+                    })
+                    .map_err(&failed)?;
+                step.fields.push((f.clone(), position));
+                let mut st = tx
+                    .prepare(
+                        "SELECT photo_id, field_id, ord, value FROM field_values
+                          WHERE field_id = ?1 ORDER BY photo_id, ord",
+                    )
+                    .map_err(&failed)?;
+                let rows = st
+                    .query_map([&f.id], |r| {
+                        Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+                    })
+                    .and_then(|rows| rows.collect::<Result<Vec<_>, _>>())
+                    .map_err(&failed)?;
+                step.values.extend(rows);
                 tx.execute("DELETE FROM field_values WHERE field_id = ?1", [&f.id])
                     .map_err(&failed)?;
                 tx.execute("DELETE FROM fields WHERE id = ?1", [&f.id])
@@ -446,8 +577,11 @@ pub fn set_fields(album: &Album, list: Vec<Field>) -> AppResult<FieldsChanged> {
         for id in stale {
             search::reindex(tx, id)?;
         }
-        Ok(())
+        Ok(step)
     })?;
+    if !step.fields.is_empty() {
+        album.undo().push(crate::album::undo::Step::Fields(step));
+    }
     let revision = album.next_revision();
     Ok(FieldsChanged {
         fields: album_fields(album)?,
@@ -499,6 +633,9 @@ pub fn checked_values(shape: &Shape, sent: &[String], held: &[String]) -> AppRes
 /// Photo `id`'s values of the owner's own fields, by field id; a field
 /// with no value is left out.
 pub fn values(conn: &Connection, id: i64) -> rusqlite::Result<BTreeMap<String, Vec<String>>> {
+    if !in_schema(conn) {
+        return Ok(BTreeMap::new());
+    }
     let mut st = conn.prepare_cached(
         "SELECT field_id, value FROM field_values WHERE photo_id = ?1 ORDER BY field_id, ord",
     )?;

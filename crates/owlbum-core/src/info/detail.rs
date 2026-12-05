@@ -231,12 +231,22 @@ pub fn photo_detail(album: &Album, overlay: &Mutex<Overlay>, id: i64) -> AppResu
 /// database has no such row (a row only memory holds).
 fn typed(conn: &Connection, id: i64) -> AppResult<Option<Typed>> {
     let failed = sqlite_error(text::photo::READING_DETAIL);
-    let typed = conn
-        .prepare_cached(concat!(
+    // An album from before fields (read view-only) has no title column.
+    let sql = if crate::info::fields::in_schema(conn) {
+        concat!(
             "SELECT star, hidden, date_override, loc_lat, loc_lon, loc_name, description, notes, title, ",
             crate::edit::save::drawn_edit!(),
             " FROM photos WHERE id = ?1",
-        ))
+        )
+    } else {
+        concat!(
+            "SELECT star, hidden, date_override, loc_lat, loc_lon, loc_name, description, notes, NULL, ",
+            crate::edit::save::drawn_edit!(),
+            " FROM photos WHERE id = ?1",
+        )
+    };
+    let typed = conn
+        .prepare_cached(sql)
         .and_then(|mut st| {
             st.query_row([id], |r| {
                 Ok(Typed {

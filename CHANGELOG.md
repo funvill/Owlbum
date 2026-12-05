@@ -19,6 +19,8 @@ the window's title shows the version that is running.
   Place name off, or add fields of your own that hold a line of text,
   longer text, one choice from a list or several. A field's name is a
   query word too, such as `category:birds` (issue 311).
+- `has:title` and `no:title` in the search box show the photos that
+  have a title and the ones that still need one (issue 311).
 
 ## [0.2.9] - 2026-12-05
 

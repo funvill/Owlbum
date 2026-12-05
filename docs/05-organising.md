@@ -583,13 +583,13 @@ value  := '"' chars [ '"' ]  |  chars      a leading '"' is removed, and a trail
 | `from` | a real calendar day, `YYYY-MM-DD` | `from` | `try from:YYYY-MM-DD` |
 | `to` | a real calendar day, `YYYY-MM-DD` | `to` | `try to:YYYY-MM-DD` |
 | `folder` | `top`, or a folder's path | `folder` | `no folder named {value}` |
-| `has` | `location`, `people` | `has_location` or `has_people` | `try has:location or has:people` |
+| `has` | `location`, `people`, `title` | `has_location`, `has_people`, or `title: "yes"` (the photo has a typed title, #311) | `try has:location, has:people or has:title` |
 | `is` | `lowquality`, `duplicate` | `low_quality` or `near_duplicates` | `try is:lowquality or is:duplicate` |
 | `tag` | any text that is not blank | adds a keyword tag | `try tag:<word>` |
 | `object` | any text that is not blank | adds an object tag | `try object:<word>` |
 | `person` | a name that is in the album | adds a person | `no person named {value}` |
 | `kind` | `still`, `animated`, `raw`, `video` (also `stills`, `videos`) | `kinds`: only that kind; several `kind:` words in one box add up | `try kind:still, animated, raw or video` |
-| `no` | the same values as `kind` | `kinds`: every kind shown so far but that one, so `no:video` is "No videos". Leaving out the last kind is a bad value. | `try kind:still, animated, raw or video` |
+| `no` | `title`, or the same values as `kind` | `no:title` sets `title: "no"`: photos with no typed title (#311); its chip reads "No title" and `has:title`'s "Has a title". Otherwise `kinds`: every kind shown so far but that one, so `no:video` is "No videos". Leaving out the last kind is a bad value. | `try kind:still, animated, raw or video` |
 | `format` | a format's registry id, one of its extensions (with or without the dot) or its label, in any case: `format:png`, `format:.jpg`, `format:jpeg` | adds the format to `formats` | `no format named {value}` |
 
 **A tagger's name** (issue 285). Any key that is not a known key is matched, without regard to case, against the names of this computer's taggers in list order, then against the names stored with the results of the album's other taggers (the name of each one's newest row). A match makes the word `<tagger name>:value`: it adds a tag of that tagger (`TagFilter.tagger`), whose value is any text that is not blank, so `species:heron`, `Species:"great blue heron"` and `"bird id":owl`. An empty value is a bad value with the hint `try {name}:<word>`, the name as the tagger spells it. A key that is neither a known key nor a tagger's name stays plain text, as before. A tagger's name can never be a known key: the name is refused when the tagger is named ([Tagging](07-tagging.md#taggers)). `tag:` and `object:` still match labels from every tagger, and the search text covers every tagger.
@@ -911,6 +911,7 @@ Ctrl+Z takes back the last change to typed info. The undo list is kept by Rust, 
 | Notes | notes | One committed change to the field. |
 | Title | title | One committed change to the field (#311). |
 | One of the owner's own fields | field | One committed change to the field: its text, or one choice picked or cleared (#311). |
+| Deleting fields of the owner's own | delete field | One `album_fields_set` that deleted any: undo puts each field back at its place in the list with its values on the photos that still have a row. A field whose name another field has taken since stays deleted. A field no photo used comes back too, and that undo answers `done` with no photos (#311). |
 | Date | date | One committed change. |
 | Place | place | One committed change (coordinates and name together). |
 
@@ -1011,7 +1012,7 @@ A row becomes `missing = 1` when a scan cannot find its file and no new file has
 | Rows found | The explanation above, then the list. The list scrolls at half the window's height. |
 
 - **The list** groups rows by folder, in the natural order. The top folder is shown as "(top folder)". Each folder and each file has a checkbox; a folder's checkbox ticks or clears all its files.
-- **What a row would lose** is shown beside it in `--muted`: any of "starred", "hidden", "notes", "description", "N people", "date", "place", "edit", joined by " · ". Tags are not listed, because they can be made again.
+- **What a row would lose** is shown beside it in `--muted`: any of "starred", "hidden", "title", "notes", "description", "your fields" (a value in a field of the owner's own, #311), "N people", "date", "place", "edit", joined by " · ". Tags are not listed, because they can be made again.
 - **Ticked by default:** files that would lose nothing typed. **Not ticked by default:** files that have typed info, and every file in a folder that is gone altogether.
 - **A folder that is gone altogether** (the folder itself does not exist on disk) is marked "This whole folder is gone", with the tooltip "If it is on a drive that is not plugged in, plug it in and let Owlbum read the album again before tidying."
 - **Buttons.** **Cancel**, and the primary **Remove N entries** ("Remove 1 entry"), disabled when N is 0 and while the removal runs.

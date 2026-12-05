@@ -4,6 +4,7 @@ import type { KindFilter } from "./KindFilter";
 import type { ShapeFilter } from "./ShapeFilter";
 import type { StarFilter } from "./StarFilter";
 import type { TagFilter } from "./TagFilter";
+import type { TitleFilter } from "./TitleFilter";
 
 /**
  * The filters (docs/05-organising.md, "The list of filters"). A filter
@@ -42,6 +43,10 @@ has_location?: boolean,
  * Has at least one person.
  */
 has_people?: boolean, 
+/**
+ * Has, or lacks, a typed title (issue 311).
+ */
+title?: TitleFilter, 
 /**
  * Every listed person is on the photo.
  */

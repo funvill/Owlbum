@@ -113,8 +113,11 @@ pub mod tidy {
     /// What a row would lose, as listed beside it.
     pub const STARRED: &str = "starred";
     pub const HIDDEN: &str = "hidden";
+    pub const TITLE: &str = "title";
     pub const NOTES: &str = "notes";
     pub const DESCRIPTION: &str = "description";
+    /// Values of the owner's own photo info fields (issue 311).
+    pub const FIELDS: &str = "your fields";
     pub const DATE: &str = "date";
     pub const PLACE: &str = "place";
     pub const EDIT: &str = "edit";

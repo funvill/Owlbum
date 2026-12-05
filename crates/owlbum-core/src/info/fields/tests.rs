@@ -399,3 +399,135 @@ fn an_album_from_before_fields_gains_them_and_keeps_its_search_text() {
         assert_eq!(n, 1, "{q}");
     }
 }
+
+#[test]
+fn deleting_a_field_is_one_undo_step_that_brings_it_and_its_values_back() {
+    use crate::album::undo::{UndoOutcome, undo};
+    let tmp = tempfile::tempdir().unwrap();
+    let album = album(tmp.path());
+    let id = photo(&album, "a.jpg");
+    let story = add(&album, new("Story", FieldKind::Short, &[]));
+    let cat = add(&album, new("Category", FieldKind::Many, &["birds", "sky"]));
+    set_info(
+        &album,
+        vec![id],
+        patch(json!({ "fields": { &story: ["dusk"], &cat: ["sky", "birds"] } })),
+    )
+    .unwrap();
+    let before = album_fields(&album).unwrap();
+    let mut list = before.clone();
+    list.retain(|f| f.id != cat);
+    set_fields(&album, list).unwrap();
+    assert_eq!(hits(&album, "birds"), 0);
+
+    let undone = undo(&album).unwrap();
+    assert_eq!(undone.outcome, UndoOutcome::Done);
+    assert_eq!(undone.label.as_deref(), Some("delete field"));
+    assert_eq!(undone.ids, [id]);
+    assert_eq!(album_fields(&album).unwrap(), before);
+    let d = photo_detail(&album, &Mutex::new(Overlay::default()), id).unwrap();
+    assert_eq!(d.fields[&cat], ["sky", "birds"]);
+    assert_eq!(hits(&album, "birds"), 1);
+
+    // A field no photo used comes back too, and the revision moves.
+    let empty = add(&album, new("Empty", FieldKind::Short, &[]));
+    let mut list = album_fields(&album).unwrap();
+    list.retain(|f| f.id != empty);
+    set_fields(&album, list).unwrap();
+    let revision = album.revision();
+    let undone = undo(&album).unwrap();
+    assert_eq!(undone.outcome, UndoOutcome::Done);
+    assert!(undone.ids.is_empty() && undone.revision > revision);
+    assert!(album_fields(&album).unwrap().iter().any(|f| f.id == empty));
+
+    // A field whose name was taken since stays deleted.
+    let mut list = album_fields(&album).unwrap();
+    list.retain(|f| f.id != story);
+    set_fields(&album, list).unwrap();
+    let step = album.undo().pop().unwrap();
+    add(&album, new("story", FieldKind::Long, &[]));
+    album.undo().push(step);
+    let undone = undo(&album).unwrap();
+    assert_eq!(undone.outcome, UndoOutcome::Gone);
+    assert!(!album_fields(&album).unwrap().iter().any(|f| f.id == story));
+}
+
+#[test]
+fn an_older_album_read_view_only_shows_the_built_in_fields_and_no_title() {
+    use crate::organise::tidy;
+    let tmp = tempfile::tempdir().unwrap();
+    let (id, shown) = {
+        let album = album(tmp.path());
+        let id = photo(&album, "a.jpg");
+        let shown = photo(&album, "b.jpg");
+        set_info(&album, vec![id, shown], patch(json!({ "notes": "misty" }))).unwrap();
+        album
+            .write_photos(move |tx, touched| {
+                tx.execute("UPDATE photos SET missing = 1 WHERE id = ?1", [id])
+                    .unwrap();
+                touched.photo(id);
+                Ok(())
+            })
+            .unwrap();
+        (id, shown)
+    };
+    // As version 6 left it.
+    let db = tmp.path().join(".owlbum").join("owlbum.sqlite");
+    let conn = rusqlite::Connection::open(&db).unwrap();
+    conn.execute_batch(
+        "DROP TABLE field_values; DROP TABLE fields; ALTER TABLE photos DROP COLUMN title;
+         PRAGMA user_version = 6;",
+    )
+    .unwrap();
+    drop(conn);
+
+    let old = Album::open(
+        tmp.path(),
+        &OpenOptions {
+            view_only: true,
+            ..OpenOptions::default()
+        },
+    )
+    .unwrap();
+    assert!(old.is_view_only());
+    let fields = album_fields(&old).unwrap();
+    let ids: Vec<&str> = fields.iter().map(|f| f.id.as_str()).collect();
+    assert_eq!(ids, [TITLE, NOTES, PLACE_NAME]);
+    assert!(fields.iter().all(|f| f.enabled && f.builtin));
+    let d = photo_detail(&old, &Mutex::new(Overlay::default()), shown).unwrap();
+    assert_eq!(
+        (d.notes.as_deref(), d.title, d.fields.len()),
+        (Some("misty"), None, 0)
+    );
+    let conn = rusqlite::Connection::open(&db).unwrap();
+    assert!(!in_schema(&conn));
+    assert!(values(&conn, id).unwrap().is_empty());
+    // Tidy still lists what the missing photo holds.
+    let list = tidy::list(&old, false).unwrap();
+    assert_eq!(list[0].files[0].keeps, ["notes"]);
+}
+
+#[test]
+fn tidy_says_a_missing_photo_holds_a_title_and_your_fields() {
+    use crate::organise::tidy;
+    let tmp = tempfile::tempdir().unwrap();
+    let album = album(tmp.path());
+    let id = photo(&album, "a.jpg");
+    let story = add(&album, new("Story", FieldKind::Short, &[]));
+    set_info(
+        &album,
+        vec![id],
+        patch(json!({ "title": "Heron", "fields": { &story: ["dusk"] } })),
+    )
+    .unwrap();
+    album
+        .write_photos(move |tx, touched| {
+            tx.execute("UPDATE photos SET missing = 1 WHERE id = ?1", [id])
+                .unwrap();
+            touched.photo(id);
+            Ok(())
+        })
+        .unwrap();
+    let list = tidy::list(&album, false).unwrap();
+    assert_eq!(list[0].files[0].keeps, ["title", "your fields"]);
+}

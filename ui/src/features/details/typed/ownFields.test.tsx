@@ -145,7 +145,10 @@ describe("photo info fields in the details panel", () => {
     expect(within(group).getByRole("checkbox", { name: "sky" })).toBeChecked();
     await user.click(within(group).getByRole("checkbox", { name: "birds" }));
     await user.click(within(group).getByRole("checkbox", { name: "sky" }));
-    expect(patches(fake)).toEqual([{ fields: { "f-c": ["sky", "birds"] } }, { fields: { "f-c": [] } }]);
+    // The second tick builds on the first, before the details are read again.
+    expect(patches(fake)).toEqual([{ fields: { "f-c": ["sky", "birds"] } }, { fields: { "f-c": ["birds"] } }]);
+    expect(within(group).getByRole("checkbox", { name: "birds" })).toBeChecked();
+    expect(within(group).getByRole("checkbox", { name: "sky" })).not.toBeChecked();
     expect(await seriousFindings(container)).toEqual([]);
   });
 

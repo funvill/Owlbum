@@ -35,7 +35,7 @@ pub use shape::{
     Chip, Facets, Filter, FolderFacet, FormatFacet, Group, GroupUnit, HiddenFilter, Keep, Kept,
     KindFacets, KindFilter, Located, PhotoAt, Query, QueryResult, QuerySort, QueryTimelineUnit,
     QueryView, Row, RowStack, ShapeFacets, ShapeFilter, StarFacets, StarFilter, TagFilter, TagKind,
-    TaggerRef,
+    TaggerRef, TitleFilter,
 };
 
 #[cfg(test)]

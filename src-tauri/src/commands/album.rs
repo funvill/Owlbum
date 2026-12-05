@@ -279,12 +279,18 @@ command! {
     /// Takes back the newest change to typed info (docs/05-organising.md,
     /// "What `album_undo` does"). Answers the outcome (`nothing`, `done`,
     /// `partial`, `gone`), the step's label and the photos put back, and
-    /// sends `album_changed` with reason `info` when any were. Records no
+    /// sends `album_changed` with reason `info` when anything was put back. Records no
     /// new step. `no_album` when no album is open.
     pub async fn album_undo<R: Runtime>(; app: AppHandle<R>) -> Undone {
         let scanner = app.state::<Session>().queries()?.0;
-        let undone = off_main(text::album::WRITING_DATABASE, move || undo::undo(scanner.album())).await?;
-        if !undone.ids.is_empty() {
+        let (before, undone) = off_main(text::album::WRITING_DATABASE, move || {
+            let album = scanner.album();
+            let before = album.revision();
+            undo::undo(album).map(|undone| (before, undone))
+        })
+        .await?;
+        // A deleted field put back changes the album even when no photo had a value in it.
+        if undone.revision != before {
             let _ = crate::events::emit(
                 &app,
                 &AlbumChanged {

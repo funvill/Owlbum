@@ -253,15 +253,26 @@ export function PlaceOwnFields(props: TypedProps & { fields: readonly Field[] })
  */
 export function OwnField({ detail, disabledReason, saver, field }: TypedProps & { field: Field }) {
   const key: FieldKey = `field:${field.id}`;
-  const held = detail.fields[field.id] ?? [];
+  const saved = detail.fields[field.id] ?? [];
   const id = useId();
-  const send = (values: string[]) => void saver.save(key, { fields: { [field.id]: values } });
+  // What was picked last, until the photo's details hold it: a second tick
+  // made before they are read again builds on the first, not on the old list.
+  const [picked, setPicked] = useState<{ values: string[]; over: string } | null>(null);
+  const savedKey = JSON.stringify(saved);
+  if (picked !== null && (savedKey === JSON.stringify(picked.values) || savedKey !== picked.over)) setPicked(null);
+  const held = picked?.values ?? saved;
+  const send = (values: string[]) => {
+    setPicked({ values, over: savedKey });
+    void saver.save(key, { fields: { [field.id]: values } }).then((ok) => {
+      if (!ok) setPicked(null);
+    });
+  };
   if (field.kind === "short" || field.kind === "long") {
     return (
       <TextInfo
         field={key}
         label={field.name}
-        value={held[0] ?? null}
+        value={saved[0] ?? null}
         multiline={field.kind === "long"}
         maxLength={field.kind === "short" ? MAX_SHORT_CHARS : undefined}
         patch={(clean) => ({ fields: { [field.id]: clean === null ? [] : [clean] } })}

@@ -13,6 +13,7 @@ use super::filter::day_of;
 use super::search::words;
 use super::shape::{
     Filter, HiddenFilter, KindFilter, ShapeFilter, StarFilter, TagFilter, TagKind, TaggerRef,
+    TitleFilter,
 };
 use crate::album::{Album, sqlite_error};
 use crate::error::AppResult;
@@ -278,9 +279,10 @@ impl Parse<'_> {
                     find_folder(self.names, value).ok_or_else(|| hint::no_folder(value))?;
                 self.out.set.folder = Some(folder);
             }
-            "has" => match fixed(&["location", "people"], hint::HAS)? {
+            "has" => match fixed(&["location", "people", "title"], hint::HAS)? {
                 0 => set.has_location = Some(true),
-                _ => set.has_people = Some(true),
+                1 => set.has_people = Some(true),
+                _ => set.title = Some(TitleFilter::Yes),
             },
             "is" => match fixed(&["lowquality", "duplicate"], hint::IS)? {
                 0 => set.low_quality = Some(true),
@@ -299,6 +301,10 @@ impl Parse<'_> {
                 kinds.sort_unstable();
                 set.kinds = Some(kinds);
                 self.kind_word = true;
+            }
+            // `no:title` is the one `no:` word that is not a kind (issue 311).
+            "no" if value.trim().eq_ignore_ascii_case("title") => {
+                set.title = Some(TitleFilter::No);
             }
             "no" => {
                 let kind = kind_named(value).ok_or_else(|| hint::KIND.to_owned())?;
@@ -833,7 +839,7 @@ mod tests {
         for (text, want) in [
             ("from:2024-02-30", "try from:YYYY-MM-DD"),
             ("to:2024-6-1", "try to:YYYY-MM-DD"),
-            ("has:gps", "try has:location or has:people"),
+            ("has:gps", "try has:location, has:people or has:title"),
             ("is:ugly", "try is:lowquality or is:duplicate"),
             ("hidden:no", "try hidden:show or hidden:only"),
             (r#"tag:"  ""#, "try tag:<word>"),

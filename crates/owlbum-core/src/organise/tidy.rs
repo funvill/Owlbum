@@ -26,7 +26,8 @@ pub struct TidyFile {
     pub id: i64,
     pub file_name: String,
     /// What the row would lose, as shown beside it: any of "starred",
-    /// "hidden", "notes", "description", "N people", "date", "place",
+    /// "hidden", "title", "notes", "description", "your fields", "N people",
+    /// "date", "place",
     /// "edit". Empty when it holds nothing typed. Tags are not listed.
     pub keeps: Vec<String>,
 }
@@ -82,14 +83,24 @@ fn check(album: &Album, scan_running: bool, writing: bool) -> AppResult<()> {
 pub fn list(album: &Album, scan_running: bool) -> AppResult<Vec<TidyFolder>> {
     check(album, scan_running, false)?;
     let scope = album.location().scope.clone();
-    type Raw = (i64, String, String, [bool; 7], i64);
+    type Raw = (i64, String, String, [bool; 9], i64);
     let rows: Vec<Raw> = album.db().read(move |c| {
         let failed = sqlite_error(text::album::READING_DATABASE);
+        // Titles and the owner's own fields came with version 7 (#311).
+        let (title, own) = if crate::info::fields::in_schema(c) {
+            (
+                "title IS NOT NULL",
+                "EXISTS (SELECT 1 FROM field_values v WHERE v.photo_id = photos.id)",
+            )
+        } else {
+            ("0", "0")
+        };
         let mut st = c
             .prepare(&format!(
                 "SELECT id, rel_dir, file_name, star, hidden, notes IS NOT NULL AND notes != '',
                         description IS NOT NULL AND description != '', date_override IS NOT NULL,
                         loc_lat IS NOT NULL OR loc_name IS NOT NULL, edit IS NOT NULL,
+                        {title}, {own},
                         (SELECT count(*) FROM photo_people pp WHERE pp.photo_id = photos.id)
                    FROM photos WHERE missing = 1 AND {IN_SCOPE}"
             ))
@@ -107,8 +118,10 @@ pub fn list(album: &Album, scan_running: bool) -> AppResult<Vec<TidyFolder>> {
                     r.get(7)?,
                     r.get(8)?,
                     r.get(9)?,
+                    r.get(10)?,
+                    r.get(11)?,
                 ],
-                r.get(10)?,
+                r.get(12)?,
             ))
         })
         .map_err(&failed)?
@@ -117,15 +130,32 @@ pub fn list(album: &Album, scan_running: bool) -> AppResult<Vec<TidyFolder>> {
     })?;
 
     let mut folders: BTreeMap<String, Vec<TidyFile>> = BTreeMap::new();
-    for (id, rel_dir, file_name, [star, hidden, notes, description, date, place, edit], people) in
-        rows
+    for (
+        id,
+        rel_dir,
+        file_name,
+        [
+            star,
+            hidden,
+            notes,
+            description,
+            date,
+            place,
+            edit,
+            title,
+            own,
+        ],
+        people,
+    ) in rows
     {
         let mut keeps: Vec<String> = Vec::new();
         let flags = [
             (star, t::STARRED),
             (hidden, t::HIDDEN),
+            (title, t::TITLE),
             (notes, t::NOTES),
             (description, t::DESCRIPTION),
+            (own, t::FIELDS),
         ];
         keeps.extend(flags.iter().filter(|f| f.0).map(|f| f.1.to_owned()));
         if people > 0 {

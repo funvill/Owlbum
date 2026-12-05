@@ -20,7 +20,7 @@ use std::collections::HashSet;
 
 use super::shape::{
     Chip, Facets, Filter, FolderFacet, FormatFacet, HiddenFilter, KindFilter, ShapeFilter,
-    StarFilter, TagFilter, TagKind,
+    StarFilter, TagFilter, TagKind, TitleFilter,
 };
 use crate::album::{Album, sqlite_error};
 use crate::error::{AppError, AppResult, ErrorCode};
@@ -104,7 +104,7 @@ pub(super) fn day_of(day: &str) -> Option<i64> {
 pub(super) fn content(album: &Album, filter: &Filter) -> AppResult<Content> {
     let people = filter.people.as_deref().unwrap_or_default();
     let tags = filter.tags.as_deref().unwrap_or_default();
-    if people.is_empty() && tags.is_empty() {
+    if people.is_empty() && tags.is_empty() && filter.title.is_none() {
         return Ok(None);
     }
     album.db().read(|conn| {
@@ -116,6 +116,20 @@ pub(super) fn content(album: &Album, filter: &Filter) -> AppResult<Content> {
                 Some(had) => had.intersection(&ids).copied().collect(),
             });
         };
+        if let Some(title) = filter.title {
+            // An album from before fields (read view-only) has no titles.
+            let known = conn
+                .pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))
+                .map_err(&failed)?
+                >= 7;
+            let sql = match (known, title) {
+                (true, TitleFilter::Yes) => "SELECT id FROM photos WHERE title IS NOT NULL",
+                (true, TitleFilter::No) => "SELECT id FROM photos WHERE title IS NULL",
+                (false, TitleFilter::Yes) => "SELECT id FROM photos WHERE 0",
+                (false, TitleFilter::No) => "SELECT id FROM photos",
+            };
+            keep(ids(&mut conn.prepare_cached(sql).map_err(&failed)?, ()).map_err(&failed)?);
+        }
         let mut person = conn
             .prepare_cached(
                 "SELECT pp.photo_id FROM photo_people pp JOIN people pe ON pe.id = pp.person_id
@@ -325,6 +339,7 @@ impl<'a> Matcher<'a> {
             folder,
             has_location,
             has_people,
+            title: _,
             people: _,
             tags: _,
             low_quality,
@@ -629,6 +644,7 @@ pub(super) fn chips(filter: &Filter, top: &str) -> Vec<Chip> {
         folder,
         has_location,
         has_people,
+        title,
         people,
         tags,
         low_quality,
@@ -692,6 +708,13 @@ pub(super) fn chips(filter: &Filter, top: &str) -> Vec<Chip> {
         chip("has_people".into(), t::HAS_PEOPLE.into(), &|f| {
             f.has_people = None
         });
+    }
+    if let Some(title) = title {
+        let text = match title {
+            TitleFilter::Yes => t::HAS_TITLE,
+            TitleFilter::No => t::NO_TITLE,
+        };
+        chip("title".into(), text.into(), &|f| f.title = None);
     }
     for (i, name) in people.iter().flatten().enumerate() {
         chip(format!("person:{name}"), name.clone(), &|f| {

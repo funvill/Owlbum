@@ -82,14 +82,14 @@
           <tr><td><a href="#word-hidden"><code>hidden:</code></a></td><td><code>show</code>, <code>only</code></td><td>Hidden photos with the rest, or hidden photos alone.</td></tr>
           <tr><td><a href="#word-from"><code>from:</code> <code>to:</code></a></td><td>a day, <code>YYYY-MM-DD</code></td><td>Photos taken from or up to that day.</td></tr>
           <tr><td><a href="#word-folder"><code>folder:</code></a></td><td><code>top</code>, or a folder's path</td><td>Photos in one folder.</td></tr>
-          <tr><td><a href="#word-has"><code>has:</code></a></td><td><code>location</code>, <code>people</code></td><td>Photos with a location, or with people named.</td></tr>
+          <tr><td><a href="#word-has"><code>has:</code></a></td><td><code>location</code>, <code>people</code>, <code>title</code></td><td>Photos with a location, with people named, or with a title.</td></tr>
           <tr><td><a href="#word-is"><code>is:</code></a></td><td><code>lowquality</code>, <code>duplicate</code></td><td>Low quality photos, or near-duplicates.</td></tr>
           <tr><td><a href="#word-tag"><code>tag:</code></a></td><td>any word</td><td>Photos with that keyword.</td></tr>
           <tr><td><a href="#word-object"><code>object:</code></a></td><td>any word</td><td>Photos with that object found in them.</td></tr>
           <tr><td><a href="#word-tagger"><code>&lt;tagger name&gt;:</code></a></td><td>any word</td><td>Photos where that one tagger found it: <code>species:heron</code>, <code>"bird id":owl</code>.</td></tr>
           <tr><td><a href="#word-person"><code>person:</code></a></td><td>a person's name</td><td>Photos of that person.</td></tr>
           <tr><td><a href="#word-kind"><code>kind:</code></a></td><td><code>still</code>, <code>animated</code>, <code>raw</code>, <code>video</code></td><td>Only that kind of file.</td></tr>
-          <tr><td><a href="#word-no"><code>no:</code></a></td><td>the same as <code>kind:</code></td><td>Everything but that kind of file.</td></tr>
+          <tr><td><a href="#word-no"><code>no:</code></a></td><td>the same as <code>kind:</code>, or <code>title</code></td><td>Everything but that kind of file, or photos with no title.</td></tr>
           <tr><td><a href="#word-format"><code>format:</code></a></td><td>a file format or extension</td><td>Only files of that format.</td></tr>
         </tbody>
       </table>
@@ -110,7 +110,7 @@
       <p>Shows the photos in one folder of the folder you opened. Type the folder's path from the folder you opened, with <code>/</code> between folder names: <code>folder:2024/june</code>, or <code>folder:"day 2"</code> when the name has a space. Capitals do not matter. <code>folder:top</code> means the folder you opened itself. A name that matches no folder is not taken, so the filter never shows an empty grid.</p>
 
       <h3 id="word-has"><code>has:</code></h3>
-      <p><code>has:location</code> shows photos that have a location: a place you typed, or else the camera's GPS position. <code>has:people</code> shows photos with at least one person named in the details panel.</p>
+      <p><code>has:location</code> shows photos that have a location: a place you typed, or else the camera's GPS position. <code>has:people</code> shows photos with at least one person named in the details panel. <code>has:title</code> shows photos you have given a title.</p>
 
       <h3 id="word-is"><code>is:</code></h3>
       <p><code>is:lowquality</code> shows photos Owlbum found blurred, too dark, too bright or small (under about 1.5 megapixels); its chip reads "Low quality". <code>is:duplicate</code> shows photos that look nearly the same as another photo in the folder; its chip reads "Near-duplicates".</p>
@@ -136,7 +136,7 @@
       <p>Shows only one kind of file: <code>kind:still</code> (ordinary pictures), <code>kind:animated</code> (GIF and WebP pictures with more than one frame), <code>kind:raw</code> (camera RAW files) or <code>kind:video</code>. <code>stills</code> and <code>videos</code> work too. Several <code>kind:</code> words in one go add up: <code>kind:still kind:raw</code> shows both.</p>
 
       <h3 id="word-no"><code>no:</code></h3>
-      <p>Leaves one kind out: <code>no:video</code> shows everything but videos, and its chip reads "No videos". It takes the same values as <code>kind:</code>. You cannot leave out every kind.</p>
+      <p>Leaves one kind out: <code>no:video</code> shows everything but videos, and its chip reads "No videos". It takes the same values as <code>kind:</code>. You cannot leave out every kind. One more value is not a kind: <code>no:title</code> shows the photos that have no title yet.</p>
 
       <h3 id="word-format"><code>format:</code></h3>
       <p>Shows only files of one format. Type the format's name or one of its file extensions, with or without the dot: <code>format:png</code>, <code>format:.jpg</code>, <code>format:jpeg</code>, <code>format:"jpeg xl"</code>, <code>format:nef</code>, <code>format:mp4</code>. Several <code>format:</code> words add up. The formats are listed under "What it opens" on the <a href="index.html#download">download section</a>.</p>

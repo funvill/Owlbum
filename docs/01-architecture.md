@@ -149,6 +149,7 @@ An event is pushed from Rust to the page. There is no polling anywhere.
 |---|---|---|
 | `scan_progress` | `{ phase, found, done, failed, finished, cancelled }` | While a scan runs; at most 10 per second. `phase` is `walking`, `reading` or `idle`. |
 | `album_changed` | `{ revision, reason, rekeyed? }` | Rows were added, removed or changed. |
+| `info_read_back` | `{ photos }` | A scan took info another program wrote into the files or their `.xmp` files, for that many photos (#312; [Data](02-data.md#info-that-travels-with-the-files)). |
 | `tagging_progress` | `{ total, done, failed, paused, running, not_working, problem }` | While tagging runs, and on any state change. |
 | `download_progress` | `{ model, received, total, error, finished }` | While a model downloads. |
 | `edit_save_progress` | `{ done, total, current }` | While Save all runs. `current` is the file name being saved, null at the end. |
@@ -251,6 +252,7 @@ These are the starting choices. A prototype may replace one; the replacement is 
 | JPEG encode | `jpeg-encoder` | Pure Rust, writes 4:2:0 (which `image`'s encoder cannot); `mozjpeg` was not taken because it needs a C and assembler toolchain on every build machine (#11). |
 | EXIF and video metadata | EXIF: Owlbum's own reader (`media::exif`); video containers: Owlbum's own walk of MP4, MOV and AVI headers, and `nom-exif` for dates, places, cameras and Matroska | Read only. Why EXIF is read by hand is in [Media and scanning](03-media-and-scanning.md#metadata-reading). |
 | JPEG XL | `jxl-oxide` | |
+| XMP reading and writing | `quick-xml` 0.42 (MIT), under Owlbum's own small RDF reader and writer (`owlbum_core::xmp`) | For the album's info in exported copies and `.xmp` sidecar files, and for reading it back (#312). The parser gives the byte range of each property, so a packet is changed by cutting and adding text and every property Owlbum does not know keeps its bytes. Adobe's XMP Toolkit (the `xmp_toolkit` crate) was not taken: a large C++ build on every platform for about fifteen properties. Handling the text without a parser was not taken either: it breaks on the first packet written in a form not thought of, and the file belongs to someone else. |
 | Camera RAW | `rawler` 0.8 (LGPL-2.1) | Reads the embedded previews and develops the sensor data (#49). Listed in `notices/rawler.txt` and, with its licence text, among the crates in the generated notices; `about.toml` accepts LGPL-2.1 for it. |
 | Model runtime | `ort` (ONNX Runtime, loaded from Microsoft's library by full path), `tokenizers` | Driven directly, without `usls` (#52). |
 | Model downloads | `ureq` (rustls with the webpki roots, redirects handled by hand), `sha2` | `ureq` is the client `ort` already builds with; blocking suits the one download thread. |

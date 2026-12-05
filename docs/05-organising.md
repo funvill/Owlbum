@@ -924,6 +924,8 @@ A step holds, for each photo, the values of the changed columns as they were bef
 | Delete (to the Recycle Bin or Trash) | The operating system's bin is the way back. |
 | Save (an edit written into its file, with `edit_target = file`), Save as… | A file was written. The original that Save replaced is in the Recycle Bin or Trash. |
 | Tagging results, Regenerate | They are not typed info. |
+| Info read back from the files or their `.xmp` files (#312) | A scan made the change, not the owner; the toast "Read info from N files" reports it ([Data](02-data.md#info-that-travels-with-the-files)). The fields can be typed over afterwards like any other. |
+| Turning **Keep a .xmp file beside each photo** on or off | It writes files, and changes nothing the album knows. Turning it off leaves the files. |
 | Tidy | Rows are deleted for good, after a confirmation. |
 | Sort, filter, view, selection, opening a stack | They change what is shown, not what is known. |
 

@@ -1243,6 +1243,7 @@ The names and payloads are those in [Architecture](01-architecture.md#events).
 |---|---|---|
 | `scan_progress` | `{ phase, found, done, failed, finished, cancelled }` | Draws the reading bar. On `finished` (which is also sent for a cancelled scan, with `cancelled: true`), hides it and reads `album_status` for the notices. |
 | `album_changed` | `{ revision, reason, rekeyed? }` | Re-runs the query when the reason calls for it (see [Running a query](#running-a-query)), refreshes the details panel, drops cached pictures of the photos in `rekeyed`, and, when `reason` is `status`, reads `album_status` for the banners. |
+| `info_read_back` | `{ photos }` | Shows the info toast "Read info from N files" ("Read info from 1 file"): a scan took info another program wrote into the files or their `.xmp` files (#312, [Data](02-data.md#info-that-travels-with-the-files)). |
 | `open_folder` | `{ path, photo }` | Opens the folder, as described in [Opening a folder](#opening-a-folder). `photo` is a picture a second launch named, or null; see [Opening a picture](#opening-a-picture). |
 | `folder_drop` | `{ phase: 'over' \| 'left' \| 'refused' }` | Shows the drop outline while `over`, hides it on `left`, and shows the toast "Drop a folder to open it." on `refused`. |
 

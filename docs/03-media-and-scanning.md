@@ -338,6 +338,7 @@ The walker lists the files of the scope: the album root, or the scoped folder. I
 | Supported file that is online-only (a cloud placeholder: Windows attribute `RECALL_ON_DATA_ACCESS`, `RECALL_ON_OPEN` or `OFFLINE`) | Counted as "stored online only" and not read, so a scan never downloads a whole cloud drive. The attributes come from the directory listing, which opens nothing. A row whose file is online-only is not gone: it is kept as it is, not read, not a move candidate and never marked missing. A recognised-but-unsupported file is counted as unsupported whether online or not (neither is read), and any other file is ignored as below. Folders are never tested: cloud folders are walked. Only Windows has these attributes; elsewhere no file is online-only. |
 | File name that is not valid Unicode | Counted as skipped with the reason "This file's name can't be read." |
 | Regular file where `is_supported(name)` | Listed, with its size and modified time from the directory entry where the system gives them free. |
+| Regular file named `<a supported file's name>.xmp`, such as `IMG_1234.jpg.xmp` (the extension in any case) | A **sidecar** (#312): not a photo and not counted, but listed apart with its size and modified time (`Walk.sidecars`) for the [read-back](#read-back) after the scan. One that is online-only is left out. `photo.xmp` beside `photo.jpg` is not a sidecar and is ignored as below. |
 | Regular file where `unsupported_of(name)` is some | Counted and listed as not supported yet. |
 | Anything else | Ignored silently. |
 
@@ -388,7 +389,8 @@ The rows already in the database are queryable the moment the album opens. A sec
 3. Match moves   file_key for new files; pair with gone rows (rules in Data)
 4. Facts pass    headers only for new and changed files; rows inserted or updated
 5. Pixels pass   decode, thumbnails, analysis; rows completed
-6. Finish        mark missing rows, final events, warm missing small thumbnails
+6. Finish        mark missing rows, read info back from the files, final events,
+                 warm missing small thumbnails
 ```
 
 Stages 1 to 4 are quick: they read directory entries, at most 32 KiB per new file for the key, and file headers. After stage 4 every photo is in the database with its name, size, dimensions, date, camera and place, so the grid, the timeline and the map are complete. Stage 5 is the slow one and fills in pictures and quality measures.
@@ -484,6 +486,15 @@ Rows still gone after move matching are set `missing = 1`. This is done **only**
 
 After the last write the scanner emits the final `scan_progress` and starts the **warm pass**: at lowest priority it makes the small thumbnail (only the small one, through the same fast path as the page, see On demand) for any row in scope that has none in the cache (after the cache was pruned or app data deleted). It finds them from `cache_entries` in one query, not by testing files. The warm pass is not part of the progress count and stops on cancel and when another scan is asked for. Nor does it count as scanning: `AlbumStatus.scanning` is false from the moment the finished `scan_progress` is sent (unless another scan waits), so the page, which reads the status again on that event, does not keep its reading bar up while the warm pass runs (owner's feedback on 0.2.4, #299). Tidy and the tagging runtime still wait for the warm pass to end.
 
+### Read back
+
+Issue 312. After the last row is written and before the final events, the scan takes in info another program wrote into the files or beside them (`owlbum_core::readback::after_scan`). What is read, and the rule for what it may change, are in [Data](02-data.md#info-that-travels-with-the-files); this is when and how.
+
+- **When.** At the end of every scan, whole or targeted, that was not cancelled and whose writes did not fail. Never in a view-only album. The cancel flag is checked between files.
+- **Sidecars first.** Each sidecar the walk listed whose photo has a row. One whose size and modified time are those of `photos.sidecar_stamp` is not opened; neither is one over 4 MiB. Otherwise the file is read and hashed, its values are taken when the hash is not `photos.sidecar_hash`, and the new stamp and hash are stored.
+- **Then the pictures' own packets.** Every row of kind `image` that is not missing, has no scan error and whose `xmp_key` is not its `file_key`: on the first scan after the album reaches schema version 8 that is every still, afterwards only new files and files whose bytes changed. The first 256 KiB of each file are read, off the page's thread, and `xmp_key` and `xmp_hash` are stored 200 rows to a transaction. This pass looks at the whole opened folder, not only the folders a targeted scan walked, so a pass that was cancelled is finished by the next scan of any kind; a scoped open reads no row outside its folder. A photo that has a sidecar Owlbum has read takes from its own packet only what fills an empty field, so the sidecar wins.
+- **What it reports.** `ScanSummary.read_back` is the number of photos whose info changed. When it is not zero the scan's last `album_changed` follows it and `info_read_back { photos }` is sent; the page shows "Read info from N files". The changes are not on the undo list.
+- **Not part of the progress count.** `scan_progress` does not count the read-back; the final event is sent after it.
 ### `scan_version`
 
 `SCAN_VERSION` is an integer constant in `owlbum-core`, starting at 1. Version 1 stored `analysis = '{}'` and no metadata facts; version 2 (#10) added the metadata reader and the [image analysis](#image-analysis); version 3 (#114) decodes a large JPEG's preview at a reduced DCT scale, which moves the analysis numbers a little; version 4 (#49, #50) reads RAW and video files, which version 3 recorded as `unsupported` error rows; version 5 (#237) adds `subject_sharpness`, `noise`, `tonal_range` and `saturation` to the analysis for the photo score. It is raised in the same commit as any change to the metadata rules, the analysis formulas or the placeholders. On the next scan every row with an older value is treated as changed: facts and analysis are read again. Thumbnails that already exist under the same `thumb_key` are not encoded again.
@@ -744,7 +755,7 @@ While an album is open, Owlbum watches the scope with `notify` so that photos ad
 
 ### What is watched
 
-One recursive watch on the scope's folder, set on a thread of its own (a recursive inotify watch walks the whole tree), not following links and not asking for access events, so the scanner's own reads never look like changes. Events are dropped at once when any path component below the scope starts with `.` (this covers `.owlbum`, whose database journal changes on every write and must never cause a rescan) or is one of the walker's system folders, when the path lies inside an app data folder (a folder on the way down holds `app.sqlite`, as the walker skips it), when the path is a link, or when the path is a file that is neither supported nor recognised-but-unsupported and is not a folder.
+One recursive watch on the scope's folder, set on a thread of its own (a recursive inotify watch walks the whole tree), not following links and not asking for access events, so the scanner's own reads never look like changes. Events are dropped at once when any path component below the scope starts with `.` (this covers `.owlbum`, whose database journal changes on every write and must never cause a rescan) or is one of the walker's system folders, when the path lies inside an app data folder (a folder on the way down holds `app.sqlite`, as the walker skips it), when the path is a link, or when the path is a file that is neither supported, nor recognised-but-unsupported, nor a sidecar (`<a supported file's name>.xmp`, #312), and is not a folder. A sidecar that another program changes is therefore a reason to scan its folder, and the scan's [read-back](#read-back) takes its values. Owlbum's own sidecar writes are seen too; the scan they start finds each file's size and time as Owlbum stored them and reads nothing.
 
 ### Debounce
 
@@ -807,6 +818,7 @@ All use the `album_` and `app_` prefixes from [Architecture](01-architecture.md)
 |---|---|
 | `scan_progress` | `{ phase, found, done, failed, finished, cancelled }`, as in [Architecture](01-architecture.md#events); the fields are explained under [Progress and change events](#progress-and-change-events). |
 | `album_changed` | Reasons `scan` and `watch`. The payload carries `rekeyed: [id…]`, every photo whose `file_key` changed since the last event. |
+| `info_read_back` | `{ photos }`: sent at the end of a scan whose [read-back](#read-back) changed the info of that many photos (#312). Not sent when none changed. |
 
 ### Error codes
 
@@ -845,6 +857,8 @@ Every URL resolves only to a photo of the open album that is in scope, whose row
 | `album_changed` rate during a scan | at most 1 a second |
 | Still-being-written retry | file modified under 2 s ago; retry after 2 s, up to 5 times |
 | Watch debounce | 2 s quiet, 10 s at most, whole-scope rescan above 500 folders |
+| Read-back of a picture's own XMP | the first 256 KiB of the file; a packet or a sidecar of at most 4 MiB |
+| Sidecar write delay | 3 s without a change to the album's info |
 | Rescan on focus (no watch) | when the last scan ended over 5 minutes ago |
 | Watched folder check | every 5 s |
 | Video range chunk | 4 MiB |

@@ -9,6 +9,40 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Added
+
+- Save as can write what the album knows about a photo into each copy:
+  title, notes, star, your own fields, place, people, the keywords and
+  species from photo tagging, and the description. It is written as XMP,
+  which other photo programs read. The new Info from the album section
+  of the dialog has a check box for each (issue 312).
+- Also write a .xmp file beside each copy, in the same section, puts the
+  info in a small file named after the copy, such as IMG_1234.jpg.xmp.
+  That is how an exact copy, a RAW file or a video takes its info along
+  (issue 312).
+- Keep a .xmp file beside each photo, in Settings > Photo info, keeps
+  such a file next to every photo of the album that has info and writes
+  it again a few seconds after the info changes. A file that is already
+  there keeps what other programs wrote in it (issue 312).
+- Owlbum reads titles, descriptions, people, places, ratings and
+  keywords that other programs wrote into JPEG, PNG and WebP pictures
+  or into .xmp files beside the photos. A value fills an empty box the
+  first time, and replaces Owlbum's when another program changes the
+  file later. Keywords need a field of your own written as Keywords
+  (issue 312).
+- Written as, on each field of your own in Settings > Photo info,
+  chooses where its value goes in a copy or a .xmp file: a standard
+  place such as Title, Keywords, Creator, Copyright or City, or
+  Owlbum's own (issue 312).
+
+### Changed
+
+- Remove location only, in Save as, now takes just the place out of a
+  photo's XMP data and keeps the rest. Before, it left out all of the
+  XMP data when any of it named a place (issue 312).
+- Moving a photo to the Recycle Bin moves its .xmp file with it
+  (issue 312).
+
 ## [0.2.10] - 2026-12-05
 
 ### Added

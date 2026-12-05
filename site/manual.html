@@ -121,6 +121,24 @@
       </ul>
       <p>The arrow buttons move a field up or down, the pencil changes its name or its choices, and the bin deletes it. Deleting a field also deletes what was typed in it on every photo, and Owlbum says how many photos that is before it does. <kbd>Ctrl</kbd>+<kbd>Z</kbd> brings the field and its values back until you close the album. An album can have 30 fields of your own.</p>
       <p>A field's name is also a query word. Type <code>title:heron</code> in the search box to show photos whose title has the word heron, or <code>category:birds</code> for a field of your own named Category. <code>no:title</code> shows the photos that still need a title, and <code>has:title</code> the ones that have one. Put a name with a space in double quotes: <code>"trip name":bay</code>.</p>
+      <p><strong>Written as</strong>, in the form of a field of your own, chooses where its value goes when the info leaves Owlbum (see <a href="#photo-info-files">Info that stays with the photos</a>): Title, Description, Keywords, Headline, Creator, Copyright, Location, City, State or province, or Country, which other photo programs read, or <strong>Owlbum's own field</strong>, which only Owlbum reads. A new field starts as Owlbum's own.</p>
+      <h3 id="photo-info-files">Info that stays with the photos</h3>
+      <p>What you add in Owlbum is kept in the album, not in the photo files. There are two ways to send it along with the photos, in a form called XMP that other photo programs read, such as darktable, digiKam, Immich and PhotoPrism.</p>
+      <ul class="plain">
+        <li><strong>In copies you save.</strong> <strong>Save as…</strong> can write the title, notes, people, place, keywords and description into each copy (see <a href="#saving-copies-dialog">Save as…</a>).</li>
+        <li><strong>In a small file beside each photo.</strong> In <strong>Settings</strong>, under <strong>Photo info</strong>, tick <strong>Keep a .xmp file beside each photo</strong>. Owlbum then writes a file named after the photo, such as <code>IMG_1234.jpg.xmp</code>, next to every photo that has info, and writes it again a few seconds after you change something. It works for RAW files and videos too. The photos themselves are not changed.</li>
+      </ul>
+      <p>When you tick the box, a line under it counts the photos still to do, for example "Writing the files: 1,200 photos to go. Untick to stop." Unticking stops the writing and leaves the files already written where they are; Owlbum does not remove them. If a <code>.xmp</code> file is already there, Owlbum adds its own values to it and keeps what it does not know about. Values it does write, such as the people and the place, replace the ones another program put in the file; a rating below 4, and keywords when the album has no field written as Keywords, are kept. A photo whose info you clear loses its <code>.xmp</code> file once nothing is left in it. Nothing is written in a view-only folder.</p>
+      <p>The file holds the title, notes, star (as a rating of 5), people, place, the keywords and species from photo tagging, the description from photo tagging, and your own fields. Lightroom looks for a different name, <code>IMG_1234.xmp</code>, which Owlbum does not write.</p>
+      <p><strong>Owlbum also reads this info.</strong> When it reads a folder, it looks inside JPEG, PNG and WebP pictures and at <code>.xmp</code> files named like the ones above, whether or not the box is ticked, and takes the title, description, people, place and rating that another program wrote. A message such as "Read info from 12 files" says when it did.</p>
+      <ul class="plain">
+        <li>The first time Owlbum sees a file, its values only fill boxes that are empty. Nothing you typed is replaced.</li>
+        <li>If another program changes the file later, the values it holds replace Owlbum's. A value that is missing from the file changes nothing, so nothing is cleared.</li>
+        <li>A rating of 4 or 5 stars the photo. A lower rating never takes a star away.</li>
+        <li>People are added, never removed.</li>
+        <li>Keywords are read only when the album has a field of your own written as <strong>Keywords</strong>; they go into that field. The keywords from photo tagging are left as they are.</li>
+        <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> does not take these changes back.</li>
+      </ul>
       <h3 id="review-screen-selection">Selecting photos</h3>
       <p>Click a tile to make it the current photo. <kbd>Ctrl</kbd>+click adds a photo to the selection or takes it out, and <kbd>Shift</kbd>+click selects every photo between the last one you clicked and this one. <kbd>Left</kbd> and <kbd>Right</kbd> step through the photos, <kbd>Shift</kbd>+<kbd>Left</kbd> and <kbd>Shift</kbd>+<kbd>Right</kbd> extend the selection, and <kbd>Home</kbd> and <kbd>End</kbd> go to the first and last. <kbd>Ctrl</kbd>+<kbd>A</kbd> selects every photo shown, <kbd>Ctrl</kbd>+<kbd>D</kbd> selects none, and <kbd>Esc</kbd> keeps only the current photo. The preview and details always show the current photo; star, hide and the other actions apply to the whole selection.</p>
       <h3 id="review-screen-panels">Arranging the panels</h3>
@@ -335,19 +353,22 @@
   <section id="saving-copies" class="band" aria-labelledby="saving-copies-heading">
     <div class="wrap narrow">
       <h2 id="saving-copies-heading">Saving copies and other file actions</h2>
-      <p>Owlbum never changes or deletes a photo file unless you ask it to. These are the ways to get photos out of it, and the one way to remove them.</p>
+      <p>Owlbum never changes or deletes a photo file unless you ask it to. These are the ways to get photos out of it, and the one way to remove them. (The small <code>.xmp</code> files it can keep beside your photos are its own to write and remove; see <a href="#photo-info-files">Info that stays with the photos</a>.)</p>
 
       <h3 id="saving-copies-dialog">Save as…</h3>
       <p>Select one or more photos, right-click and choose <strong>Save as…</strong>. The dialog saves copies into a folder you choose with <strong>Choose…</strong>. The originals and the album are not changed, and it works in a view-only folder too.</p>
-      <p>The choices are in five sections. The ones that only change copies are greyed out while <strong>Original files, unchanged</strong> is chosen.</p>
+      <p>The choices are in six sections. The ones that only change copies are greyed out while <strong>Original files, unchanged</strong> is chosen.</p>
       <ul class="plain">
         <li><strong>Where</strong>: the folder for the copies.</li>
         <li><strong>What to save</strong>: <strong>Original files, unchanged</strong> makes exact copies of the files, videos included. <strong>Changed copies</strong> lets you set the rest; videos and animated pictures are skipped. <strong>Apply my edits</strong> draws each photo's crop, turn and colour changes into the copy.</li>
         <li><strong>Size</strong>: <strong>Make them smaller</strong> sets the longest side in pixels; a smaller picture is never enlarged. <strong>Keep each file under a size</strong> sets the largest file size in MB, for a site with an upload limit. Owlbum lowers the JPEG quality, then makes the picture smaller, until it fits; a PNG or WebP copy is only made smaller.</li>
         <li><strong>Format and quality</strong>: <strong>Same as the photo</strong>, <strong>JPEG</strong>, <strong>PNG</strong>, <strong>WebP (lossless)</strong> or <strong>TIFF (16-bit)</strong>. TIFF (16-bit) makes large lossless files for other photo editors; a RAW photo is developed from its sensor data for it, so colours can differ from the preview. Same as the photo keeps JPEG, PNG and WebP as they are, turns RAW and JPEG XL into JPEG, and TIFF, BMP and GIF into PNG. Choosing a format saves changed copies. <strong>JPEG quality</strong>, from 50 to 100, shows when a copy can be a JPEG.</li>
-        <li><strong>Metadata</strong>: <strong>Keep all</strong>, <strong>Remove location only</strong>, or <strong>Remove all (EXIF, XMP, IPTC)</strong>.</li>
+        <li><strong>Metadata from the file</strong>: what the copy keeps of the camera's own data. <strong>Keep all</strong>, <strong>Remove location only</strong>, or <strong>Remove all (EXIF, XMP, IPTC)</strong>.</li>
+        <li><strong>Info from the album</strong>: what you added in Owlbum, written into each copy so other photo programs can read it. Tick what should go along: <strong>Title, notes, star and your fields</strong>, <strong>Place</strong>, <strong>People</strong>, <strong>Keywords and species</strong>, and <strong>Description text</strong>. All are ticked to start with. <strong>Also write a .xmp file beside each copy</strong> puts the same info in a small file named after the copy, such as <code>IMG_1234.jpg.xmp</code>, for each photo that has info.</li>
       </ul>
-      <p>The line beside the buttons sums up what will be written, for example "12 photos → JPEG, longest side 2,048 px, under 20 MB, location removed".</p>
+      <p>The last two sections work apart from each other. <strong>Remove all</strong> with the album boxes ticked gives a copy with none of the camera's data and with your title and notes. <strong>Remove location only</strong> also leaves out <strong>Place</strong>. A place you set in Owlbum takes the place of the camera's in the copy.</p>
+      <p>An exact copy cannot hold the album's info, because nothing in it may change. With <strong>Original files, unchanged</strong>, tick <strong>Also write a .xmp file beside each copy</strong> to send the info along in the file beside it. That is also the way for a RAW file or a video.</p>
+      <p>The line beside the buttons sums up what will be written, for example "12 photos → JPEG, longest side 2,048 px, under 20 MB, location removed, with album info".</p>
       <p>A copy never replaces a file: if the name is taken, " (2)" is added. A bar under the top bar shows the progress, with <strong>Cancel</strong>, and the message at the end has <strong>Show in folder</strong>. Your choices are remembered for next time.</p>
 
       <h3 id="saving-copies-files">Copy, show and remove</h3>
@@ -356,7 +377,7 @@
         <li>With several photos selected, <strong>Copy</strong> puts the files on the clipboard, so they paste into a file manager or a chat program. These are the original files, without edits kept in the album.</li>
         <li><strong>Copy path</strong> copies the full path of each selected photo, one per line.</li>
         <li><strong>Show in folder</strong> opens the file manager with the photo's file selected.</li>
-        <li><strong>Move to Recycle Bin</strong> (<strong>Move to Trash</strong> on Linux), or <kbd>Delete</kbd>, moves the selected photos to the bin after asking. It never erases a file, and a drive with no bin refuses rather than deleting for good. The key does nothing in the full-screen viewer, so a stray press removes nothing there. Tick <strong>Don't ask me again</strong> to skip the question; Settings &gt; Editing turns it back on.</li>
+        <li><strong>Move to Recycle Bin</strong> (<strong>Move to Trash</strong> on Linux), or <kbd>Delete</kbd>, moves the selected photos to the bin after asking. It never erases a file, and a drive with no bin refuses rather than deleting for good. A photo's <code>.xmp</code> file goes to the bin with it. The key does nothing in the full-screen viewer, so a stray press removes nothing there. Tick <strong>Don't ask me again</strong> to skip the question; Settings &gt; Editing turns it back on.</li>
       </ul>
       <p><kbd>Ctrl</kbd>+<kbd>Z</kbd> does not undo a move to the bin; restore the file from the bin instead. Owlbum remembers its star, notes and edit, and finds it again at the next scan.</p>
 
@@ -462,6 +483,7 @@ venv\Scripts\python -m pip install timm onnx onnxruntime huggingface_hub pillow<
           <tr><td>Editing</td><td>When I edit a photo: <strong>Keep the edit in the album</strong> or <strong>Save edits into the photo file</strong> (see <a href="#editing-save">Finishing and saving</a>). Ask before Save all overwrites the photo files. Ask before moving photos to the Recycle Bin (Trash on Linux).</td></tr>
           <tr><td>Appearance</td><td>Theme: Same as Windows, Dark or Light. Language, shown from the next start. Thumbnails: At the left, or Along the bottom, under the preview. How long each photo shows in the slideshow.</td></tr>
           <tr><td>Maps</td><td>Load maps from the internet. The map pictures come from OpenStreetMap.</td></tr>
+          <tr><td>Photo info</td><td>The boxes you can fill in for each photo of the open album, fields of your own, and <strong>Keep a .xmp file beside each photo</strong> (see <a href="#photo-info-fields">Your own photo info fields</a> and <a href="#photo-info-files">Info that stays with the photos</a>).</td></tr>
           <tr><td>Photo tagging</td><td>The list of taggers, Add tagger…, which tagger search by meaning uses, and the downloaded models (see <a href="#photo-tagging">Photo tagging</a>).</td></tr>
           <tr><td>Updates</td><td>Check for a new version once a day, the version you have and when it last checked, and <strong>Check now</strong>.</td></tr>
         </tbody>
@@ -597,6 +619,7 @@ venv\Scripts\python -m pip install timm onnx onnxruntime huggingface_hub pillow<
 
       <h3 id="data-album">In the photo folder</h3>
       <p>The first time you open a folder, Owlbum makes a <code>.owlbum</code> folder inside it (hidden on Windows). It holds the album: stars, hidden photos, notes, people, edits, and the descriptions and keywords from photo tagging. It goes with the folder, so if you move the folder, copy it to another drive or open it from another computer, everything comes along. Opening a folder inside an album opens that album, showing only the photos under the folder you chose.</p>
+      <p>Owlbum writes nothing else into the folder unless you ask. If you tick <strong>Keep a .xmp file beside each photo</strong> in Settings &gt; Photo info, it also keeps a small <code>.xmp</code> file next to each photo that has info, which other photo programs can read (see <a href="#photo-info-files">Info that stays with the photos</a>).</p>
       <p>Once a day, the first time the folder is opened, Owlbum copies the album to <code>.owlbum/backup</code> and keeps the newest three copies. If the album is ever damaged, Owlbum offers to restore the newest good copy, or to open the folder view-only.</p>
 
       <h3 id="data-app">Owlbum's data folder</h3>

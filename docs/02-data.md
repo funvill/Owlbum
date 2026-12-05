@@ -58,7 +58,7 @@ Cases the table leaves out:
 
 The checks run in this order, and a view-only open writes nothing in the album folder: the header's `user_version` (a newer database opens view-only without touching the lock), whether the database file can be written, the lock, then `PRAGMA quick_check` with the lock held. When several reasons apply, the first wins: `newer`, `read_only`, `locked`, `chosen`, `damaged`. **Open view-only** on an album with no old lock gives `damaged` when the database fails the check and `chosen` otherwise; its banner then reads "View only: you opened this album view-only."
 
-**View-only** means browsing, filtering, the viewer, the map, copy, drag-out, Save as… (to another place) and search by meaning over existing vectors all work. Star, hide, notes, edits, moving to the Recycle Bin, tagging and tidy are disabled. Each disabled control's tooltip is the first sentence of the banner in force. Scan facts for files the database does not know are kept in memory for the session, with ids above the database's largest.
+**View-only** means browsing, filtering, the viewer, the map, copy, drag-out, Save as… (to another place) and search by meaning over existing vectors all work. Star, hide, notes, edits, moving to the Recycle Bin, tagging and tidy are disabled, no `.xmp` file is written beside a photo and no info is read back from the files (#312). Each disabled control's tooltip is the first sentence of the banner in force. Scan facts for files the database does not know are kept in memory for the session, with ids above the database's largest.
 
 `album_status` reports why an album is view-only, as one of: `read_only` (the folder cannot be written), `locked` (another computer has it), `chosen` (the user picked Open view-only; the banner offers **Open for changes**), `newer` (made by a newer Owlbum), `damaged` (the check failed).
 
@@ -81,6 +81,7 @@ The checks run in this order, and a view-only open writes nothing in the album f
 | 5 | `0005_label_tagger_index.sql` | Issue 285: the index `photo_labels_tagger` on `photo_labels(tagger, label)`, for the `<tagger name>:value` search ([Organising](05-organising.md#query-words-in-the-search-box)). Nothing else changes. |
 | 7 | `0007_fields.sql` | Issue 311: [photo info fields](#photo-info-fields). `photos` gains `title`; the new tables `fields` (seeded with Title, Notes and Place name, all on) and `field_values`; and the `search` table, which cannot gain a column, is made again with `title` and `fields` and filled from the rows. Nothing typed changes. An older Owlbum opens a version 7 album view-only. |
 | 6 | `0006_tag_options_hash.sql` | Issue 289: `tags` gains `options_hash`, the hash of the tagger's options a row was made with, so a photo is tagged again when its tagger's options change ([Tagging](07-tagging.md), "Taggers"). Every existing row gets NULL, which is never current (#305): those photos count as not tagged yet and are tagged again at the next Start tagging, keeping their results shown until then. An older Owlbum opens a version 6 album view-only ("This album was last used by a newer Owlbum."). |
+| 8 | `0008_travel.sql` | Issue 312: [info that travels with the files](#info-that-travels-with-the-files). `photos` gains `xmp_key`, `xmp_hash`, `sidecar_stamp` and `sidecar_hash`, all NULL at first: what Owlbum last saw of a photo's own XMP packet and of its `.xmp` file, so it can tell a change another program made from its own writes. Nothing else changes; the first scan after it reads every picture's packet once. An older Owlbum opens a version 8 album view-only. |
 
 ```sql
 CREATE TABLE meta (
@@ -89,7 +90,9 @@ CREATE TABLE meta (
 );
 -- keys: album_id (a UUID made at creation), created_at (ms since the epoch, as text),
 --       created_by (app version),
---       save:<photo id> (a save-into-file in progress; see Editing and file actions)
+--       save:<photo id> (a save-into-file in progress; see Editing and file actions),
+--       sidecars ('1' while the album keeps a .xmp file beside each photo; absent when off, #312),
+--       sidecars_resume ('1' when the album closed with .xmp files still to write)
 
 CREATE TABLE photos (
   id            INTEGER PRIMARY KEY,
@@ -132,7 +135,13 @@ CREATE TABLE photos (
   notes         TEXT,
   title         TEXT,                   -- one line, at most 200 characters (version 7, #311)
   edit          TEXT,                   -- JSON PhotoEdit applied when the photo is shown; NULL for none
-  info_updated_at INTEGER               -- ms since the epoch, last change to typed info
+  info_updated_at INTEGER,              -- ms since the epoch, last change to typed info
+
+  -- info that travels with the files (version 8, #312)
+  xmp_key       TEXT,                   -- the file_key whose own XMP packet was read; NULL: not read yet
+  xmp_hash      TEXT,                   -- sha1 of that packet, hex; NULL when the file has none
+  sidecar_stamp TEXT,                   -- '<size>:<mtime_ms>' of the sidecar last read or written
+  sidecar_hash  TEXT                    -- sha1 of its bytes then, hex; NULL: no sidecar seen
 );
 CREATE INDEX photos_dir       ON photos(rel_dir);
 CREATE INDEX photos_file_key  ON photos(file_key);
@@ -250,13 +259,100 @@ Owner's request (#311): the text fields of a photo are not fixed. Each album kee
 | `kind` | `short` (one line of text, at most 200 characters), `long` (text of any length), `one` (one of the field's choices) or `many` (any number of them). Set when the field is made and never changed. |
 | `section` | `notes` or `place`: the section of the details panel it shows in. |
 | `enabled` | A field that is off is not shown in the details panel, not searched and not a query word. Its values are kept and come back when it is turned on. |
-| `property` | The metadata property the value is written to when photos are exported (#312): `title`, `description`, `keywords`, `headline`, `creator`, `copyright`, `location`, `city`, `state`, `country`, or `owlbum` for Owlbum's own. Title is `title`, Notes `description`, Place name `location`; a new field is `owlbum`. Stored now; nothing reads it until #312, and Settings does not show it yet. |
+| `property` | The metadata property the value is written to when photos are exported (#312): `title`, `description`, `keywords`, `headline`, `creator`, `copyright`, `location`, `city`, `state`, `country`, or `owlbum` for Owlbum's own. Title is `title`, Notes `description`, Place name `location`, and those three cannot be changed; a new field is `owlbum`. Settings shows it as **Written as** on each field of the owner's own. Which XMP property each one is, and what is read back into the field, is under [Info that travels with the files](#info-that-travels-with-the-files). |
 | `choices` | For `one` and `many`: 1 to 50 choices of at most 100 characters each, cleaned like a name, without repeats (ignoring case), in the owner's order. Empty for text. |
 | `used` | How many photos that are not missing have a value. Read only. |
 
 **Commands.** `album_fields()` answers the list in order. `album_fields_set(fields)` replaces it whole and answers `{ fields, revision }`: a field with an empty id is added; a field of the owner's own that the list leaves out is deleted **with its values**; the order of the list is the order kept. A built-in field keeps everything but its place in the list and whether it is on, whatever is sent, and all three must be in the list. A list that breaks a rule is refused whole with `invalid_field` and a sentence that says which; `view_only` in a view-only album. The search text of every photo that held a value of a field deleted, turned on or turned off is written again in the same transaction. The revision is raised and `album_changed` is sent with reason `info`. Deleting fields is one undo step ([Organising](05-organising.md#what-can-be-undone)); the other changes to the list are not. The page asks before it deletes a field and says how many photos lose a value.
 
 **Values.** Title is the column `photos.title`. A value of one of the owner's own fields is one row of `field_values`, or one row per choice picked for `many`. Both are set with `photo_set_info` ([Browsing](04-browsing.md#how-typed-fields-save)): `{ title }`, and `{ fields: { <id>: [values] } }`, where an empty list clears the field. Rust checks again: a `short` value has its line ends made spaces and is refused over 200 characters; a `one` or `many` value must be one of the field's choices, or a value the photo already has (so a choice taken off the list stays on the photos that have it until changed); `one` keeps the first value; a field the album lacks is `invalid_field`. `photo_detail` answers `title` and `fields` (`{ <id>: [values] }`, fields with no value left out). Each is an undo step, labelled `title` or `field`; undoing a value of a field deleted since writes nothing.
+
+### Info that travels with the files
+
+Owner's request (#312): what the album knows about a photo must be able to follow the file out of Owlbum, in a form other programs read. It travels as **XMP**, in two places: inside each changed copy that Save as… writes ([Save copies](06-editing-and-file-actions.md#save-copies)), and in a **sidecar file**, a `.xmp` file beside a copy or beside the album's own photos. Owlbum also **reads the same properties back** from a picture's own XMP packet and from a sidecar. The original files are still changed only by Save. IPTC IIM (a JPEG's APP13) is neither written nor read, and Owlbum has no faces or regions to write.
+
+**Which property holds what** (`owlbum_core::xmp::Prop`; gathered for a photo by `owlbum_core::info::travel::gather`). The five groups are the five check boxes of Save as… (`AlbumInfo`: `typed`, `place`, `people`, `keywords`, `description`); a sidecar of the album carries all five.
+
+| Album value | Group | XMP property | Form |
+|---|---|---|---|
+| Title | `typed` | `dc:title` | Language alternative with one `x-default` item. |
+| Notes | `typed` | `dc:description` | Language alternative. |
+| Star | `typed` | `xmp:Rating`, `5` | Text. A photo without a star gets no property. |
+| A field of the owner's shown in Notes | `typed` | By its `property`, below. | |
+| Place name | `place` | `Iptc4xmpCore:Location` | Text. |
+| The place: the one set in the album (`loc_lat`, `loc_lon`), else the camera's (`gps_lat`, `gps_lon`) | `place` | `exif:GPSLatitude`, `exif:GPSLongitude` | Text: degrees, minutes to six decimals and the hemisphere, `49,16.980000N`. |
+| A field of the owner's shown in Place | `place` | By its `property`, below. | |
+| People | `people` | `Iptc4xmpExt:PersonInImage` | Bag, the names in alphabetical order. |
+| Keywords and species the taggers found (`photo_labels` rows of kind `keyword`, without the colour keyword, which is the scan's) | `keywords` | `dc:subject` | Bag, each label once. |
+| The describe text (the newest done `tags` row that has a description) | `description` | `Iptc4xmpCore:AltTextAccessibility` | Language alternative. It never goes into `dc:description`, which is the Notes. |
+
+A field's `property` names one of these:
+
+| `property` | Settings shows | XMP property | Form |
+|---|---|---|---|
+| `title` | Title | `dc:title` | Language alternative |
+| `description` | Description | `dc:description` | Language alternative |
+| `keywords` | Keywords | `dc:subject` | Bag |
+| `headline` | Headline | `photoshop:Headline` | Text |
+| `creator` | Creator | `dc:creator` | Sequence |
+| `copyright` | Copyright | `dc:rights` | Language alternative |
+| `location` | Location | `Iptc4xmpCore:Location` | Text |
+| `city` | City | `photoshop:City` | Text |
+| `state` | State or province | `photoshop:State` | Text |
+| `country` | Country | `photoshop:Country` | Text |
+| `owlbum` | Owlbum's own field | `owlbum:Fields` | Bag of structures, one for each value: `owlbum:name` (the field's name) and `owlbum:value`. Other programs show it only as raw XMP. |
+
+The namespaces: `dc` is `http://purl.org/dc/elements/1.1/`, `xmp` `http://ns.adobe.com/xap/1.0/`, `photoshop` `http://ns.adobe.com/photoshop/1.0/`, `Iptc4xmpCore` `http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/`, `Iptc4xmpExt` `http://iptc.org/std/Iptc4xmpExt/2008-02-29/`, `exif` `http://ns.adobe.com/exif/1.0/`, and `owlbum` is Owlbum's own, `https://github.com/funvill/Owlbum/ns/1.0/`.
+
+- **Only a field that is on is written.** A list property (`dc:subject`, `dc:creator`) takes every value once, so a field written as Keywords and the taggers' keywords share `dc:subject`. A text property takes one text: the picks of a `many` field joined with ", ", and, when two fields are written as the same property, their values in field order with a blank line between.
+- **Values are cleaned**: the characters XML 1.0 cannot hold are dropped and the ends trimmed; a blank value is not written.
+
+**Writing a packet** (`xmp::build`, with `quick-xml`). A packet that is already there belongs to someone else and is never built again. Owlbum cuts out of the packet's own text the byte ranges of the properties it is about to write, in either form (an attribute or an element of any top-level `rdf:Description`; a description left with nothing goes whole), and puts one new `rdf:Description` with its values before `</rdf:RDF>`. Every other byte stays, so a property Owlbum does not know comes out as it went in. A packet that is not well-formed UTF-8 XML, has no `rdf:RDF`, or is over 4 MiB (`xmp::MAX_PACKET`) cannot be changed this way: a copy then gets a packet with Owlbum's values alone, and a sidecar is left as it is. A new packet is an `x:xmpmeta` with `x:xmptk="Owlbum"`, inside `<?xpacket?>` in a picture and after an XML declaration in a `.xmp` file.
+
+Which properties are replaced differs. In a **copy** it is only the properties the photo has a value for, so the file's own keywords stay when the album has none. In a **sidecar of the album** it is every property the album speaks for (`travel::owned`): `Iptc4xmpExt:PersonInImage`, the two GPS properties, `owlbum:Fields`, the property of every field that is on, and, with the three exceptions below, `xmp:Rating`, `dc:subject` and `Iptc4xmpCore:AltTextAccessibility`. The property of a field that is off is left to whoever wrote it. Three things another program wrote and the album cannot hold are kept (`sidecar::keep_theirs`): a **rating** is replaced only where it and the star disagree about the star (a rating of 1 to 3 on a photo without a star stays; a star turns it into 5; taking the star off takes a rating of 4 or 5 out); **alternative text** stays while no model has described the photo; and **keywords**, in an album with no field that is on and written as Keywords, stay beside the taggers' keywords.
+
+**The sidecar file.** Named after the whole file name, `IMG_1234.jpg.xmp`, so a RAW and a JPEG that share a name each have their own. darktable, digiKam, Immich and PhotoPrism read this form; the `IMG_1234.xmp` form that Lightroom reads is neither written nor read. A file is a sidecar when its name ends in `.xmp` (in any case) and the rest is the name of a supported file (`sidecar::photo_of`).
+
+**Keeping sidecars in the album** is an album setting, off at first: the `meta` key `sidecars`, shown in Settings → Photo info as **Keep a .xmp file beside each photo**. `album_sidecars()` answers `{ enabled, waiting }`, where `waiting` is the photos whose file is still to be written; `album_sidecars_set(enabled)` sets it and answers the same (`view_only` in a view-only album; `no_album`).
+
+- **What is written.** All five groups, for photos, RAW files and videos alike. A photo with no info and no sidecar gets no file.
+- **When.** Every write through `Album::write_photos` marks the photos it touched in the album's `sidecar::Queue`, and each write of tags marks its photo. A thread (`sidecar::Keeper`, started with the album's scanner) writes the files once no photo has been marked for 3 seconds (`sidecar::QUIET`): one write per photo however many changes came, 100 photos between two looks at the queue. A file that already holds exactly what would be written is not written again.
+- **Turning it on** queues every photo that is not missing and has no scan error. There is no progress bar and no Cancel: the line under the check box reads "Writing the files: N photos to go. Untick to stop." (read again every 2 seconds) while any wait, and N counts every queued photo, not only those with info. Unticking empties the queue.
+- **Closing the album** writes what still waits first, unless more than 500 photos wait: then the `meta` key `sidecars_resume` is set, and the next open queues every photo again.
+- **A sidecar that is already there** is merged as above, and written through a file beside it (`<sidecar>.owlbum-tmp`) and a rename, so a crash leaves the old file whole. A file that cannot be read as XMP, or is over 4 MiB, is left as it is.
+- **Info emptied.** Owlbum's properties are taken out. When nothing is left (every `rdf:Description` holds only `rdf:about` and namespace declarations) the file is removed. This is the one place Owlbum erases a file rather than moving it to the bin, since the file holds nothing. What another program wrote and Owlbum keeps (above) keeps the file. A sidecar that was already empty before Owlbum touched it is left alone.
+- **Not written**: in a view-only album; for a missing photo; into a folder that cannot be written (tried again at the photo's next change).
+- **Turning it off** stops the writing and leaves every file where it is.
+- **The list of fields.** Changing a field's Written as, turning a field on or off, deleting one or bringing one back with Undo queues every photo (`sidecar::mark_all`), as turning the setting on does. A tagging result that is also given to a photo's exact copies queues the copies too.
+- **A photo renamed or moved by another program** keeps its row ([Identity](#identity-renames-moves-and-missing-files)); a sidecar left behind under the old name is not touched, and the new name gets a file at the photo's next write.
+- **The Recycle Bin**: [Editing and file actions](06-editing-and-file-actions.md#move-to-the-recycle-bin-or-trash).
+
+**Reading back** (`owlbum_core::readback::after_scan`). At the end of every scan that was not cancelled and did not fail, in an album that is not view-only, two passes run ([Media and scanning](03-media-and-scanning.md#read-back)):
+
+1. **Sidecars.** The walker lists them. A sidecar is read whether or not the album's setting is on, when its photo has a row that is not missing and its size and modified time are not the ones in `sidecar_stamp`. Its bytes are hashed; when the hash is not `sidecar_hash` its values are taken, and the photo is marked for a write, so with the setting on the file then gains what the album holds and it does not. The stamp and the hash are stored.
+2. **The pictures' own packets.** For every row of kind `image` that is not missing, has no scan error and whose `xmp_key` is not its `file_key` (anywhere in the opened folder, not only in the folders this scan walked; a scoped open reads no row outside its folder), the first 256 KiB of the file are read and the packet of a JPEG (the APP1 XMP segment), a PNG (the uncompressed `iTXt` chunk) or a WebP (the `XMP ` chunk) is looked for. `xmp_key` and `xmp_hash` are stored, 200 rows to a transaction. RAW files, videos and the other formats are read back only through a sidecar. A packet that does not lie whole within the first 256 KiB is not found: a WebP keeps its packet after the pixels (Owlbum's own copies too), so a WebP over 256 KiB is not read back, and neither is a PNG whose `iTXt` chunk comes after that much picture data, nor a JPEG whose XMP segment follows that much else. Owlbum's own JPEG and PNG copies keep the packet at the start.
+
+One rule for both:
+
+1. **First seen** (no sidecar hash is stored; the photo's own packet was never looked for): a value fills a field that is empty. Nothing typed in Owlbum is replaced.
+2. **Changed later** (the hash differs from the one stored, which is the one Owlbum last read or wrote): another program changed it, and the properties it holds replace the album's values. A property that is absent changes nothing, so another program cannot clear a field by deleting the property.
+
+The sidecar wins over the picture's own packet. The sidecar pass runs first, so where both are first seen and both hold a property, the sidecar's value fills the field. A photo that has a sidecar Owlbum has read takes from its own packet only what fills an empty field, first seen or changed.
+
+| Property read | What it changes |
+|---|---|
+| The property of a field that is on | That field. When two fields are written as the same property, the first in the list takes it and the other takes nothing. Title: one line, at most 200 characters. Notes: the text. A `short` field: the first value as one line of at most 200 characters; `long`: the first value; `one`: the first value when it is one of the field's choices (ignoring case); `many`: the values, and the comma-separated parts of a text, that are choices. A value that is not a choice is ignored. |
+| `owlbum:Fields` | Each pair goes to the field of that name (ignoring case) that is on and written as Owlbum's own. |
+| `dc:subject` | Owlbum has no typed keywords, and a model's tags stay as the model wrote them. The keywords go to the first field that is on and written as Keywords, by the rule of its kind above (so a `many` field takes the ones that are its choices). An album with no such field ignores them. A keyword Owlbum itself wrote for a model (one `gather` would write now and the field does not hold) is left out, so a model's keyword in a file Owlbum wrote never comes back as a typed value. |
+| `xmp:Rating` | 4 or more sets the star, first seen or changed. A lower rating, or none, never clears it. |
+| `Iptc4xmpExt:PersonInImage` | Names the photo does not have (ignoring case, at most 100 characters) are added, making a person when the name is new. A packet never takes a person off a photo. |
+| `exif:GPSLatitude`, `exif:GPSLongitude` | Read as `49,16.98N`, `49,16,58.8N` or a signed number. First seen: the photo keeps its place (the album's, else the camera's) and takes the packet's only when it has neither. Changed later: the packet's place becomes the album's when it is more than 0.00001° from the photo's. |
+| `Iptc4xmpCore:Location` (the Place name field) | Taken only when the photo has a place to name: the album's, the camera's or the packet's. First seen it fills an empty name; changed later it replaces the name. |
+| `Iptc4xmpCore:AltTextAccessibility` | Not read: the description is the model's. |
+
+A value for a field that is off, or that the album does not have, is ignored. Each photo's changes go through `photo_set_info`'s own checks in one write (`typed::set_info_step`), and a patch the album refuses changes nothing on that photo. They are **not on the undo list**. When any photo changed, the scan's last `album_changed` carries it and `info_read_back { photos }` is sent, which the page shows as the toast "Read info from N files" ("Read info from 1 file").
+
+**No loop.** The folder watch does not ignore Owlbum's own sidecar writes: a `.xmp` file that changes is a reason to scan like any photo. What stops the loop is the stamp: after each write Owlbum stores the file's size and modified time and the hash of its bytes, so the scan the watch starts finds the stamp it knows and reads nothing. A file whose time changed and whose bytes did not gets its new stamp and nothing else. In the same way `xmp_key` holds the `file_key` the packet was read from, so a picture is read again only when its bytes changed, and its values are taken only when the packet's hash did.
 
 ### Identity: renames, moves and missing files
 
@@ -374,7 +470,7 @@ Settings keys (each has a default in code; an unknown key is ignored and kept). 
 | `whats_new.last_seen` | null | The last version whose notes were shown. |
 | `theme` | `system` | `system` (follow the system's light or dark setting), `dark` or `light` (docs/09, "Colour tokens", issue 75). |
 | `language` | null | The interface language as a BCP 47 tag (`fr`, `pt-BR`), or null to use the system's language when a translation of it exists, else English (docs/09, "Languages", issue 76). |
-| `save_copies` | `{ folder: null, mode: "original", edits: true, resize: false, long_edge: 2048, limit: false, max_mb: 20, format: "keep", quality: 90, metadata: "keep" }` | The choices of the photo menu's Save as… dialog, remembered when Save is pressed (docs/06, "Save copies", #238). `mode` is `original` or `changed`; `format` is `keep`, `jpeg`, `png` or `webp` (the last two since #279; every earlier value still loads); `metadata` is `keep`, `no_location` or `none`; `long_edge` 16 to 100,000, `max_mb` 1 to 10,000, `quality` 50 to 100. A missing field takes its default. |
+| `save_copies` | `{ folder: null, mode: "original", edits: true, resize: false, long_edge: 2048, limit: false, max_mb: 20, format: "keep", quality: 90, metadata: "keep", album: { typed: true, place: true, people: true, keywords: true, description: true }, sidecar: false }` | The choices of the photo menu's Save as… dialog, remembered when Save is pressed (docs/06, "Save copies", #238). `mode` is `original` or `changed`; `format` is `keep`, `jpeg`, `png`, `webp` or `tiff` (PNG and WebP since #279, TIFF since #309; every earlier value still loads); `metadata` is `keep`, `no_location` or `none`; `long_edge` 16 to 100,000, `max_mb` 1 to 10,000, `quality` 50 to 100. `album` is which of the album's info is written into a copy and `sidecar` whether a `.xmp` file goes beside each copy (#312, [Info that travels with the files](#info-that-travels-with-the-files)). A missing field takes its default, inside `album` too. |
 | `edit.presets` | `[]` | The owner's own edit presets, `[{ name, colour, tone }]` in the order saved (docs/06, "Presets", #255). A name is 1 to 60 characters, unique ignoring case; at most 100. Writing a list that breaks a rule is refused; reading drops a stored preset that cannot be used and keeps the rest. |
 
 The recent list keeps 12 entries, newest first by `opened_at`; an entry can be removed from the start screen. Opening a folder or saving its session moves it to the top, with an `opened_at` later than every other entry's even when the clock gives the same millisecond. `root` is matched exactly as given. Saving a session keeps fields of the stored one that the new one does not have. The page keeps nothing in `localStorage`; every preference goes through `app_settings_get` and `app_settings_set`.

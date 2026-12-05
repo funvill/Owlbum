@@ -9,6 +9,8 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+## [0.2.13] - 2026-12-05
+
 ### Changed
 
 - The Website gallery preset leaves out the keywords and species photo
@@ -937,7 +939,8 @@ The first test build: milestones 0 (foundation), 1 (browse) and 2
   text search, undo, and Tidy.
 - Timeline and map views, and reopening where you were.
 
-[Unreleased]: https://github.com/funvill/Owlbum/compare/c633902...HEAD
+[Unreleased]: https://github.com/funvill/Owlbum/compare/946f0b1...HEAD
+[0.2.13]: https://github.com/funvill/Owlbum/tree/946f0b1
 [0.2.12]: https://github.com/funvill/Owlbum/tree/c633902
 [0.2.11]: https://github.com/funvill/Owlbum/tree/f59db43
 [0.2.10]: https://github.com/funvill/Owlbum/tree/ff81371

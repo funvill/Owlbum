@@ -16,6 +16,7 @@ use crate::session::Session;
 use crate::{area, command};
 use owlbum_core::album::{AlbumChanged, ChangeReason};
 use owlbum_core::files::copies::{self, CopiesProgress, CopyOptions, CopySource, SavedCopies};
+use owlbum_core::files::presets::{self, CopyPreset};
 use owlbum_core::files::{
     self, Capabilities, CopiedFiles, CopiedImage, CopiedPaths, CopyAs, DragCache, Dragged,
     SavedFrame, Target, TrashQuestion, Trashed,
@@ -31,6 +32,9 @@ area! {
     commands: [
         file_copies_cancel,
         file_copies_pick_folder,
+        file_copy_preset_read,
+        file_copy_preset_write,
+        file_copy_presets,
         file_copies_reveal,
         file_copy_files,
         file_copy_image,
@@ -67,6 +71,22 @@ pub trait Desktop: Send + Sync {
     /// A native folder picker titled `title`, starting in `start` when it
     /// is a folder. None when cancelled.
     fn pick_folder(&self, _title: &str, _start: Option<&Path>) -> Option<PathBuf> {
+        None
+    }
+    /// A native dialog to choose where a file named `name` is written,
+    /// showing files that end in `extension`. None when cancelled.
+    fn save_file(
+        &self,
+        _title: &str,
+        _name: &str,
+        _kind: &str,
+        _extension: &str,
+    ) -> Option<PathBuf> {
+        None
+    }
+    /// A native dialog to choose a file that ends in `extension` to read.
+    /// None when cancelled.
+    fn open_file(&self, _title: &str, _kind: &str, _extension: &str) -> Option<PathBuf> {
         None
     }
     /// The close question in `file` mode (docs/06, "Closing and
@@ -500,6 +520,7 @@ command! {
                         owlbum_core::info::travel::info_of(open.album, t.photo.id, album_info),
                         owlbum_core::info::travel::place_of(open.album, t.photo.id, album_info),
                     )
+                    .titled(owlbum_core::info::travel::title_of(open.album, t.photo.id))
                 })
                 .collect();
             copies::save_copies(&items, &options, &stop, &|p| {
@@ -538,6 +559,66 @@ command! {
             Ok(desktop
                 .pick_folder(text::files::COPIES_PICK_TITLE, start.as_deref())
                 .map(|p| p.display().to_string()))
+        })
+        .await
+    }
+}
+
+command! {
+    /// The export presets Owlbum ships, in the order the Save as… dialog
+    /// lists them (issue 313). The owner's own are the
+    /// `save_copies.presets` setting.
+    pub fn file_copy_presets() -> Vec<CopyPreset> {
+        Ok(presets::built_in())
+    }
+}
+
+command! {
+    /// Writes `preset` to a file the owner chooses in a native dialog, so
+    /// it can be shared. Answers the file's path, or null when the dialog
+    /// was cancelled. The folder is never part of the file. Errors:
+    /// `setting_out_of_range` for a preset that cannot be used, `internal`
+    /// when the file cannot be written.
+    pub async fn file_copy_preset_write<R: Runtime>(preset: CopyPreset; app: AppHandle<R>) -> Option<String> {
+        let desktop = desktop(&app)?;
+        off_main(text::files::SAVING_COPIES, move || {
+            let preset = presets::from_file(&presets::to_file(&preset))?;
+            let Some(path) = desktop.save_file(
+                text::files::PRESET_WRITE_TITLE,
+                &presets::file_name(&preset),
+                text::files::PRESET_FILES,
+                "json",
+            ) else {
+                return Ok(None);
+            };
+            std::fs::write(&path, presets::to_file(&preset))
+                .map_err(|e| AppError::internal(format!("{}: {e}", text::files::SAVING_COPIES)))?;
+            Ok(Some(path.display().to_string()))
+        })
+        .await
+    }
+}
+
+command! {
+    /// Reads a preset from a file the owner chooses in a native dialog.
+    /// Answers it, or null when the dialog was cancelled; the page adds it
+    /// to the `save_copies.presets` setting. Errors: `setting_out_of_range`
+    /// with a sentence when the file is not a preset this version can use,
+    /// `internal` when it cannot be read.
+    pub async fn file_copy_preset_read<R: Runtime>(; app: AppHandle<R>) -> Option<CopyPreset> {
+        let desktop = desktop(&app)?;
+        off_main(text::files::SAVING_COPIES, move || {
+            let Some(path) = desktop.open_file(text::files::PRESET_READ_TITLE, text::files::PRESET_FILES, "json") else {
+                return Ok(None);
+            };
+            // A preset is a few hundred bytes; anything large is not one.
+            let small = std::fs::metadata(&path).is_ok_and(|m| m.len() <= 64 * 1024);
+            if !small {
+                return Err(AppError::new(ErrorCode::SettingOutOfRange, text::files::PRESET_NOT_ONE));
+            }
+            let text = std::fs::read_to_string(&path)
+                .map_err(|_| AppError::new(ErrorCode::SettingOutOfRange, text::files::PRESET_NOT_ONE))?;
+            presets::from_file(&text).map(Some)
         })
         .await
     }

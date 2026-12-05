@@ -3,6 +3,7 @@ import type { AlbumInfo } from "./AlbumInfo";
 import type { CopyFormat } from "./CopyFormat";
 import type { CopyMetadata } from "./CopyMetadata";
 import type { CopyMode } from "./CopyMode";
+import type { CopyNames } from "./CopyNames";
 
 /**
  * The choices of the Save as… dialog, remembered as the setting
@@ -12,7 +13,12 @@ export type CopyOptions = {
 /**
  * The folder the copies go to; null until one is chosen.
  */
-folder: string | null, mode: CopyMode, 
+folder: string | null, 
+/**
+ * The preset these choices are, by name, when none was changed after
+ * picking it (issue 313); else null.
+ */
+preset: string | null, mode: CopyMode, 
 /**
  * Draw each photo's edit into its copy.
  */
@@ -34,9 +40,27 @@ limit: boolean,
  */
 max_mb: number, format: CopyFormat, 
 /**
- * JPEG quality, 50 to 100.
+ * The quality of a JPEG and of a lossy WebP, 50 to 100.
  */
-quality: number, metadata: CopyMetadata, 
+quality: number, 
+/**
+ * A WebP is lossless, as it always was before issue 313; off makes
+ * it lossy at `quality`.
+ */
+lossless: boolean, 
+/**
+ * Convert a changed copy's pixels to sRGB and embed that profile.
+ */
+srgb: boolean, 
+/**
+ * How the copies are named.
+ */
+names: CopyNames, metadata: CopyMetadata, 
+/**
+ * Leave out the serial numbers, the owner's name and the maker note
+ * of a changed copy that keeps metadata.
+ */
+private: boolean, 
 /**
  * The album's info written into a changed copy and into a sidecar
  * (issue 312).

@@ -167,7 +167,14 @@ fn each_choice_leaves_its_part_out() {
             typed: true,
             ..AlbumInfo::NONE
         }),
-        [Prop::Title, Prop::Rating]
+        [Prop::Title]
+    );
+    assert_eq!(
+        only(AlbumInfo {
+            star: true,
+            ..AlbumInfo::NONE
+        }),
+        [Prop::Rating]
     );
     assert_eq!(
         only(AlbumInfo {

@@ -377,6 +377,49 @@ impl Kept {
     }
 }
 
+/// Exif IFD tags that name the camera's owner or one piece of equipment.
+const PRIVATE_TAGS: [u16; 3] = [
+    0xa430, // CameraOwnerName
+    0xa431, // BodySerialNumber
+    0xa435, // LensSerialNumber
+];
+
+/// What an XMP packet uses for the same.
+const XMP_PRIVATE: [&[u8]; 3] = [b"SerialNumber", b"OwnerName", b"CameraOwnerName"];
+
+impl Kept {
+    /// The same metadata without the private camera details (issue 313):
+    /// the serial numbers of the camera and the lens, the owner's name and
+    /// the maker note. The EXIF block is rebuilt compact, so none of their
+    /// bytes are left behind unlinked, and the XMP packet loses the
+    /// properties that say the same. A packet that still names one
+    /// afterwards (one that cannot be read) is left out whole.
+    #[must_use]
+    pub fn without_private(mut self) -> Kept {
+        let exif = match self.exif.take() {
+            Some(Exif::Block(block)) => compact_from(&mut Cursor::new(&block)).and_then(|k| k.exif),
+            other => other,
+        };
+        self.exif = exif.map(|e| match e {
+            Exif::Compact(mut tree) => {
+                tree.exif.retain(|e| !PRIVATE_TAGS.contains(&e.tag));
+                Exif::Compact(tree)
+            }
+            block @ Exif::Block(_) => block,
+        });
+        self.xmp = self
+            .xmp
+            .take()
+            .map(|x| xmp::without_private(&x).unwrap_or(x))
+            .filter(|x| {
+                !XMP_PRIVATE
+                    .iter()
+                    .any(|m| x.windows(m.len()).any(|w| w == *m))
+            });
+        self
+    }
+}
+
 /// What an XMP packet uses to say where a photo was taken: GPS
 /// properties, and the place fields of Photoshop and IPTC Core.
 const XMP_PLACE: [&[u8]; 9] = [
@@ -1121,6 +1164,85 @@ pub fn replace_exif(bytes: &[u8], block: &[u8]) -> Option<Vec<u8>> {
     } else {
         return None;
     }
+    Some(out)
+}
+
+/// A WebP file in the extended form from `coded`, the file an encoder made
+/// with no metadata: the header (VP8X), the colour profile, the picture's
+/// own chunks as they are, then EXIF and XMP (issue 313). None when
+/// `coded` is not a WebP or is too large for the form.
+pub fn webp_extended(
+    coded: &[u8],
+    (width, height): (u32, u32),
+    icc: Option<&[u8]>,
+    exif: Option<&[u8]>,
+    xmp: Option<&[u8]>,
+) -> Option<Vec<u8>> {
+    if coded.len() < 20 || !coded.starts_with(b"RIFF") || &coded[8..12] != b"WEBP" {
+        return None;
+    }
+    // The picture: every chunk but a header of the encoder's own.
+    let mut picture: Vec<&[u8]> = Vec::new();
+    let mut alpha = false;
+    let mut at = 12;
+    while at + 8 <= coded.len() {
+        let len =
+            usize::try_from(u32::from_le_bytes(coded[at + 4..at + 8].try_into().ok()?)).ok()?;
+        let end = (at + 8 + len + (len & 1)).min(coded.len());
+        match &coded[at..at + 4] {
+            b"VP8X" => alpha |= coded.get(at + 8).is_some_and(|f| f & 0x10 != 0),
+            b"ICCP" | b"EXIF" | b"XMP " => {}
+            id => {
+                alpha |= id == b"ALPH";
+                picture.push(&coded[at..end]);
+            }
+        }
+        at = end;
+    }
+    if picture.is_empty() || width == 0 || height == 0 || width > 1 << 24 || height > 1 << 24 {
+        return None;
+    }
+    let mut flags = 0u8;
+    for (part, bit) in [(icc, 0x20), (exif, 0x08), (xmp, 0x04)] {
+        if part.is_some() {
+            flags |= bit;
+        }
+    }
+    if alpha {
+        flags |= 0x10;
+    }
+    let mut out = Vec::with_capacity(coded.len() + 64);
+    out.extend(b"RIFF\0\0\0\0WEBPVP8X");
+    out.extend(10u32.to_le_bytes());
+    out.extend([flags, 0, 0, 0]);
+    out.extend_from_slice(&(width - 1).to_le_bytes()[..3]);
+    out.extend_from_slice(&(height - 1).to_le_bytes()[..3]);
+    let chunk = |out: &mut Vec<u8>, id: &[u8; 4], data: &[u8]| -> Option<()> {
+        out.extend(id);
+        out.extend(u32::try_from(data.len()).ok()?.to_le_bytes());
+        out.extend_from_slice(data);
+        if data.len() % 2 == 1 {
+            out.push(0);
+        }
+        Some(())
+    };
+    if let Some(icc) = icc {
+        chunk(&mut out, b"ICCP", icc)?;
+    }
+    for part in picture {
+        out.extend_from_slice(part);
+        if part.len() % 2 == 1 {
+            out.push(0);
+        }
+    }
+    if let Some(exif) = exif {
+        chunk(&mut out, b"EXIF", exif)?;
+    }
+    if let Some(xmp) = xmp {
+        chunk(&mut out, b"XMP ", xmp)?;
+    }
+    let riff = u32::try_from(out.len() - 8).ok()?;
+    out[4..8].copy_from_slice(&riff.to_le_bytes());
     Some(out)
 }
 

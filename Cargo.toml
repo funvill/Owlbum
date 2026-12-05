@@ -113,6 +113,11 @@ jpeg-encoder = { version = "0.7.1", features = ["simd"] }
 # (docs/06-editing-and-file-actions.md, "Output"), which `image`'s WebP
 # encoder cannot all pass on. The version `image` already depends on.
 image-webp = "0.2.4"
+# Lossy WebP for exported copies (issue 313): Google's libwebp, built into
+# the program by the C compiler SQLite already needs. `image-webp` writes
+# lossless only, and the pure-Rust lossy encoder (`zenwebp`) is AGPL. Only
+# the encoder is used; the container and its metadata chunks are Owlbum's.
+webp = { version = "0.3.1", default-features = false }
 # A JPEG's preview decoded at 1/2, 1/4 or 1/8 of its size in the DCT
 # (docs/03-media-and-scanning.md, "The still handler"), which `zune-jpeg`
 # cannot do. No rayon: the scan pool already decodes one photo per thread.

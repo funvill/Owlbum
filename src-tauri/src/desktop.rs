@@ -50,6 +50,35 @@ impl<R: Runtime> Desktop for NativeDesktop<R> {
         dialog.blocking_pick_folder()?.into_path().ok()
     }
 
+    fn save_file(&self, title: &str, name: &str, kind: &str, extension: &str) -> Option<PathBuf> {
+        use tauri_plugin_dialog::DialogExt;
+        let mut dialog = self
+            .app
+            .dialog()
+            .file()
+            .set_title(title)
+            .set_file_name(name)
+            .add_filter(kind, &[extension]);
+        if let Some(window) = self.app.get_webview_window("main") {
+            dialog = dialog.set_parent(&window);
+        }
+        dialog.blocking_save_file()?.into_path().ok()
+    }
+
+    fn open_file(&self, title: &str, kind: &str, extension: &str) -> Option<PathBuf> {
+        use tauri_plugin_dialog::DialogExt;
+        let mut dialog = self
+            .app
+            .dialog()
+            .file()
+            .set_title(title)
+            .add_filter(kind, &[extension]);
+        if let Some(window) = self.app.get_webview_window("main") {
+            dialog = dialog.set_parent(&window);
+        }
+        dialog.blocking_pick_file()?.into_path().ok()
+    }
+
     fn confirm_close(&self, message: &str, detail: &str) -> bool {
         use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
         let mut dialog = self

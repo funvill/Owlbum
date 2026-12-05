@@ -21,6 +21,7 @@ use crate::appdata::db::sqlite_error;
 use crate::edit::preset::{self, EditPreset};
 use crate::error::AppResult;
 use crate::files::copies::CopyOptions;
+use crate::files::presets::{self, CopyPreset};
 use crate::{AppError, ErrorCode, text};
 
 /// The view used for an album with no saved session.
@@ -198,6 +199,14 @@ pub struct Settings {
     /// The choices of the photo menu's Save as… dialog, the folder
     /// included (docs/06-editing-and-file-actions.md, "Save copies").
     pub save_copies: CopyOptions,
+    /// The owner's own export presets, in the order they were saved
+    /// (issue 313).
+    #[serde(rename = "save_copies.presets")]
+    pub copy_presets: Vec<CopyPreset>,
+    /// The folder last used with each export preset, by its name. Kept on
+    /// this computer; never part of a preset file.
+    #[serde(rename = "save_copies.folders")]
+    pub copy_folders: std::collections::BTreeMap<String, String>,
     /// The owner's own edit presets, in the order they were saved
     /// (docs/06-editing-and-file-actions.md, "Presets"; issue 255).
     #[serde(rename = "edit.presets")]
@@ -234,6 +243,8 @@ impl Default for Settings {
             theme: Theme::System,
             language: None,
             save_copies: CopyOptions::default(),
+            copy_presets: Vec::new(),
+            copy_folders: std::collections::BTreeMap::new(),
             edit_presets: Vec::new(),
         }
     }
@@ -294,6 +305,8 @@ pub const KEYS: &[(&str, Check)] = &[
             && serde_json::from_value::<CopyOptions>(v.clone()).is_ok_and(|o| o.in_range())
     }),
     ("edit.presets", preset::valid_list),
+    ("save_copies.presets", presets::valid_list),
+    ("save_copies.folders", presets::valid_folders),
 ];
 
 /// Every details section, in the default order (docs/04-browsing.md,
@@ -379,6 +392,9 @@ fn clean_section_order(v: &Value) -> Value {
 /// dropped and the rest are kept.
 const PRESETS: &str = "edit.presets";
 
+/// The key of the owner's export presets, read the same way.
+const COPY_PRESETS: &str = "save_copies.presets";
+
 /// A BCP 47 language tag of the simple kind a locale file is named by:
 /// a two- or three-letter language, then subtags of letters and digits
 /// (`fr`, `pt-BR`, `qps-ploc`).
@@ -459,6 +475,8 @@ pub fn get(conn: &Connection) -> AppResult<Settings> {
         let value = serde_json::from_str::<Value>(&text).map(|v| {
             if key == PRESETS {
                 preset::clean_list(&v)
+            } else if key == COPY_PRESETS {
+                presets::clean_list(&v)
             } else if key == SECTION_ORDER {
                 clean_section_order(&v)
             } else {
@@ -535,7 +553,26 @@ mod tests {
     #[test]
     fn defaults_match_the_table_in_the_data_document() {
         let album = json!({
-            "typed": true, "place": true, "people": true, "keywords": true, "description": true,
+            "typed": true, "star": true, "place": true, "people": true, "keywords": true, "description": true,
+        });
+        let save_copies = json!({
+            "folder": null,
+            "preset": null,
+            "mode": "original",
+            "edits": true,
+            "resize": false,
+            "long_edge": 2048,
+            "limit": false,
+            "max_mb": 20,
+            "format": "keep",
+            "quality": 90,
+            "lossless": true,
+            "srgb": false,
+            "names": "original",
+            "metadata": "keep",
+            "private": false,
+            "album": album,
+            "sidecar": false,
         });
         assert_eq!(
             serde_json::to_value(Settings::default()).unwrap(),
@@ -566,21 +603,10 @@ mod tests {
                 "whats_new.last_seen": null,
                 "theme": "system",
                 "language": null,
-                "save_copies": {
-                    "folder": null,
-                    "mode": "original",
-                    "edits": true,
-                    "resize": false,
-                    "long_edge": 2048,
-                    "limit": false,
-                    "max_mb": 20,
-                    "format": "keep",
-                    "quality": 90,
-                    "metadata": "keep",
-                    "album": album,
-                    "sidecar": false,
-                },
+                "save_copies": save_copies,
                 "edit.presets": [],
+                "save_copies.presets": [],
+                "save_copies.folders": {},
             })
         );
     }

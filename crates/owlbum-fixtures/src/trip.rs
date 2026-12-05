@@ -34,6 +34,8 @@ fn meta(cam: &Camera, taken: &str, gps: Option<(i32, i32)>, (w, h): (u32, u32)) 
         make: Some(cam.make),
         model: Some(cam.model),
         lens: cam.lens,
+        serial: None,
+        owner: None,
         orientation: 1,
         taken: Some(taken.to_string()),
         offset: Some("-07:00"),

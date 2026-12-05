@@ -34,6 +34,7 @@ export const defaultSettings: Settings = {
   language: null,
   save_copies: {
     folder: null,
+    preset: null,
     mode: "original",
     edits: true,
     resize: false,
@@ -42,10 +43,16 @@ export const defaultSettings: Settings = {
     max_mb: 20,
     format: "keep",
     quality: 90,
+    lossless: true,
+    srgb: false,
+    names: "original",
     metadata: "keep",
-    album: { typed: true, place: true, people: true, keywords: true, description: true },
+    private: false,
+    album: { typed: true, star: true, place: true, people: true, keywords: true, description: true },
     sidecar: false,
   },
+  "save_copies.presets": [],
+  "save_copies.folders": {},
   "edit.presets": [],
 };
 

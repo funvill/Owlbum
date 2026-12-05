@@ -1,3 +1,4 @@
+import type { CopyPreset } from "../bindings/CopyPreset";
 import type { FileCommands } from "../bindings/file";
 import type { AreaHandlers } from "./types";
 
@@ -14,11 +15,41 @@ let asked: number[] = [];
  * a test that needs the result to change replaces these and emits
  * `album_changed` itself.
  */
+/** The built-in export preset, as Rust's `presets::built_in`. */
+export function fakeWebsitePreset(): CopyPreset {
+  return {
+    name: "Website gallery",
+    options: {
+      folder: null,
+      preset: null,
+      mode: "changed",
+      edits: true,
+      resize: true,
+      long_edge: 2560,
+      limit: true,
+      max_mb: 3,
+      format: "webp",
+      quality: 85,
+      lossless: false,
+      srgb: true,
+      names: "title",
+      metadata: "keep",
+      private: true,
+      album: { typed: true, star: false, place: true, people: false, keywords: true, description: true },
+      sidecar: false,
+    },
+  };
+}
+
 export const fileHandlers: AreaHandlers<FileCommands> = {
   file_copies_cancel: () => null,
   // The picker was cancelled. A test that picks a folder replaces this.
   file_copies_pick_folder: () => null,
   file_copies_reveal: () => null,
+  file_copy_presets: () => [fakeWebsitePreset()],
+  // The file dialogs were cancelled. A test that picks a file replaces these.
+  file_copy_preset_read: () => null,
+  file_copy_preset_write: () => null,
   file_save_copies: ({ photo_ids }) => ({ saved: unique(photo_ids).length, skipped: 0, failed: [], cancelled: false }),
   file_copy_files: ({ photo_ids }) => {
     const ids = unique(photo_ids);

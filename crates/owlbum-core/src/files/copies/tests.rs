@@ -65,6 +65,7 @@ impl Setup {
             overrides: Vec::new(),
             info: Info::default(),
             place: None,
+            title: None,
         }
     }
 
@@ -199,6 +200,8 @@ fn a_size_limit_is_met_by_lowering_quality_then_size() {
         edit: &PhotoEdit::default(),
         target: SaveFormat::Jpeg,
         quality: 90,
+        lossy_webp: false,
+        srgb: false,
         long_edge: None,
         max_bytes: Some(limit),
         kept: &kept,
@@ -391,8 +394,14 @@ fn no_folder_and_numbers_out_of_range_are_refused() {
 
 #[test]
 fn numbered_names_go_before_the_extension() {
-    assert_eq!(numbered("IMG_1", ".JPG", 1), "IMG_1.JPG");
-    assert_eq!(numbered("IMG_1", ".JPG", 3), "IMG_1 (3).JPG");
+    assert_eq!(
+        numbered("IMG_1", ".JPG", 1, CopyNames::Original),
+        "IMG_1.JPG"
+    );
+    assert_eq!(
+        numbered("IMG_1", ".JPG", 3, CopyNames::Original),
+        "IMG_1 (3).JPG"
+    );
     assert_eq!(split_name("archive.tar.gz"), ("archive.tar", ".gz"));
     assert_eq!(split_name(".hidden"), (".hidden", ""));
     assert_eq!(split_name("noext"), ("noext", ""));
@@ -462,6 +471,8 @@ fn a_size_limit_on_webp_makes_the_picture_smaller() {
         edit: &PhotoEdit::default(),
         target: SaveFormat::Webp,
         quality: 90,
+        lossy_webp: false,
+        srgb: false,
         long_edge: None,
         max_bytes: Some(limit),
         kept: &kept,
@@ -671,6 +682,8 @@ fn a_smaller_tiff_copy_stays_deep_and_meets_a_size_limit() {
         edit: &PhotoEdit::default(),
         target: SaveFormat::Tiff,
         quality: 90,
+        lossy_webp: false,
+        srgb: false,
         long_edge: None,
         max_bytes: Some(50_000),
         kept: &kept,
@@ -714,6 +727,7 @@ fn real_raws_to_tiff() {
             overrides: Vec::new(),
             info: Info::default(),
             place: None,
+            title: None,
         };
         let opts = CopyOptions {
             folder: Some(out.clone()),
@@ -1000,4 +1014,207 @@ fn copies_for_another_reader() {
         };
         assert_eq!(run(&[item], &opts).saved, 1, "{name}");
     }
+}
+
+// Issue 313: what a preset can say.
+
+fn has(bytes: &[u8], needle: &[u8]) -> bool {
+    bytes.windows(needle.len()).any(|w| w == needle)
+}
+
+#[test]
+fn a_lossy_webp_is_smaller_keeps_its_metadata_and_reads_back() {
+    let s = Setup::new();
+    let bytes = encode::jpeg(&noise(320, 240), 95, &camera());
+    let mut item = s.photo("a.jpg", "jpeg", &bytes);
+    item.info = owl_info();
+    let webp = |lossless: bool, quality: u8| {
+        let opts = CopyOptions {
+            format: CopyFormat::Webp,
+            lossless,
+            quality,
+            folder: Some(
+                s.out()
+                    .join(format!("{lossless}{quality}"))
+                    .display()
+                    .to_string(),
+            ),
+            ..s.opts(CopyMode::Changed)
+        };
+        assert_eq!(run(std::slice::from_ref(&item), &opts).saved, 1);
+        fs::read(PathBuf::from(opts.folder.unwrap()).join("a.webp")).unwrap()
+    };
+    let lossless = webp(true, 85);
+    let lossy = webp(false, 85);
+    let rough = webp(false, 50);
+    assert!(
+        lossy.len() < lossless.len() / 2,
+        "{} against {}",
+        lossy.len(),
+        lossless.len()
+    );
+    assert!(rough.len() < lossy.len(), "quality changes the size");
+    assert!(has(&lossy[12..40], b"VP8X"), "the extended header");
+    assert!(has(&lossy, b"VP8 "), "a lossy picture");
+    assert_eq!(size_of(&lossy), (320, 240));
+    let tags = Tags::parse(&exif_of(&lossy).expect("EXIF kept")).unwrap();
+    assert_eq!(tags.text(Dir::Main, 0x010f), Some("Owlcam"));
+    let info = xmp::read(&xmp_of(&lossy).expect("XMP kept"));
+    assert_eq!(info.text(Prop::Title), owl_info().text(Prop::Title));
+}
+
+#[test]
+fn a_size_limit_on_a_lossy_webp_is_met() {
+    let s = Setup::new();
+    let bytes = encode::jpeg(&noise(400, 300), 95, &Meta::default());
+    let item = s.photo("a.jpg", "jpeg", &bytes);
+    let kept = Kept::default();
+    let spec = CopySpec {
+        edit: &PhotoEdit::default(),
+        target: SaveFormat::Webp,
+        quality: 90,
+        lossy_webp: true,
+        srgb: false,
+        long_edge: None,
+        max_bytes: Some(20_000),
+        kept: &kept,
+    };
+    let small = render::render_copy(&item.path, item.format.unwrap(), &spec).unwrap();
+    assert!(small.len() <= 20_000, "{} bytes", small.len());
+}
+
+#[test]
+fn convert_to_srgb_embeds_the_srgb_profile() {
+    let s = Setup::new();
+    let bytes = encode::jpeg(&owlbum_fixtures::picture::quadrants(40, 30), 90, &camera());
+    let item = s.photo("a.jpg", "jpeg", &bytes);
+    for (srgb, expect) in [(false, false), (true, true)] {
+        let opts = CopyOptions {
+            format: CopyFormat::Webp,
+            lossless: false,
+            srgb,
+            folder: Some(s.out().join(format!("{srgb}")).display().to_string()),
+            ..s.opts(CopyMode::Changed)
+        };
+        run(std::slice::from_ref(&item), &opts);
+        let copy = fs::read(PathBuf::from(opts.folder.unwrap()).join("a.webp")).unwrap();
+        assert_eq!(has(&copy, b"ICCP"), expect, "srgb {srgb}");
+    }
+}
+
+#[test]
+fn slugs_are_lower_case_words_joined_by_hyphens() {
+    assert_eq!(slug("Great blue heron at dusk"), "great-blue-heron-at-dusk");
+    assert_eq!(slug("  Café “Zoë” — Ærø, 2024! "), "cafe-zoe-aero-2024");
+    assert_eq!(slug("IMG_1234"), "img-1234");
+    assert_eq!(slug("?!"), "photo");
+    assert_eq!(slug(&"word ".repeat(40)).chars().count(), 79);
+    assert_eq!(
+        numbered("heron", ".webp", 2, CopyNames::Title),
+        "heron-2.webp"
+    );
+}
+
+#[test]
+fn copies_named_from_the_title_never_replace_one_another() {
+    let s = Setup::new();
+    let bytes = encode::jpeg(&owlbum_fixtures::picture::quadrants(40, 30), 90, &camera());
+    let titled = |file: &str, title: Option<&str>| {
+        s.photo(file, "jpeg", &bytes)
+            .titled(title.map(str::to_owned))
+    };
+    let items = [
+        titled("IMG_1.JPG", Some("Great blue heron")),
+        titled("IMG_2.JPG", Some("Great Blue Heron!")),
+        titled("IMG_3.JPG", None),
+    ];
+    let opts = CopyOptions {
+        format: CopyFormat::Webp,
+        lossless: false,
+        names: CopyNames::Title,
+        ..s.opts(CopyMode::Changed)
+    };
+    assert_eq!(run(&items, &opts).saved, 3);
+    for name in [
+        "great-blue-heron.webp",
+        "great-blue-heron-2.webp",
+        "img-3.webp",
+    ] {
+        assert!(s.out().join(name).exists(), "{name}");
+    }
+    // An exact copy keeps its own extension as it is.
+    let exact = CopyOptions {
+        names: CopyNames::Title,
+        ..s.opts(CopyMode::Original)
+    };
+    run(&items[..1], &exact);
+    assert!(s.out().join("great-blue-heron.JPG").exists());
+}
+
+#[test]
+fn private_camera_details_leave_no_bytes_behind() {
+    let s = Setup::new();
+    let meta = Meta {
+        serial: Some("SN-4471-OWL"),
+        owner: Some("Ada Lovelace"),
+        lens: Some("Hoot 100-400"),
+        ..camera()
+    };
+    let bytes = encode::jpeg(&owlbum_fixtures::picture::quadrants(40, 30), 90, &meta);
+    assert!(has(&bytes, b"SN-4471-OWL") && has(&bytes, b"Ada Lovelace"));
+    let item = s.photo("a.jpg", "jpeg", &bytes);
+    for format in [
+        CopyFormat::Keep,
+        CopyFormat::Webp,
+        CopyFormat::Png,
+        CopyFormat::Tiff,
+    ] {
+        let opts = CopyOptions {
+            format,
+            private: true,
+            folder: Some(s.out().join(format!("{format:?}")).display().to_string()),
+            ..s.opts(CopyMode::Changed)
+        };
+        assert_eq!(
+            run(std::slice::from_ref(&item), &opts).saved,
+            1,
+            "{format:?}"
+        );
+        let dir = PathBuf::from(opts.folder.unwrap());
+        let copy = fs::read(fs::read_dir(dir).unwrap().next().unwrap().unwrap().path()).unwrap();
+        assert!(!has(&copy, b"SN-4471-OWL"), "{format:?}: the serial number");
+        assert!(!has(&copy, b"Ada Lovelace"), "{format:?}: the owner");
+        // A TIFF is its own EXIF block.
+        let block = exif_of(&copy).unwrap_or_else(|| copy.clone());
+        let tags = Tags::parse(&block).unwrap();
+        assert_eq!(tags.text(Dir::Main, 0x010f), Some("Owlcam"), "{format:?}");
+        assert_eq!(
+            tags.text(Dir::Exif, 0xa434),
+            Some("Hoot 100-400"),
+            "{format:?}"
+        );
+        assert!(
+            tags.get(Dir::Gps, 0x0002).is_some(),
+            "{format:?}: the place stays"
+        );
+    }
+}
+
+#[test]
+fn the_star_has_its_own_choice() {
+    assert!(
+        !AlbumInfo {
+            star: false,
+            ..AlbumInfo::ALL
+        }
+        .is_none()
+    );
+    let old: CopyOptions =
+        serde_json::from_str(r#"{"album":{"typed":true,"people":false}}"#).unwrap();
+    assert!(
+        old.album.star,
+        "settings from before issue 313 write the star"
+    );
+    assert!(old.lossless && !old.srgb && !old.private);
+    assert_eq!(old.names, CopyNames::Original);
 }

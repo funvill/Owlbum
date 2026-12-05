@@ -124,6 +124,21 @@ pub const SAVING_FRAME: &str = "saving a frame";
 /// A copy that cannot be made small enough for the size limit.
 pub const COPY_TOO_BIG: &str = "it could not be made small enough for the size limit";
 
+/// A picture too large for a WebP file.
+pub const WEBP_TOO_LARGE: &str = "a WebP cannot be larger than 16,383 pixels on a side";
+
+/// A file chosen to read a preset from that is not one.
+pub const PRESET_NOT_ONE: &str = "That file is not an Owlbum export preset.";
+/// A preset file a newer Owlbum wrote.
+pub const PRESET_NEWER: &str = "That preset was made by a newer Owlbum. Update Owlbum to use it.";
+/// A preset file with a name or a choice this version cannot use.
+pub const PRESET_UNUSABLE: &str = "That preset has a choice this Owlbum cannot use.";
+/// The titles of the two preset file dialogs.
+pub const PRESET_WRITE_TITLE: &str = "Write the preset to a file";
+pub const PRESET_READ_TITLE: &str = "Read a preset from a file";
+/// What the file dialogs call a preset file.
+pub const PRESET_FILES: &str = "Owlbum export preset";
+
 /// `not_a_folder`: no folder was chosen for the copies.
 pub const COPIES_NO_FOLDER: &str = "Choose a folder for the copies.";
 

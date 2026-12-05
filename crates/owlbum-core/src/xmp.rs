@@ -159,6 +159,22 @@ fn is_place(ns: &str, local: &str) -> bool {
     }
 }
 
+const AUX: &str = "http://ns.adobe.com/exif/1.0/aux/";
+const EXIF_EX: &str = "http://cipa.jp/exif/1.0/";
+
+/// True for a property that names the camera's owner or one piece of
+/// equipment: what "Remove private camera details" takes out (issue 313).
+fn is_private(ns: &str, local: &str) -> bool {
+    match ns {
+        AUX => matches!(local, "SerialNumber" | "LensSerialNumber" | "OwnerName"),
+        EXIF_EX => matches!(
+            local,
+            "BodySerialNumber" | "LensSerialNumber" | "CameraOwnerName"
+        ),
+        _ => false,
+    }
+}
+
 /// The values of a packet that Owlbum knows.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Info {
@@ -742,6 +758,13 @@ pub fn alone(info: &Info, wrapper: Wrapper) -> Option<Vec<u8>> {
 pub fn without_place(packet: &[u8]) -> Option<Vec<u8>> {
     let src = packet_text(packet)?;
     changed(src, &is_place, "").map(String::into_bytes)
+}
+
+/// `packet` without the serial numbers and the owner's name. None when
+/// the packet cannot be changed.
+pub fn without_private(packet: &[u8]) -> Option<Vec<u8>> {
+    let src = packet_text(packet)?;
+    changed(src, &is_private, "").map(String::into_bytes)
 }
 
 /// True when `packet` holds no property at all: every top-level

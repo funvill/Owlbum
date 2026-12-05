@@ -19,6 +19,10 @@ pub struct Meta {
     pub make: Option<&'static str>,
     pub model: Option<&'static str>,
     pub lens: Option<&'static str>,
+    /// The camera body's serial number.
+    pub serial: Option<&'static str>,
+    /// The camera owner's name.
+    pub owner: Option<&'static str>,
     /// EXIF orientation, 1 to 8. 0 leaves the tag out.
     pub orientation: u16,
     /// `YYYY:MM:DD HH:MM:SS`, as EXIF writes it.
@@ -88,6 +92,12 @@ impl Meta {
         }
         if let Some(l) = self.lens {
             exif.ascii(0xa434, l);
+        }
+        if let Some(s) = self.serial {
+            exif.ascii(0xa431, s);
+        }
+        if let Some(o) = self.owner {
+            exif.ascii(0xa430, o);
         }
         if !exif.is_empty() {
             ifd0.set(0x8769, Val::Ifds(vec![exif]));

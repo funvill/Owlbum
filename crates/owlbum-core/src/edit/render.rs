@@ -291,11 +291,49 @@ pub fn encode(px: &Pixels, format: SaveFormat) -> AppResult<Vec<u8>> {
 const XMP_PREFIX: &[u8] = b"http://ns.adobe.com/xap/1.0/\0";
 
 fn encode_rendered(r: &Rendered<'_>, format: SaveFormat) -> AppResult<Vec<u8>> {
-    encode_at(r, format, JPEG_QUALITY)
+    encode_at(r, format, JPEG_QUALITY, false)
 }
 
-/// [`encode_rendered`] with the JPEG quality given.
-fn encode_at(r: &Rendered<'_>, format: SaveFormat, quality: u8) -> AppResult<Vec<u8>> {
+/// A lossy WebP of `r` at `quality` (issue 313): libwebp encodes the
+/// pixels, and Owlbum writes the file around them with the colour
+/// profile, EXIF and XMP, as the lossless encoder does.
+fn webp_lossy(r: &Rendered<'_>, quality: u8) -> AppResult<Vec<u8>> {
+    if r.width.max(r.height) > WEBP_MAX_SIDE {
+        return Err(failed(text::files::WEBP_TOO_LARGE));
+    }
+    let rgba = r.rgba8();
+    let quality = f32::from(quality.clamp(1, 100));
+    let coded = if r.has_alpha {
+        webp::Encoder::from_rgba(&rgba, r.width, r.height).encode_simple(false, quality)
+    } else {
+        let rgb: Vec<u8> = rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|p| [p[0], p[1], p[2]])
+            .collect();
+        webp::Encoder::from_rgb(&rgb, r.width, r.height).encode_simple(false, quality)
+    }
+    .map_err(|e| failed(format!("{e:?}")))?;
+    metadata::webp_extended(
+        &coded,
+        (r.width, r.height),
+        r.icc.as_deref(),
+        r.exif(usize::MAX).as_deref(),
+        r.kept.xmp.as_deref(),
+    )
+    .ok_or_else(|| failed(text::files::WEBP_TOO_LARGE))
+}
+
+/// The longest side a WebP can have.
+pub const WEBP_MAX_SIDE: u32 = 16_383;
+
+/// [`encode_rendered`] with the JPEG quality given; `lossy` makes a WebP
+/// a lossy one at that quality too.
+fn encode_at(r: &Rendered<'_>, format: SaveFormat, quality: u8, lossy: bool) -> AppResult<Vec<u8>> {
+    if lossy && format == SaveFormat::Webp {
+        return webp_lossy(r, quality);
+    }
     let mut out = Vec::new();
     match format {
         SaveFormat::Jpeg => {
@@ -464,8 +502,15 @@ fn to_rgba<T: Sample>(layout: Layout, samples: Vec<T>, opaque: T) -> Vec<T> {
 
 /// Renders a decoded source by the colour-profile rules of docs/06
 /// ("Colour profiles"), at the source's own depth.
-fn render_source<'k>(src: SourcePixels, edit: &PhotoEdit, kept: &'k Kept) -> Rendered<'k> {
-    let colour_change = edit_plan(src.width, src.height, edit, false).changes_light();
+fn render_source<'k>(
+    src: SourcePixels,
+    edit: &PhotoEdit,
+    kept: &'k Kept,
+    to_srgb: bool,
+) -> Rendered<'k> {
+    // "Convert to sRGB" (issue 313) does what a colour change does to the
+    // profile: the pixels go to sRGB and its profile is embedded.
+    let colour_change = to_srgb || edit_plan(src.width, src.height, edit, false).changes_light();
     let icc = src.icc;
     // With no colour change an RGB profile is kept and the pixels stay in
     // it. Otherwise (a colour change, or a grey or other profile that
@@ -532,7 +577,7 @@ pub fn render_edit(
 ) -> AppResult<(u32, u32)> {
     let picture = decode(source, format)?;
     let kept = metadata::read(source).with_overrides(overrides.to_vec());
-    let rendered = render_source(picture, edit, &kept);
+    let rendered = render_source(picture, edit, &kept, false);
     let size = (rendered.width, rendered.height);
     let bytes = encode_rendered(&rendered, target)?;
     drop(rendered);
@@ -564,8 +609,12 @@ pub struct CopySpec<'a> {
     /// The edit drawn; the identity edit for none.
     pub edit: &'a PhotoEdit,
     pub target: SaveFormat,
-    /// The JPEG quality to start from.
+    /// The quality to start from: a JPEG's, and a lossy WebP's.
     pub quality: u8,
+    /// A WebP is lossy, at `quality` (issue 313).
+    pub lossy_webp: bool,
+    /// Convert the pixels to sRGB and embed its profile (issue 313).
+    pub srgb: bool,
     /// The longest side, when the copy is made smaller. Never enlarges.
     pub long_edge: Option<u32>,
     /// The most bytes the file may have.
@@ -645,7 +694,7 @@ pub fn render_copy(source: &Path, format: &MediaFormat, spec: &CopySpec<'_>) -> 
     } else {
         decode(source, format)?
     };
-    let full = render_source(picture, spec.edit, spec.kept);
+    let full = render_source(picture, spec.edit, spec.kept, spec.srgb);
     let base = match spec.long_edge {
         Some(edge) => {
             let (w, h) = crate::thumbs::make::fitted(full.width, full.height, edge.max(1));
@@ -661,7 +710,7 @@ pub fn render_copy(source: &Path, format: &MediaFormat, spec: &CopySpec<'_>) -> 
     let mut smaller: Option<Rendered<'_>> = None;
     for _ in 0..MAX_FIT_TRIES {
         let r = smaller.as_ref().unwrap_or(&base);
-        let bytes = encode_at(r, spec.target, quality)?;
+        let bytes = encode_at(r, spec.target, quality, spec.lossy_webp)?;
         let Some(max) = spec.max_bytes else {
             return Ok(bytes);
         };
@@ -669,7 +718,9 @@ pub fn render_copy(source: &Path, format: &MediaFormat, spec: &CopySpec<'_>) -> 
         if len <= max {
             return Ok(bytes);
         }
-        if spec.target == SaveFormat::Jpeg && quality > MIN_COPY_QUALITY {
+        let has_quality =
+            spec.target == SaveFormat::Jpeg || (spec.target == SaveFormat::Webp && spec.lossy_webp);
+        if has_quality && quality > MIN_COPY_QUALITY {
             quality = quality.saturating_sub(10).max(MIN_COPY_QUALITY);
             continue;
         }

@@ -348,6 +348,7 @@ mod tests {
             flash: Some(16),
             gps: Some((49_341_210, -123_002_330)),
             pixels: Some((640, 480)),
+            ..Meta::default()
         }
     }
 

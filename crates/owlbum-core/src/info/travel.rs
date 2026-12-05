@@ -14,8 +14,10 @@ use crate::xmp::{Info, Prop};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(default)]
 pub struct AlbumInfo {
-    /// Title, notes, the star and the fields of the Notes section.
+    /// Title, notes and the fields of the Notes section.
     pub typed: bool,
+    /// The star, as a rating of 5 (its own choice since issue 313).
+    pub star: bool,
     /// The place: its name, the fields of the Place section and the
     /// coordinates.
     pub place: bool,
@@ -36,6 +38,7 @@ impl Default for AlbumInfo {
 impl AlbumInfo {
     pub const ALL: AlbumInfo = AlbumInfo {
         typed: true,
+        star: true,
         place: true,
         people: true,
         keywords: true,
@@ -43,6 +46,7 @@ impl AlbumInfo {
     };
     pub const NONE: AlbumInfo = AlbumInfo {
         typed: false,
+        star: false,
         place: false,
         people: false,
         keywords: false,
@@ -210,7 +214,7 @@ pub fn gather(conn: &Connection, id: i64, what: AlbumInfo) -> Info {
         };
         put(&mut info, f, &values);
     }
-    if what.typed && row.star {
+    if what.star && row.star {
         info.add(Prop::Rating, "5");
     }
     if what.place
@@ -277,6 +281,24 @@ pub fn owned(conn: &Connection) -> Vec<Prop> {
         }
     }
     out
+}
+
+/// Photo `id`'s title, for a copy named from it (issue 313). None when it
+/// has none or the album is older than titles.
+pub fn title_of(album: &Album, id: i64) -> Option<String> {
+    album
+        .db()
+        .read(move |conn| {
+            Ok(conn
+                .query_row("SELECT title FROM photos WHERE id = ?1", [id], |r| {
+                    r.get::<_, Option<String>>(0)
+                })
+                .ok()
+                .flatten())
+        })
+        .ok()
+        .flatten()
+        .filter(|t| !t.trim().is_empty())
 }
 
 /// [`gather`] read from the album; nothing when it cannot be read.

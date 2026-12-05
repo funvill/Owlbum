@@ -1,10 +1,21 @@
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { create } from "zustand";
 import { api, toAppError } from "../../api";
 import type { CopiesProgress } from "../../api/bindings/CopiesProgress";
 import type { CopyOptions } from "../../api/bindings/CopyOptions";
+import type { CopyPreset } from "../../api/bindings/CopyPreset";
 import type { SavedCopies } from "../../api/bindings/SavedCopies";
-import { Button, Checkbox, Dialog, ProgressBar, RadioGroup, SelectField, TextField } from "../../controls";
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  MenuButton,
+  ProgressBar,
+  RadioGroup,
+  SelectField,
+  TextField,
+  type MenuEntry,
+} from "../../controls";
 import { showToast } from "../../controls/toastQueue";
 import { copiesText as t } from "../../text/copies";
 import { useSettingsStore } from "../app/settings";
@@ -51,6 +62,7 @@ export function savingCopies(): boolean {
 /** The choices before any was remembered: as Rust's `CopyOptions::default`. */
 export const COPY_DEFAULTS: CopyOptions = {
   folder: null,
+  preset: null,
   mode: "original",
   edits: true,
   resize: false,
@@ -59,13 +71,37 @@ export const COPY_DEFAULTS: CopyOptions = {
   max_mb: 20,
   format: "keep",
   quality: 90,
+  lossless: true,
+  srgb: false,
+  names: "original",
   metadata: "keep",
-  album: { typed: true, place: true, people: true, keywords: true, description: true },
+  private: false,
+  album: { typed: true, star: true, place: true, people: true, keywords: true, description: true },
   sidecar: false,
 };
 
 /** The album info checkboxes, in the dialog's order. */
-const ALBUM_PARTS = ["typed", "place", "people", "keywords", "description"] as const;
+const ALBUM_PARTS = ["typed", "star", "place", "people", "keywords", "description"] as const;
+
+/** The most presets of your own and the longest name (Rust checks the same, `files::presets`). */
+export const MAX_COPY_PRESETS = 100;
+export const MAX_PRESET_NAME_CHARS = 60;
+
+/** `o` as a preset holds it: no folder, and no preset of its own. */
+function presetOptions(o: CopyOptions): CopyOptions {
+  return { ...o, folder: null, preset: null };
+}
+
+/** `name`, or `name (2)` and so on, so that it is none of `taken` (ignoring case). */
+export function freePresetName(name: string, taken: readonly string[]): string {
+  const used = (n: string) => taken.some((t) => t.toLowerCase() === n.toLowerCase());
+  if (!used(name)) return name;
+  for (let n = 2; ; n += 1) {
+    const tail = ` (${n})`;
+    const next = name.slice(0, MAX_PRESET_NAME_CHARS - tail.length).trimEnd() + tail;
+    if (!used(next)) return next;
+  }
+}
 
 /**
  * True when a copy made by `o` carries album info: as Rust's
@@ -152,6 +188,11 @@ function jpegCan(o: CopyOptions): boolean {
   return o.format === "jpeg" || (o.format === "keep" && o.mode === "changed");
 }
 
+/** Whether the Quality number is used: a JPEG can be written, or a lossy WebP is. */
+function qualityUsed(o: CopyOptions): boolean {
+  return jpegCan(o) || (o.format === "webp" && !o.lossless);
+}
+
 /** The line above the buttons: what Save will write (issue 279). */
 export function copiesSummary(o: CopyOptions, count: number): string {
   const sidecars = o.sidecar && carriesAlbumInfo(o);
@@ -162,9 +203,19 @@ export function copiesSummary(o: CopyOptions, count: number): string {
   if (o.limit) parts.push(t.summaryUnder(o.max_mb));
   if (o.metadata === "no_location") parts.push(t.summaryNoLocation);
   if (o.metadata === "none") parts.push(t.summaryNoMetadata);
+  if (o.private && o.metadata !== "none") parts.push(t.summaryPrivate);
+  if (o.srgb) parts.push(t.summarySrgb);
+  if (o.names === "title") parts.push(t.summaryTitleNames);
   parts.push(carriesAlbumInfo(o) ? t.summaryAlbumInfo : t.summaryNoAlbumInfo);
   if (sidecars) parts.push(t.summarySidecars);
-  const format = o.format === "keep" ? t.summaryOwnFormat : t.formats[o.format];
+  const format =
+    o.format === "keep"
+      ? t.summaryOwnFormat
+      : o.format === "webp" && !o.lossless
+        ? t.summaryLossy(o.quality)
+        : o.format === "jpeg"
+          ? t.summaryQuality(o.quality)
+          : t.formats[o.format];
   return t.summaryChanged(count, format, parts);
 }
 
@@ -213,20 +264,36 @@ function CopiesForm({ asking }: { asking: Asking }) {
   // Once a choice changes, a click beside the dialog no longer drops it.
   const [dirty, setDirty] = useState(false);
   const summaryId = useId();
+  // The preset last picked; `o.preset` names it only until a choice changes.
+  const [base, setBase] = useState<string | null>(o.preset);
   const set = (patch: Partial<CopyOptions>) => {
     setDirty(true);
-    setO((now) => ({ ...now, ...patch }));
+    // The folder is not part of a preset, so choosing one keeps it.
+    const keeps = Object.keys(patch).every((k) => k === "folder");
+    setO((now) => ({ ...now, ...patch, preset: keeps ? now.preset : null }));
+  };
+  const usePreset = (p: CopyPreset, folder: string | null) => {
+    setDirty(true);
+    // No name: the choices stay and belong to no preset (one was deleted).
+    const name = p.name === "" ? null : p.name;
+    setBase(name);
+    setO((now) => ({ ...COPY_DEFAULTS, ...p.options, folder: folder ?? now.folder, preset: name }));
+    setNumbers({
+      long_edge: String(p.options.long_edge),
+      max_mb: String(p.options.max_mb),
+      quality: String(p.options.quality),
+    });
   };
   const setNumber = (key: NumberKey, v: string) => {
     setDirty(true);
     setNumbers((n) => ({ ...n, [key]: v }));
   };
   const changed = o.mode === "changed";
-  const jpeg = jpegCan(o);
+  const withQuality = qualityUsed(o);
   const used: Record<NumberKey, boolean> = {
     long_edge: changed && o.resize,
     max_mb: changed && o.limit,
-    quality: changed && jpeg,
+    quality: changed && withQuality,
   };
   const labels: Record<NumberKey, string> = { long_edge: t.longEdge, max_mb: t.maxMb, quality: t.quality };
   const bad = (key: NumberKey) => used[key] && numberIn(numbers[key], key) === null;
@@ -258,9 +325,13 @@ function CopiesForm({ asking }: { asking: Asking }) {
 
   const save = () => {
     close();
-    void useSettingsStore
-      .getState()
-      .update({ save_copies: options })
+    const settings = useSettingsStore.getState();
+    const folders = settings.settings?.["save_copies.folders"] ?? {};
+    // Each preset remembers the folder it was last used with, on this computer.
+    const remember =
+      options.preset !== null && options.folder !== null ? { ...folders, [options.preset]: options.folder } : undefined;
+    void settings
+      .update({ save_copies: options, ...(remember !== undefined ? { "save_copies.folders": remember } : {}) })
       .catch(() => {});
     void saveCopies(asking.ids, options);
   };
@@ -303,6 +374,7 @@ function CopiesForm({ asking }: { asking: Asking }) {
         </>
       }
     >
+      <PresetRow options={options} base={base} blocked={firstBad !== undefined} onUse={usePreset} onNamed={setBase} />
       <div className="ow-copies">
         <div className="ow-copies__column">
           <Section title={t.where}>
@@ -314,6 +386,16 @@ function CopiesForm({ asking }: { asking: Asking }) {
                 {t.choose}
               </Button>
             </div>
+            <SelectField
+              label={t.names}
+              value={o.names}
+              onChange={(v) => set({ names: v === "title" ? "title" : "original" })}
+              options={[
+                { value: "original", label: t.nameChoices.original },
+                { value: "title", label: t.nameChoices.title },
+              ]}
+            />
+            <p className="ow-copies__note">{t.namesHelp[o.names]}</p>
           </Section>
           <Section title={t.what}>
             <RadioGroup
@@ -358,12 +440,27 @@ function CopiesForm({ asking }: { asking: Asking }) {
               }}
               options={FORMATS.map((f) => ({ value: f, label: t.formats[f] }))}
             />
-            {changed && jpeg && (
+            {changed && o.format === "webp" && (
+              <Checkbox
+                label={t.lossless}
+                description={t.losslessHelp}
+                checked={o.lossless}
+                onChange={(lossless) => set({ lossless })}
+              />
+            )}
+            {changed && withQuality && (
               <>
                 {numberField("quality")}
                 <p className="ow-copies__note">{t.qualityHelp}</p>
               </>
             )}
+            <Checkbox
+              label={t.srgb}
+              description={changed ? t.srgbHelp : t.srgbOnlyChanged}
+              disabled={!changed}
+              checked={o.srgb && changed}
+              onChange={(srgb) => set({ srgb })}
+            />
           </Section>
           <Section title={t.metadata} note={t.metadataHelp} disabledReason={onlyChanged}>
             <RadioGroup
@@ -376,6 +473,13 @@ function CopiesForm({ asking }: { asking: Asking }) {
                 { value: "no_location", label: t.metadataNoLocation },
                 { value: "none", label: t.metadataNone },
               ]}
+            />
+            <Checkbox
+              label={t.private}
+              description={t.privateHelp}
+              disabled={o.metadata === "none"}
+              checked={o.private && o.metadata !== "none"}
+              onChange={(v) => set({ private: v })}
             />
           </Section>
           <Section title={t.album} note={changed ? t.albumHelp : t.albumHelpOriginal}>
@@ -399,6 +503,200 @@ function CopiesForm({ asking }: { asking: Asking }) {
     </Dialog>
   );
 }
+
+interface PresetRowProps {
+  /** The dialog's choices now, numbers checked. */
+  options: CopyOptions;
+  /** The preset last picked, for "Changed from …". */
+  base: string | null;
+  /** A number is out of range, so the choices cannot be saved as a preset. */
+  blocked: boolean;
+  /** Fills the dialog from a preset; `folder` is the one last used with it. */
+  onUse: (preset: CopyPreset, folder: string | null) => void;
+  /** The choices were saved under, or renamed to, this name. */
+  onNamed: (name: string) => void;
+}
+
+/**
+ * The first row of the dialog (issue 313): the preset picker, Save as
+ * preset…, and a menu to rename, delete, write to a file and read from one.
+ */
+function PresetRow({ options, base, blocked, onUse, onNamed }: PresetRowProps) {
+  const own = useSettingsStore((s) => s.settings?.["save_copies.presets"]) ?? NO_PRESETS;
+  const folders = useSettingsStore((s) => s.settings?.["save_copies.folders"]) ?? NO_FOLDERS;
+  const [builtIn, setBuiltIn] = useState<CopyPreset[]>([]);
+  const [naming, setNaming] = useState<{ kind: "save" | "rename"; name: string } | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let gone = false;
+    api()
+      .invoke("file_copy_presets")
+      .then((list) => {
+        if (!gone) setBuiltIn(list);
+      })
+      .catch(() => undefined);
+    return () => {
+      gone = true;
+    };
+  }, []);
+
+  const all = [...builtIn, ...own];
+  const picked = options.preset;
+  const mine = own.find((p) => p.name === picked);
+  const taken = (name: string, but?: string) =>
+    all.some((p) => p.name !== but && p.name.toLowerCase() === name.toLowerCase());
+  const fail = (e: unknown) => showToast({ kind: "error", message: toAppError(e).message });
+  const store = (list: CopyPreset[], extra: Partial<Record<"save_copies.folders", Record<string, string>>> = {}) =>
+    useSettingsStore.getState().update({ "save_copies.presets": list, ...extra });
+
+  const finishName = () => {
+    if (naming === null) return;
+    const name = naming.name.trim().replace(/\s+/g, " ");
+    if (name === "") return setNameError(t.presetNameNeeded);
+    if (taken(name, naming.kind === "rename" ? picked ?? undefined : undefined)) return setNameError(t.presetNameTaken);
+    const list =
+      naming.kind === "rename"
+        ? own.map((p) => (p.name === picked ? { ...p, name } : p))
+        : [...own, { name, options: presetOptions(options) }];
+    // A renamed preset keeps the folder it was used with.
+    const moved = naming.kind === "rename" && picked !== null ? folders[picked] : undefined;
+    const extra = moved !== undefined ? { "save_copies.folders": { ...folders, [name]: moved } } : {};
+    store(list, extra)
+      .then(() => {
+        setNaming(null);
+        setNameError(null);
+        onUse({ name, options: presetOptions(options) }, null);
+        onNamed(name);
+        if (naming.kind === "save") showToast({ kind: "info", message: t.presetSaved(name) });
+      })
+      .catch(fail);
+  };
+
+  const remove = () => {
+    if (mine === undefined) return;
+    store(own.filter((p) => p.name !== mine.name))
+      .then(() => onUse({ name: "", options: presetOptions(options) }, null))
+      .catch(fail);
+  };
+
+  const write = () => {
+    const preset = all.find((p) => p.name === picked);
+    if (preset === undefined) return;
+    api()
+      .invoke("file_copy_preset_write", { preset })
+      .then((path) => {
+        if (path !== null) showToast({ kind: "info", message: t.presetWritten(path) });
+      })
+      .catch(fail);
+  };
+
+  const read = () => {
+    api()
+      .invoke("file_copy_preset_read")
+      .then(async (preset) => {
+        if (preset === null) return;
+        const name = freePresetName(
+          preset.name,
+          all.map((p) => p.name),
+        );
+        const added = { name, options: presetOptions(preset.options) };
+        await store([...own, added]);
+        onUse(added, null);
+        showToast({ kind: "info", message: t.presetReadIn(name) });
+      })
+      .catch(fail);
+  };
+
+  const full = own.length >= MAX_COPY_PRESETS ? t.presetFull(MAX_COPY_PRESETS) : undefined;
+  const ownOnly = mine === undefined ? t.presetOwnOnly : undefined;
+  const entries: MenuEntry[] = [
+    {
+      id: "rename",
+      label: t.presetRename,
+      ...(ownOnly !== undefined ? { disabledReason: ownOnly } : {}),
+      onSelect: () => {
+        setNameError(null);
+        setNaming({ kind: "rename", name: picked ?? "" });
+      },
+    },
+    {
+      id: "delete",
+      label: t.presetDelete,
+      danger: true,
+      ...(ownOnly !== undefined ? { disabledReason: ownOnly } : {}),
+      onSelect: remove,
+    },
+    "separator",
+    {
+      id: "write",
+      label: t.presetWrite,
+      ...(picked === null ? { disabledReason: t.presetPickFirst } : {}),
+      onSelect: write,
+    },
+    { id: "read", label: t.presetRead, ...(full !== undefined ? { disabledReason: full } : {}), onSelect: read },
+  ];
+
+  return (
+    <div className="ow-copies__presets">
+      <div className="ow-copies__preset-row">
+        <SelectField
+          label={t.preset}
+          value={picked ?? ""}
+          onChange={(name) => {
+            const p = all.find((x) => x.name === name);
+            if (p !== undefined) onUse(p, folders[p.name] ?? null);
+          }}
+          options={[
+            ...(picked === null ? [{ value: "", label: t.presetNone }] : []),
+            ...builtIn.map((p) => ({ value: p.name, label: t.presetBuiltIn(p.name) })),
+            ...own.map((p) => ({ value: p.name, label: p.name })),
+          ]}
+        />
+        <Button
+          size="sm"
+          disabledReason={full ?? (blocked ? t.presetNameNeeded : undefined)}
+          onClick={() => {
+            setNameError(null);
+            setNaming({ kind: "save", name: "" });
+          }}
+        >
+          {t.presetSaveAs}
+        </Button>
+        <MenuButton label={t.presetMore} icon="more" entries={entries} />
+      </div>
+      {picked === null && base !== null && base !== "" && <p className="ow-copies__note">{t.presetChanged(base)}</p>}
+      {naming !== null && (
+        <form
+          className="ow-copies__preset-row"
+          aria-label={naming.kind === "save" ? t.presetNameSave : t.presetNameRename}
+          onSubmit={(e) => {
+            e.preventDefault();
+            finishName();
+          }}
+        >
+          <TextField
+            label={t.presetName}
+            value={naming.name}
+            maxLength={MAX_PRESET_NAME_CHARS}
+            autoFocus
+            error={nameError ?? undefined}
+            onChange={(name) => setNaming({ ...naming, name })}
+          />
+          <Button size="sm" kind="primary" type="submit">
+            {naming.kind === "save" ? t.presetNameSave : t.presetNameRename}
+          </Button>
+          <Button size="sm" onClick={() => setNaming(null)}>
+            {t.cancel}
+          </Button>
+        </form>
+      )}
+    </div>
+  );
+}
+
+const NO_PRESETS: CopyPreset[] = [];
+const NO_FOLDERS: Record<string, string> = {};
 
 /**
  * The line under the top bar while copies are saved: how far the job is,

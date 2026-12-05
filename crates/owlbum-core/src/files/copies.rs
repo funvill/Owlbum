@@ -81,6 +81,75 @@ pub enum CopyMetadata {
     None,
 }
 
+/// How a copy is named (issue 313).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum CopyNames {
+    /// The photo's own file name; a name taken gets ` (2)`.
+    #[default]
+    Original,
+    /// The photo's title in lower case, its words joined by hyphens
+    /// ([`slug`]); the file name treated the same way when it has no
+    /// title. A name taken gets `-2`.
+    Title,
+}
+
+/// The longest name [`slug`] makes, in characters.
+pub const SLUG_MAX: usize = 80;
+
+/// `text` as a file name that is also a web address: lower case, the
+/// accents of Latin letters folded away, letters and digits kept, and
+/// every run of anything else one hyphen. `photo` when nothing is left.
+pub fn slug(text: &str) -> String {
+    let mut out = String::new();
+    let mut gap = false;
+    for c in text.chars().flat_map(char::to_lowercase) {
+        let folded: &str = match c {
+            'à'..='å' | 'ā' | 'ă' | 'ą' => "a",
+            'æ' => "ae",
+            'ç' | 'ć' | 'č' => "c",
+            'ď' | 'đ' => "d",
+            'è'..='ë' | 'ē' | 'ė' | 'ę' | 'ě' => "e",
+            'ğ' => "g",
+            'ì'..='ï' | 'ī' | 'į' | 'ı' => "i",
+            'ł' => "l",
+            'ñ' | 'ń' | 'ň' => "n",
+            'ò'..='ö' | 'ø' | 'ō' | 'ő' => "o",
+            'œ' => "oe",
+            'ř' => "r",
+            'ś' | 'š' | 'ş' => "s",
+            'ß' => "ss",
+            'ť' => "t",
+            'ù'..='ü' | 'ū' | 'ů' | 'ű' | 'ų' => "u",
+            'ý' | 'ÿ' => "y",
+            'ź' | 'ż' | 'ž' => "z",
+            _ => "",
+        };
+        if !folded.is_empty() {
+            if gap && !out.is_empty() {
+                out.push('-');
+            }
+            gap = false;
+            out.push_str(folded);
+        } else if c.is_alphanumeric() {
+            if gap && !out.is_empty() {
+                out.push('-');
+            }
+            gap = false;
+            out.push(c);
+        } else {
+            gap = true;
+        }
+    }
+    let cut: String = out.chars().take(SLUG_MAX).collect();
+    let cut = cut.trim_end_matches('-');
+    if cut.is_empty() {
+        "photo".to_owned()
+    } else {
+        cut.to_owned()
+    }
+}
+
 /// The choices of the Save as… dialog, remembered as the setting
 /// `save_copies` (docs/02-data.md).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -88,6 +157,9 @@ pub enum CopyMetadata {
 pub struct CopyOptions {
     /// The folder the copies go to; null until one is chosen.
     pub folder: Option<String>,
+    /// The preset these choices are, by name, when none was changed after
+    /// picking it (issue 313); else null.
+    pub preset: Option<String>,
     pub mode: CopyMode,
     /// Draw each photo's edit into its copy.
     pub edits: bool,
@@ -100,9 +172,19 @@ pub struct CopyOptions {
     /// The size limit in megabytes (a million bytes), 1 to 10,000.
     pub max_mb: u32,
     pub format: CopyFormat,
-    /// JPEG quality, 50 to 100.
+    /// The quality of a JPEG and of a lossy WebP, 50 to 100.
     pub quality: u8,
+    /// A WebP is lossless, as it always was before issue 313; off makes
+    /// it lossy at `quality`.
+    pub lossless: bool,
+    /// Convert a changed copy's pixels to sRGB and embed that profile.
+    pub srgb: bool,
+    /// How the copies are named.
+    pub names: CopyNames,
     pub metadata: CopyMetadata,
+    /// Leave out the serial numbers, the owner's name and the maker note
+    /// of a changed copy that keeps metadata.
+    pub private: bool,
     /// The album's info written into a changed copy and into a sidecar
     /// (issue 312).
     pub album: AlbumInfo,
@@ -114,6 +196,7 @@ impl Default for CopyOptions {
     fn default() -> Self {
         Self {
             folder: None,
+            preset: None,
             mode: CopyMode::Original,
             edits: true,
             resize: false,
@@ -122,7 +205,11 @@ impl Default for CopyOptions {
             max_mb: 20,
             format: CopyFormat::Keep,
             quality: 90,
+            lossless: true,
+            srgb: false,
+            names: CopyNames::Original,
             metadata: CopyMetadata::Keep,
+            private: false,
             album: AlbumInfo::ALL,
             sidecar: false,
         }
@@ -181,6 +268,8 @@ pub struct CopySource {
     /// written over the camera's GPS position in a copy that keeps its
     /// metadata.
     pub place: Option<(f64, f64)>,
+    /// The photo's title, for a copy named from it.
+    pub title: Option<String>,
 }
 
 impl CopySource {
@@ -204,6 +293,25 @@ impl CopySource {
             overrides,
             info,
             place,
+            title: None,
+        }
+    }
+
+    /// The same with the photo's title.
+    #[must_use]
+    pub fn titled(mut self, title: Option<String>) -> Self {
+        self.title = title;
+        self
+    }
+
+    /// The stem and extension of the copy's name by `names`, the
+    /// extension being `ext` when given and the file's own otherwise.
+    fn named<'a>(&'a self, names: CopyNames, ext: Option<&'a str>) -> (String, &'a str) {
+        let (stem, own) = split_name(&self.name);
+        let ext = ext.unwrap_or(own);
+        match names {
+            CopyNames::Original => (stem.to_owned(), ext),
+            CopyNames::Title => (slug(self.title.as_deref().unwrap_or(stem)), ext),
         }
     }
 }
@@ -274,12 +382,13 @@ fn split_name(name: &str) -> (&str, &str) {
 /// The most numbered names tried for one copy.
 const MAX_NAMES: u32 = 10_000;
 
-/// `stem.ext`, then `stem (2).ext` and so on.
-fn numbered(stem: &str, ext: &str, n: u32) -> String {
-    if n <= 1 {
-        format!("{stem}{ext}")
-    } else {
-        format!("{stem} ({n}){ext}")
+/// `stem.ext`, then `stem (2).ext` and so on; `stem-2.ext` for names made
+/// from titles, which hold no spaces.
+fn numbered(stem: &str, ext: &str, n: u32, names: CopyNames) -> String {
+    match (n, names) {
+        (..=1, _) => format!("{stem}{ext}"),
+        (_, CopyNames::Original) => format!("{stem} ({n}){ext}"),
+        (_, CopyNames::Title) => format!("{stem}-{n}{ext}"),
     }
 }
 
@@ -288,13 +397,12 @@ fn numbered(stem: &str, ext: &str, n: u32) -> String {
 /// path.
 fn write_new(
     dir: &Path,
-    stem: &str,
-    ext: &str,
+    (stem, ext, names): (&str, &str, CopyNames),
     modified: Option<SystemTime>,
     fill: &dyn Fn(&mut fs::File) -> io::Result<()>,
 ) -> Result<PathBuf, String> {
     for n in 1..=MAX_NAMES {
-        let path = dir.join(numbered(stem, ext, n));
+        let path = dir.join(numbered(stem, ext, n, names));
         let mut file = match fs::OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -320,11 +428,12 @@ fn write_new(
 /// An exact copy of `item` in `dir`.
 fn copy_exact(
     item: &CopySource,
+    names: CopyNames,
     dir: &Path,
     modified: Option<SystemTime>,
 ) -> Result<PathBuf, String> {
-    let (stem, ext) = split_name(&item.name);
-    write_new(dir, stem, ext, modified, &|out| {
+    let (stem, ext) = item.named(names, None);
+    write_new(dir, (&stem, ext, names), modified, &|out| {
         let mut src = fs::File::open(&item.path)?;
         io::copy(&mut src, out).map(|_| ())
     })
@@ -360,7 +469,7 @@ fn copy_one(item: &CopySource, opts: &CopyOptions, dir: &Path) -> Result<Outcome
     let meta = fs::metadata(&item.path).map_err(|e| e.to_string())?;
     let modified = meta.modified().ok();
     if opts.mode == CopyMode::Original {
-        let saved = copy_exact(item, dir, modified)?;
+        let saved = copy_exact(item, opts.names, dir, modified)?;
         write_sidecar(item, opts, &saved);
         return Ok(Outcome::Saved(saved));
     }
@@ -380,7 +489,9 @@ fn copy_one(item: &CopySource, opts: &CopyOptions, dir: &Path) -> Result<Outcome
         && !opts.resize
         && !too_big
         && same_format
-        && opts.metadata == CopyMetadata::Keep;
+        && opts.metadata == CopyMetadata::Keep
+        && !opts.private
+        && !opts.srgb;
     let kept = match opts.metadata {
         CopyMetadata::Keep => metadata::read(&item.path)
             .with_overrides(item.overrides.clone())
@@ -389,6 +500,11 @@ fn copy_one(item: &CopySource, opts: &CopyOptions, dir: &Path) -> Result<Outcome
             .without_location()
             .with_overrides(item.overrides.clone()),
         CopyMetadata::None => Kept::default(),
+    };
+    let kept = if opts.private {
+        kept.without_private()
+    } else {
+        kept
     }
     .with_info(&item.info);
     let done = |saved: PathBuf| {
@@ -397,14 +513,14 @@ fn copy_one(item: &CopySource, opts: &CopyOptions, dir: &Path) -> Result<Outcome
     };
     if unchanged {
         if !kept.has_overrides() && !kept.has_info() {
-            return copy_exact(item, dir, modified).map(done);
+            return copy_exact(item, opts.names, dir, modified).map(done);
         }
         // Only the typed EXIF values and the album's info change: the
         // original's bytes with its EXIF block and XMP packet replaced,
         // the pixels untouched (issues 280 and 312).
         if let Some(bytes) = with_typed_exif(item, &kept, max_bytes) {
-            let (stem, ext) = split_name(&item.name);
-            return write_new(dir, stem, ext, modified, &|out| {
+            let (stem, ext) = item.named(opts.names, None);
+            return write_new(dir, (&stem, ext, opts.names), modified, &|out| {
                 io::Write::write_all(out, &bytes)
             })
             .map(done);
@@ -415,18 +531,23 @@ fn copy_one(item: &CopySource, opts: &CopyOptions, dir: &Path) -> Result<Outcome
         edit: edit.unwrap_or(&identity),
         target,
         quality: opts.quality,
+        lossy_webp: !opts.lossless,
+        srgb: opts.srgb,
         long_edge: opts.resize.then_some(opts.long_edge),
         max_bytes,
         kept: &kept,
     };
     let bytes = render::render_copy(&item.path, format, &spec).map_err(|e| e.message)?;
-    let (stem, own_ext) = split_name(&item.name);
-    let ext = if same_format && !own_ext.is_empty() {
+    let (_, own_ext) = split_name(&item.name);
+    // A name made from the title is a web address: its extension is the
+    // format's own, in lower case.
+    let ext = if same_format && !own_ext.is_empty() && opts.names == CopyNames::Original {
         own_ext
     } else {
         extension_of(target)
     };
-    write_new(dir, stem, ext, modified, &|out| {
+    let (stem, ext) = item.named(opts.names, Some(ext));
+    write_new(dir, (&stem, ext, opts.names), modified, &|out| {
         io::Write::write_all(out, &bytes)
     })
     .map(done)

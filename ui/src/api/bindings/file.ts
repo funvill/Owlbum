@@ -6,6 +6,7 @@ import type { CopiedImage } from "./CopiedImage";
 import type { CopiedPaths } from "./CopiedPaths";
 import type { CopiesProgress } from "./CopiesProgress";
 import type { CopyOptions } from "./CopyOptions";
+import type { CopyPreset } from "./CopyPreset";
 import type { Dragged } from "./Dragged";
 import type { SavedCopies } from "./SavedCopies";
 import type { SavedFrame } from "./SavedFrame";
@@ -19,6 +20,9 @@ export type FileCommands = {
   file_copy_files: { args: { photo_ids: Array<number> }; result: CopiedFiles };
   file_copy_image: { args: { photo_id: number }; result: CopiedImage };
   file_copy_paths: { args: { photo_ids: Array<number> }; result: CopiedPaths };
+  file_copy_preset_read: { args: Record<string, never>; result: CopyPreset | null };
+  file_copy_preset_write: { args: { preset: CopyPreset }; result: string | null };
+  file_copy_presets: { args: Record<string, never>; result: Array<CopyPreset> };
   file_copy_text: { args: { content: string }; result: null };
   file_prepare_drag: { args: { photo_ids: Array<number> }; result: null };
   file_reveal: { args: { photo_id: number }; result: null };

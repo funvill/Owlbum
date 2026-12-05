@@ -177,12 +177,12 @@ describe("the Save as… dialog", () => {
     setup({ folder: "D:/Out", mode: "changed" });
     await show(2);
     const dialog = await openDialog(1);
-    fireEvent.change(within(dialog).getByRole("spinbutton", { name: /JPEG quality/ }), { target: { value: "20" } });
+    fireEvent.change(within(dialog).getByRole("spinbutton", { name: /^Quality/ }), { target: { value: "20" } });
     expect(within(dialog).getAllByText("A whole number from 50 to 100").length).toBeGreaterThan(0);
     expect(within(dialog).getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
     // PNG writes no JPEG: the quality is hidden and no longer checked.
     fireEvent.change(within(dialog).getByRole("combobox", { name: "Format" }), { target: { value: "png" } });
-    expect(within(dialog).queryByRole("spinbutton", { name: /JPEG quality/ })).toBeNull();
+    expect(within(dialog).queryByRole("spinbutton", { name: /^Quality/ })).toBeNull();
     expect(within(dialog).getByRole("button", { name: "Save" })).not.toHaveAttribute("aria-disabled");
   });
 
@@ -198,7 +198,7 @@ describe("the Save as… dialog", () => {
     }
     expect(within(dialog).getByRole("checkbox", { name: /Apply my edits/ })).toBeDisabled();
     expect(within(dialog).getByRole("radio", { name: /Remove all/ })).toBeDisabled();
-    expect(within(dialog).queryByRole("spinbutton", { name: /JPEG quality/ })).toBeNull();
+    expect(within(dialog).queryByRole("spinbutton", { name: /^Quality/ })).toBeNull();
     expect(within(dialog).getByTestId("copies-summary")).toHaveTextContent("1 exact copy");
 
     fireEvent.click(within(dialog).getByRole("radio", { name: /Changed copies/ }));
@@ -242,7 +242,7 @@ describe("the Save as… dialog", () => {
     await show(2);
     const dialog = await openDialog(1);
     const box = (name: RegExp) => within(dialog).getByRole("checkbox", { name });
-    for (const name of [/Title, notes, star/, /^Place/, /^People/, /Keywords and species/, /Description text/]) {
+    for (const name of [/Title, notes and your fields/, /^Place/, /^People/, /Keywords and species/, /Description text/]) {
       expect(box(name)).toBeChecked();
     }
     expect(box(/Also write a \.xmp file/)).not.toBeChecked();
@@ -315,10 +315,10 @@ describe("the Save as… dialog", () => {
       "Same as the photo",
       "JPEG",
       "PNG",
-      "WebP (lossless)",
+      "WebP",
       "TIFF (16-bit)",
     ]);
-    expect(within(dialog).queryByRole("spinbutton", { name: /JPEG quality/ })).toBeNull();
+    expect(within(dialog).queryByRole("spinbutton", { name: /^Quality/ })).toBeNull();
   });
 
   it("Cancel saves nothing", async () => {
@@ -329,6 +329,82 @@ describe("the Save as… dialog", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(callsOf("file_save_copies")).toEqual([]);
   });
+
+  it("fills the dialog from the Website gallery preset and remembers its folder", async () => {
+    setup({ folder: "D:/Out" });
+    await show(2);
+    const dialog = await openDialog(1);
+    const preset = within(dialog).getByRole("combobox", { name: "Preset" });
+    expect(preset).toHaveValue("");
+    await waitFor(() => expect(within(preset).getAllByRole("option").map((o) => o.textContent)).toContain("Website gallery (built in)"));
+    fireEvent.change(preset, { target: { value: "Website gallery" } });
+
+    expect(within(dialog).getByRole("combobox", { name: "Format" })).toHaveValue("webp");
+    expect(within(dialog).getByRole("checkbox", { name: "Lossless" })).not.toBeChecked();
+    expect(within(dialog).getByRole("spinbutton", { name: /^Quality/ })).toHaveValue(85);
+    expect(within(dialog).getByRole("spinbutton", { name: /Longest side/ })).toHaveValue(2560);
+    expect(within(dialog).getByRole("checkbox", { name: "Convert to sRGB" })).toBeChecked();
+    expect(within(dialog).getByRole("checkbox", { name: "Remove private camera details" })).toBeChecked();
+    expect(within(dialog).getByRole("combobox", { name: "File names" })).toHaveValue("title");
+    expect(within(dialog).getByRole("checkbox", { name: /^People/ })).not.toBeChecked();
+    expect(within(dialog).getByRole("checkbox", { name: /^Star/ })).not.toBeChecked();
+    expect(within(dialog).getByTestId("copies-summary")).toHaveTextContent(
+      "1 photo → WebP, lossy, quality 85, longest side 2,560 px, under 3 MB, private camera details removed, sRGB, named from the title, with album info",
+    );
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(callsOf("file_save_copies")).toHaveLength(1));
+    const sent = callsOf("file_save_copies")[0] as { options: typeof COPY_DEFAULTS };
+    expect(sent.options).toMatchObject({ preset: "Website gallery", folder: "D:/Out", lossless: false, names: "title" });
+    expect(callsOf("app_settings_set")).toEqual([
+      { patch: { save_copies: sent.options, "save_copies.folders": { "Website gallery": "D:/Out" } } },
+    ]);
+  });
+
+  it("says a preset was changed, and saves the choices as a preset of your own", async () => {
+    setup({ folder: "D:/Out" });
+    await show(2);
+    const dialog = await openDialog(1);
+    const preset = within(dialog).getByRole("combobox", { name: "Preset" });
+    await waitFor(() => expect(within(preset).getAllByRole("option").length).toBeGreaterThan(1));
+    fireEvent.change(preset, { target: { value: "Website gallery" } });
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /^People/ }));
+    expect(preset).toHaveValue("");
+    expect(within(dialog).getByText("Changed from Website gallery")).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save as preset…" }));
+    const form = within(dialog).getByRole("form", { name: "Save preset" });
+    fireEvent.change(within(form).getByRole("textbox", { name: "Preset name" }), { target: { value: "website gallery" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save preset" }));
+    expect(within(form).getByText("A preset already has that name.")).toBeInTheDocument();
+    fireEvent.change(within(form).getByRole("textbox", { name: "Preset name" }), { target: { value: " My  site " } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save preset" }));
+
+    await waitFor(() => expect(callsOf("app_settings_set")).toHaveLength(1));
+    const patch = (callsOf("app_settings_set")[0] as { patch: Record<string, unknown> }).patch;
+    const saved = patch["save_copies.presets"] as { name: string; options: typeof COPY_DEFAULTS }[];
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({ name: "My site", options: { folder: null, preset: null, format: "webp" } });
+    expect(saved[0]?.options.album.people).toBe(true);
+    await waitFor(() => expect(preset).toHaveValue("My site"));
+  });
+
+  it("reads a preset from a file under a free name", async () => {
+    const mine = { name: "Website gallery", options: { ...COPY_DEFAULTS, mode: "changed" as const, quality: 77 } };
+    setup({ folder: "D:/Out" }, { file_copy_preset_read: () => mine });
+    await show(2);
+    const dialog = await openDialog(1);
+    await waitFor(() =>
+      expect(within(within(dialog).getByRole("combobox", { name: "Preset" })).getAllByRole("option").length).toBeGreaterThan(1),
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "More for presets" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Read from a file…" }));
+    await waitFor(() => expect(callsOf("app_settings_set")).toHaveLength(1));
+    const patch = (callsOf("app_settings_set")[0] as { patch: Record<string, unknown> }).patch;
+    expect(patch["save_copies.presets"]).toMatchObject([{ name: "Website gallery (2)", options: { quality: 77 } }]);
+    expect(toasts().map((t) => t.message)).toContain("Added the preset Website gallery (2)");
+  });
+
 });
 
 describe("the job", () => {

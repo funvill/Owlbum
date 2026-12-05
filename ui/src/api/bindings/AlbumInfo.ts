@@ -5,9 +5,13 @@
  */
 export type AlbumInfo = { 
 /**
- * Title, notes, the star and the fields of the Notes section.
+ * Title, notes and the fields of the Notes section.
  */
 typed: boolean, 
+/**
+ * The star, as a rating of 5 (its own choice since issue 313).
+ */
+star: boolean, 
 /**
  * The place: its name, the fields of the Place section and the
  * coordinates.

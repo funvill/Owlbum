@@ -6,11 +6,13 @@ import type { AlbumOpened } from "./AlbumOpened";
 import type { AlbumStatus } from "./AlbumStatus";
 import type { Field } from "./Field";
 import type { FieldsChanged } from "./FieldsChanged";
+import type { InfoReadBack } from "./InfoReadBack";
 import type { OpenOptions } from "./OpenOptions";
 import type { PersonCount } from "./PersonCount";
 import type { ScanErrors } from "./ScanErrors";
 import type { ScanProgress } from "./ScanProgress";
 import type { ScanReport } from "./ScanReport";
+import type { SidecarStatus } from "./SidecarStatus";
 import type { TidyFolder } from "./TidyFolder";
 import type { TidyRemoved } from "./TidyRemoved";
 import type { Undone } from "./Undone";
@@ -27,6 +29,8 @@ export type AlbumCommands = {
   album_scan_cancel: { args: Record<string, never>; result: null };
   album_scan_errors: { args: { offset: number; limit: number }; result: ScanErrors };
   album_scan_report: { args: Record<string, never>; result: ScanReport };
+  album_sidecars: { args: Record<string, never>; result: SidecarStatus };
+  album_sidecars_set: { args: { enabled: boolean }; result: SidecarStatus };
   album_status: { args: Record<string, never>; result: AlbumStatus | null };
   album_tidy_list: { args: Record<string, never>; result: Array<TidyFolder> };
   album_tidy_remove: { args: { ids: Array<number> }; result: TidyRemoved };
@@ -36,5 +40,6 @@ export type AlbumCommands = {
 
 export type AlbumEvents = {
   album_changed: AlbumChanged;
+  info_read_back: InfoReadBack;
   scan_progress: ScanProgress;
 };

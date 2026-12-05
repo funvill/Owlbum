@@ -43,7 +43,9 @@ pub mod organise;
 pub mod query;
 /// The scanner, walker rules, metadata reading, folder watching (#8 to #10,
 /// #14).
+pub mod readback;
 pub mod scan;
+pub mod sidecar;
 /// Tagging: models, downloads, the queue, search by meaning (#52 to #57).
 pub mod tagging;
 /// Thumbnails, the zoom copy and the size-limited cache (#11).

@@ -84,6 +84,8 @@ export const albumHandlers: AreaHandlers<AlbumCommands> = {
     fields: fields.map((f, i) => ({ ...f, id: f.id === "" ? `f-0000000${i}` : f.id })),
     revision: 2,
   }),
+  album_sidecars: () => ({ enabled: false, waiting: 0 }),
+  album_sidecars_set: ({ enabled }) => ({ enabled, waiting: 0 }),
   album_open: ({ path }) => ({ status: fakeStatus(path), session: null }),
   album_close: () => null,
   album_copy_not_shown: () => 0,

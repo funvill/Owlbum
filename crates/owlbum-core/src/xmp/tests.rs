@@ -81,19 +81,29 @@ fn a_new_packet_reads_back() {
         let (lat, lon) = back.gps().unwrap();
         assert!((lat - 49.3017).abs() < 1e-6 && (lon + 123.1417).abs() < 1e-6);
     }
-    assert_eq!(build(None, &Prop::ALL, &Info::default(), Wrapper::Sidecar), Ok(None));
+    assert_eq!(
+        build(None, &Prop::ALL, &Info::default(), Wrapper::Sidecar),
+        Ok(None)
+    );
 }
 
 #[test]
 fn merging_keeps_every_byte_owlbum_does_not_own() {
     let i = info(&[(Prop::Title, "New title"), (Prop::Rating, "5")]);
-    let out = build(Some(LIGHTROOM.as_bytes()), &[Prop::Title, Prop::Rating], &i, Wrapper::Embedded)
-        .unwrap()
-        .unwrap();
+    let out = build(
+        Some(LIGHTROOM.as_bytes()),
+        &[Prop::Title, Prop::Rating],
+        &i,
+        Wrapper::Embedded,
+    )
+    .unwrap()
+    .unwrap();
     let text = String::from_utf8(out.clone()).unwrap();
     // The other app's properties are there exactly as they were.
     assert!(text.contains("crs:Exposure2012=\"+0.35\""));
-    assert!(text.contains("<crs:ToneCurve><rdf:Seq><rdf:li>0, 0</rdf:li></rdf:Seq></crs:ToneCurve>"));
+    assert!(
+        text.contains("<crs:ToneCurve><rdf:Seq><rdf:li>0, 0</rdf:li></rdf:Seq></crs:ToneCurve>")
+    );
     assert!(text.contains("photoshop:City='Vancouver'"));
     assert!(text.contains("e:GPSAltitude=\"70/1\""));
     assert!(text.starts_with("<?xpacket begin=\"\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>"));
@@ -108,9 +118,14 @@ fn merging_keeps_every_byte_owlbum_does_not_own() {
 
 #[test]
 fn an_owned_property_with_no_value_is_taken_out() {
-    let out = build(Some(LIGHTROOM.as_bytes()), &Prop::ALL, &Info::default(), Wrapper::Sidecar)
-        .unwrap()
-        .unwrap();
+    let out = build(
+        Some(LIGHTROOM.as_bytes()),
+        &Prop::ALL,
+        &Info::default(),
+        Wrapper::Sidecar,
+    )
+    .unwrap()
+    .unwrap();
     let back = read(&out);
     assert!(back.is_empty(), "{back:?}");
     assert!(String::from_utf8(out).unwrap().contains("crs:Exposure2012"));
@@ -119,8 +134,12 @@ fn an_owned_property_with_no_value_is_taken_out() {
 #[test]
 fn merging_twice_changes_nothing_more() {
     let i = info(&[(Prop::Title, "T"), (Prop::Subject, "a")]);
-    let once = build(Some(LIGHTROOM.as_bytes()), &Prop::ALL, &i, Wrapper::Sidecar).unwrap().unwrap();
-    let twice = build(Some(&once), &Prop::ALL, &i, Wrapper::Sidecar).unwrap().unwrap();
+    let once = build(Some(LIGHTROOM.as_bytes()), &Prop::ALL, &i, Wrapper::Sidecar)
+        .unwrap()
+        .unwrap();
+    let twice = build(Some(&once), &Prop::ALL, &i, Wrapper::Sidecar)
+        .unwrap()
+        .unwrap();
     assert_eq!(read(&once), read(&twice));
     assert_eq!(once.len(), twice.len());
 }
@@ -128,8 +147,14 @@ fn merging_twice_changes_nothing_more() {
 #[test]
 fn a_packet_that_cannot_be_read_is_not_merged() {
     let i = info(&[(Prop::Title, "T")]);
-    assert_eq!(build(Some(b"<broken"), &Prop::ALL, &i, Wrapper::Sidecar), Err(()));
-    assert_eq!(build(Some(b"<a/>"), &Prop::ALL, &i, Wrapper::Sidecar), Err(()));
+    assert_eq!(
+        build(Some(b"<broken"), &Prop::ALL, &i, Wrapper::Sidecar),
+        Err(())
+    );
+    assert_eq!(
+        build(Some(b"<a/>"), &Prop::ALL, &i, Wrapper::Sidecar),
+        Err(())
+    );
     assert!(alone(&i, Wrapper::Sidecar).is_some());
 }
 
@@ -147,9 +172,13 @@ fn without_place_takes_out_only_the_place() {
 #[test]
 fn bare_packets() {
     let i = info(&[(Prop::Title, "T")]);
-    let made = build(None, &Prop::ALL, &i, Wrapper::Sidecar).unwrap().unwrap();
+    let made = build(None, &Prop::ALL, &i, Wrapper::Sidecar)
+        .unwrap()
+        .unwrap();
     assert!(!is_bare(&made));
-    let emptied = build(Some(&made), &Prop::ALL, &Info::default(), Wrapper::Sidecar).unwrap().unwrap();
+    let emptied = build(Some(&made), &Prop::ALL, &Info::default(), Wrapper::Sidecar)
+        .unwrap()
+        .unwrap();
     assert!(is_bare(&emptied), "{}", String::from_utf8_lossy(&emptied));
     assert!(!is_bare(LIGHTROOM.as_bytes()));
     assert!(!is_bare(b"junk"));
@@ -162,7 +191,10 @@ fn gps_text_round_trips() {
         assert!((gps_value(&t).unwrap() - v).abs() < 1e-6, "{t}");
     }
     assert_eq!(gps_text(-123.5, false), "123,30.000000W");
-    assert_eq!(gps_value("49,16,58.8N").map(|v| (v * 1e4).round()), Some(492_830.0));
+    assert_eq!(
+        gps_value("49,16,58.8N").map(|v| (v * 1e4).round()),
+        Some(492_830.0)
+    );
     assert_eq!(gps_value("x"), None);
     assert_eq!(gps_value("49,61N"), None);
 }
@@ -170,6 +202,25 @@ fn gps_text_round_trips() {
 #[test]
 fn control_characters_are_left_out() {
     let i = info(&[(Prop::Title, "a\u{1}b\u{0}c")]);
-    let packet = build(None, &Prop::ALL, &i, Wrapper::Sidecar).unwrap().unwrap();
+    let packet = build(None, &Prop::ALL, &i, Wrapper::Sidecar)
+        .unwrap()
+        .unwrap();
     assert_eq!(read(&packet).text(Prop::Title), Some("abc"));
+}
+
+/// By hand: `OWLBUM_IN=<a .xmp file another program wrote>` prints what
+/// Owlbum reads from it, to compare with that program.
+#[test]
+#[ignore = "reads a file named in OWLBUM_IN"]
+fn read_for_another_writer() {
+    let Ok(path) = std::env::var("OWLBUM_IN") else {
+        return;
+    };
+    let found = read(&std::fs::read(path).unwrap());
+    for p in Prop::ALL {
+        if p != Prop::Fields && !found.list(p).is_empty() {
+            println!("{p:?}: {:?}", found.list(p));
+        }
+    }
+    println!("gps: {:?}", found.gps());
 }

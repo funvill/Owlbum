@@ -132,6 +132,7 @@ export const albumText = {
   lastFolderMissing: (name: string) => `The last folder isn't available: ${name}`,
   dropAFolder: "Drop a folder to open it.",
   // docs/03-media-and-scanning.md, "When watching cannot be trusted": said once per session.
+  readBack: (n: number) => (n === 1 ? "Read info from 1 file" : `Read info from ${n.toLocaleString()} files`),
   notWatching:
     "Owlbum can't watch this folder for changes. It checks when you come back to the window; use Rescan to check now.",
 };

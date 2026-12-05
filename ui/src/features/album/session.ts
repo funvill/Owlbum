@@ -324,6 +324,10 @@ export const useAlbumStore = create<AlbumState>()((set, get) => {
       listening = await Promise.all([
         api().listen("scan_progress", onProgress),
         api().listen("album_changed", (e) => onChanged(e.reason)),
+        // Info another program wrote into the files or their `.xmp` files,
+        // taken into the album by the scan (docs/02-data.md, "Info that
+        // travels with the files").
+        api().listen("info_read_back", (e) => showToast({ kind: "info", message: albumText.readBack(e.photos) })),
         api().listen("open_folder", (e) => void get().openFolder(e.path, e.photo)),
         // The close handshake (docs/08-desktop-and-release.md, "Closing and
         // quitting"): edit mode ends as Done and the session is saved

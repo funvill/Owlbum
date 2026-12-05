@@ -204,7 +204,8 @@ pub struct Trashed {
 /// Moves the files of `targets` to the bin one at a time with `bin`, then
 /// marks the rows of the moved ones `missing = 1` in one transaction
 /// (docs/06, "Move to the Recycle Bin or Trash"). A file `bin` refuses
-/// stays and is reported; it is never retried another way. `view_only`
+/// stays and is reported; it is never retried another way. A moved photo's
+/// `.xmp` file beside it goes to the bin too. `view_only`
 /// in a view-only album, before any file is touched.
 pub fn trash(
     album: &Album,
@@ -215,7 +216,16 @@ pub fn trash(
     let mut out = Trashed::default();
     for t in targets {
         match bin(&t.photo.path) {
-            Ok(()) => out.trashed.push(t.photo.id),
+            Ok(()) => {
+                // The photo's `.xmp` file goes with it, so restoring both
+                // from the bin brings the info back. One the bin refuses
+                // stays; the photo has already gone.
+                let side = crate::sidecar::path_of(&t.photo.path);
+                if side.is_file() {
+                    let _ = bin(&side);
+                }
+                out.trashed.push(t.photo.id);
+            }
             Err(message) => out.failed.push(FileFailure {
                 id: t.photo.id,
                 name: t.name.clone(),

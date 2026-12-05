@@ -12,8 +12,10 @@ use owlbum_core::appdata::AppData;
 use owlbum_core::info::fields::{self, Field, FieldsChanged};
 use owlbum_core::info::typed::{self, PersonCount};
 use owlbum_core::organise::tidy::{self, TidyFolder, TidyRemoved};
+use owlbum_core::readback::InfoReadBack;
 use owlbum_core::scan::report::{ScanErrors, ScanReport, UnsupportedFiles};
 use owlbum_core::scan::{AlbumOpened, AlbumStatus, Request, ScanProgress};
+use owlbum_core::sidecar::{self, SidecarStatus};
 use owlbum_core::{AppError, text};
 use tauri::{AppHandle, Manager, Runtime, State};
 
@@ -30,13 +32,15 @@ area! {
         album_scan_cancel,
         album_scan_errors,
         album_scan_report,
+        album_sidecars,
+        album_sidecars_set,
         album_status,
         album_tidy_list,
         album_tidy_remove,
         album_undo,
         album_unsupported,
     ],
-    events: [AlbumChanged, ScanProgress],
+    events: [AlbumChanged, InfoReadBack, ScanProgress],
 }
 
 command! {
@@ -272,6 +276,28 @@ command! {
             },
         );
         Ok(changed)
+    }
+}
+
+command! {
+    /// Whether the album keeps a `.xmp` file beside each photo
+    /// (docs/02-data.md, "Info that travels with the files"), and how many
+    /// photos' files are still to be written. `no_album` when no album is
+    /// open.
+    pub async fn album_sidecars(; session: State<'_, Session>) -> SidecarStatus {
+        let scanner = session.queries()?.0;
+        Ok(sidecar::status(scanner.album()))
+    }
+}
+
+command! {
+    /// Turns the album's `.xmp` files on or off. Turning them on queues a
+    /// file for every photo, written in the background; turning them off
+    /// stops writing and leaves the files already written where they are.
+    /// Errors: `view_only`, `no_album`.
+    pub async fn album_sidecars_set(enabled: bool; session: State<'_, Session>) -> SidecarStatus {
+        let scanner = session.queries()?.0;
+        off_main(text::album::WRITING_DATABASE, move || sidecar::set_enabled(scanner.album(), enabled)).await
     }
 }
 

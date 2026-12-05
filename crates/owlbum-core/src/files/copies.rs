@@ -19,12 +19,12 @@ use ts_rs::TS;
 use super::{FileFailure, Target};
 use crate::edit::PhotoEdit;
 use crate::edit::metadata::{self, Kept, TagOverride};
-use crate::info::travel::AlbumInfo;
-use crate::xmp::{self, Info, Wrapper};
 use crate::edit::render::{self, CopySpec};
 use crate::error::{AppError, AppResult, ErrorCode};
+use crate::info::travel::AlbumInfo;
 use crate::media::{MediaFormat, MediaKind, SaveFormat};
 use crate::text;
+use crate::xmp::{self, Info, Wrapper};
 
 /// What is saved: exact copies, or copies changed by the options.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
@@ -445,7 +445,11 @@ fn write_sidecar(item: &CopySource, opts: &CopyOptions, copy: &Path) {
     let mut name = copy.file_name().unwrap_or_default().to_os_string();
     name.push(".xmp");
     let path = copy.with_file_name(name);
-    if let Ok(mut f) = fs::OpenOptions::new().write(true).create_new(true).open(path) {
+    if let Ok(mut f) = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+    {
         let _ = io::Write::write_all(&mut f, &packet);
     }
 }

@@ -760,7 +760,11 @@ fn album_info_reaches_a_copy_without_drawing_it_again() {
             "png",
             metadata::png_with_xmp(encode::png_rgb(&noise(8, 8)), THEIRS),
         ),
-        ("d.jpg", "jpeg", encode::jpeg(&noise(40, 30), 90, &Meta::default())),
+        (
+            "d.jpg",
+            "jpeg",
+            encode::jpeg(&noise(40, 30), 90, &Meta::default()),
+        ),
     ] {
         let mut item = s.photo(name, format, &bytes);
         item.info = owl_info();
@@ -784,8 +788,12 @@ fn album_info_reaches_a_copy_without_drawing_it_again() {
     }
     // Another program's properties stay; the title Owlbum holds replaces
     // the file's.
-    let merged = String::from_utf8(xmp_of(&fs::read(s.out().join("c.png")).unwrap()).unwrap()).unwrap();
-    assert!(merged.contains("crs:Exposure2012=\"+0.35\"") && merged.contains("photoshop:City=\"Paris\""));
+    let merged =
+        String::from_utf8(xmp_of(&fs::read(s.out().join("c.png")).unwrap()).unwrap()).unwrap();
+    assert!(
+        merged.contains("crs:Exposure2012=\"+0.35\"")
+            && merged.contains("photoshop:City=\"Paris\"")
+    );
     assert!(!merged.contains("Old"));
 }
 
@@ -807,7 +815,11 @@ fn album_info_reaches_drawn_copies_in_every_format() {
             ..s.opts(CopyMode::Changed)
         };
         assert_eq!(run(&[item], &opts).saved, 1);
-        let name = if ext == "jpg" { format!("p-{ext}.jpg") } else { format!("p-{ext}.{ext}") };
+        let name = if ext == "jpg" {
+            format!("p-{ext}.jpg")
+        } else {
+            format!("p-{ext}.{ext}")
+        };
         let copy = fs::read(s.out().join(name)).unwrap();
         let back = xmp::read(&xmp_of(&copy).unwrap());
         assert_eq!(back.text(Prop::Title), Some("Barred owl"), "{ext}");
@@ -828,7 +840,10 @@ fn album_info_goes_with_all_file_metadata_removed() {
     assert_eq!(run(&[item], &opts).saved, 1);
     let copy = fs::read(s.out().join("a.jpg")).unwrap();
     assert_eq!(exif_of(&copy), None);
-    assert_eq!(xmp::read(&xmp_of(&copy).unwrap()).text(Prop::Title), Some("Barred owl"));
+    assert_eq!(
+        xmp::read(&xmp_of(&copy).unwrap()).text(Prop::Title),
+        Some("Barred owl")
+    );
 }
 
 #[test]
@@ -844,7 +859,8 @@ fn remove_location_only_takes_the_place_out_of_the_packet_and_keeps_the_rest() {
     assert!(!opts.album_info().place);
     item.info.add(Prop::Title, "Barred owl");
     assert_eq!(run(&[item], &opts).saved, 1);
-    let packet = String::from_utf8(xmp_of(&fs::read(s.out().join("a.png")).unwrap()).unwrap()).unwrap();
+    let packet =
+        String::from_utf8(xmp_of(&fs::read(s.out().join("a.png")).unwrap()).unwrap()).unwrap();
     assert!(!packet.contains("Paris"));
     assert!(packet.contains("crs:Exposure2012") && packet.contains("Barred owl"));
 }
@@ -926,7 +942,10 @@ fn the_albums_place_replaces_the_cameras_in_a_copy() {
         assert_eq!(run(&[item], &opts).saved, 1);
         let copy = fs::read(s.out().join(name)).unwrap();
         let (lat, lon, ns, ew) = gps_of(&copy);
-        assert!((lat - 33.8568).abs() < 1e-6 && (lon - 151.2153).abs() < 1e-6, "{name}: {lat} {lon}");
+        assert!(
+            (lat - 33.8568).abs() < 1e-6 && (lon - 151.2153).abs() < 1e-6,
+            "{name}: {lat} {lon}"
+        );
         assert_eq!((ns.as_str(), ew.as_str()), ("S", "E"), "{name}");
         let tags = Tags::parse(&exif_of(&copy).unwrap()).unwrap();
         assert_eq!(tags.text(Dir::Main, 0x010f), Some("Owlcam"));
@@ -945,4 +964,40 @@ fn the_albums_place_replaces_the_cameras_in_a_copy() {
     let copy = fs::read(s.out().join("none.jpg")).unwrap();
     let tags = Tags::parse(&exif_of(&copy).unwrap()).unwrap();
     assert!(tags.tags().iter().all(|(d, _, _)| *d != Dir::Gps));
+}
+
+/// A hand check with a reader that is not Owlbum (issue 312): writes a
+/// copy in every format and a sidecar into `OWLBUM_OUT`, for ExifTool.
+#[test]
+#[ignore = "a hand check with ExifTool"]
+fn copies_for_another_reader() {
+    let out = std::env::var("OWLBUM_OUT").expect("OWLBUM_OUT");
+    let s = Setup::new();
+    let bytes = encode::jpeg(&noise(40, 30), 90, &camera());
+    let mut info = owl_info();
+    info.add(Prop::Description, "Seen at dusk & gone by dawn");
+    info.add(Prop::AltText, "An owl on a branch");
+    info.add(Prop::Rating, "5");
+    info.add(Prop::City, "Vancouver");
+    info.fields.push(("Lens".into(), "rented".into()));
+    for (name, format, resize) in [
+        ("same.jpg", CopyFormat::Keep, false),
+        ("drawn.jpg", CopyFormat::Jpeg, true),
+        ("drawn.png", CopyFormat::Png, true),
+        ("drawn.webp", CopyFormat::Webp, true),
+        ("drawn.tif", CopyFormat::Tiff, true),
+    ] {
+        let mut item = s.photo(name, "jpeg", &bytes);
+        item.info = info.clone();
+        item.place = Some((49.3, -123.14));
+        let opts = CopyOptions {
+            folder: Some(out.clone()),
+            format,
+            resize,
+            long_edge: 20,
+            sidecar: name == "same.jpg",
+            ..s.opts(CopyMode::Changed)
+        };
+        assert_eq!(run(&[item], &opts).saved, 1, "{name}");
+    }
 }

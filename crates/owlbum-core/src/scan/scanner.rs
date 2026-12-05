@@ -38,6 +38,9 @@ pub struct ScanStatus {
 pub struct Scanner {
     shared: Arc<Shared>,
     thread: Mutex<Option<JoinHandle<()>>>,
+    /// Writes the album's sidecar files as its info changes (issue 312);
+    /// dropped with the scanner, so before the album.
+    _sidecars: crate::sidecar::Keeper,
 }
 
 struct Shared {
@@ -83,7 +86,9 @@ impl Scanner {
     /// A scanner for `album`. No scan starts until one is requested.
     pub fn new(album: Arc<Album>, env: ScanEnv) -> Self {
         let progress = Progress::new(Arc::clone(&env.emitter), env.progress_every);
+        let sidecars = crate::sidecar::Keeper::start(Arc::clone(&album), env.sidecar_quiet);
         Self {
+            _sidecars: sidecars,
             shared: Arc::new(Shared {
                 album,
                 env,

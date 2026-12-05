@@ -921,6 +921,7 @@ fn watch(shared: &Arc<Shared>) {
                 .db()
                 .write(move |tx| store::write(tx, id, &[row]))
             {
+                work.album.sidecars().mark(ids.iter().copied());
                 work.album.vectors().stale(ids);
             }
             let mut s = shared.lock();
@@ -1447,7 +1448,10 @@ fn tag(
                 .collect();
             store::take_from_copies(tx, id, &active)
         })
-        .is_ok_and(|taken| !taken.is_empty())
+        .is_ok_and(|taken| {
+            album.sidecars().mark([id]);
+            !taken.is_empty()
+        })
     {
         album.vectors().stale([id]);
     }
@@ -1616,6 +1620,7 @@ fn tag(
         stamp(&mut rows, taggers);
         let written = album.db().write(move |tx| store::write(tx, id, &rows));
         if let Ok(ids) = &written {
+            album.sidecars().mark(ids.iter().copied());
             album.vectors().stale(ids.iter().copied());
         }
         if let Err(e) = written {
@@ -1719,9 +1724,10 @@ fn regenerate(
                 let model = m.id;
                 let made_at = store::now_ms();
                 let tagger = tagger.clone();
-                work.album.db().write(move |tx| {
+                let written = work.album.db().write(move |tx| {
                     store::set_description(tx, id, (&tagger, model), &text, made_at)
                 })?;
+                work.album.sidecars().mark(written);
                 {
                     let mut s = shared.lock();
                     s.tags_pending = true;

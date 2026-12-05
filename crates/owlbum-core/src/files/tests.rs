@@ -173,6 +173,31 @@ fn trash_marks_moved_rows_missing_and_reports_refused_files() {
 }
 
 #[test]
+fn a_photos_sidecar_goes_to_the_bin_with_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    let bin_dir = tempfile::tempdir().unwrap();
+    let album = album(tmp.path());
+    let overlay = Mutex::new(Overlay::default());
+    let a = row(&album, "a.jpg", "");
+    let b = row(&album, "b.jpg", "");
+    std::fs::write(tmp.path().join("a.jpg.xmp"), b"<x/>").unwrap();
+    std::fs::write(tmp.path().join("b.jpg.xmp"), b"<x/>").unwrap();
+    let t = resolve(&album, &overlay, &[a, b], LIMIT, &on_disk).unwrap();
+    let bin = |p: &Path| -> Result<(), String> {
+        if p.ends_with("b.jpg") {
+            return Err("in use".into());
+        }
+        std::fs::rename(p, bin_dir.path().join(p.file_name().unwrap())).map_err(|e| e.to_string())
+    };
+    let out = trash(&album, &t.photos, &bin).unwrap();
+    assert_eq!(out.trashed, vec![a]);
+    assert!(bin_dir.path().join("a.jpg").exists());
+    assert!(bin_dir.path().join("a.jpg.xmp").exists());
+    // A photo that stayed keeps its file beside it.
+    assert!(tmp.path().join("b.jpg.xmp").exists());
+}
+
+#[test]
 fn nothing_moved_changes_nothing() {
     let tmp = tempfile::tempdir().unwrap();
     let album = album(tmp.path());

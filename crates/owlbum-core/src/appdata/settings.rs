@@ -534,6 +534,9 @@ mod tests {
 
     #[test]
     fn defaults_match_the_table_in_the_data_document() {
+        let album = json!({
+            "typed": true, "place": true, "people": true, "keywords": true, "description": true,
+        });
         assert_eq!(
             serde_json::to_value(Settings::default()).unwrap(),
             json!({
@@ -574,6 +577,8 @@ mod tests {
                     "format": "keep",
                     "quality": 90,
                     "metadata": "keep",
+                    "album": album,
+                    "sidecar": false,
                 },
                 "edit.presets": [],
             })

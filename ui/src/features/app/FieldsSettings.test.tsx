@@ -195,6 +195,30 @@ describe("Settings → Photo info", () => {
     show([...fakeFields(), ...many]);
     expect(await screen.findByRole("button", { name: t.addButton })).toHaveAttribute("aria-disabled", "true");
   });
+
+  it("turns the .xmp files on, and says how many are still to write", async () => {
+    const user = userEvent.setup();
+    const fake = createFakeApi({
+      album_fields: () => fakeFields(),
+      album_sidecars: () => ({ enabled: false, waiting: 0 }),
+      album_sidecars_set: ({ enabled }) => ({ enabled, waiting: 1200 }),
+    });
+    setApi(fake);
+    useAlbumStore.setState({ status: fakeStatus("C:/a") });
+    render(<FieldsSettings />);
+    const box = await screen.findByRole("checkbox", { name: t.sidecars });
+    expect(box).not.toBeChecked();
+    expect(screen.getByText(t.sidecarsHelp)).toBeInTheDocument();
+    await user.click(box);
+    expect(fake.calls.find((c) => c.command === "album_sidecars_set")?.args).toEqual({ enabled: true });
+    expect(await screen.findByText(t.sidecarsWaiting(1200))).toBeInTheDocument();
+    expect(box).toBeChecked();
+  });
+
+  it("cannot turn the .xmp files on in a view-only album", async () => {
+    show(fakeFields(), true);
+    expect(await screen.findByRole("checkbox", { name: t.sidecars })).toBeDisabled();
+  });
 });
 
 describe("choicesOf", () => {

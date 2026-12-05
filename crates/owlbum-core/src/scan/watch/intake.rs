@@ -102,7 +102,10 @@ fn left_out(below_scope: &str) -> bool {
 /// A name the walker lists or counts: supported, or recognised but not
 /// supported yet.
 fn is_media(name: &str) -> bool {
-    media::is_supported(name) || media::unsupported_of(name).is_some()
+    media::is_supported(name)
+        || media::unsupported_of(name).is_some()
+        // A sidecar another program changed is read back (issue 312).
+        || crate::sidecar::is_sidecar(name)
 }
 
 /// The watch's timing (docs/03, "Constants").

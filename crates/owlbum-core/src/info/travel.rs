@@ -251,6 +251,29 @@ pub fn gather(conn: &Connection, id: i64, what: AlbumInfo) -> Info {
     info
 }
 
+/// Every property a sidecar of this album holds for Owlbum: the ones its
+/// fields that are on are written as, and the ones that are not fields.
+/// A property of a field that is off is left to whoever wrote it.
+pub fn owned(conn: &Connection) -> Vec<Prop> {
+    let mut out = vec![
+        Prop::Rating,
+        Prop::People,
+        Prop::Subject,
+        Prop::AltText,
+        Prop::GpsLat,
+        Prop::GpsLon,
+        Prop::Fields,
+    ];
+    for f in fields_of(conn).iter().filter(|f| f.enabled) {
+        if let Some(p) = prop_of(&f.property)
+            && !out.contains(&p)
+        {
+            out.push(p);
+        }
+    }
+    out
+}
+
 /// [`gather`] read from the album; nothing when it cannot be read.
 pub fn info_of(album: &Album, id: i64, what: AlbumInfo) -> Info {
     if what.is_none() {

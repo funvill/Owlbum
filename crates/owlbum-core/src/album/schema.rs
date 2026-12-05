@@ -54,6 +54,10 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 7,
         sql: include_str!("migrations/0007_fields.sql"),
     },
+    Migration {
+        version: 8,
+        sql: include_str!("migrations/0008_travel.sql"),
+    },
 ];
 
 /// The newest schema version this program knows.
@@ -222,7 +226,7 @@ mod tests {
         for (i, m) in MIGRATIONS.iter().enumerate() {
             assert_eq!(m.version as usize, i + 1);
         }
-        assert_eq!(CURRENT_VERSION, 7);
+        assert_eq!(CURRENT_VERSION, 8);
     }
 
     #[test]
@@ -232,11 +236,11 @@ mod tests {
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 7,
+                version: 8,
                 from: 0
             }
         );
-        assert_eq!(version(&conn).unwrap(), 7);
+        assert_eq!(version(&conn).unwrap(), 8);
         assert_eq!(
             table_names(&conn),
             [
@@ -290,8 +294,8 @@ mod tests {
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 7,
-                from: 7
+                version: 8,
+                from: 8
             }
         );
     }
@@ -306,8 +310,9 @@ mod tests {
             MIGRATIONS[4],
             MIGRATIONS[5],
             MIGRATIONS[6],
+            MIGRATIONS[7],
             Migration {
-                version: 8,
+                version: 9,
                 sql: "ALTER TABLE photos ADD COLUMN extra TEXT;",
             },
         ];
@@ -317,8 +322,8 @@ mod tests {
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 8,
-                from: 7
+                version: 9,
+                from: 8
             }
         );
         conn.prepare("SELECT extra FROM photos").unwrap();
@@ -348,10 +353,10 @@ mod tests {
     fn a_newer_database_is_reported_and_not_written() {
         let mut conn = Connection::open_in_memory().unwrap();
         migrate_with(&mut conn, MIGRATIONS, fixed_meta).unwrap();
-        conn.pragma_update(None, "user_version", 8).unwrap();
+        conn.pragma_update(None, "user_version", 9).unwrap();
         let state = migrate_with(&mut conn, MIGRATIONS, || panic!("not asked")).unwrap();
-        assert_eq!(state, SchemaState::Newer { version: 8 });
-        assert_eq!(version(&conn).unwrap(), 8);
+        assert_eq!(state, SchemaState::Newer { version: 9 });
+        assert_eq!(version(&conn).unwrap(), 9);
     }
 
     #[test]
@@ -512,7 +517,7 @@ Windy day"
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 7,
+                version: 8,
                 from: 2
             }
         );
@@ -591,7 +596,7 @@ Windy day"
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 7,
+                version: 8,
                 from: 5
             }
         );

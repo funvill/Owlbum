@@ -9,6 +9,7 @@ import { api, toAppError } from "../../api";
 import type { Field } from "../../api/bindings/Field";
 import type { FieldKind } from "../../api/bindings/FieldKind";
 import type { FieldSection } from "../../api/bindings/FieldSection";
+import type { SidecarStatus } from "../../api/bindings/SidecarStatus";
 import { Button, Checkbox, IconButton, SelectField, TextArea, TextField } from "../../controls";
 import { fieldsText as t } from "../../text/app";
 import { useAlbumStore, viewOnlyReason } from "../album";
@@ -19,6 +20,9 @@ import "./TaggingSettings.css";
 export const MAX_FIELDS = 30;
 export const MAX_FIELD_NAME_CHARS = 40;
 export const MAX_CHOICES = 50;
+
+/** How often the count of `.xmp` files still to write is read while there are some. */
+export const SIDECAR_POLL_MS = 2000;
 
 const KINDS: readonly FieldKind[] = ["short", "long", "one", "many"];
 const SECTIONS: readonly FieldSection[] = ["notes", "place"];
@@ -152,6 +156,7 @@ export function FieldsSettings() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [sidecars, setSidecars] = useState<SidecarStatus | null>(null);
   const said = useRef<HTMLParagraphElement>(null);
   const open = status !== null;
 
@@ -166,10 +171,30 @@ export function FieldsSettings() {
       .catch((e: unknown) => {
         if (!gone) setError(toAppError(e).message);
       });
+    api()
+      .invoke("album_sidecars")
+      .then((s) => {
+        if (!gone) setSidecars(s);
+      })
+      .catch(() => undefined);
     return () => {
       gone = true;
     };
   }, [open]);
+
+  // While files are still being written the count is read again, so the
+  // line under the checkbox counts down.
+  const waiting = sidecars !== null && sidecars.enabled && sidecars.waiting > 0;
+  useEffect(() => {
+    if (!open || !waiting) return;
+    const timer = window.setInterval(() => {
+      api()
+        .invoke("album_sidecars")
+        .then(setSidecars)
+        .catch(() => undefined);
+    }, SIDECAR_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [open, waiting]);
 
   if (!open) return <p className="ow-settings__note">{t.noAlbum}</p>;
   if (fields === null) return error === null ? null : <p className="ow-tagging-settings__error">{error}</p>;
@@ -191,6 +216,16 @@ export function FieldsSettings() {
       else setError(message);
       return false;
     }
+  };
+
+  const keepSidecars = (enabled: boolean) => {
+    api()
+      .invoke("album_sidecars_set", { enabled })
+      .then((s) => {
+        setSidecars(s);
+        setError(null);
+      })
+      .catch((e: unknown) => setError(toAppError(e).message));
   };
 
   const move = (i: number, by: -1 | 1) => {
@@ -332,6 +367,17 @@ export function FieldsSettings() {
           <Button icon="plus" disabledReason={off ?? (own >= MAX_FIELDS ? t.full(MAX_FIELDS) : undefined)} onClick={startAdd}>
             {t.addButton}
           </Button>
+        </div>
+      )}
+      {sidecars !== null && (
+        <div className="ow-tagging-settings__part">
+          <Checkbox
+            label={t.sidecars}
+            description={off ?? (waiting ? t.sidecarsWaiting(sidecars.waiting) : t.sidecarsHelp)}
+            disabled={off !== undefined}
+            checked={sidecars.enabled}
+            onChange={keepSidecars}
+          />
         </div>
       )}
     </div>

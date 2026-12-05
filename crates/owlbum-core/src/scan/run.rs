@@ -114,6 +114,9 @@ pub struct ScanEnv {
     /// Where the pixels pass writes thumbnails, and the warm pass after a
     /// scan (#11). None writes no thumbnails.
     pub thumbs: Option<crate::thumbs::Thumbs>,
+    /// The album's sidecar files are written this long after its info was
+    /// last changed ([`crate::sidecar::QUIET`]).
+    pub sidecar_quiet: Duration,
 }
 
 impl std::fmt::Debug for ScanEnv {
@@ -142,6 +145,7 @@ impl ScanEnv {
             busy_wait: Duration::from_secs(2),
             busy_tries: 5,
             thumbs: None,
+            sidecar_quiet: crate::sidecar::QUIET,
         }
     }
 }
@@ -180,6 +184,8 @@ pub struct ScanSummary {
     pub changed: u32,
     /// Rows marked missing.
     pub missing: u32,
+    /// Photos that took info from their file or its sidecar.
+    pub read_back: u32,
     /// Photos whose `file_key` changed.
     pub rekeyed: Vec<i64>,
     /// Transactions the scan's writes took.
@@ -256,6 +262,22 @@ pub fn run_with(scan: &Scan<'_>, request: Request, walked: impl FnOnce(&Walk)) -
             let _ = batcher.join();
         }
     });
+    // Info another program wrote into the files or beside them (issue 312).
+    let stopped =
+        scan.cancel.load(Ordering::SeqCst) || stats.0.lock().is_ok_and(|s| s.error.is_some());
+    if !stopped {
+        summary.read_back =
+            crate::readback::after_scan(scan.album, &summary.walk.sidecars, scan.cancel);
+        if summary.read_back > 0 {
+            changes.changed([]);
+            crate::events::emit(
+                &*scan.env.emitter,
+                &crate::readback::InfoReadBack {
+                    photos: summary.read_back,
+                },
+            );
+        }
+    }
     changes.flush();
     let mut st = stats.0.lock().unwrap_or_else(|p| p.into_inner());
     summary.batches = st.batches;

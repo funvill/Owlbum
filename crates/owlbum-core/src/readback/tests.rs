@@ -1,0 +1,210 @@
+use owlbum_fixtures::encode::{self, Meta};
+use serde_json::json;
+
+use super::*;
+use crate::info::fields::{Field, FieldSection, album_fields, set_fields};
+use crate::info::travel::{AlbumInfo, info_of};
+use crate::sidecar::tests::Fx;
+use crate::xmp::Wrapper;
+
+fn packet(pairs: &[(Prop, &str)], gps: Option<(f64, f64)>) -> Vec<u8> {
+    let mut info = Info::default();
+    for (p, v) in pairs {
+        info.add(*p, v);
+    }
+    if let Some((lat, lon)) = gps {
+        info.set_gps(lat, lon);
+    }
+    xmp::build(None, &Prop::ALL, &info, Wrapper::Sidecar)
+        .unwrap()
+        .unwrap()
+}
+
+fn held(fx: &Fx, name: &str) -> Info {
+    info_of(fx.album(), fx.id(name), AlbumInfo::ALL)
+}
+
+/// Writes a sidecar as another program would, at a time of its own.
+fn write_side(fx: &Fx, name: &str, bytes: &[u8], age_s: u64) {
+    let path = fx.side(name);
+    fs::write(&path, bytes).unwrap();
+    let when = std::time::SystemTime::now() - std::time::Duration::from_secs(age_s);
+    fs::File::options()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_modified(when)
+        .unwrap();
+}
+
+#[test]
+fn a_sidecar_seen_for_the_first_time_fills_only_empty_fields() {
+    let fx = Fx::new(&["a.jpg", "b.jpg"]);
+    fx.set("a.jpg", json!({ "title": "Mine" }));
+    let theirs = packet(
+        &[
+            (Prop::Title, "Theirs"),
+            (Prop::Description, "Seen at dusk"),
+            (Prop::People, "Ada"),
+            (Prop::Rating, "5"),
+            (Prop::Location, "Stanley Park"),
+        ],
+        Some((49.3, -123.14)),
+    );
+    write_side(&fx, "a.jpg", &theirs, 100);
+    write_side(&fx, "b.jpg", &packet(&[(Prop::Rating, "3")], None), 100);
+    assert_eq!(fx.scan().read_back, 1);
+    let a = held(&fx, "a.jpg");
+    assert_eq!(
+        a.text(Prop::Title),
+        Some("Mine"),
+        "typed info is not replaced"
+    );
+    assert_eq!(a.text(Prop::Description), Some("Seen at dusk"));
+    assert_eq!(a.list(Prop::People), ["Ada"]);
+    assert_eq!(a.text(Prop::Rating), Some("5"));
+    assert_eq!(a.text(Prop::Location), Some("Stanley Park"));
+    let (lat, lon) = a.gps().unwrap();
+    assert!((lat - 49.3).abs() < 1e-5 && (lon + 123.14).abs() < 1e-5);
+    assert!(held(&fx, "b.jpg").is_empty(), "a rating of 3 is no star");
+    // Read once: the same file is not read again.
+    assert_eq!(fx.scan().read_back, 0);
+}
+
+#[test]
+fn a_sidecar_changed_later_replaces_what_it_holds_and_nothing_else() {
+    let fx = Fx::new(&["a.jpg"]);
+    fx.set(
+        "a.jpg",
+        json!({ "title": "Mine", "notes": "My notes", "star": true }),
+    );
+    write_side(&fx, "a.jpg", &packet(&[(Prop::Title, "First")], None), 200);
+    assert_eq!(fx.scan().read_back, 0);
+    // Another program changes the title and says nothing of the notes.
+    write_side(
+        &fx,
+        "a.jpg",
+        &packet(&[(Prop::Title, "Second"), (Prop::Rating, "1")], None),
+        100,
+    );
+    assert_eq!(fx.scan().read_back, 1);
+    let a = held(&fx, "a.jpg");
+    assert_eq!(a.text(Prop::Title), Some("Second"));
+    assert_eq!(a.text(Prop::Description), Some("My notes"));
+    assert_eq!(
+        a.text(Prop::Rating),
+        Some("5"),
+        "a low rating never takes the star away"
+    );
+    // Nothing on the undo list.
+    assert_eq!(fx.album().undo().len(), 1);
+}
+
+#[test]
+fn a_pictures_own_packet_is_read_once_and_again_when_the_file_changes() {
+    let fx = Fx::new(&["a.jpg"]);
+    let img = owlbum_fixtures::picture::quadrants(48, 36);
+    let jpeg = encode::jpeg(&img, 90, &Meta::default());
+    let with = |title: &str| {
+        let p = xmp::build(
+            None,
+            &Prop::ALL,
+            &{
+                let mut i = Info::default();
+                i.add(Prop::Title, title);
+                i.add(Prop::Subject, "owl");
+                i
+            },
+            Wrapper::Embedded,
+        )
+        .unwrap()
+        .unwrap();
+        metadata::replace_xmp(&jpeg, &p).unwrap()
+    };
+    fs::write(fx.root.join("new.jpg"), with("From the file")).unwrap();
+    assert_eq!(fx.scan().read_back, 1);
+    assert_eq!(
+        held(&fx, "new.jpg").text(Prop::Title),
+        Some("From the file")
+    );
+    assert_eq!(fx.scan().read_back, 0);
+    // Typed over in Owlbum, then the file is changed by another program.
+    fx.set("new.jpg", json!({ "title": "Typed" }));
+    assert_eq!(fx.scan().read_back, 0);
+    fs::write(fx.root.join("new.jpg"), with("Changed outside, and longer")).unwrap();
+    assert_eq!(fx.scan().read_back, 1);
+    assert_eq!(
+        held(&fx, "new.jpg").text(Prop::Title),
+        Some("Changed outside, and longer")
+    );
+    // A photo with no packet is only noted.
+    assert!(held(&fx, "a.jpg").is_empty());
+}
+
+#[test]
+fn values_go_to_the_owners_fields_by_property_and_by_name() {
+    let fx = Fx::new(&["a.jpg"]);
+    let mut list = album_fields(fx.album()).unwrap();
+    let mut own = |name: &str, kind, property: &str, choices: &[&str]| {
+        list.push(Field {
+            id: String::new(),
+            name: name.into(),
+            kind,
+            section: FieldSection::Notes,
+            enabled: true,
+            property: property.into(),
+            choices: choices.iter().map(|c| (*c).to_owned()).collect(),
+            builtin: false,
+            used: 0,
+        });
+    };
+    own("Town", FieldKind::Short, "city", &[]);
+    own("Kinds", FieldKind::Many, "keywords", &["Birds", "Sky"]);
+    own("Lens", FieldKind::Short, "owlbum", &[]);
+    list[0].enabled = false; // Title is off.
+    set_fields(fx.album(), list).unwrap();
+    let mut info = Info::default();
+    info.add(Prop::Title, "Ignored");
+    info.add(Prop::City, "Vancouver");
+    for k in ["birds", "owl", "SKY"] {
+        info.add(Prop::Subject, k);
+    }
+    info.fields.push(("lens".into(), "rented".into()));
+    info.fields.push(("Unknown".into(), "x".into()));
+    assert!(apply(fx.album(), fx.id("a.jpg"), &info, false));
+    let a = held(&fx, "a.jpg");
+    assert_eq!(a.text(Prop::Title), None);
+    assert_eq!(a.text(Prop::City), Some("Vancouver"));
+    assert_eq!(a.list(Prop::Subject), ["Birds", "Sky"]);
+    assert_eq!(a.fields, [("Lens".to_string(), "rented".to_string())]);
+    // The same again changes nothing.
+    assert!(!apply(fx.album(), fx.id("a.jpg"), &info, true));
+}
+
+#[test]
+fn with_sidecars_on_a_change_from_outside_is_taken_and_owlbums_values_written_back() {
+    let fx = Fx::new(&["a.jpg"]);
+    crate::sidecar::set_enabled(fx.album(), true).unwrap();
+    fx.set("a.jpg", json!({ "title": "Mine", "notes": "My notes" }));
+    fx.settle();
+    // Another program rewrites the file with a new title only.
+    write_side(&fx, "a.jpg", &packet(&[(Prop::Title, "Theirs")], None), 50);
+    assert_eq!(fx.scan().read_back, 1);
+    fx.settle();
+    let file = xmp::read(&fs::read(fx.side("a.jpg")).unwrap());
+    assert_eq!(file.text(Prop::Title), Some("Theirs"));
+    assert_eq!(file.text(Prop::Description), Some("My notes"));
+    assert_eq!(fx.scan().read_back, 0);
+}
+
+#[test]
+fn a_view_only_album_reads_nothing_back() {
+    let fx = Fx::new(&["a.jpg"]);
+    let info = {
+        let mut i = Info::default();
+        i.add(Prop::Title, "T");
+        i
+    };
+    assert!(!apply(fx.album(), 999, &info, false), "no such photo");
+    assert!(!apply(fx.album(), fx.id("a.jpg"), &Info::default(), true));
+}

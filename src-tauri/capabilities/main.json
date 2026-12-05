@@ -16,6 +16,8 @@
     "allow-album-scan-cancel",
     "allow-album-scan-errors",
     "allow-album-scan-report",
+    "allow-album-sidecars",
+    "allow-album-sidecars-set",
     "allow-album-status",
     "allow-album-tidy-list",
     "allow-album-tidy-remove",

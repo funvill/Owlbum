@@ -2037,6 +2037,10 @@ DROP TABLE photo_exif_overrides;
 DROP TABLE field_values;
 DROP TABLE fields;
 ALTER TABLE photos DROP COLUMN title;
+ALTER TABLE photos DROP COLUMN xmp_key;
+ALTER TABLE photos DROP COLUMN xmp_hash;
+ALTER TABLE photos DROP COLUMN sidecar_stamp;
+ALTER TABLE photos DROP COLUMN sidecar_hash;
 PRAGMA user_version = 2;
 ";
 
@@ -2075,7 +2079,7 @@ fn an_album_and_settings_of_version_2_keep_their_results_until_tagged_again() {
                 .unwrap())
         })
         .unwrap();
-    assert_eq!(version, 7, "version 2 runs through every later one to 7");
+    assert_eq!(version, 8, "version 2 runs through every later one to 8");
     let id = fx.id("lake dog.jpg");
     let t = fx.tagging.photo_tags(fx.album(), id).unwrap();
     let d = section(&t, tagger::DESCRIBE_ID);

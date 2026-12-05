@@ -158,6 +158,9 @@ pub struct Album {
     /// The vectors search by meaning scans (docs/07-tagging.md,
     /// "Performance for 100,000 vectors"); empty until the first search.
     vectors: Arc<crate::tagging::meaning::VectorCache>,
+    /// The photos whose sidecar files wait to be written (issue 312);
+    /// nothing is kept while the album's setting is off.
+    sidecars: Arc<crate::sidecar::Queue>,
 }
 
 impl Drop for Album {
@@ -337,6 +340,7 @@ impl Album {
                     undo: UndoList::default(),
                     saves: crate::edit::save::Saves::default(),
                     vectors: Arc::default(),
+                    sidecars: Arc::default(),
                 });
             }
         };
@@ -365,6 +369,9 @@ impl Album {
                 }
             })
         });
+        let sidecars = db
+            .read(|conn| Ok(crate::sidecar::setting(conn)))
+            .unwrap_or(false);
         Ok(Self {
             index,
             location,
@@ -376,6 +383,7 @@ impl Album {
             undo: UndoList::default(),
             saves: crate::edit::save::Saves::default(),
             vectors: Arc::default(),
+            sidecars: Arc::new(crate::sidecar::Queue::new(sidecars)),
         })
     }
 
@@ -418,6 +426,7 @@ impl Album {
             undo: UndoList::default(),
             saves: crate::edit::save::Saves::default(),
             vectors: Arc::default(),
+            sidecars: Arc::default(),
         })
     }
 
@@ -518,6 +527,13 @@ impl Album {
         &self.saves
     }
 
+    /// The photos whose sidecar files wait to be written
+    /// ([`crate::sidecar`]). [`Album::write_photos`] marks the photos it
+    /// touches; a write of tags marks its photo itself.
+    pub fn sidecars(&self) -> &Arc<crate::sidecar::Queue> {
+        &self.sidecars
+    }
+
     /// Runs `job` in a transaction on the writer thread, like
     /// [`AlbumDb::write`], and keeps the album index in step with it.
     ///
@@ -543,6 +559,7 @@ impl Album {
     {
         let index = Arc::clone(&self.index);
         let vectors = Arc::clone(&self.vectors);
+        let sidecars = Arc::clone(&self.sidecars);
         let (value, _) = self.db.write_then(
             move |tx| {
                 let mut touched = Touched::default();
@@ -552,6 +569,7 @@ impl Album {
             move |conn, (_, touched)| {
                 // A rescan that found new content deletes the photo's vector.
                 vectors.stale(touched.ids().iter().copied());
+                sidecars.mark(touched.ids().iter().copied());
                 if let Err(e) = index.refresh(conn, touched.ids()) {
                     tracing::warn!(target: "album", "the album index could not follow a write ({e}); loading it again");
                     if let Err(e) = index.reload(conn) {

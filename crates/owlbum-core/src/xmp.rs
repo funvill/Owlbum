@@ -371,7 +371,12 @@ fn raw_attrs(tag: &str) -> Vec<(usize, usize, &str, &str)> {
             return out;
         };
         i = value_at + len + 1;
-        out.push((from, i, &tag[key_at..key_end], &tag[value_at..value_at + len]));
+        out.push((
+            from,
+            i,
+            &tag[key_at..key_end],
+            &tag[value_at..value_at + len],
+        ));
     }
 }
 

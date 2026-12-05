@@ -34,7 +34,13 @@ fn set(album: &Album, id: i64, v: serde_json::Value) {
     set_info(album, vec![id], patch).unwrap();
 }
 
-fn add_field(album: &Album, name: &str, kind: FieldKind, property: &str, section: FieldSection) -> String {
+fn add_field(
+    album: &Album,
+    name: &str,
+    kind: FieldKind,
+    property: &str,
+    section: FieldSection,
+) -> String {
     let mut list = album_fields(album).unwrap();
     list.push(Field {
         id: String::new(),
@@ -43,11 +49,21 @@ fn add_field(album: &Album, name: &str, kind: FieldKind, property: &str, section
         section,
         enabled: true,
         property: property.to_owned(),
-        choices: if kind.is_list() { vec!["a".into(), "b".into()] } else { Vec::new() },
+        choices: if kind.is_list() {
+            vec!["a".into(), "b".into()]
+        } else {
+            Vec::new()
+        },
         builtin: false,
         used: 0,
     });
-    set_fields(album, list).unwrap().fields.last().unwrap().id.clone()
+    set_fields(album, list)
+        .unwrap()
+        .fields
+        .last()
+        .unwrap()
+        .id
+        .clone()
 }
 
 fn tags(album: &Album, id: i64) {
@@ -81,9 +97,27 @@ fn everything_typed_and_found_is_gathered() {
     let tmp = tempfile::tempdir().unwrap();
     let album = album(tmp.path());
     let id = photo(&album, "a.jpg");
-    let lens = add_field(&album, "Lens", FieldKind::Short, "owlbum", FieldSection::Notes);
-    let city = add_field(&album, "Town", FieldKind::Short, "city", FieldSection::Place);
-    let kinds = add_field(&album, "Kinds", FieldKind::Many, "keywords", FieldSection::Notes);
+    let lens = add_field(
+        &album,
+        "Lens",
+        FieldKind::Short,
+        "owlbum",
+        FieldSection::Notes,
+    );
+    let city = add_field(
+        &album,
+        "Town",
+        FieldKind::Short,
+        "city",
+        FieldSection::Place,
+    );
+    let kinds = add_field(
+        &album,
+        "Kinds",
+        FieldKind::Many,
+        "keywords",
+        FieldSection::Notes,
+    );
     set(
         &album,
         id,
@@ -109,7 +143,13 @@ fn each_choice_leaves_its_part_out() {
     let tmp = tempfile::tempdir().unwrap();
     let album = album(tmp.path());
     let id = photo(&album, "a.jpg");
-    let city = add_field(&album, "Town", FieldKind::Short, "city", FieldSection::Place);
+    let city = add_field(
+        &album,
+        "Town",
+        FieldKind::Short,
+        "city",
+        FieldSection::Place,
+    );
     set(
         &album,
         id,
@@ -122,10 +162,34 @@ fn each_choice_leaves_its_part_out() {
     assert_eq!(no_place.text(Prop::City), None);
     assert_eq!(no_place.text(Prop::Title), Some("Owl"));
     let only = |what: AlbumInfo| info_of(&album, id, what).held();
-    assert_eq!(only(AlbumInfo { typed: true, ..AlbumInfo::NONE }), [Prop::Title, Prop::Rating]);
-    assert_eq!(only(AlbumInfo { people: true, ..AlbumInfo::NONE }), [Prop::People]);
-    assert_eq!(only(AlbumInfo { keywords: true, ..AlbumInfo::NONE }), [Prop::Subject]);
-    assert_eq!(only(AlbumInfo { description: true, ..AlbumInfo::NONE }), [Prop::AltText]);
+    assert_eq!(
+        only(AlbumInfo {
+            typed: true,
+            ..AlbumInfo::NONE
+        }),
+        [Prop::Title, Prop::Rating]
+    );
+    assert_eq!(
+        only(AlbumInfo {
+            people: true,
+            ..AlbumInfo::NONE
+        }),
+        [Prop::People]
+    );
+    assert_eq!(
+        only(AlbumInfo {
+            keywords: true,
+            ..AlbumInfo::NONE
+        }),
+        [Prop::Subject]
+    );
+    assert_eq!(
+        only(AlbumInfo {
+            description: true,
+            ..AlbumInfo::NONE
+        }),
+        [Prop::AltText]
+    );
 }
 
 #[test]
@@ -133,8 +197,18 @@ fn a_field_turned_off_is_not_written_and_two_fields_share_a_property() {
     let tmp = tempfile::tempdir().unwrap();
     let album = album(tmp.path());
     let id = photo(&album, "a.jpg");
-    let more = add_field(&album, "More", FieldKind::Long, "description", FieldSection::Notes);
-    set(&album, id, json!({ "title": "Owl", "notes": "One", "fields": { more: ["Two"] } }));
+    let more = add_field(
+        &album,
+        "More",
+        FieldKind::Long,
+        "description",
+        FieldSection::Notes,
+    );
+    set(
+        &album,
+        id,
+        json!({ "title": "Owl", "notes": "One", "fields": { more: ["Two"] } }),
+    );
     let info = info_of(&album, id, AlbumInfo::ALL);
     assert_eq!(info.text(Prop::Description), Some("One\n\nTwo"));
     let mut list = album_fields(&album).unwrap();

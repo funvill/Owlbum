@@ -62,6 +62,9 @@ pub struct Walk {
     pub files: Vec<Listed>,
     /// Recognised but unsupported files, in walker order.
     pub unsupported: Vec<UnsupportedFile>,
+    /// Sidecar files (`<a supported file's name>.xmp`), in the order met:
+    /// read back after the scan ([`crate::readback`], issue 312).
+    pub sidecars: Vec<Listed>,
     /// Subfolders that could not be read, in the order met.
     pub unreadable: Vec<UnreadableFolder>,
     /// Names that are not valid Unicode, skipped.
@@ -232,6 +235,8 @@ pub(crate) enum Rule {
     List,
     /// A recognised but unsupported file, counted.
     Unsupported(&'static UnsupportedFormat),
+    /// A sidecar file of a supported file: read back after the scan.
+    Sidecar,
 }
 
 /// Decides what to do with an entry, by its name and its type.
@@ -250,6 +255,7 @@ pub(crate) fn classify(name: &str, entry: Entry) -> Rule {
         Entry::Folder => Rule::Descend,
         Entry::Other => Rule::Skip,
         Entry::File if media::is_supported(name) => Rule::List,
+        Entry::File if crate::sidecar::is_sidecar(name) => Rule::Sidecar,
         Entry::File => media::unsupported_of(name).map_or(Rule::Skip, Rule::Unsupported),
     }
 }
@@ -395,7 +401,7 @@ fn reach(root: &Path, scope: &str, dir: &str) -> Reach {
             Rule::Descend if is_app_data(&abs) => return Reach::Skip,
             Rule::Descend => {}
             // A file where the folder was: it holds nothing.
-            Rule::List | Rule::Unsupported(_) => return Reach::Gone,
+            Rule::List | Rule::Unsupported(_) | Rule::Sidecar => return Reach::Gone,
             Rule::Skip | Rule::Link => return Reach::Skip,
         }
     }
@@ -513,6 +519,17 @@ fn walk_from(
                         mtime_ms: mtime_ms(&meta),
                     });
                     found(out.files.len());
+                }
+                Rule::Sidecar => {
+                    if let Ok(meta) = entry.metadata()
+                        && !online_only(&meta)
+                    {
+                        out.sidecars.push(Listed {
+                            rel_path,
+                            size: meta.len(),
+                            mtime_ms: mtime_ms(&meta),
+                        });
+                    }
                 }
                 Rule::Unsupported(u) => out.unsupported.push(UnsupportedFile {
                     rel_path,

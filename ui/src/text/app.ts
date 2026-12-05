@@ -381,6 +381,11 @@ export const moreText = {
 
 /** Settings → Photo info: the album's photo info fields (issue 311). */
 export const fieldsText = {
+  sidecars: "Keep a .xmp file beside each photo",
+  sidecarsHelp:
+    "Titles, notes, people, places and tags are written to a small file next to each photo (IMG_1234.jpg.xmp), so other programs can read them and they stay with the photo when the folder is copied. The photos themselves are not changed.",
+  sidecarsWaiting: (n: number) =>
+    n === 1 ? "Writing the file for 1 photo. Untick to stop." : `Writing files for ${n.toLocaleString()} photos. Untick to stop.`,
   noAlbum: "Open an album to choose its photo info fields.",
   intro:
     "The fields you can fill in for each photo in this album. Turn off the ones you do not use, or add your own. A field that is off keeps what was typed in it.",

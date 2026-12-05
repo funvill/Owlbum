@@ -5,7 +5,7 @@
 import { create } from "zustand";
 
 /** The Settings dialog's tabs, in order (owner's feedback on 0.2.2, issue 268). */
-export const SETTINGS_TABS = ["general", "editing", "appearance", "maps", "tagging", "updates"] as const;
+export const SETTINGS_TABS = ["general", "editing", "appearance", "maps", "fields", "tagging", "updates"] as const;
 
 /** A tab of the Settings dialog. */
 export type SettingsSection = (typeof SETTINGS_TABS)[number];

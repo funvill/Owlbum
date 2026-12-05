@@ -33,7 +33,7 @@
       <p class="lead">The search box at the top of Owlbum finds photos by the words about them. It also takes filter words such as <code>star:yes</code>, which turn into filters as you type.</p>
       <ul class="plain toc">
         <li><a href="#text-search">Searching for words</a></li>
-        <li><a href="#words">Filter words</a>: <a href="#word-star">star</a>, <a href="#word-shape">shape</a>, <a href="#word-hidden">hidden</a>, <a href="#word-from">from and to</a>, <a href="#word-folder">folder</a>, <a href="#word-has">has</a>, <a href="#word-is">is</a>, <a href="#word-tag">tag</a>, <a href="#word-object">object</a>, <a href="#word-tagger">a tagger's name</a>, <a href="#word-person">person</a>, <a href="#word-kind">kind</a>, <a href="#word-no">no</a>, <a href="#word-format">format</a></li>
+        <li><a href="#words">Filter words</a>: <a href="#word-star">star</a>, <a href="#word-shape">shape</a>, <a href="#word-hidden">hidden</a>, <a href="#word-from">from and to</a>, <a href="#word-folder">folder</a>, <a href="#word-has">has</a>, <a href="#word-is">is</a>, <a href="#word-tag">tag</a>, <a href="#word-object">object</a>, <a href="#word-tagger">a tagger's name</a>, <a href="#word-field">a field's name</a>, <a href="#word-person">person</a>, <a href="#word-kind">kind</a>, <a href="#word-no">no</a>, <a href="#word-format">format</a></li>
         <li><a href="#mistakes">When a word is not understood</a></li>
         <li><a href="#meaning">Search by meaning</a></li>
       </ul>
@@ -124,6 +124,10 @@
       <h3 id="word-tagger"><code>&lt;tagger name&gt;:</code></h3>
       <p>Searches what one tagger found. Each tagger you set up under Settings → Photo tagging has a name, such as Description, Keywords or Species, and that name works as a filter word: <code>species:heron</code> shows the photos where the Species tagger named a heron, <code>keywords:beach</code> those where the Keywords tagger chose "beach", and <code>description:dog</code> those whose description has the word "dog". Put a name with a space in quotes: <code>"bird id":owl</code>. Put a value with a space in quotes too: <code>species:"great blue heron"</code>. Capitals do not matter. The chip shows the tagger's name and the word, such as "Species: heron".</p>
       <p>A tagger's name works for taggers on this computer, and for taggers whose results came with the folder from another computer, under the name they had there. <code>tag:</code> and <code>object:</code> still match what any tagger found, and plain words search every tagger's description and labels. A tagger can never be named like a filter word such as <code>tag</code> or <code>star</code>, so the two never clash.</p>
+
+      <h3 id="word-field"><code>title:</code>, <code>notes:</code>, <code>place:</code> and <code>&lt;field name&gt;:</code></h3>
+      <p>Searches one of the boxes you type into in the details panel. <code>title:heron</code> shows the photos whose title has the word "heron", <code>notes:picnic</code> searches the notes and <code>place:harbour</code> the place name. A field of your own, added under Settings → Photo info, works the same under its name: <code>category:birds</code>. Put a name with a space in quotes, and a value of several words too: <code>"trip name":"heron bay"</code>. The words must be whole and in that order; capitals do not matter. The chip shows the field's name and the word, such as "Title: heron".</p>
+      <p>A field that is turned off is not a filter word. If a tagger on this computer has the same name as a field, the word searches the tagger.</p>
 
       <h3 id="word-person"><code>person:</code></h3>
       <p>Shows photos of a person you named in the details panel: <code>person:ann</code>, or <code>person:"Ann Lee"</code>. The name must be one already in the folder; capitals do not matter, and the chip shows the name as you first typed it.</p>

@@ -136,7 +136,14 @@ pub(super) fn content(album: &Album, filter: &Filter) -> AppResult<Content> {
         {
             let value = value.trim().to_lowercase();
             if let Some(tagger) = tagger {
-                keep(tagger_ids(conn, &tagger.id, &value).map_err(&failed)?);
+                // A photo info field stands where a tagger would (issue 311).
+                keep(
+                    match tagger.id.strip_prefix(FIELD) {
+                        Some(field) => field_ids(conn, field, &value),
+                        None => tagger_ids(conn, &tagger.id, &value),
+                    }
+                    .map_err(&failed)?,
+                );
                 continue;
             }
             let kind = match kind {
@@ -195,6 +202,52 @@ fn tagger_ids(
     for row in rows {
         let (id, description) = row?;
         let lower = description.to_lowercase();
+        let words = text_words(&lower);
+        if words.windows(want.len()).any(|w| w == want.as_slice())
+            && let Ok(id) = u32::try_from(id)
+        {
+            found.insert(id);
+        }
+    }
+    Ok(found)
+}
+
+/// The prefix of the id a `<field name>:value` word gives its filter: the
+/// field's id follows (docs/05-organising.md, "A field's name").
+pub const FIELD: &str = "field:";
+
+/// The photos whose value of photo info field `field` holds the words of
+/// `value` (lower case), in order (issue 311).
+fn field_ids(
+    conn: &rusqlite::Connection,
+    field: &str,
+    value: &str,
+) -> rusqlite::Result<HashSet<u32>> {
+    use crate::info::fields::{NOTES, PLACE_NAME, TITLE};
+    let mut found = HashSet::new();
+    let want = text_words(value);
+    // An album from before fields (read view-only) has no such values.
+    if want.is_empty() || conn.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))? < 7
+    {
+        return Ok(found);
+    }
+    let mut st = conn.prepare_cached(match field {
+        TITLE => "SELECT id, title FROM photos WHERE ?1 = ?1 AND title LIKE ?2",
+        NOTES => "SELECT id, notes FROM photos WHERE ?1 = ?1 AND notes LIKE ?2",
+        PLACE_NAME => "SELECT id, loc_name FROM photos WHERE ?1 = ?1 AND loc_name LIKE ?2",
+        _ => "SELECT photo_id, value FROM field_values WHERE field_id = ?1 AND value LIKE ?2",
+    })?;
+    let like = if want[0].is_ascii() {
+        format!("%{}%", want[0])
+    } else {
+        "%".to_owned()
+    };
+    let rows = st.query_map((field, like), |r| {
+        Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+    })?;
+    for row in rows {
+        let (id, text) = row?;
+        let lower = text.to_lowercase();
         let words = text_words(&lower);
         if words.windows(want.len()).any(|w| w == want.as_slice())
             && let Ok(id) = u32::try_from(id)

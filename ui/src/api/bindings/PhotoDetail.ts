@@ -53,6 +53,15 @@ clipping: Clipping | null, star: boolean, hidden: boolean,
  */
 people: Array<string>, description: string | null, notes: string | null, 
 /**
+ * The typed title, one line (issue 311).
+ */
+title: string | null, 
+/**
+ * The values of the owner's own fields, by field id; a field with no
+ * value is left out (issue 311).
+ */
+fields: { [key in string]: Array<string> }, 
+/**
  * The album revision when this detail was read. The panel reads the
  * detail again on an `album_changed` with a newer revision.
  */

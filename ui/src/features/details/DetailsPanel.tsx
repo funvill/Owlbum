@@ -27,6 +27,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
+import type { Field } from "../../api/bindings/Field";
 import type { PhotoDetail } from "../../api/bindings/PhotoDetail";
 import { Button, IconButton, Menu, Pill, Tooltip, type MenuEntry } from "../../controls";
 import { Icon } from "../../icons";
@@ -54,7 +55,8 @@ import {
   withTaggers,
   type Sections,
 } from "./sections";
-import { CameraDateLink, DateEditor, LocationField, NotesFields, PeopleField, useInfoSaver } from "./typed";
+import { fieldsIn, useAlbumFields } from "./albumFields";
+import { CameraDateLink, DateEditor, LocationField, NotesFields, PeopleField, PlaceOwnFields, useInfoSaver } from "./typed";
 import type { InfoSaver } from "./typed/save";
 import { useDetail, type DetailState } from "./useDetail";
 import { TagChip, TaggerSection, useShownTags } from "./TaggerSection";
@@ -355,10 +357,12 @@ function PlaceFacts({
   detail,
   disabledReason,
   saver,
+  fields,
 }: {
   detail: PhotoDetail;
   disabledReason: string | null;
   saver: InfoSaver;
+  fields: readonly Field[];
 }) {
   // Coordinates and Location are labels; Pick on map sets them (owner's
   // feedback, issue 208), and Place name is the one box. Location is the
@@ -372,7 +376,10 @@ function PlaceFacts({
   ];
   return (
     <>
-      <LocationField detail={detail} disabledReason={disabledReason} saver={saver} />
+      {fieldsIn(fields, "place").some((f) => f.id === "place_name") && (
+        <LocationField detail={detail} disabledReason={disabledReason} saver={saver} />
+      )}
+      <PlaceOwnFields detail={detail} disabledReason={disabledReason} saver={saver} fields={fields} />
       <Rows rows={rows} />
       <div className="ow-details__actions">
         <PickPlaceButton photoId={detail.id} disabledReason={disabledReason} />
@@ -401,6 +408,7 @@ function SectionBody({
   saver: InfoSaver;
 }) {
   const typed = { detail, disabledReason, saver };
+  const fields = useAlbumFields(detail.revision);
   const tagger = sectionTagger(id);
   if (tagger !== null) return <TaggerSection detail={detail} tagger={tagger} disabledReason={disabledReason} />;
   switch (id) {
@@ -411,11 +419,11 @@ function SectionBody({
     case "histogram":
       return <HistogramSection id={detail.id} thumbKey={detail.thumb_key} clipping={detail.clipping} />;
     case "place":
-      return <PlaceFacts {...typed} />;
+      return <PlaceFacts {...typed} fields={fields} />;
     case "people":
       return <PeopleField {...typed} />;
     case "notes":
-      return <NotesFields {...typed} />;
+      return <NotesFields {...typed} fields={fields} />;
     case "exif":
       return <ExifFacts {...typed} />;
   }

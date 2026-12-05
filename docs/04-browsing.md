@@ -873,10 +873,22 @@ Every typed change goes through `photo_set_info([id], patch)`. A null in the pat
 
 | Field | Control | When it saves | What is sent |
 |---|---|---|---|
+| Title | One-line text box, label "Title", at most 200 characters, above Notes (#311) | On blur or Enter. | `{ title }`: the text with line ends made spaces and leading and trailing spaces removed, or null when that is empty. Not sent when unchanged or already on its way. |
 | Notes | Text area, 4 rows, resizable downwards, label "Notes" | On blur. Enter adds a line. | `{ notes }`: the text with leading and trailing spaces removed, or null when that is empty. Not sent when unchanged or already on its way. (The Description box was folded into Notes, #208; `photo_set_info` still takes `description`, which the page no longer sends.) |
 | People | Chips, plus a text box with the placeholder "Add a name, press Enter" and suggestions | Enter, a comma (also inside pasted text), or blur with text in the box adds a name. A chip's **x** removes one. Backspace in an empty box removes the last chip. | `{ people }`: the whole list, or null when empty. |
 | Date and time (Taken, in the Photo section) | Opened by Taken's `pencil` button (#278), in place of the value: a one-line text box named "Date and time taken", focused with its text selected, and a `calendar` button "Pick the date and time" that opens the browser's date and time picker (#208) | Enter, or focus leaving the editor (the calendar button and the link are inside it), saves and closes it; a picked date and time is saved at once and the editor stays open, so a time can be picked after the day. Focus going to another window or to the browser's picker popup does not close it. A value that breaks the rules shows its error and keeps the editor open. Esc puts the value back and closes, sending nothing. Closing with Enter or Esc puts focus back on the pencil. | `{ date_override }`; see the rules below. |
 | Place name | One-line text box, label "Place name". Off, with the tooltip "Pick the place on the map first", while the photo has no coordinates. The **Pick on map** button opens the [place picker](#the-place-picker). | On blur or Enter. | `{ location: { lat, lon, name } }` with the photo's current coordinates, or `{ location: null }`; see the rules below. |
+
+**Photo info fields (#311).** Which text fields show is the album's list of fields ([Data](02-data.md#photo-info-fields)), read with `album_fields` and read again whenever the album's revision moves. The Notes section shows the fields of the section `notes` that are on, in the list's order: Title, Notes and the owner's own. The Place section shows Place name only while it is on, then the owner's own fields of the section `place`. A Notes section with no field on reads "Every field here is turned off. Turn fields on in Settings, under Photo info." One of the owner's own fields is labelled with its name and is:
+
+| Kind | Control | When it saves | What is sent |
+|---|---|---|---|
+| One line of text | One-line text box, at most 200 characters | On blur or Enter. | `{ fields: { <id>: [text] } }`, or `[]` when emptied. |
+| Longer text | Text area, as Notes | On blur. | The same. |
+| One from a list | A list box: "None", then the choices | On change. | `[choice]`, or `[]` for None. |
+| Several from a list | A group of check boxes named after the field, one per choice | On each tick. | The whole list, in the order ticked. |
+
+A choice the photo has that is no longer in the field's list is still offered, as "{choice} (no longer in the list)", until it is changed. "Saved", failure and view-only work as for every typed field.
 
 **People rules.**
 

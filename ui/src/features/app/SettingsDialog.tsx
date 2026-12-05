@@ -13,6 +13,7 @@ import { bin } from "../files/actions";
 import { updateCommand } from "./lifecycle";
 import { useSettingsStore } from "./settings";
 import { SETTINGS_TABS, showSettingsTab, useSettingsOpen, type SettingsSection } from "./settingsOpen";
+import { FieldsSettings } from "./FieldsSettings";
 import { TaggingSettings } from "./TaggingSettings";
 import "./SettingsDialog.css";
 
@@ -228,8 +229,8 @@ interface SettingsDialogProps {
 /**
  * The Settings dialog (docs/08-desktop-and-release.md, "Settings dialog").
  * Every change is saved at once through `app_settings_set`; there is no
- * Save button. Nothing here writes to the album, so it all works in a
- * view-only album. The settings are grouped in tabs (owner's feedback on
+ * Save button. Only the Photo info tab writes to the album (its list of
+ * fields, issue 311); the rest works in a view-only album. The settings are grouped in tabs (owner's feedback on
  * 0.2.2, issue 268); it opens at the tab last used.
  */
 export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
@@ -253,6 +254,7 @@ const tabLabel = (tab: SettingsSection): string =>
     editing: t.editing,
     appearance: t.appearance,
     maps: t.maps,
+    fields: t.fields,
     tagging: t.tagging,
     updates: t.updates,
   })[tab];
@@ -348,6 +350,7 @@ function SettingsBody() {
         onChange={(on) => void save({ maps_online: on })}
       />
     ),
+    fields: () => <FieldsSettings />,
     tagging: () => <TaggingSettings />,
     updates: () => (
       <>

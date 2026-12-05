@@ -14,9 +14,12 @@ use crate::text;
 /// Rewrites photo `id`'s entry in `search` from its row, its people and its
 /// tags. A photo that no longer exists loses its entry.
 ///
-/// - `file_name`, `description`, `notes` from the row;
+/// - `file_name`, `description` from the row;
+/// - `title`, `notes`, and `place` (`loc_name`), each only while its field
+///   is on (docs/02-data.md, "Photo info fields");
+/// - `fields`: its values of the owner's own fields that are on,
+///   space-separated;
 /// - `people`: the names of its people, space-separated;
-/// - `place`: `loc_name`;
 /// - `tag_description`: the descriptions of the newest `done` row of each
 ///   tagger that has one, space-separated;
 /// - `keywords`, `objects`: its `photo_labels`, space-separated.
@@ -26,11 +29,14 @@ pub fn reindex(tx: &Transaction<'_>, id: i64) -> AppResult<()> {
         .map_err(&failed)?;
     tx.execute(
         "INSERT INTO search (rowid, file_name, description, notes, people, place,
-                             tag_description, keywords, objects)
-         SELECT p.id, p.file_name, p.description, p.notes,
+                             tag_description, keywords, objects, title, fields)
+         SELECT p.id, p.file_name, p.description,
+                CASE WHEN coalesce((SELECT enabled FROM fields WHERE id = 'notes'), 1)
+                     THEN p.notes END,
                 (SELECT group_concat(n.name, ' ') FROM photo_people pp
                    JOIN people n ON n.id = pp.person_id WHERE pp.photo_id = p.id),
-                p.loc_name,
+                CASE WHEN coalesce((SELECT enabled FROM fields WHERE id = 'place_name'), 1)
+                     THEN p.loc_name END,
                 (SELECT group_concat(d.description, ' ') FROM (
                    SELECT t.description,
                           row_number() OVER (PARTITION BY t.tagger ORDER BY t.made_at DESC) AS n
@@ -39,7 +45,12 @@ pub fn reindex(tx: &Transaction<'_>, id: i64) -> AppResult<()> {
                 (SELECT group_concat(l.label, ' ') FROM photo_labels l
                    WHERE l.photo_id = p.id AND l.kind = 'keyword'),
                 (SELECT group_concat(l.label, ' ') FROM photo_labels l
-                   WHERE l.photo_id = p.id AND l.kind = 'object')
+                   WHERE l.photo_id = p.id AND l.kind = 'object'),
+                CASE WHEN coalesce((SELECT enabled FROM fields WHERE id = 'title'), 1)
+                     THEN p.title END,
+                (SELECT group_concat(v.value, ' ') FROM field_values v
+                   JOIN fields f ON f.id = v.field_id
+                  WHERE v.photo_id = p.id AND f.enabled)
          FROM photos p WHERE p.id = ?1",
         params![id],
     )

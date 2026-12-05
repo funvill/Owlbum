@@ -65,6 +65,7 @@ describe("the Settings dialog", () => {
       t.editing,
       t.appearance,
       t.maps,
+      t.fields,
       t.tagging,
       t.updates,
     ]);

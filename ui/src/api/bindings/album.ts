@@ -4,6 +4,8 @@
 import type { AlbumChanged } from "./AlbumChanged";
 import type { AlbumOpened } from "./AlbumOpened";
 import type { AlbumStatus } from "./AlbumStatus";
+import type { Field } from "./Field";
+import type { FieldsChanged } from "./FieldsChanged";
 import type { OpenOptions } from "./OpenOptions";
 import type { PersonCount } from "./PersonCount";
 import type { ScanErrors } from "./ScanErrors";
@@ -17,6 +19,8 @@ import type { UnsupportedFiles } from "./UnsupportedFiles";
 export type AlbumCommands = {
   album_close: { args: Record<string, never>; result: null };
   album_copy_not_shown: { args: Record<string, never>; result: number };
+  album_fields: { args: Record<string, never>; result: Array<Field> };
+  album_fields_set: { args: { fields: Array<Field> }; result: FieldsChanged };
   album_open: { args: { path: string; options: OpenOptions | null }; result: AlbumOpened };
   album_people: { args: Record<string, never>; result: Array<PersonCount> };
   album_rescan: { args: Record<string, never>; result: null };

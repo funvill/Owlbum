@@ -1,3 +1,4 @@
+import type { Field } from "../bindings/Field";
 import type { AlbumCommands } from "../bindings/album";
 import type { AlbumStatus } from "../bindings/AlbumStatus";
 import type { ScanReport } from "../bindings/ScanReport";
@@ -58,6 +59,16 @@ export function fakeStatus(folder: string, overrides: Partial<AlbumStatus> = {})
   };
 }
 
+/** A new album's photo info fields: Title, Notes and Place name, all on (issue 311). */
+export function fakeFields(): Field[] {
+  const base = { name: "", enabled: true, choices: [], builtin: true, used: 0 };
+  return [
+    { ...base, id: "title", kind: "short", section: "notes", property: "title" },
+    { ...base, id: "notes", kind: "long", section: "notes", property: "description" },
+    { ...base, id: "place_name", kind: "short", section: "place", property: "location" },
+  ];
+}
+
 /**
  * The fake backend's `album_` commands. The scan commands only answer: a
  * test pushes `scan_progress` events itself with `emit`, and serves its own
@@ -68,6 +79,11 @@ export function fakeStatus(folder: string, overrides: Partial<AlbumStatus> = {})
  */
 export const albumHandlers: AreaHandlers<AlbumCommands> = {
   album_people: () => [],
+  album_fields: () => fakeFields(),
+  album_fields_set: ({ fields }) => ({
+    fields: fields.map((f, i) => ({ ...f, id: f.id === "" ? `f-0000000${i}` : f.id })),
+    revision: 2,
+  }),
   album_open: ({ path }) => ({ status: fakeStatus(path), session: null }),
   album_close: () => null,
   album_copy_not_shown: () => 0,

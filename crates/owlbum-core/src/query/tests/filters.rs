@@ -843,3 +843,96 @@ fn the_media_type_facets_count_kinds_and_list_the_formats_in_the_scope() {
     );
     assert_eq!(f.formats.iter().map(|x| x.count).sum::<u32>(), 5);
 }
+
+#[test]
+fn a_fields_name_is_a_key_and_its_filter_matches_the_words_of_its_values() {
+    // Issue 311: `title:heron`, `<field name>:value`.
+    use crate::info::fields::{Field, FieldKind, FieldSection, album_fields, set_fields};
+    use crate::info::typed::set_info;
+    let tmp = tempfile::tempdir().unwrap();
+    let album = album(tmp.path());
+    let [a, b, c, ..] = filterable(&album);
+    let mut list = album_fields(&album).unwrap();
+    list.push(Field {
+        id: String::new(),
+        name: "Trip Name".into(),
+        kind: FieldKind::Short,
+        section: FieldSection::Notes,
+        enabled: true,
+        property: "owlbum".into(),
+        choices: Vec::new(),
+        builtin: false,
+        used: 0,
+    });
+    let trip = set_fields(&album, list).unwrap().fields[3].id.clone();
+    let patch = |v: serde_json::Value| serde_json::from_value(v).unwrap();
+    set_info(
+        &album,
+        vec![a],
+        patch(serde_json::json!({ "title": "Great Blue Heron at dusk" })),
+    )
+    .unwrap();
+    set_info(
+        &album,
+        vec![b],
+        patch(serde_json::json!({ "title": "Blue jay", "notes": "a heron flew past" })),
+    )
+    .unwrap();
+    set_info(
+        &album,
+        vec![c],
+        patch(serde_json::json!({ "fields": { &trip: ["Heron Bay 2024"] } })),
+    )
+    .unwrap();
+
+    let none = Vec::new;
+    let parse = |text: &str| parse_box(&album, text, true, &Filter::default(), &none).unwrap();
+    let key = |r: &ParsedBox| r.add_tags[0].tagger.clone().map(|t| (t.id, t.name));
+    assert_eq!(
+        key(&parse("title:heron")),
+        Some(("field:title".into(), "Title".into()))
+    );
+    assert_eq!(
+        key(&parse("NOTES:heron")),
+        Some(("field:notes".into(), "Notes".into()))
+    );
+    assert_eq!(
+        key(&parse("place:nice")),
+        Some(("field:place_name".into(), "Place".into()))
+    );
+    let r = parse(r#""trip name":"heron bay""#);
+    assert_eq!(key(&r), Some((format!("field:{trip}"), "Trip Name".into())));
+    assert_eq!(r.add_tags[0].value, "heron bay");
+    assert!(
+        parse("title:")
+            .error
+            .is_some_and(|e| e.ends_with("try Title:<word>"))
+    );
+
+    let engine = QueryEngine::new();
+    let by = |r: ParsedBox| Filter {
+        tags: Some(r.add_tags),
+        ..Filter::default()
+    };
+    assert_eq!(passing(&engine, &album, by(parse("title:heron"))), [a]);
+    assert_eq!(
+        passing(&engine, &album, by(parse(r#"title:"blue heron""#))),
+        [a]
+    );
+    assert!(passing(&engine, &album, by(parse(r#"title:"heron blue""#))).is_empty());
+    assert_eq!(passing(&engine, &album, by(parse("title:blue"))), [a, b]);
+    assert_eq!(passing(&engine, &album, by(parse("notes:heron"))), [b]);
+    assert_eq!(
+        passing(&engine, &album, by(parse(r#""trip name":bay"#))),
+        [c]
+    );
+    let r = run(&engine, &album, &filtered(by(parse("title:heron"))));
+    assert_eq!(r.chips[0].text, "Title: heron");
+
+    // A field that is off is no longer a key; the word stays plain text.
+    let mut list = album_fields(&album).unwrap();
+    list[0].enabled = false;
+    set_fields(&album, list).unwrap();
+    let r = parse("title:heron");
+    assert!(!r.taken && r.error.is_none(), "{r:?}");
+}

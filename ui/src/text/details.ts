@@ -100,6 +100,11 @@ export const detailsText = {
   countryLooking: "…",
   coordinates: "Coordinates",
   placeName: "Place name",
+  /** Photo info fields (issue 311). */
+  title: "Title",
+  noFields: "Every field here is turned off. Turn fields on in Settings, under Photo info.",
+  noChoice: "None",
+  choiceGone: (choice: string) => `${choice} (no longer in the list)`,
   noPlace: "None",
   /** The Location row: city, state or province, country, the known ones. */
   locationParts: (parts: string[]) => parts.join(", "),

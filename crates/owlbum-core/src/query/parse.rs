@@ -517,13 +517,40 @@ impl Names for AlbumNames<'_> {
                 .map_err(&failed)?
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(&failed)?;
-            Ok(rows)
+            // The album's photo info fields that are on come first: a
+            // field's name is a key too (issue 311).
+            let mut all = field_keys(conn).map_err(&failed)?;
+            all.extend(rows);
+            Ok(all)
         });
         read.unwrap_or_else(|e| {
             self.failed = Some(e);
             Vec::new()
         })
     }
+}
+
+/// The album's photo info fields that are on, as the keys a `<field
+/// name>:value` word can name: Title, Notes and Place under those words,
+/// the owner's own under their names. None in an album from before fields.
+fn field_keys(conn: &rusqlite::Connection) -> rusqlite::Result<Vec<TaggerRef>> {
+    use crate::info::fields::{self, NOTES, PLACE_NAME, TITLE};
+    if crate::album::schema::version(conn).unwrap_or(0) < 7 {
+        return Ok(Vec::new());
+    }
+    Ok(fields::load(conn)?
+        .into_iter()
+        .filter(|f| f.enabled)
+        .map(|f| TaggerRef {
+            name: match f.id.as_str() {
+                TITLE => text::query::FIELD_TITLE.to_owned(),
+                NOTES => text::query::FIELD_NOTES.to_owned(),
+                PLACE_NAME => text::query::FIELD_PLACE.to_owned(),
+                _ => f.name,
+            },
+            id: format!("{}{}", super::filter::FIELD, f.id),
+        })
+        .collect())
 }
 
 /// `query_parse` over an open album. `taggers` reads this computer's

@@ -60,6 +60,11 @@ pub struct PhotoDetail {
     pub people: Vec<String>,
     pub description: Option<String>,
     pub notes: Option<String>,
+    /// The typed title, one line (issue 311).
+    pub title: Option<String>,
+    /// The values of the owner's own fields, by field id; a field with no
+    /// value is left out (issue 311).
+    pub fields: std::collections::BTreeMap<String, Vec<String>>,
     /// The album revision when this detail was read. The panel reads the
     /// detail again on an `album_changed` with a newer revision.
     pub revision: u64,
@@ -171,6 +176,8 @@ struct Typed {
     loc_name: Option<String>,
     description: Option<String>,
     notes: Option<String>,
+    title: Option<String>,
+    custom: std::collections::BTreeMap<String, Vec<String>>,
     people: Vec<String>,
     /// `photos.edit` as stored.
     edit: Option<String>,
@@ -226,7 +233,7 @@ fn typed(conn: &Connection, id: i64) -> AppResult<Option<Typed>> {
     let failed = sqlite_error(text::photo::READING_DETAIL);
     let typed = conn
         .prepare_cached(concat!(
-            "SELECT star, hidden, date_override, loc_lat, loc_lon, loc_name, description, notes, ",
+            "SELECT star, hidden, date_override, loc_lat, loc_lon, loc_name, description, notes, title, ",
             crate::edit::save::drawn_edit!(),
             " FROM photos WHERE id = ?1",
         ))
@@ -240,8 +247,10 @@ fn typed(conn: &Connection, id: i64) -> AppResult<Option<Typed>> {
                     loc_name: r.get(5)?,
                     description: r.get(6)?,
                     notes: r.get(7)?,
+                    title: r.get(8)?,
+                    custom: Default::default(),
                     people: Vec::new(),
-                    edit: r.get(8)?,
+                    edit: r.get(9)?,
                 })
             })
             .optional()
@@ -257,6 +266,7 @@ fn typed(conn: &Connection, id: i64) -> AppResult<Option<Typed>> {
         )
         .and_then(|mut st| st.query_map([id], |r| r.get(0))?.collect::<Result<_, _>>())
         .map_err(&failed)?;
+    typed.custom = crate::info::fields::values(conn, id).map_err(&failed)?;
     Ok(Some(typed))
 }
 
@@ -313,6 +323,8 @@ fn build(
         people: t.people,
         description: t.description,
         notes: t.notes,
+        title: t.title,
+        fields: t.custom,
         revision,
         edit_plan: crate::edit::store::stored_plan(id, f.width, f.height, t.edit.as_deref()),
         edit: crate::edit::store::read_stored(id, t.edit.as_deref()),

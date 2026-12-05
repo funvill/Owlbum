@@ -64,6 +64,8 @@ export const settingsText = {
   maps: "Maps",
   mapsOnline: "Load maps from the internet",
   mapsNote: "Map pictures come from OpenStreetMap. Your photos and their locations are never sent.",
+  /** The Photo info tab (issue 311). */
+  fields: "Photo info",
   tagging: "Photo tagging",
   updates: "Updates",
   updatesAuto: "Check for a new version once a day",
@@ -375,4 +377,59 @@ export const moreText = {
     installing: "Installing update…",
     busy: "Wait for the updater to finish",
   },
+};
+
+/** Settings → Photo info: the album's photo info fields (issue 311). */
+export const fieldsText = {
+  noAlbum: "Open an album to choose its photo info fields.",
+  intro:
+    "The fields you can fill in for each photo in this album. Turn off the ones you do not use, or add your own. A field that is off keeps what was typed in it.",
+  list: "Photo info fields",
+  title: "Title",
+  notes: "Notes",
+  placeName: "Place name",
+  kinds: {
+    short: "One line of text",
+    long: "Longer text",
+    one: "One from a list",
+    many: "Several from a list",
+  },
+  sections: { notes: "Notes", place: "Place" },
+  /** A field's line under its name: "One line of text · in Notes · on 12 photos". */
+  about: (kind: string, section: string, used: number, builtin: boolean) =>
+    [
+      kind,
+      `in ${section}`,
+      used === 0 ? "not used yet" : used === 1 ? "on 1 photo" : `on ${used.toLocaleString("en")} photos`,
+      builtin ? "built in" : null,
+    ]
+      .filter((x) => x !== null)
+      .join(" · "),
+  moveUp: (name: string) => `Move ${name} up`,
+  moveDown: (name: string) => `Move ${name} down`,
+  atTop: "This field is already first.",
+  atBottom: "This field is already last.",
+  change: (name: string) => `Change ${name}`,
+  remove: (name: string) => `Delete ${name}`,
+  confirmRemove: (name: string, used: number) =>
+    used === 0
+      ? `Delete the field ${name}? No photo has a value in it.`
+      : used === 1
+        ? `Delete the field ${name}? 1 photo has a value in it, and that value is deleted too. This cannot be undone.`
+        : `Delete the field ${name}? ${used.toLocaleString("en")} photos have a value in it, and those values are deleted too. This cannot be undone.`,
+  removeConfirm: "Delete field",
+  addButton: "Add field…",
+  full: (max: number) => `An album can have at most ${max} fields of your own.`,
+  addTitle: "Add a field",
+  changeTitle: (name: string) => `Change ${name}`,
+  name: "Name",
+  kind: "What it holds",
+  kindNote: "What a field holds cannot be changed after it is added.",
+  section: "Shown in",
+  choices: "Choices, one on each line",
+  needName: "Give the field a name.",
+  needChoices: "Add at least one choice.",
+  add: "Add field",
+  save: "Save",
+  cancel: "Cancel",
 };

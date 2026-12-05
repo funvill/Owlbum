@@ -594,6 +594,8 @@ value  := '"' chars [ '"' ]  |  chars      a leading '"' is removed, and a trail
 
 **A tagger's name** (issue 285). Any key that is not a known key is matched, without regard to case, against the names of this computer's taggers in list order, then against the names stored with the results of the album's other taggers (the name of each one's newest row). A match makes the word `<tagger name>:value`: it adds a tag of that tagger (`TagFilter.tagger`), whose value is any text that is not blank, so `species:heron`, `Species:"great blue heron"` and `"bird id":owl`. An empty value is a bad value with the hint `try {name}:<word>`, the name as the tagger spells it. A key that is neither a known key nor a tagger's name stays plain text, as before. A tagger's name can never be a known key: the name is refused when the tagger is named ([Tagging](07-tagging.md#taggers)). `tag:` and `object:` still match labels from every tagger, and the search text covers every tagger.
 
+**A field's name** (#311). A key that is neither a known key nor the name of a tagger of this computer is matched next, without regard to case, against the album's [photo info fields](02-data.md#photo-info-fields) that are on: `title`, `notes` and `place` for the built-in fields, and the names of the owner's own, in double quotes when a name has a space (`"trip name":bay`). A match makes the word `<field name>:value`, which shows only photos whose value of that field holds the value's words, whole and in order, in any case: `title:heron`, `title:"blue heron"`, `category:birds`. It is kept as a tag filter whose tagger is `{ id: "field:<field id>", name }`, so its chip reads "Title: heron" and it combines, is removed and is saved like a tagger's word. An empty value is a bad value with the hint `try {name}:<word>`. A tagger of this computer with the same name wins; the names stored with another computer's tagger results come after the fields. A field's name can never be a known key: the name is refused when the field is named.
+
 Rules for values:
 
 - Fixed values (`yes`, `portrait`, `location` and so on) match without regard to case.
@@ -675,9 +677,11 @@ Text search uses the `search` table (FTS5). It covers eight things about a photo
 |---|---|
 | `file_name` | The file's name. |
 | `description` | The typed description. |
-| `notes` | The typed notes. |
+| `notes` | The typed notes, while the Notes field is on. |
+| `title` | The typed title, while the Title field is on (#311). |
+| `fields` | The values of the owner's own photo info fields that are on (#311). |
 | `people` | The names of the people on the photo. |
-| `place` | The typed place name. |
+| `place` | The typed place name, while the Place name field is on. |
 | `tag_description` | The description a model wrote. |
 | `keywords` | The keyword labels. |
 | `objects` | The object labels. |
@@ -905,6 +909,8 @@ Ctrl+Z takes back the last change to typed info. The undo list is kept by Rust, 
 | People | people | One name added or removed. |
 | Description | description | One committed change to the field. |
 | Notes | notes | One committed change to the field. |
+| Title | title | One committed change to the field (#311). |
+| One of the owner's own fields | field | One committed change to the field: its text, or one choice picked or cleared (#311). |
 | Date | date | One committed change. |
 | Place | place | One committed change (coordinates and name together). |
 

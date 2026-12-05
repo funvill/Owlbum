@@ -31,7 +31,8 @@ export function sendInfo(id: number, patch: InfoPatch): Promise<InfoChanged> {
 }
 
 /** The field keys that show "Saved". */
-export type FieldKey = "description" | "notes" | "people" | "date" | "location";
+/** `field:<id>` is a field of the owner's own (issue 311). */
+export type FieldKey = "description" | "notes" | "title" | "people" | "date" | "location" | `field:${string}`;
 
 export interface InfoSaver {
   /** Sends `patch`; true when it was saved. */

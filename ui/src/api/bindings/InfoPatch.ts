@@ -5,9 +5,19 @@ import type { TypedLocation } from "./TypedLocation";
  * The fields `photo_set_info` changes. A field left out is left alone; a
  * null clears it. `star` and `hidden` cannot be null.
  */
-export type InfoPatch = { description?: string | null | null, notes?: string | null | null, people?: Array<string> | null | null, 
+export type InfoPatch = { description?: string | null | null, notes?: string | null | null, 
+/**
+ * One line, at most 200 characters (issue 311).
+ */
+title?: string | null | null, people?: Array<string> | null | null, 
 /**
  * `YYYY-MM-DDTHH:MM:SS`; the shorter forms the page accepts are
  * accepted here too.
  */
-date_override?: string | null | null, location?: TypedLocation | null | null, star?: boolean, hidden?: boolean, };
+date_override?: string | null | null, location?: TypedLocation | null | null, 
+/**
+ * Values of the owner's own fields, by field id (issue 311): one item
+ * for text and one-of-a-list fields, any number for several-of-a-list.
+ * An empty list clears the field. A field left out is left alone.
+ */
+fields?: { [key in string]: Array<string> }, star?: boolean, hidden?: boolean, };

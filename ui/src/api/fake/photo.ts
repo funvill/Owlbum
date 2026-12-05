@@ -56,6 +56,8 @@ export function fakeDetail(id: number, changes: Partial<PhotoDetail> = {}): Phot
     people: [],
     description: null,
     notes: null,
+    title: null,
+    fields: {},
     revision: 1,
     edit_plan: null,
     edit: null,

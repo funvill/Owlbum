@@ -2005,7 +2005,8 @@ fn the_old_part_settings_become_the_default_taggers_once() {
 }
 
 /// Puts an album back the way version 2 kept it: `tags.part`, and
-/// `photo_labels` with no tagger, and no EXIF overrides table (version 3).
+/// `photo_labels` with no tagger, no EXIF overrides table (version 3) and
+/// no photo info fields (version 7).
 const TO_VERSION_2: &str = "
 CREATE TABLE tags_v2 (
   photo_id    INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
@@ -2033,6 +2034,9 @@ INSERT OR IGNORE INTO photo_labels_v2 SELECT kind, label, photo_id FROM photo_la
 DROP TABLE photo_labels;
 ALTER TABLE photo_labels_v2 RENAME TO photo_labels;
 DROP TABLE photo_exif_overrides;
+DROP TABLE field_values;
+DROP TABLE fields;
+ALTER TABLE photos DROP COLUMN title;
 PRAGMA user_version = 2;
 ";
 
@@ -2071,7 +2075,7 @@ fn an_album_and_settings_of_version_2_keep_their_results_until_tagged_again() {
                 .unwrap())
         })
         .unwrap();
-    assert_eq!(version, 6, "version 2 runs through 3, 4 and 5 to 6");
+    assert_eq!(version, 7, "version 2 runs through every later one to 7");
     let id = fx.id("lake dog.jpg");
     let t = fx.tagging.photo_tags(fx.album(), id).unwrap();
     let d = section(&t, tagger::DESCRIBE_ID);

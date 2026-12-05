@@ -9,6 +9,7 @@ use owlbum_core::album::reopen;
 use owlbum_core::album::undo::{self, Undone};
 use owlbum_core::album::{Album, AlbumChanged, ChangeReason, OpenOptions};
 use owlbum_core::appdata::AppData;
+use owlbum_core::info::fields::{self, Field, FieldsChanged};
 use owlbum_core::info::typed::{self, PersonCount};
 use owlbum_core::organise::tidy::{self, TidyFolder, TidyRemoved};
 use owlbum_core::scan::report::{ScanErrors, ScanReport, UnsupportedFiles};
@@ -21,6 +22,8 @@ area! {
     commands: [
         album_close,
         album_copy_not_shown,
+        album_fields,
+        album_fields_set,
         album_open,
         album_people,
         album_rescan,
@@ -234,6 +237,41 @@ command! {
     pub async fn album_people(; session: State<'_, Session>) -> Vec<PersonCount> {
         let scanner = session.queries()?.0;
         off_main(text::photo::READING_DETAIL, move || typed::album_people(scanner.album())).await
+    }
+}
+
+command! {
+    /// The album's photo info fields in order (docs/02-data.md, "Photo info
+    /// fields"): Title, Notes, Place name and the owner's own, each with
+    /// the number of photos that have a value. `no_album` when no album is
+    /// open.
+    pub async fn album_fields(; session: State<'_, Session>) -> Vec<Field> {
+        let scanner = session.queries()?.0;
+        off_main(text::photo::READING_DETAIL, move || fields::album_fields(scanner.album())).await
+    }
+}
+
+command! {
+    /// Replaces the album's list of photo info fields: add (an empty id),
+    /// rename, reorder, turn on or off, change a list's choices, or delete
+    /// (leave out) a field of the owner's own, which deletes its values.
+    /// Answers the new list and sends `album_changed` with reason `info`.
+    /// Errors: `view_only`, `invalid_field`, `no_album`.
+    pub async fn album_fields_set<R: Runtime>(fields: Vec<Field>; app: AppHandle<R>) -> FieldsChanged {
+        let scanner = app.state::<Session>().queries()?.0;
+        let changed = off_main(text::album::WRITING_DATABASE, move || {
+            fields::set_fields(scanner.album(), fields)
+        })
+        .await?;
+        let _ = crate::events::emit(
+            &app,
+            &AlbumChanged {
+                revision: changed.revision,
+                reason: ChangeReason::Info,
+                rekeyed: Vec::new(),
+            },
+        );
+        Ok(changed)
     }
 }
 

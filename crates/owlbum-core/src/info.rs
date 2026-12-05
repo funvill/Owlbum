@@ -8,6 +8,8 @@ pub mod detail;
 pub mod exif_edit;
 /// Every EXIF tag of a photo's file (`photo_exif`, owner's feedback #167).
 pub mod exif_list;
+/// Photo info fields (`album_fields`, `album_fields_set`, issue 311).
+pub mod fields;
 /// One photo's histogram (`photo_histogram`, #23).
 pub mod histogram;
 /// States, provinces and cities, the rest of the Location row (#267).

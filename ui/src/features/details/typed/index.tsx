@@ -13,7 +13,10 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { api } from "../../../api";
 import type { PersonCount } from "../../../api/bindings/PersonCount";
 import type { PhotoDetail } from "../../../api/bindings/PhotoDetail";
-import { Chip, IconButton } from "../../../controls";
+import type { Field } from "../../../api/bindings/Field";
+import type { InfoPatch } from "../../../api/bindings/InfoPatch";
+import { Checkbox, Chip, IconButton } from "../../../controls";
+import { fieldsIn } from "../albumFields";
 import { Icon } from "../../../icons";
 import { detailsText as t } from "../../../text/details";
 import {
@@ -124,13 +127,19 @@ function TextInfo({
   label,
   value,
   multiline,
+  patch,
+  maxLength,
   disabledReason,
   saver,
 }: {
-  field: "notes";
+  field: FieldKey;
   label: string;
   value: string | null;
   multiline: boolean;
+  /** The patch that stores `clean`; null clears the field. */
+  patch: (clean: string | null) => InfoPatch;
+  /** The most characters a one-line box takes. */
+  maxLength?: number;
 } & Omit<TypedProps, "detail">) {
   const id = useId();
   const { draft, setDraft, settle } = useDraft(value ?? "");
@@ -139,7 +148,7 @@ function TextInfo({
   const commit = (text: string) => {
     const clean = cleanText(text);
     if (clean === value || !sent.once(clean)) return;
-    void saver.save(field, { [field]: clean }).then((ok) => {
+    void saver.save(field, patch(clean)).then((ok) => {
       // Saved: the draft is in step again, so it follows the new value.
       if (ok) settle(text);
       else sent.forget();
@@ -167,6 +176,7 @@ function TextInfo({
         <input
           {...common}
           type="text"
+          maxLength={maxLength}
           onKeyDown={(e) => {
             if (e.key === "Enter") e.currentTarget.blur();
           }}
@@ -181,8 +191,126 @@ function TextInfo({
  * Description was folded into Notes by the album's migration 2; the
  * model's description in a tagger's section is apart and stays.
  */
-export function NotesFields(props: TypedProps) {
-  return <TextInfo {...props} field="notes" label={t.notes} value={props.detail.notes} multiline />;
+export function NotesFields(props: TypedProps & { fields: readonly Field[] }) {
+  const shown = fieldsIn(props.fields, "notes");
+  if (shown.length === 0) return <p className="ow-details__label">{t.noFields}</p>;
+  return (
+    <>
+      {shown.map((f) => {
+        if (f.id === "title") {
+          return (
+            <TextInfo
+              key={f.id}
+              {...props}
+              field="title"
+              label={t.title}
+              value={props.detail.title}
+              multiline={false}
+              maxLength={MAX_SHORT_CHARS}
+              patch={(title) => ({ title })}
+            />
+          );
+        }
+        if (f.id === "notes") {
+          return (
+            <TextInfo
+              key={f.id}
+              {...props}
+              field="notes"
+              label={t.notes}
+              value={props.detail.notes}
+              multiline
+              patch={(notes) => ({ notes })}
+            />
+          );
+        }
+        return <OwnField key={f.id} {...props} field={f} />;
+      })}
+    </>
+  );
+}
+
+/** The longest value of a one-line field (Rust checks the same). */
+export const MAX_SHORT_CHARS = 200;
+
+/** The owner's own fields of the Place section, under Place name. */
+export function PlaceOwnFields(props: TypedProps & { fields: readonly Field[] }) {
+  return (
+    <>
+      {fieldsIn(props.fields, "place")
+        .filter((f) => !f.builtin)
+        .map((f) => (
+          <OwnField key={f.id} {...props} field={f} />
+        ))}
+    </>
+  );
+}
+
+/**
+ * One field of the owner's own (issue 311): a box for text, a list to pick
+ * one from, or a group of check boxes to pick several. A choice the photo
+ * has that is no longer in the field's list stays, marked, until changed.
+ */
+export function OwnField({ detail, disabledReason, saver, field }: TypedProps & { field: Field }) {
+  const key: FieldKey = `field:${field.id}`;
+  const held = detail.fields[field.id] ?? [];
+  const id = useId();
+  const send = (values: string[]) => void saver.save(key, { fields: { [field.id]: values } });
+  if (field.kind === "short" || field.kind === "long") {
+    return (
+      <TextInfo
+        field={key}
+        label={field.name}
+        value={held[0] ?? null}
+        multiline={field.kind === "long"}
+        maxLength={field.kind === "short" ? MAX_SHORT_CHARS : undefined}
+        patch={(clean) => ({ fields: { [field.id]: clean === null ? [] : [clean] } })}
+        disabledReason={disabledReason}
+        saver={saver}
+      />
+    );
+  }
+  const gone = held.filter((v) => !field.choices.includes(v));
+  const choices = [...field.choices, ...gone];
+  const shown = (c: string) => (gone.includes(c) ? t.choiceGone(c) : c);
+  if (field.kind === "one") {
+    return (
+      <div className="ow-details__typed">
+        <Label htmlFor={id} text={field.name} field={key} saver={saver} />
+        <span className="ow-select">
+          <select
+            id={id}
+            className="ow-input ow-select__control"
+            value={held[0] ?? ""}
+            disabled={disabledReason !== null}
+            title={disabledReason ?? undefined}
+            onChange={(e) => send(e.target.value === "" ? [] : [e.target.value])}
+          >
+            <option value="">{t.noChoice}</option>
+            {choices.map((c) => (
+              <option key={c} value={c}>
+                {shown(c)}
+              </option>
+            ))}
+          </select>
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div className="ow-details__typed" role="group" aria-label={field.name} title={disabledReason ?? undefined}>
+      <Label text={field.name} field={key} saver={saver} />
+      {choices.map((c) => (
+        <Checkbox
+          key={c}
+          label={shown(c)}
+          checked={held.includes(c)}
+          disabled={disabledReason !== null}
+          onChange={(on) => send(on ? [...held, c] : held.filter((v) => v !== c))}
+        />
+      ))}
+    </div>
+  );
 }
 
 /** The People section's body: chips, and a box with suggestions. */

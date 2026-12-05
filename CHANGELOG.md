@@ -9,6 +9,17 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Added
+
+- Title: a one-line title for each photo, above Notes in the details
+  panel. Search finds it, and `title:heron` in the search box shows the
+  photos whose title has that word (issue 311).
+- Your own photo info fields. Settings > Photo info lists the boxes you
+  can fill in for each photo of the open album: turn Title, Notes or
+  Place name off, or add fields of your own that hold a line of text,
+  longer text, one choice from a list or several. A field's name is a
+  query word too, such as `category:birds` (issue 311).
+
 ## [0.2.9] - 2026-12-05
 
 ### Added

@@ -63,6 +63,9 @@ pub enum ErrorCode {
     /// `photo_set_exif`: a tag that cannot be changed, or a value that
     /// breaks its rules.
     InvalidExif,
+    /// `album_fields_set`, `photo_set_info`: a photo info field or one of
+    /// its values breaks a rule (issue 311).
+    InvalidField,
     /// `photo_set_info`: a typed place out of range.
     InvalidLocation,
     /// No album is open.

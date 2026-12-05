@@ -79,6 +79,7 @@ The checks run in this order, and a view-only open writes nothing in the album f
 | 3 | `0003_exif_overrides.sql` | Owner's feedback on 0.2.3, #280: the new table `photo_exif_overrides` for EXIF values typed in the details panel ([EXIF section](04-browsing.md#editing-an-exif-value)). Nothing else changes. |
 | 4 | `0004_taggers.sql` | Issue 283: tagging's fixed parts became a list of taggers ([Tagging](07-tagging.md), "Taggers"). `tags.part` becomes `tags.tagger` (the tagger's id; the old part names are the ids of the taggers made from them) and each row also keeps `tagger_name` ("Description", "Keywords", "Species" for the old rows); the key becomes (photo, tagger, model). `photo_labels` gains `tagger`: objects get `describe`, a keyword gets each tagger whose newest done row holds it, and any other keyword is the colour keyword (`colour`). No photo is tagged again. |
 | 5 | `0005_label_tagger_index.sql` | Issue 285: the index `photo_labels_tagger` on `photo_labels(tagger, label)`, for the `<tagger name>:value` search ([Organising](05-organising.md#query-words-in-the-search-box)). Nothing else changes. |
+| 7 | `0007_fields.sql` | Issue 311: [photo info fields](#photo-info-fields). `photos` gains `title`; the new tables `fields` (seeded with Title, Notes and Place name, all on) and `field_values`; and the `search` table, which cannot gain a column, is made again with `title` and `fields` and filled from the rows. Nothing typed changes. An older Owlbum opens a version 7 album view-only. |
 | 6 | `0006_tag_options_hash.sql` | Issue 289: `tags` gains `options_hash`, the hash of the tagger's options a row was made with, so a photo is tagged again when its tagger's options change ([Tagging](07-tagging.md), "Taggers"). Every existing row gets NULL, which is never current (#305): those photos count as not tagged yet and are tagged again at the next Start tagging, keeping their results shown until then. An older Owlbum opens a version 6 album view-only ("This album was last used by a newer Owlbum."). |
 
 ```sql
@@ -129,6 +130,7 @@ CREATE TABLE photos (
   loc_name      TEXT,
   description   TEXT,                   -- unused since version 2 (folded into notes, #208)
   notes         TEXT,
+  title         TEXT,                   -- one line, at most 200 characters (version 7, #311)
   edit          TEXT,                   -- JSON PhotoEdit applied when the photo is shown; NULL for none
   info_updated_at INTEGER               -- ms since the epoch, last change to typed info
 );
@@ -187,8 +189,28 @@ CREATE TABLE photo_exif_overrides (     -- EXIF values typed in the details pane
   PRIMARY KEY (photo_id, grp, tag)
 ) WITHOUT ROWID;
 
+CREATE TABLE fields (                   -- the album's photo info fields (version 7, #311)
+  id       TEXT PRIMARY KEY,            -- 'title' | 'notes' | 'place_name' | 'f-<8 hex>'
+  name     TEXT NOT NULL,               -- built-in fields: '' (the program's words name them)
+  kind     TEXT NOT NULL,               -- 'short' | 'long' | 'one' | 'many'
+  section  TEXT NOT NULL,               -- 'notes' | 'place'
+  position INTEGER NOT NULL,            -- order in settings and in its section
+  enabled  INTEGER NOT NULL DEFAULT 1,
+  property TEXT NOT NULL,               -- the metadata property it is written to; 'owlbum' for Owlbum's own
+  choices  TEXT NOT NULL DEFAULT '[]'   -- JSON list of the choices of 'one' and 'many'
+) WITHOUT ROWID;
+
+CREATE TABLE field_values (             -- values of the owner's own fields; one row per value
+  photo_id INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
+  field_id TEXT NOT NULL REFERENCES fields(id) ON DELETE CASCADE,
+  ord      INTEGER NOT NULL,            -- 0 for text and 'one'; the order picked for 'many'
+  value    TEXT NOT NULL,
+  PRIMARY KEY (photo_id, field_id, ord)
+) WITHOUT ROWID;
+CREATE INDEX field_values_field ON field_values(field_id, value);
+
 CREATE VIRTUAL TABLE search USING fts5(
-  file_name, description, notes, people, place, tag_description, keywords, objects,
+  file_name, description, notes, people, place, tag_description, keywords, objects, title, fields,
   content='', contentless_delete=1, prefix='2 3',
   tokenize='unicode61 remove_diacritics 2'
 );
@@ -214,6 +236,27 @@ Rules:
 - **An album with no database on disk** (a read-only folder opened for the first time) is reported by `album_status` as `in_memory`, alongside the `read_only` reason.
 - **Everything goes through the writer thread** in short transactions. A typed change is committed before the command that made it returns.
 - **Reads take turns with the writer** on a lock inside the program: each read holds it shared, each write transaction holds it alone. A read that arrives during a commit waits for that commit to end, not on SQLite's busy handler, which polls and could miss every gap between a scan's back-to-back commits until its timeout ran out ("database is locked"). The 10-second busy timeout remains for other programs that open the file.
+
+### Photo info fields
+
+Owner's request (#311): the text fields of a photo are not fixed. Each album keeps a list of **fields**: the built-in **Title**, **Notes** and **Place name**, which can be turned off, and up to 30 of the owner's own. The list lives in the album, because the values do: an album opened on another computer keeps its fields. (A new album starts with the three built-in fields; copying the list from another album is not built.)
+
+**A field** is `{ id, name, kind, section, enabled, property, choices, builtin, used }` (`owlbum_core::info::fields::Field`):
+
+| Part | Meaning |
+|---|---|
+| `id` | `title`, `notes` or `place_name` for the built-in fields; `f-` and 8 hex digits, made by Rust, for the owner's own. |
+| `name` | The owner's name for the field: trimmed, runs of spaces made one, 1 to 40 characters, no `:`, `"` or control character, not the name of another field (ignoring case), and not `title`, `notes`, `place`, `place name`, `field` or a known key of the search box, because a field's name is a query word ([Organising](05-organising.md#known-keys)). Empty for a built-in field, which the program's own words name. |
+| `kind` | `short` (one line of text, at most 200 characters), `long` (text of any length), `one` (one of the field's choices) or `many` (any number of them). Set when the field is made and never changed. |
+| `section` | `notes` or `place`: the section of the details panel it shows in. |
+| `enabled` | A field that is off is not shown in the details panel, not searched and not a query word. Its values are kept and come back when it is turned on. |
+| `property` | The metadata property the value is written to when photos are exported (#312): `title`, `description`, `keywords`, `headline`, `creator`, `copyright`, `location`, `city`, `state`, `country`, or `owlbum` for Owlbum's own. Title is `title`, Notes `description`, Place name `location`; a new field is `owlbum`. Stored now; nothing reads it until #312, and Settings does not show it yet. |
+| `choices` | For `one` and `many`: 1 to 50 choices of at most 100 characters each, cleaned like a name, without repeats (ignoring case), in the owner's order. Empty for text. |
+| `used` | How many photos that are not missing have a value. Read only. |
+
+**Commands.** `album_fields()` answers the list in order. `album_fields_set(fields)` replaces it whole and answers `{ fields, revision }`: a field with an empty id is added; a field of the owner's own that the list leaves out is deleted **with its values**; the order of the list is the order kept. A built-in field keeps everything but its place in the list and whether it is on, whatever is sent, and all three must be in the list. A list that breaks a rule is refused whole with `invalid_field` and a sentence that says which; `view_only` in a view-only album. The search text of every photo that held a value of a field deleted, turned on or turned off is written again in the same transaction. The revision is raised and `album_changed` is sent with reason `info`. Changing the list is not an undo step; the page asks before it deletes a field and says how many photos lose a value.
+
+**Values.** Title is the column `photos.title`. A value of one of the owner's own fields is one row of `field_values`, or one row per choice picked for `many`. Both are set with `photo_set_info` ([Browsing](04-browsing.md#how-typed-fields-save)): `{ title }`, and `{ fields: { <id>: [values] } }`, where an empty list clears the field. Rust checks again: a `short` value has its line ends made spaces and is refused over 200 characters; a `one` or `many` value must be one of the field's choices, or a value the photo already has (so a choice taken off the list stays on the photos that have it until changed); `one` keeps the first value; a field the album lacks is `invalid_field`. `photo_detail` answers `title` and `fields` (`{ <id>: [values] }`, fields with no value left out). Each is an undo step, labelled `title` or `field`; undoing a value of a field deleted since writes nothing.
 
 ### Identity: renames, moves and missing files
 

@@ -8,6 +8,8 @@
     "core:event:allow-unlisten",
     "allow-album-close",
     "allow-album-copy-not-shown",
+    "allow-album-fields",
+    "allow-album-fields-set",
     "allow-album-open",
     "allow-album-people",
     "allow-album-rescan",

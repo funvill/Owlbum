@@ -10,7 +10,7 @@
 //! `search` table follow it in the same transaction.
 
 use std::cmp::Ordering;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use rusqlite::{OptionalExtension, Transaction, params};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -20,6 +20,7 @@ use crate::album::undo::Step;
 use crate::album::{Album, search, sqlite_error};
 use crate::appdata::clock::now_ms;
 use crate::error::{AppError, AppResult, ErrorCode};
+use crate::info::fields;
 use crate::scan::natural_cmp_text;
 use crate::scan::rows::{self, By};
 use crate::text;
@@ -64,6 +65,14 @@ pub struct InfoPatch {
     )]
     #[ts(optional = nullable)]
     pub notes: Option<Option<String>>,
+    /// One line, at most 200 characters (issue 311).
+    #[serde(
+        default,
+        deserialize_with = "some",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[ts(optional = nullable)]
+    pub title: Option<Option<String>>,
     #[serde(
         default,
         deserialize_with = "some",
@@ -87,6 +96,12 @@ pub struct InfoPatch {
     )]
     #[ts(optional = nullable)]
     pub location: Option<Option<TypedLocation>>,
+    /// Values of the owner's own fields, by field id (issue 311): one item
+    /// for text and one-of-a-list fields, any number for several-of-a-list.
+    /// An empty list clears the field. A field left out is left alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub fields: Option<BTreeMap<String, Vec<String>>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub star: Option<bool>,
@@ -111,6 +126,9 @@ pub struct PriorInfo {
     pub id: i64,
     pub description: Option<String>,
     pub notes: Option<String>,
+    pub title: Option<String>,
+    /// The values of the owner's own fields, by field id.
+    pub custom: BTreeMap<String, Vec<String>>,
     pub date_override: Option<String>,
     pub loc: Option<(f64, f64)>,
     pub loc_name: Option<String>,
@@ -127,6 +145,8 @@ pub struct UndoStep {
     pub label: &'static str,
     /// The fields the call set: undo writes back only these.
     pub fields: InfoFields,
+    /// The owner's own fields the call set, by id.
+    pub custom: Vec<String>,
     pub before: Vec<PriorInfo>,
 }
 
@@ -135,6 +155,7 @@ pub struct UndoStep {
 pub struct InfoFields {
     pub description: bool,
     pub notes: bool,
+    pub title: bool,
     pub people: bool,
     pub date: bool,
     /// Coordinates and name together.
@@ -149,6 +170,7 @@ impl InfoFields {
         Self {
             description: patch.description.is_some(),
             notes: patch.notes.is_some(),
+            title: patch.title.is_some(),
             people: patch.people.is_some(),
             date: patch.date_override.is_some(),
             place: patch.location.is_some(),
@@ -276,6 +298,8 @@ fn same_coordinate(a: f64, b: f64) -> bool {
 struct Stored {
     description: Option<String>,
     notes: Option<String>,
+    title: Option<String>,
+    custom: BTreeMap<String, Vec<String>>,
     date_override: Option<String>,
     loc: Option<(f64, f64)>,
     loc_name: Option<String>,
@@ -292,6 +316,8 @@ impl Stored {
             id,
             description: self.description,
             notes: self.notes,
+            title: self.title,
+            custom: self.custom,
             date_override: self.date_override,
             loc: self.loc,
             loc_name: self.loc_name,
@@ -314,7 +340,7 @@ fn stored(tx: &Transaction<'_>, id: i64) -> AppResult<Option<Stored>> {
     let row = tx
         .query_row(
             "SELECT description, notes, date_override, loc_lat, loc_lon, loc_name, captured_at,
-                    gps_lat, gps_lon, star, hidden
+                    gps_lat, gps_lon, star, hidden, title
                FROM photos WHERE id = ?1",
             [id],
             |r| {
@@ -328,6 +354,8 @@ fn stored(tx: &Transaction<'_>, id: i64) -> AppResult<Option<Stored>> {
                     gps: r.get::<_, Option<f64>>(7)?.zip(r.get::<_, Option<f64>>(8)?),
                     star: r.get::<_, i64>(9)? != 0,
                     hidden: r.get::<_, i64>(10)? != 0,
+                    title: r.get(11)?,
+                    custom: BTreeMap::new(),
                     people: Vec::new(),
                 })
             },
@@ -345,6 +373,7 @@ fn stored(tx: &Transaction<'_>, id: i64) -> AppResult<Option<Stored>> {
         .query_map([id], |r| r.get(0))
         .and_then(|rows| rows.collect::<Result<_, _>>())
         .map_err(failed())?;
+    s.custom = fields::values(tx, id).map_err(failed())?;
     Ok(Some(s))
 }
 
@@ -353,6 +382,8 @@ fn stored(tx: &Transaction<'_>, id: i64) -> AppResult<Option<Stored>> {
 struct Checked {
     description: Option<Option<String>>,
     notes: Option<Option<String>>,
+    title: Option<Option<String>>,
+    custom: BTreeMap<String, Vec<String>>,
     people: Option<Vec<String>>,
     date: Option<Option<String>>,
     location: Option<Option<TypedLocation>>,
@@ -374,6 +405,10 @@ pub fn undo_label(patch: &InfoPatch) -> &'static str {
         "description"
     } else if patch.notes.is_some() {
         "notes"
+    } else if patch.title.is_some() {
+        "title"
+    } else if patch.fields.is_some() {
+        "field"
     } else if patch.date_override.is_some() {
         "date"
     } else {
@@ -406,6 +441,11 @@ fn check(patch: InfoPatch) -> AppResult<Checked> {
     Ok(Checked {
         description: patch.description.map(clean_text),
         notes: patch.notes.map(clean_text),
+        title: match patch.title {
+            Some(t) => Some(fields::clean_short(t)?),
+            None => None,
+        },
+        custom: patch.fields.unwrap_or_default(),
         people: patch.people.map(|p| clean_names(p.unwrap_or_default())),
         date,
         location,
@@ -508,6 +548,7 @@ pub fn set_info_step(
     let label = undo_label(&patch);
     let fields = InfoFields::of(&patch);
     let checked = check(patch)?;
+    let custom: Vec<String> = checked.custom.keys().cloned().collect();
     // Whether each id is a photo the album shows, read before the write so
     // `servable` can be given the album.
     let shown: Vec<bool> = album
@@ -533,9 +574,29 @@ pub fn set_info_step(
 
     let before = album.write_photos(move |tx, touched| {
         let mut before_all = Vec::new();
+        let shapes = if checked.custom.is_empty() {
+            HashMap::new()
+        } else {
+            fields::shapes(tx).map_err(failed())?
+        };
         for id in ids {
             let before = stored(tx, id)?.ok_or_else(not_found)?;
             let mut after = before.clone();
+            if let Some(v) = &checked.title {
+                after.title = v.clone();
+            }
+            for (field, sent) in &checked.custom {
+                let shape = shapes
+                    .get(field)
+                    .ok_or_else(|| AppError::new(ErrorCode::InvalidField, text::fields::UNKNOWN))?;
+                let held = before.custom.get(field).map_or(&[][..], Vec::as_slice);
+                let next = fields::checked_values(shape, sent, held)?;
+                if next.is_empty() {
+                    after.custom.remove(field);
+                } else {
+                    after.custom.insert(field.clone(), next);
+                }
+            }
             if let Some(v) = &checked.description {
                 after.description = v.clone();
             }
@@ -589,7 +650,7 @@ pub fn set_info_step(
             tx.execute(
                 "UPDATE photos SET description = ?2, notes = ?3, date_override = ?4,
                         loc_lat = ?5, loc_lon = ?6, loc_name = ?7, info_updated_at = ?8,
-                        star = ?9, hidden = ?10
+                        star = ?9, hidden = ?10, title = ?11
                   WHERE id = ?1",
                 params![
                     id,
@@ -602,9 +663,16 @@ pub fn set_info_step(
                     now_ms(),
                     after.star,
                     after.hidden,
+                    after.title,
                 ],
             )
             .map_err(failed())?;
+            for field in checked.custom.keys() {
+                let next = after.custom.get(field).map_or(&[][..], Vec::as_slice);
+                if before.custom.get(field).map_or(&[][..], Vec::as_slice) != next {
+                    fields::write_values(tx, id, field, next).map_err(failed())?;
+                }
+            }
             if people_changed && let Some(names) = &checked.people {
                 write_people(tx, id, names)?;
             }
@@ -634,6 +702,7 @@ pub fn set_info_step(
     let step = UndoStep {
         label,
         fields,
+        custom,
         before,
     };
     Ok((InfoChanged { changed, revision }, Some(step)))
@@ -645,9 +714,16 @@ pub fn set_info_step(
 /// not raise the revision; the caller does.
 pub fn restore_info(album: &Album, step: &UndoStep) -> AppResult<Vec<i64>> {
     let fields = step.fields;
+    let custom = step.custom.clone();
     let before = step.before.clone();
     album.write_photos(move |tx, touched| {
         let mut done = Vec::new();
+        // A field deleted since the step was made is left out.
+        let shapes = if custom.is_empty() {
+            HashMap::new()
+        } else {
+            fields::shapes(tx).map_err(failed())?
+        };
         for prior in before {
             let id = prior.id;
             let missing: Option<bool> = tx
@@ -668,6 +744,9 @@ pub fn restore_info(album: &Album, step: &UndoStep) -> AppResult<Vec<i64>> {
             if fields.notes {
                 now.notes = prior.notes;
             }
+            if fields.title {
+                now.title = prior.title;
+            }
             if fields.date {
                 now.date_override = prior.date_override;
             }
@@ -683,7 +762,7 @@ pub fn restore_info(album: &Album, step: &UndoStep) -> AppResult<Vec<i64>> {
             tx.execute(
                 "UPDATE photos SET description = ?2, notes = ?3, date_override = ?4,
                         loc_lat = ?5, loc_lon = ?6, loc_name = ?7, info_updated_at = ?8,
-                        star = ?9, hidden = ?10
+                        star = ?9, hidden = ?10, title = ?11
                   WHERE id = ?1",
                 params![
                     id,
@@ -696,13 +775,24 @@ pub fn restore_info(album: &Album, step: &UndoStep) -> AppResult<Vec<i64>> {
                     now_ms(),
                     now.star,
                     now.hidden,
+                    now.title,
                 ],
             )
             .map_err(failed())?;
+            for field in custom.iter().filter(|f| shapes.contains_key(*f)) {
+                let values = prior.custom.get(field).map_or(&[][..], Vec::as_slice);
+                fields::write_values(tx, id, field, values).map_err(failed())?;
+            }
             if fields.people {
                 write_people(tx, id, &prior.people)?;
             }
-            if fields.description || fields.notes || fields.people || fields.place {
+            if fields.description
+                || fields.notes
+                || fields.title
+                || fields.people
+                || fields.place
+                || !custom.is_empty()
+            {
                 search::reindex(tx, id)?;
             }
             touched.photo(id);

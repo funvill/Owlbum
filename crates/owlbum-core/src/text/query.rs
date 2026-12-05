@@ -151,3 +151,9 @@ pub mod words {
         format!("no person named {value}")
     }
 }
+
+/// The keys of the built-in photo info fields in the search box, and the
+/// names their chips show (issue 311).
+pub const FIELD_TITLE: &str = "Title";
+pub const FIELD_NOTES: &str = "Notes";
+pub const FIELD_PLACE: &str = "Place";

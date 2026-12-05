@@ -163,6 +163,9 @@ pub fn from_file(text: &str) -> AppResult<CopyPreset> {
         .get("owlbum_export_preset")
         .and_then(Value::as_u64)
         .ok_or_else(|| bad(text::files::PRESET_NOT_ONE))?;
+    if version == 0 {
+        return Err(bad(text::files::PRESET_NOT_ONE));
+    }
     if version > FILE_VERSION {
         return Err(bad(text::files::PRESET_NEWER));
     }

@@ -96,6 +96,8 @@ pub enum CopyNames {
 
 /// The longest name [`slug`] makes, in characters.
 pub const SLUG_MAX: usize = 80;
+/// The most bytes of a name made from a title.
+const SLUG_MAX_BYTES: usize = 200;
 
 /// `text` as a file name that is also a web address: lower case, the
 /// accents of Latin letters folded away, letters and digits kept, and
@@ -127,7 +129,8 @@ pub fn slug(text: &str) -> String {
             'ź' | 'ż' | 'ž' => "z",
             _ => "",
         };
-        if matches!(c, '\'' | '\u{2019}' | '\u{2018}') {
+        // An apostrophe, or an accent written as its own mark, joins.
+        if matches!(c, '\'' | '\u{2019}' | '\u{2018}' | '\u{300}'..='\u{36f}') {
             continue;
         }
         if !folded.is_empty() {
@@ -146,12 +149,25 @@ pub fn slug(text: &str) -> String {
             gap = true;
         }
     }
-    let cut: String = out.chars().take(SLUG_MAX).collect();
+    // Short in bytes too: a file name may be 255 bytes at most, and a
+    // number, an extension and `.xmp` still come after this.
+    let mut cut = String::new();
+    for c in out.chars().take(SLUG_MAX) {
+        if cut.len() + c.len_utf8() > SLUG_MAX_BYTES {
+            break;
+        }
+        cut.push(c);
+    }
     let cut = cut.trim_end_matches('-');
+    let numbered = |rest: &str| {
+        let mut end = rest.chars();
+        matches!(end.next(), Some(c) if c.is_ascii_digit() || matches!(c, '¹' | '²' | '³'))
+            && end.next().is_none()
+    };
     let device = matches!(cut, "con" | "prn" | "aux" | "nul")
-        || (cut.len() == 4
-            && (cut.starts_with("com") || cut.starts_with("lpt"))
-            && cut.ends_with(|c: char| c.is_ascii_digit()));
+        || ["com", "lpt"]
+            .iter()
+            .any(|d| cut.strip_prefix(d).is_some_and(numbered));
     if cut.is_empty() {
         "photo".to_owned()
     } else if device {
@@ -542,7 +558,9 @@ fn copy_one(item: &CopySource, opts: &CopyOptions, dir: &Path) -> Result<Outcome
         edit: edit.unwrap_or(&identity),
         target,
         quality: opts.quality,
-        lossy_webp: !opts.lossless,
+        // Lossless is a choice of the WebP format; a WebP photo kept in its
+        // own format stays lossless.
+        lossy_webp: opts.format == CopyFormat::Webp && !opts.lossless,
         srgb: opts.srgb,
         long_edge: opts.resize.then_some(opts.long_edge),
         max_bytes,

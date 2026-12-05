@@ -324,11 +324,18 @@ pub fn owned(conn: &Connection) -> Vec<Prop> {
 }
 
 /// Photo `id`'s title, for a copy named from it (issue 313). None when it
-/// has none or the album is older than titles.
+/// has none, the Title field is turned off, or the album is older than
+/// titles.
 pub fn title_of(album: &Album, id: i64) -> Option<String> {
     album
         .db()
         .read(move |conn| {
+            if !fields_of(conn)
+                .iter()
+                .any(|f| f.id == fields::TITLE && f.enabled)
+            {
+                return Ok(None);
+            }
             Ok(conn
                 .query_row("SELECT title FROM photos WHERE id = ?1", [id], |r| {
                     r.get::<_, Option<String>>(0)

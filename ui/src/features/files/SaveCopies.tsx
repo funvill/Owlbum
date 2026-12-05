@@ -196,7 +196,12 @@ function qualityUsed(o: CopyOptions): boolean {
 /** The line above the buttons: what Save will write (issue 279). */
 export function copiesSummary(o: CopyOptions, count: number): string {
   const sidecars = o.sidecar && carriesAlbumInfo(o);
-  if (o.mode === "original") return t.summaryOriginal(count) + (sidecars ? `, ${t.summarySidecars}` : "");
+  if (o.mode === "original")
+    return (
+      t.summaryOriginal(count) +
+      (o.names === "title" ? `, ${t.summaryTitleNames}` : "") +
+      (sidecars ? `, ${t.summarySidecars}` : "")
+    );
   const parts: string[] = [];
   if (!o.edits) parts.push(t.summaryNoEdits);
   if (o.resize) parts.push(t.summaryLongEdge(o.long_edge));
@@ -534,7 +539,7 @@ function PresetRow({ options, base, blocked, onUse, onNamed, onGone }: PresetRow
   const folders = useSettingsStore((s) => s.settings?.["save_copies.folders"]) ?? NO_FOLDERS;
   // Null until they are read, so a preset is not taken for gone too soon.
   const [loaded, setBuiltIn] = useState<CopyPreset[] | null>(null);
-  const [naming, setNaming] = useState<{ kind: "save" | "rename"; name: string } | null>(null);
+  const [naming, setNaming] = useState<{ kind: "save" | "rename"; name: string; of?: string } | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -563,11 +568,21 @@ function PresetRow({ options, base, blocked, onUse, onNamed, onGone }: PresetRow
   const taken = (name: string, but?: string) =>
     all.some((p) => p.name !== but && p.name.toLowerCase() === name.toLowerCase());
   const fail = (e: unknown) => showToast({ kind: "error", message: toAppError(e).message });
-  const store = (list: CopyPreset[], extra: Partial<Record<"save_copies.folders", Record<string, string>>> = {}) =>
-    useSettingsStore.getState().update({ "save_copies.presets": list, ...extra });
+  // The settings store keeps a failure to itself, so it is asked for here:
+  // a preset that was not stored must not be reported as saved.
+  const store = async (
+    list: CopyPreset[],
+    extra: Partial<Record<"save_copies.folders", Record<string, string>>> = {},
+  ) => {
+    await useSettingsStore.getState().update({ "save_copies.presets": list, ...extra });
+    const failed = useSettingsStore.getState().error;
+    if (failed !== null) throw failed;
+  };
 
   const finishName = () => {
     if (naming === null) return;
+    // The preset being renamed is no longer the one picked: nothing to do.
+    if (naming.kind === "rename" && naming.of !== picked) return setNaming(null);
     const name = naming.name.trim().replace(/\s+/g, " ");
     if (name === "") return setNameError(t.presetNameNeeded);
     if (taken(name, naming.kind === "rename" ? picked ?? undefined : undefined)) return setNameError(t.presetNameTaken);
@@ -640,7 +655,7 @@ function PresetRow({ options, base, blocked, onUse, onNamed, onGone }: PresetRow
       ...(ownOnly !== undefined ? { disabledReason: ownOnly } : {}),
       onSelect: () => {
         setNameError(null);
-        setNaming({ kind: "rename", name: picked ?? "" });
+        if (picked !== null) setNaming({ kind: "rename", name: picked, of: picked });
       },
     },
     {
@@ -689,7 +704,7 @@ function PresetRow({ options, base, blocked, onUse, onNamed, onGone }: PresetRow
         <MenuButton label={t.presetMore} icon="more" entries={entries} />
       </div>
       {picked === null && base !== null && base !== "" && <p className="ow-copies__note">{t.presetChanged(base)}</p>}
-      {naming !== null && (
+      {naming !== null && (naming.kind === "save" || naming.of === picked) && (
         <form
           className="ow-copies__preset-row"
           aria-label={naming.kind === "save" ? t.presetNameSave : t.presetNameRename}

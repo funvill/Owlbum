@@ -1113,6 +1113,10 @@ fn slugs_are_lower_case_words_joined_by_hyphens() {
     assert_eq!(slug("CON"), "con-photo");
     assert_eq!(slug("Com1"), "com1-photo");
     assert_eq!(slug("Common"), "common");
+    assert_eq!(slug("com\u{b9}"), "com\u{b9}-photo");
+    assert_eq!(slug("re\u{301}sume\u{301}"), "resume");
+    let long = slug(&"\u{1f600}\u{4e2d}".repeat(60));
+    assert!(long.len() <= 200 && !long.is_empty());
     assert_eq!(slug(&"word ".repeat(40)).chars().count(), 79);
     assert_eq!(
         numbered("heron", ".webp", 2, CopyNames::Title),

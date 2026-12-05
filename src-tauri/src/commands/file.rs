@@ -592,7 +592,7 @@ command! {
                 return Ok(None);
             };
             std::fs::write(&path, presets::to_file(&preset))
-                .map_err(|e| AppError::internal(format!("{}: {e}", text::files::SAVING_COPIES)))?;
+                .map_err(|e| AppError::internal(format!("{}: {e}", text::files::WRITING_PRESET)))?;
             Ok(Some(path.display().to_string()))
         })
         .await
@@ -603,8 +603,8 @@ command! {
     /// Reads a preset from a file the owner chooses in a native dialog.
     /// Answers it, or null when the dialog was cancelled; the page adds it
     /// to the `save_copies.presets` setting. Errors: `setting_out_of_range`
-    /// with a sentence when the file is not a preset this version can use,
-    /// `internal` when it cannot be read.
+    /// with a sentence when the file cannot be read or is not a preset this
+    /// version can use.
     pub async fn file_copy_preset_read<R: Runtime>(; app: AppHandle<R>) -> Option<CopyPreset> {
         let desktop = desktop(&app)?;
         off_main(text::files::SAVING_COPIES, move || {

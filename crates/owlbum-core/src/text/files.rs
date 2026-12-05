@@ -166,3 +166,5 @@ pub const COPIES_NOTHING_TO_SHOW: &str = "There is no saved copy to show.";
 
 /// What `file_save_copies` was doing, for an unexpected failure.
 pub const SAVING_COPIES: &str = "saving copies";
+/// The label of a failure to write a preset file.
+pub const WRITING_PRESET: &str = "writing the preset";

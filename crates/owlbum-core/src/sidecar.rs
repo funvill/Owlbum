@@ -213,6 +213,16 @@ pub fn status(album: &Album) -> SidecarStatus {
     }
 }
 
+/// Queues every photo's file: what all of them are written as changed
+/// (the album's list of fields). Nothing when the setting is off.
+pub fn mark_all(album: &Album) {
+    if album.sidecars().is_on()
+        && let Ok(ids) = every_photo(album)
+    {
+        album.sidecars().mark(ids);
+    }
+}
+
 fn every_photo(album: &Album) -> AppResult<Vec<i64>> {
     album.db().read(|conn| {
         let mut st = conn
@@ -330,6 +340,9 @@ struct Plan {
     path: PathBuf,
     info: Info,
     owned: Vec<Prop>,
+    /// A field that is on is written as keywords, so the album holds the
+    /// typed keywords of a file.
+    keywords_field: bool,
     stamp: Option<String>,
     hash: Option<String>,
 }
@@ -359,6 +372,9 @@ fn plan(album: &Album, id: i64) -> Option<Plan> {
                 path: path_of(&root.join(rel)),
                 info: travel::gather(conn, id, AlbumInfo::ALL),
                 owned: travel::owned(conn),
+                keywords_field: travel::fields_of(conn)
+                    .iter()
+                    .any(|f| f.enabled && travel::prop_of(&f.property) == Some(Prop::Subject)),
                 stamp,
                 hash,
             }))
@@ -395,12 +411,42 @@ fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Leaves in a file that is already there what another program wrote and
+/// the album does not hold, which replacing Owlbum's properties whole
+/// would lose:
+///
+/// - a rating below the star's (the album has a star, not a rating): the
+///   rating is Owlbum's only where it and the star disagree about the star;
+/// - alternative text, when no model has described the photo;
+/// - keywords, when no field of the album is written as keywords: the
+///   file's are kept beside the models'.
+fn keep_theirs(plan: &mut Plan, theirs: &Info) {
+    let rated = |info: &Info| {
+        info.text(Prop::Rating)
+            .and_then(|r| r.trim().parse::<f64>().ok())
+            .is_some_and(|r| r >= 4.0)
+    };
+    if rated(theirs) == rated(&plan.info) {
+        plan.owned.retain(|p| *p != Prop::Rating);
+    }
+    if plan.info.list(Prop::AltText).is_empty() {
+        plan.owned.retain(|p| *p != Prop::AltText);
+    }
+    if !plan.keywords_field {
+        for word in theirs.list(Prop::Subject) {
+            if !plan.info.list(Prop::Subject).contains(word) {
+                plan.info.add(Prop::Subject, word);
+            }
+        }
+    }
+}
+
 /// Brings photo `id`'s sidecar in step with the album: written when the
 /// photo has info, merged into a file that is there, removed when Owlbum's
 /// values were all it held. A file Owlbum cannot read as XMP is left as it
 /// is. Answers true when a file was written or removed.
 pub fn sync(album: &Album, id: i64) -> bool {
-    let Some(plan) = plan(album, id) else {
+    let Some(mut plan) = plan(album, id) else {
         return false;
     };
     let existing = match fs::read(&plan.path) {
@@ -409,6 +455,9 @@ pub fn sync(album: &Album, id: i64) -> bool {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
         Err(_) => return false,
     };
+    if let Some(theirs) = existing.as_deref().map(xmp::read) {
+        keep_theirs(&mut plan, &theirs);
+    }
     let Ok(target) = xmp::build(
         existing.as_deref(),
         &plan.owned,

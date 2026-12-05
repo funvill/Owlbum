@@ -269,6 +269,14 @@ impl FieldStep {
 /// step and does not raise the revision; the caller does.
 pub fn restore_fields(album: &Album, step: &FieldStep) -> AppResult<Vec<i64>> {
     let step = step.clone();
+    let back = restore_fields_in(album, step);
+    if back.is_ok() {
+        crate::sidecar::mark_all(album);
+    }
+    back
+}
+
+fn restore_fields_in(album: &Album, step: FieldStep) -> AppResult<Vec<i64>> {
     album.write_photos(move |tx, _| {
         let failed = sqlite_error(text::album::WRITING_DATABASE);
         let now = load(tx).map_err(&failed)?;
@@ -582,6 +590,7 @@ pub fn set_fields(album: &Album, list: Vec<Field>) -> AppResult<FieldsChanged> {
     if !step.fields.is_empty() {
         album.undo().push(crate::album::undo::Step::Fields(step));
     }
+    crate::sidecar::mark_all(album);
     let revision = album.next_revision();
     Ok(FieldsChanged {
         fields: album_fields(album)?,

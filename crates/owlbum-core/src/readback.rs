@@ -314,6 +314,9 @@ struct Unread {
     file_key: String,
     seen: bool,
     hash: Option<String>,
+    /// The photo has a sidecar Owlbum has read, which wins over the
+    /// picture's own packet.
+    sided: bool,
 }
 
 fn unread(album: &Album) -> AppResult<Vec<Unread>> {
@@ -322,7 +325,9 @@ fn unread(album: &Album) -> AppResult<Vec<Unread>> {
         // told from the file's first bytes ([`metadata::xmp_of`]).
         let rows = conn
             .prepare(
-                "SELECT id, rel_path, file_key, xmp_key IS NOT NULL, xmp_hash FROM photos
+                "SELECT id, rel_path, file_key, xmp_key IS NOT NULL, xmp_hash,
+                        sidecar_hash IS NOT NULL
+                   FROM photos
                   WHERE missing = 0 AND scan_error IS NULL AND kind = 'image'
                     AND xmp_key IS NOT file_key",
             )
@@ -334,6 +339,7 @@ fn unread(album: &Album) -> AppResult<Vec<Unread>> {
                         file_key: r.get(2)?,
                         seen: r.get(3)?,
                         hash: r.get(4)?,
+                        sided: r.get(5)?,
                     })
                 })?
                 .collect::<rusqlite::Result<Vec<Unread>>>()
@@ -370,9 +376,14 @@ fn embedded(album: &Album, cancel: &AtomicBool) -> u32 {
         return 0;
     };
     let root = album.location().root.clone();
+    let scope = album.location().scope.clone();
     let mut changed = 0;
     let mut stamps: Stamps = Vec::new();
-    for row in rows {
+    // A scoped open touches no row outside its folder.
+    for row in rows
+        .into_iter()
+        .filter(|r| crate::scan::walk::is_under(&r.rel_path, &scope))
+    {
         if cancel.load(Ordering::SeqCst) {
             break;
         }
@@ -380,7 +391,7 @@ fn embedded(album: &Album, cancel: &AtomicBool) -> u32 {
         let hash = packet.as_deref().map(sidecar::hash_of);
         if let Some(packet) = &packet
             && (!row.seen || hash != row.hash)
-            && apply(album, row.id, &xmp::read(packet), row.seen)
+            && apply(album, row.id, &xmp::read(packet), row.seen && !row.sided)
         {
             changed += 1;
         }

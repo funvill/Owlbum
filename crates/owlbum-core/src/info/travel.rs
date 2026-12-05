@@ -190,9 +190,14 @@ pub fn gather(conn: &Connection, id: i64, what: AlbumInfo) -> Info {
     let list = fields_of(conn);
     let own = fields::values(conn, id).unwrap_or_default();
     for f in list.iter().filter(|f| f.enabled) {
+        // A field written as a place property is part of the place
+        // whichever section it is shown in, so "Remove location only"
+        // leaves it out.
+        let placed = prop_of(&f.property).is_some_and(|p| Prop::PLACE.contains(&p));
         let wanted = match f.section {
-            FieldSection::Notes => what.typed,
             FieldSection::Place => what.place,
+            FieldSection::Notes if placed => what.place,
+            FieldSection::Notes => what.typed,
         };
         if !wanted {
             continue;

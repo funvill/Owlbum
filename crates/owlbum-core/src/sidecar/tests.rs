@@ -207,3 +207,38 @@ fn a_scan_does_not_read_owlbums_own_writes_back() {
     fx.settle();
     assert_eq!(fs::read(fx.side("a.jpg")).unwrap(), before);
 }
+
+#[test]
+fn what_another_program_wrote_and_the_album_does_not_hold_is_kept() {
+    let fx = Fx::new(&["a.jpg"]);
+    // Another program's file: a rating of 3, keywords and alternative text.
+    let mut theirs = Info::default();
+    theirs.add(Prop::Rating, "3");
+    theirs.add(Prop::Subject, "holiday");
+    theirs.add(Prop::AltText, "Two people on a beach.");
+    let bytes = xmp::build(None, &Prop::ALL, &theirs, Wrapper::Sidecar)
+        .unwrap()
+        .unwrap();
+    fs::write(fx.side("a.jpg"), bytes).unwrap();
+    fx.scan();
+    set_enabled(fx.album(), true).unwrap();
+    fx.set("a.jpg", serde_json::json!({ "title": "Mine" }));
+    fx.settle();
+    let file = xmp::read(&fs::read(fx.side("a.jpg")).unwrap());
+    assert_eq!(file.text(Prop::Title), Some("Mine"));
+    assert_eq!(file.text(Prop::Rating), Some("3"));
+    assert_eq!(file.list(Prop::Subject), ["holiday"]);
+    assert_eq!(file.text(Prop::AltText), Some("Two people on a beach."));
+
+    // The star is Owlbum's: it replaces a lower rating, and taking it
+    // off takes its rating out.
+    fx.set("a.jpg", serde_json::json!({ "star": true }));
+    fx.settle();
+    let file = xmp::read(&fs::read(fx.side("a.jpg")).unwrap());
+    assert_eq!(file.text(Prop::Rating), Some("5"));
+    fx.set("a.jpg", serde_json::json!({ "star": false }));
+    fx.settle();
+    let file = xmp::read(&fs::read(fx.side("a.jpg")).unwrap());
+    assert_eq!(file.text(Prop::Rating), None);
+    assert_eq!(file.list(Prop::Subject), ["holiday"]);
+}

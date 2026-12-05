@@ -218,7 +218,7 @@ pub fn in_schema(conn: &Connection) -> bool {
 }
 
 /// The built-in fields, all on: what an album from before fields has.
-fn built_in() -> Vec<Field> {
+pub fn built_in() -> Vec<Field> {
     let field = |id: &str, kind, section, property: &str| Field {
         id: id.to_owned(),
         name: String::new(),

@@ -36,6 +36,7 @@ ureq.workspace = true
 uuid.workspace = true
 zune-core.workspace = true
 zune-jpeg.workspace = true
+quick-xml = "0.42.0"
 
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = [

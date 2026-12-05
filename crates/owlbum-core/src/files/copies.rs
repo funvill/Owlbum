@@ -19,6 +19,8 @@ use ts_rs::TS;
 use super::{FileFailure, Target};
 use crate::edit::PhotoEdit;
 use crate::edit::metadata::{self, Kept, TagOverride};
+use crate::info::travel::AlbumInfo;
+use crate::xmp::{self, Info, Wrapper};
 use crate::edit::render::{self, CopySpec};
 use crate::error::{AppError, AppResult, ErrorCode};
 use crate::media::{MediaFormat, MediaKind, SaveFormat};
@@ -101,6 +103,11 @@ pub struct CopyOptions {
     /// JPEG quality, 50 to 100.
     pub quality: u8,
     pub metadata: CopyMetadata,
+    /// The album's info written into a changed copy and into a sidecar
+    /// (issue 312).
+    pub album: AlbumInfo,
+    /// Write a `.xmp` file with the album's info beside each copy.
+    pub sidecar: bool,
 }
 
 impl Default for CopyOptions {
@@ -116,6 +123,8 @@ impl Default for CopyOptions {
             format: CopyFormat::Keep,
             quality: 90,
             metadata: CopyMetadata::Keep,
+            album: AlbumInfo::ALL,
+            sidecar: false,
         }
     }
 }
@@ -131,6 +140,18 @@ impl CopyOptions {
         (LONG_EDGE.0..=LONG_EDGE.1).contains(&self.long_edge)
             && (MAX_MB.0..=MAX_MB.1).contains(&self.max_mb)
             && (QUALITY.0..=QUALITY.1).contains(&self.quality)
+    }
+
+    /// The album info a copy made by these choices carries: none in an
+    /// exact copy without a sidecar, and no place with "Remove location
+    /// only".
+    pub fn album_info(&self) -> AlbumInfo {
+        match (self.mode, self.metadata) {
+            (CopyMode::Original, _) if !self.sidecar => AlbumInfo::NONE,
+            (CopyMode::Original, _) => self.album,
+            (_, CopyMetadata::NoLocation) => self.album.without_place(),
+            _ => self.album,
+        }
     }
 
     fn max_bytes(&self) -> Option<u64> {
@@ -154,11 +175,24 @@ pub struct CopySource {
     /// The EXIF values typed in the album (issue 280), written into a copy
     /// that keeps its metadata.
     pub overrides: Vec<TagOverride>,
+    /// The album's info to write ([`CopyOptions::album_info`], issue 312).
+    pub info: Info,
+    /// The place set in the album, when the copy carries the place: it is
+    /// written over the camera's GPS position in a copy that keeps its
+    /// metadata.
+    pub place: Option<(f64, f64)>,
 }
 
 impl CopySource {
-    /// The photo of `target` with its stored edit and typed EXIF values.
-    pub fn of(target: &Target, edit: Option<PhotoEdit>, overrides: Vec<TagOverride>) -> Self {
+    /// The photo of `target` with its stored edit, typed EXIF values and
+    /// album info.
+    pub fn of(
+        target: &Target,
+        edit: Option<PhotoEdit>,
+        overrides: Vec<TagOverride>,
+        info: Info,
+        place: Option<(f64, f64)>,
+    ) -> Self {
         Self {
             path: target.photo.path.clone(),
             name: target.name.clone(),
@@ -168,6 +202,8 @@ impl CopySource {
             animated: target.photo.duration_ms.is_some(),
             edit,
             overrides,
+            info,
+            place,
         }
     }
 }
@@ -301,13 +337,20 @@ enum Outcome {
 }
 
 /// `item`'s file with its EXIF block rewritten with the typed values of
-/// `kept`, every other byte as it was. None when it cannot be done in
+/// `kept` and its XMP packet replaced by `kept`'s, every other byte as it
+/// was. None when it cannot be done in
 /// place (no block to replace, a TIFF-structured file) or the result is
 /// over `max_bytes`: the copy is then drawn and encoded instead.
 fn with_typed_exif(item: &CopySource, kept: &Kept, max_bytes: Option<u64>) -> Option<Vec<u8>> {
-    let block = kept.exif_overridden()?;
-    let bytes = fs::read(&item.path).ok()?;
-    let out = metadata::replace_exif(&bytes, &block)?;
+    let mut out = fs::read(&item.path).ok()?;
+    if kept.has_overrides() {
+        out = metadata::replace_exif(&out, &kept.exif_overridden()?)?;
+    }
+    if kept.has_info() {
+        // The album's info (issue 312): the packet is put in or replaced.
+        out = metadata::replace_xmp(&out, kept.xmp.as_deref()?)
+            .or_else(|| metadata::replace_xmp(&out, kept.xmp_within(60_000)?))?;
+    }
     let fits = max_bytes.is_none_or(|m| u64::try_from(out.len()).is_ok_and(|n| n <= m));
     fits.then_some(out)
 }
@@ -317,7 +360,9 @@ fn copy_one(item: &CopySource, opts: &CopyOptions, dir: &Path) -> Result<Outcome
     let meta = fs::metadata(&item.path).map_err(|e| e.to_string())?;
     let modified = meta.modified().ok();
     if opts.mode == CopyMode::Original {
-        return copy_exact(item, dir, modified).map(Outcome::Saved);
+        let saved = copy_exact(item, dir, modified)?;
+        write_sidecar(item, opts, &saved);
+        return Ok(Outcome::Saved(saved));
     }
     let format = match item.format {
         Some(f) if item.kind != MediaKind::Video && !item.animated => f,
@@ -337,24 +382,32 @@ fn copy_one(item: &CopySource, opts: &CopyOptions, dir: &Path) -> Result<Outcome
         && same_format
         && opts.metadata == CopyMetadata::Keep;
     let kept = match opts.metadata {
-        CopyMetadata::Keep => metadata::read(&item.path).with_overrides(item.overrides.clone()),
+        CopyMetadata::Keep => metadata::read(&item.path)
+            .with_overrides(item.overrides.clone())
+            .with_place(item.place),
         CopyMetadata::NoLocation => metadata::read(&item.path)
             .without_location()
             .with_overrides(item.overrides.clone()),
         CopyMetadata::None => Kept::default(),
+    }
+    .with_info(&item.info);
+    let done = |saved: PathBuf| {
+        write_sidecar(item, opts, &saved);
+        Outcome::Saved(saved)
     };
     if unchanged {
-        if !kept.has_overrides() {
-            return copy_exact(item, dir, modified).map(Outcome::Saved);
+        if !kept.has_overrides() && !kept.has_info() {
+            return copy_exact(item, dir, modified).map(done);
         }
-        // Only the typed EXIF values change: the original's bytes with its
-        // EXIF block replaced, the pixels untouched (issue 280).
+        // Only the typed EXIF values and the album's info change: the
+        // original's bytes with its EXIF block and XMP packet replaced,
+        // the pixels untouched (issues 280 and 312).
         if let Some(bytes) = with_typed_exif(item, &kept, max_bytes) {
             let (stem, ext) = split_name(&item.name);
             return write_new(dir, stem, ext, modified, &|out| {
                 io::Write::write_all(out, &bytes)
             })
-            .map(Outcome::Saved);
+            .map(done);
         }
     }
     let identity = PhotoEdit::default();
@@ -376,7 +429,25 @@ fn copy_one(item: &CopySource, opts: &CopyOptions, dir: &Path) -> Result<Outcome
     write_new(dir, stem, ext, modified, &|out| {
         io::Write::write_all(out, &bytes)
     })
-    .map(Outcome::Saved)
+    .map(done)
+}
+
+/// Writes `<copy's file name>.xmp` beside `copy` when the sidecar choice
+/// is on and the photo has info. A sidecar that cannot be written does
+/// not fail the copy, and a file with that name is never replaced.
+fn write_sidecar(item: &CopySource, opts: &CopyOptions, copy: &Path) {
+    if !opts.sidecar {
+        return;
+    }
+    let Some(packet) = xmp::alone(&item.info, Wrapper::Sidecar) else {
+        return;
+    };
+    let mut name = copy.file_name().unwrap_or_default().to_os_string();
+    name.push(".xmp");
+    let path = copy.with_file_name(name);
+    if let Ok(mut f) = fs::OpenOptions::new().write(true).create_new(true).open(path) {
+        let _ = io::Write::write_all(&mut f, &packet);
+    }
 }
 
 /// The folder of `opts`, made when it is not there.

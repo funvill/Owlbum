@@ -48,6 +48,7 @@ pub mod scan;
 pub mod tagging;
 /// Thumbnails, the zoom copy and the size-limited cache (#11).
 pub mod thumbs;
+pub mod xmp;
 
 pub use error::{AppError, ErrorCode};
 pub use events::Event;

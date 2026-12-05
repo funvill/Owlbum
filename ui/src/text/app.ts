@@ -396,11 +396,12 @@ export const fieldsText = {
   },
   sections: { notes: "Notes", place: "Place" },
   /** A field's line under its name: "One line of text · in Notes · on 12 photos". */
-  about: (kind: string, section: string, used: number, builtin: boolean) =>
+  about: (kind: string, section: string, used: number, builtin: boolean, written: string) =>
     [
       kind,
       `in ${section}`,
       used === 0 ? "not used yet" : used === 1 ? "on 1 photo" : `on ${used.toLocaleString("en")} photos`,
+      written,
       builtin ? "built in" : null,
     ]
       .filter((x) => x !== null)
@@ -427,6 +428,25 @@ export const fieldsText = {
   kindNote: "What a field holds cannot be changed after it is added.",
   section: "Shown in",
   choices: "Choices, one on each line",
+  /** Where a field's value goes in an exported copy or a .xmp file. */
+  property: "Written as",
+  propertyHelp:
+    "Where the value goes in an exported copy or a .xmp file. Other photo programs read the standard ones; only Owlbum reads its own.",
+  properties: {
+    owlbum: "Owlbum's own field",
+    title: "Title",
+    description: "Description",
+    keywords: "Keywords",
+    headline: "Headline",
+    creator: "Creator",
+    copyright: "Copyright",
+    location: "Location",
+    city: "City",
+    state: "State or province",
+    country: "Country",
+  } as Record<string, string>,
+  writtenAs: (property: string) =>
+    property === "owlbum" ? "written as Owlbum's own" : `written as ${fieldsText.properties[property] ?? property}`,
   needName: "Give the field a name.",
   needChoices: "Add at least one choice.",
   add: "Add field",

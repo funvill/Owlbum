@@ -106,6 +106,21 @@ describe("Settings → Photo info", () => {
     expect(screen.queryByRole("form")).toBeNull();
   });
 
+  it("chooses the property a field is written as", async () => {
+    const user = userEvent.setup();
+    const { fake } = show();
+    // The built-in fields say where they are written.
+    expect(await screen.findByRole("checkbox", { name: /^Title/ })).toHaveAccessibleDescription(/written as Title/);
+    await user.click(screen.getByRole("button", { name: t.addButton }));
+    const form = screen.getByRole("form", { name: t.addTitle });
+    expect(within(form).getByRole("combobox", { name: t.property })).toHaveValue("owlbum");
+    await user.type(within(form).getByRole("textbox", { name: t.name }), "Town");
+    await user.selectOptions(within(form).getByRole("combobox", { name: t.property }), "city");
+    await user.click(within(form).getByRole("button", { name: t.add }));
+    expect(sent(fake)[0]?.at(-1)).toMatchObject({ name: "Town", property: "city" });
+    expect(await screen.findByRole("checkbox", { name: /^Town/ })).toHaveAccessibleDescription(/written as City/);
+  });
+
   it("asks for a name and for choices before it sends, and shows what the album refuses", async () => {
     const user = userEvent.setup();
     const fake = createFakeApi({

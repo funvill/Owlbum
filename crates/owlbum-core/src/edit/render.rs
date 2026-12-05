@@ -325,14 +325,12 @@ fn encode_at(r: &Rendered<'_>, format: SaveFormat, quality: u8) -> AppResult<Vec
                 seg.extend(exif);
                 e.add_app_segment(1, seg).map_err(failed)?;
             }
-            if let Some(xmp) = &r.kept.xmp {
+            // A packet too large for one segment (extended XMP) is left
+            // out rather than split; the album's info then goes alone.
+            if let Some(xmp) = r.kept.xmp_within(65533 - XMP_PREFIX.len()) {
                 let mut seg = XMP_PREFIX.to_vec();
                 seg.extend_from_slice(xmp);
-                // A packet too large for one segment (extended XMP) is
-                // left out rather than split.
-                if seg.len() <= 65533 {
-                    e.add_app_segment(1, seg).map_err(failed)?;
-                }
+                e.add_app_segment(1, seg).map_err(failed)?;
             }
             if let Some(icc) = &r.icc {
                 e.add_icc_profile(icc).map_err(failed)?;

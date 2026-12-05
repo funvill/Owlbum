@@ -24,6 +24,8 @@ use std::fs;
 use std::io::{Cursor, Read, Seek, SeekFrom};
 use std::path::Path;
 
+use crate::xmp::{self, Info, Wrapper};
+
 /// What an edited file keeps from its original.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Kept {
@@ -33,6 +35,14 @@ pub struct Kept {
     pub xmp: Option<Vec<u8>>,
     /// Tag values written over the original's (issue 280).
     overrides: Vec<TagOverride>,
+    /// A packet with the album's info alone, for a file that cannot hold
+    /// [`Kept::xmp`] (a JPEG segment is at most 64 KiB).
+    xmp_alone: Option<Vec<u8>>,
+    /// True once the album's info is in the packet ([`Kept::with_info`]).
+    info_added: bool,
+    /// The place set in the album, written over the block's GPS tags, as
+    /// latitude and longitude in ten-millionths of a degree.
+    place: Option<(i64, i64)>,
 }
 
 /// The IFD a tag of [`TagOverride`] sits in.
@@ -207,7 +217,7 @@ pub fn read(file: &Path) -> Kept {
     Kept {
         exif: exif.filter(|b| is_tiff(b)).map(Exif::Block),
         xmp,
-        overrides: Vec::new(),
+        ..Kept::default()
     }
 }
 
@@ -242,9 +252,57 @@ impl Kept {
         self
     }
 
-    /// True when an override would change the EXIF block.
+    /// The same metadata with the album's `info` in the XMP packet (issue
+    /// 312): the properties `info` holds replace the file's own, and every
+    /// other property of the file's packet stays. A packet that cannot be
+    /// read is replaced by one with `info` alone. Nothing changes when
+    /// `info` is empty.
+    #[must_use]
+    pub fn with_info(mut self, info: &Info) -> Kept {
+        if info.is_empty() {
+            return self;
+        }
+        let alone = xmp::alone(info, Wrapper::Embedded);
+        self.xmp = match xmp::build(self.xmp.as_deref(), &info.held(), info, Wrapper::Embedded) {
+            Ok(packet) => packet,
+            Err(()) => alone.clone(),
+        };
+        self.xmp_alone = alone;
+        self.info_added = true;
+        self
+    }
+
+    /// True when the album's info was put in the packet.
+    pub fn has_info(&self) -> bool {
+        self.info_added
+    }
+
+    /// The packet for a file that holds at most `limit` bytes of XMP: the
+    /// whole packet, or the album's info alone when that fits and the
+    /// whole does not.
+    pub fn xmp_within(&self, limit: usize) -> Option<&[u8]> {
+        [self.xmp.as_deref(), self.xmp_alone.as_deref()]
+            .into_iter()
+            .flatten()
+            .find(|x| x.len() <= limit)
+    }
+
+    /// The same metadata with the place set in the album written over
+    /// the EXIF block's GPS position (issue 312), so a copy says where the
+    /// album says the photo was taken. Only reaches a file that has an
+    /// EXIF block; the XMP packet carries the place either way.
+    #[must_use]
+    pub fn with_place(mut self, place: Option<(f64, f64)>) -> Kept {
+        self.place = place
+            .filter(|(lat, lon)| (-90.0..=90.0).contains(lat) && (-180.0..=180.0).contains(lon))
+            .map(|(lat, lon)| ((lat * 1e7).round() as i64, (lon * 1e7).round() as i64));
+        self
+    }
+
+    /// True when an override or the album's place would change the EXIF
+    /// block.
     pub fn has_overrides(&self) -> bool {
-        self.exif.is_some() && !self.overrides.is_empty()
+        self.exif.is_some() && (!self.overrides.is_empty() || self.place.is_some())
     }
 
     /// The original's block with only the overrides written, for a copy
@@ -253,7 +311,7 @@ impl Kept {
     /// PNG or WebP.
     pub fn exif_overridden(&self) -> Option<Vec<u8>> {
         match self.exif.as_ref()? {
-            Exif::Block(block) => rewrite_in_place(block, None, &self.overrides),
+            Exif::Block(block) => rewrite_in_place(block, None, &self.overrides, self.place),
             Exif::Compact(_) => None,
         }
     }
@@ -264,7 +322,8 @@ impl Kept {
     pub fn exif_for(&self, changes: Changes, limit: usize) -> Option<Vec<u8>> {
         match self.exif.as_ref()? {
             Exif::Block(block) => {
-                if let Some(out) = rewrite_in_place(block, Some(changes), &self.overrides)
+                if let Some(out) =
+                    rewrite_in_place(block, Some(changes), &self.overrides, self.place)
                     && out.len() <= limit
                 {
                     return Some(out);
@@ -272,13 +331,13 @@ impl Kept {
                 let tree = compact_from(&mut Cursor::new(block))?.exif?;
                 match tree {
                     Exif::Compact(t) => t
-                        .write(changes, &self.overrides)
+                        .write(changes, &self.overrides, self.place)
                         .filter(|b| b.len() <= limit),
                     Exif::Block(_) => None,
                 }
             }
             Exif::Compact(t) => t
-                .write(changes, &self.overrides)
+                .write(changes, &self.overrides, self.place)
                 .filter(|b| b.len() <= limit),
         }
     }
@@ -286,8 +345,10 @@ impl Kept {
     /// The same metadata with the place taken out, for a copy saved with
     /// "Remove location only" (docs/06, "Save copies"): the EXIF block is
     /// rebuilt compact without its GPS IFD (so the maker note goes too,
-    /// and no GPS bytes are left behind unlinked), and an XMP packet that
-    /// names a place is left out whole.
+    /// and no GPS bytes are left behind unlinked), and the XMP packet
+    /// loses the properties that name a place (GPS, Photoshop City, State
+    /// and Country, IPTC Location). A packet that still names a place
+    /// afterwards (one that cannot be read) is left out whole.
     #[must_use]
     pub fn without_location(&self) -> Kept {
         let exif = match &self.exif {
@@ -303,10 +364,15 @@ impl Kept {
         });
         Kept {
             exif,
-            xmp: self.xmp.clone().filter(|x| !names_a_place(x)),
+            xmp: self
+                .xmp
+                .as_deref()
+                .map(|x| xmp::without_place(x).unwrap_or_else(|| x.to_vec()))
+                .filter(|x| !names_a_place(x)),
             // No override is a place: GPS tags are changed in the Place
             // section, never here.
             overrides: self.overrides.clone(),
+            ..Kept::default()
         }
     }
 }
@@ -637,6 +703,7 @@ fn rewrite_in_place(
     block: &[u8],
     c: Option<Changes>,
     overrides: &[TagOverride],
+    place: Option<(i64, i64)>,
 ) -> Option<Vec<u8>> {
     let mut r = Cursor::new(block);
     let (o, ifd0_at) = order_of(&mut r)?;
@@ -697,6 +764,40 @@ fn rewrite_in_place(
             TagDir::Exif => put(&mut exif, e),
         }
     }
+    if let Some(place) = place {
+        // The album's place: the GPS IFD's own tags stay (the altitude and
+        // the time), the position is replaced.
+        let mut gps = match pointer(o, &ifd0, TAG_GPS_IFD) {
+            Some(at) => read_ifd(&mut r, o, at).map(|x| x.0).unwrap_or_default(),
+            None => Vec::new(),
+        };
+        gps.sort_by_key(|e| e.tag);
+        for (tag, kind, count, bytes) in gps_position(o, place) {
+            let field = if bytes.len() <= 4 {
+                let mut f = [0u8; 4];
+                f[..bytes.len()].copy_from_slice(&bytes);
+                f
+            } else {
+                if out.len() % 2 == 1 {
+                    out.push(0);
+                }
+                let at = u32::try_from(out.len()).ok()?;
+                out.extend(&bytes);
+                o.put32(at)
+            };
+            put(
+                &mut gps,
+                Raw {
+                    tag,
+                    kind,
+                    count,
+                    field,
+                },
+            );
+        }
+        let new_gps = push_ifd(&mut out, o, &gps, 0)?;
+        set(&mut ifd0, o, TAG_GPS_IFD, LONG, new_gps);
+    }
     // The thumbnail stays linked when the pixels do not change.
     let next = if c.is_some() { 0 } else { ifd1_at };
     let new_exif = push_ifd(&mut out, o, &exif, 0)?;
@@ -704,6 +805,27 @@ fn rewrite_in_place(
     let new_ifd0 = push_ifd(&mut out, o, &ifd0, next)?;
     out[4..8].copy_from_slice(&o.put32(new_ifd0));
     Some(out)
+}
+
+/// The GPS tags of a position: version, the two references and the two
+/// coordinates as degrees, minutes and seconds to a ten-thousandth.
+fn gps_position(o: Order, place: (i64, i64)) -> Vec<(u16, u16, u32, Vec<u8>)> {
+    let dms = |v: i64| {
+        // Ten-millionths of a degree to ten-thousandths of a second.
+        let total = (v.unsigned_abs() * 36 + 5) / 10;
+        let (deg, rest) = (total / 36_000_000, total % 36_000_000);
+        let (min, sec) = (rest / 600_000, rest % 600_000);
+        let part = |n: u64, d: u32| [o.put32(u32::try_from(n).unwrap_or(0)), o.put32(d)].concat();
+        [part(deg, 1), part(min, 1), part(sec, 10_000)].concat()
+    };
+    let side = |v: i64, plus: u8, minus: u8| vec![if v < 0 { minus } else { plus }, 0];
+    vec![
+        (0, 1, 4, vec![2, 3, 0, 0]),
+        (1, 2, 2, side(place.0, b'N', b'S')),
+        (2, 5, 3, dms(place.0)),
+        (3, 2, 2, side(place.1, b'E', b'W')),
+        (4, 5, 3, dms(place.1)),
+    ]
 }
 
 // ---------------------------------------------------------------------------
@@ -782,13 +904,19 @@ fn compact_from<R: Read + Seek>(r: &mut R) -> Option<Kept> {
         exif: (!empty).then_some(Exif::Compact(tree)),
         xmp,
         overrides: Vec::new(),
+        ..Kept::default()
     })
 }
 
 impl Tree {
     /// A fresh block: header, IFD 0, Exif IFD, GPS IFD, each followed by
     /// its values, with the overrides' values written over the tree's.
-    fn write(&self, c: Changes, overrides: &[TagOverride]) -> Option<Vec<u8>> {
+    fn write(
+        &self,
+        c: Changes,
+        overrides: &[TagOverride],
+        place: Option<(i64, i64)>,
+    ) -> Option<Vec<u8>> {
         let o = self.order;
         let mut out = Vec::new();
         out.extend(if o.le { b"II*\0" } else { b"MM\0*" });
@@ -825,9 +953,23 @@ impl Tree {
                 TagDir::Exif => upsert(&mut exif, e),
             }
         }
+        let mut gps = self.gps.clone();
+        if let Some(place) = place {
+            for (tag, kind, count, value) in gps_position(o, place) {
+                upsert(
+                    &mut gps,
+                    Entry {
+                        tag,
+                        kind,
+                        count,
+                        value,
+                    },
+                );
+            }
+        }
         // Pointers are placeholders until the sub-IFDs are written.
         upsert(&mut ifd0, entry(TAG_EXIF_IFD, LONG, 0));
-        if !self.gps.is_empty() {
+        if !gps.is_empty() {
             upsert(&mut ifd0, entry(TAG_GPS_IFD, LONG, 0));
         }
         let ifd0_fields = write_ifd(&mut out, o, &ifd0)?;
@@ -839,8 +981,8 @@ impl Tree {
             TAG_EXIF_IFD,
             o.put32(exif_at),
         );
-        if !self.gps.is_empty() {
-            let gps_at = write_ifd(&mut out, o, &self.gps)?.0;
+        if !gps.is_empty() {
+            let gps_at = write_ifd(&mut out, o, &gps)?.0;
             patch(
                 &mut out,
                 &ifd0,
@@ -982,8 +1124,106 @@ pub fn replace_exif(bytes: &[u8], block: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// `bytes` (a JPEG, PNG or WebP) with `packet` as its XMP packet, put in
+/// or replacing the one it has, every other byte as it was: how a copy of
+/// unchanged pixels gets the album's info (issue 312). None when the file
+/// cannot take it: another format, a packet too large for a JPEG segment,
+/// or a WebP without the extended header.
+pub fn replace_xmp(bytes: &[u8], packet: &[u8]) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(bytes.len() + packet.len() + 64);
+    if bytes.starts_with(&[0xff, 0xd8]) {
+        let seg_len = u16::try_from(packet.len() + XMP_JPEG_PREFIX.len() + 2).ok()?;
+        // Replace the packet's segment, or go after the EXIF segment, or
+        // after the JFIF header, or first.
+        let (at, old) = match jpeg_app_segment(bytes, 0xe1, XMP_JPEG_PREFIX) {
+            Some((at, len)) => (at, 2 + len),
+            None => {
+                let after = |found: Option<(usize, usize)>| found.map(|(at, len)| at + 2 + len);
+                let at = after(jpeg_app_segment(bytes, 0xe1, b"Exif\0\0"))
+                    .or_else(|| after(jpeg_app_segment(bytes, 0xe0, b"JFIF\0")))
+                    .unwrap_or(2);
+                (at, 0)
+            }
+        };
+        out.extend_from_slice(bytes.get(..at)?);
+        out.extend([0xff, 0xe1]);
+        out.extend(seg_len.to_be_bytes());
+        out.extend_from_slice(XMP_JPEG_PREFIX);
+        out.extend_from_slice(packet);
+        out.extend_from_slice(bytes.get(at + old..)?);
+    } else if bytes.starts_with(b"\x89PNG") {
+        // Signature (8) and IHDR (4 length, 4 type, 13 data, 4 CRC).
+        const AFTER_IHDR: usize = 33;
+        if bytes.len() < AFTER_IHDR || &bytes[12..16] != b"IHDR" {
+            return None;
+        }
+        let mut data = Vec::with_capacity(packet.len() + 24);
+        data.extend_from_slice(XMP_PNG_KEYWORD);
+        data.extend_from_slice(&[0, 0, 0, 0, 0]);
+        data.extend_from_slice(packet);
+        let n = u32::try_from(data.len()).ok()?;
+        let (at, old) = match png_xmp_chunk(bytes) {
+            Some((at, len)) => (at, 12 + len),
+            None => (AFTER_IHDR, 0),
+        };
+        out.extend_from_slice(&bytes[..at]);
+        out.extend(n.to_be_bytes());
+        out.extend(b"iTXt");
+        out.extend_from_slice(&data);
+        out.extend(crc32(&[b"iTXt", &data]).to_be_bytes());
+        out.extend_from_slice(bytes.get(at + old..)?);
+    } else if bytes.len() >= 30 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WEBP" {
+        // Only a file with the extended header (VP8X) says it has XMP.
+        if &bytes[12..16] != b"VP8X" {
+            return None;
+        }
+        let n = u32::try_from(packet.len()).ok()?;
+        let (at, old) = match chunk_at(bytes, 12, b"XMP ", true) {
+            Some((at, len)) => (at, 8 + len + (len & 1)),
+            None => (bytes.len(), 0),
+        };
+        out.extend_from_slice(&bytes[..at]);
+        out.extend(b"XMP ");
+        out.extend(n.to_le_bytes());
+        out.extend_from_slice(packet);
+        if packet.len() % 2 == 1 {
+            out.push(0);
+        }
+        out.extend_from_slice(bytes.get(at + old..)?);
+        out[20] |= 0x04; // the XMP flag of VP8X
+        let riff = u32::try_from(out.len() - 8).ok()?;
+        out[4..8].copy_from_slice(&riff.to_le_bytes());
+    } else {
+        return None;
+    }
+    Some(out)
+}
+
+/// Where a PNG's XMP `iTXt` chunk starts, and its data length.
+fn png_xmp_chunk(b: &[u8]) -> Option<(usize, usize)> {
+    let mut at = 8;
+    while at + 12 <= b.len() {
+        let len = u32::from_be_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]]) as usize;
+        let data = b.get(at + 8..at + 8 + len)?;
+        b.get(at + 8 + len..at + 12 + len)?;
+        match &b[at + 4..at + 8] {
+            b"iTXt" if data.starts_with(XMP_PNG_KEYWORD) => return Some((at, len)),
+            b"IEND" => return None,
+            _ => {}
+        }
+        at += 12 + len;
+    }
+    None
+}
+
 /// Where a JPEG's first EXIF APP1 segment starts, and its length field.
 fn jpeg_exif_segment(b: &[u8]) -> Option<(usize, usize)> {
+    jpeg_app_segment(b, 0xe1, b"Exif\0\0")
+}
+
+/// Where a JPEG's first segment of `kind` whose data starts with `prefix`
+/// starts, and its length field.
+fn jpeg_app_segment(b: &[u8], kind: u8, prefix: &[u8]) -> Option<(usize, usize)> {
     let mut at = 2;
     while at + 4 <= b.len() {
         if b[at] != 0xff {
@@ -1003,7 +1243,7 @@ fn jpeg_exif_segment(b: &[u8]) -> Option<(usize, usize)> {
         }
         let len = usize::from(u16::from_be_bytes([b[at + 2], b[at + 3]]));
         let data = b.get(at + 4..at + 2 + len)?;
-        if marker == 0xe1 && data.starts_with(b"Exif\0\0") {
+        if marker == kind && data.starts_with(prefix) {
             return Some((at, len));
         }
         at += 2 + len.max(2);

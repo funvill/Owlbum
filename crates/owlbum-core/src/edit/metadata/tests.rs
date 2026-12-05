@@ -113,6 +113,7 @@ fn a_colour_change_sets_colour_space_to_srgb() {
         exif: Some(Exif::Block(block)),
         xmp: None,
         overrides: Vec::new(),
+        ..Kept::default()
     };
     let out = kept
         .exif_for(
@@ -134,6 +135,7 @@ fn a_block_without_an_exif_ifd_gets_one_for_the_size() {
         exif: Some(Exif::Block(tiff::write(&ifd0))),
         xmp: None,
         overrides: Vec::new(),
+        ..Kept::default()
     };
     let after = Tags::parse(&kept.exif_for(CHANGED, usize::MAX).unwrap()).unwrap();
     assert_eq!(after.text(Dir::Main, 0x010f), Some("Owlcam"));
@@ -185,7 +187,7 @@ fn camera_tags_survive_the_compact_form_too() {
     else {
         panic!("compact");
     };
-    let after = Tags::parse(&t.write(CHANGED, &[]).unwrap()).unwrap();
+    let after = Tags::parse(&t.write(CHANGED, &[], None).unwrap()).unwrap();
     same_tags(&Tags::parse(&block).unwrap(), &after);
 }
 
@@ -215,6 +217,7 @@ fn files_without_metadata_keep_nothing_and_damage_never_panics() {
             exif: Some(Exif::Block(block[..cut].to_vec())),
             xmp: None,
             overrides: Vec::new(),
+            ..Kept::default()
         };
         let _ = kept.exif_for(CHANGED, usize::MAX);
     }
@@ -285,6 +288,7 @@ fn typed_values_are_written_over_a_kept_block() {
         exif: Some(Exif::Block(camera().exif_block().unwrap())),
         xmp: None,
         overrides: Vec::new(),
+        ..Kept::default()
     }
     .with_overrides(typed());
     assert!(kept.has_overrides());
@@ -336,6 +340,7 @@ fn the_same_pixels_keep_their_orientation_and_thumbnail() {
         exif: Some(Exif::Block(block)),
         xmp: None,
         overrides: Vec::new(),
+        ..Kept::default()
     }
     .with_overrides(typed());
     let out = kept.exif_overridden().unwrap();

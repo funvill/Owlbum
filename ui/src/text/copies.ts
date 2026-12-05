@@ -59,11 +59,25 @@ export const copiesText = {
   formatMakesChanged: "Choosing a format saves changed copies.",
   quality: "JPEG quality",
   qualityHelp: "50 to 100. Used for the copies saved as JPEG.",
-  metadata: "Metadata",
+  metadata: "Metadata from the file",
   metadataKeep: "Keep all",
   metadataNoLocation: "Remove location only",
   metadataNone: "Remove all (EXIF, XMP, IPTC)",
   metadataHelp: "The colour profile is always kept.",
+  /** What the album knows about each photo, written so other programs can read it. */
+  album: "Info from the album",
+  albumHelp: "Written into each copy as XMP, which other photo programs read.",
+  albumHelpOriginal: "An exact copy cannot hold it. A file beside each copy can.",
+  albumParts: {
+    typed: "Title, notes, star and your fields",
+    place: "Place",
+    people: "People",
+    keywords: "Keywords and species",
+    description: "Description text",
+  },
+  albumNoPlace: "Left out: the location is removed.",
+  sidecar: "Also write a .xmp file beside each copy",
+  sidecarHelp: "Named after the copy, such as IMG_1234.jpg.xmp. Only for photos that have info.",
   outOfRange: (lo: number, hi: number) => `A whole number from ${group(lo)} to ${group(hi)}`,
   /** Save's tooltip while a number is wrong: the field, then what it needs. */
   fieldOutOfRange: (field: string, lo: number, hi: number) =>
@@ -78,6 +92,9 @@ export const copiesText = {
   summaryNoEdits: "without edits",
   summaryNoLocation: "location removed",
   summaryNoMetadata: "metadata removed",
+  summaryAlbumInfo: "with album info",
+  summaryNoAlbumInfo: "without album info",
+  summarySidecars: ".xmp files beside them",
   cancel: "Cancel",
   save: "Save",
   /** The bar under the top bar while copies are saved. */

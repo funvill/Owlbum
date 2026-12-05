@@ -48,8 +48,29 @@ interface Draft {
   name: string;
   kind: FieldKind;
   section: FieldSection;
+  /** The metadata property its values are written to (`PROPERTIES`). */
+  property: string;
   choices: string;
 }
+
+/**
+ * The properties a field of the owner's can be written to when photos are
+ * exported or a sidecar is kept: Rust's `fields::PROPERTIES`, Owlbum's own
+ * first.
+ */
+export const PROPERTIES = [
+  "owlbum",
+  "title",
+  "description",
+  "keywords",
+  "headline",
+  "creator",
+  "copyright",
+  "location",
+  "city",
+  "state",
+  "country",
+] as const;
 
 const isList = (kind: FieldKind) => kind === "one" || kind === "many";
 
@@ -97,6 +118,13 @@ function FieldForm({
         options={SECTIONS.map((s) => ({ value: s, label: t.sections[s] }))}
         onChange={(s) => onChange({ ...draft, section: s === "place" ? "place" : "notes" })}
       />
+      <SelectField
+        label={t.property}
+        value={draft.property}
+        options={PROPERTIES.map((p) => ({ value: p, label: t.properties[p] ?? p }))}
+        onChange={(property) => onChange({ ...draft, property })}
+      />
+      <p className="ow-settings__note">{t.propertyHelp}</p>
       {isList(draft.kind) && (
         <TextArea label={t.choices} value={draft.choices} onChange={(choices) => onChange({ ...draft, choices })} />
       )}
@@ -195,13 +223,13 @@ export function FieldsSettings() {
               kind: draft.kind,
               section: draft.section,
               enabled: true,
-              property: "owlbum",
+              property: draft.property,
               choices,
               builtin: false,
               used: 0,
             },
           ]
-        : fields.map((f) => (f.id === draft.id ? { ...f, name, section: draft.section, choices } : f));
+        : fields.map((f) => (f.id === draft.id ? { ...f, name, section: draft.section, property: draft.property, choices } : f));
     void send(next, true).then((ok) => {
       if (ok) setDraft(null);
     });
@@ -210,7 +238,7 @@ export function FieldsSettings() {
   const startAdd = () => {
     setFormError(null);
     setRemoving(null);
-    setDraft({ id: "", name: "", kind: "short", section: "notes", choices: "" });
+    setDraft({ id: "", name: "", kind: "short", section: "notes", property: "owlbum", choices: "" });
   };
 
   return (
@@ -224,7 +252,7 @@ export function FieldsSettings() {
               <div className="ow-tagging-settings__row">
                 <Checkbox
                   label={name}
-                  description={t.about(t.kinds[f.kind], t.sections[f.section], f.used, f.builtin)}
+                  description={t.about(t.kinds[f.kind], t.sections[f.section], f.used, f.builtin, t.writtenAs(f.property))}
                   checked={f.enabled}
                   disabled={off !== undefined}
                   onChange={(on) => void send(fields.map((x) => (x.id === f.id ? { ...x, enabled: on } : x)))}
@@ -251,7 +279,7 @@ export function FieldsSettings() {
                         onClick={() => {
                           setFormError(null);
                           setRemoving(null);
-                          setDraft({ id: f.id, name: f.name, kind: f.kind, section: f.section, choices: f.choices.join("\n") });
+                          setDraft({ id: f.id, name: f.name, kind: f.kind, section: f.section, property: f.property, choices: f.choices.join("\n") });
                         }}
                       />
                       <IconButton

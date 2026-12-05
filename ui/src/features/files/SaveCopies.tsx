@@ -60,7 +60,22 @@ export const COPY_DEFAULTS: CopyOptions = {
   format: "keep",
   quality: 90,
   metadata: "keep",
+  album: { typed: true, place: true, people: true, keywords: true, description: true },
+  sidecar: false,
 };
+
+/** The album info checkboxes, in the dialog's order. */
+const ALBUM_PARTS = ["typed", "place", "people", "keywords", "description"] as const;
+
+/**
+ * True when a copy made by `o` carries album info: as Rust's
+ * `CopyOptions::album_info`, an exact copy carries it only in a sidecar,
+ * and "Remove location only" leaves the place out.
+ */
+export function carriesAlbumInfo(o: CopyOptions): boolean {
+  if (o.mode === "original" && !o.sidecar) return false;
+  return ALBUM_PARTS.some((part) => o.album[part] && !(part === "place" && o.mode !== "original" && o.metadata === "no_location"));
+}
 
 /** The ranges Rust checks (`files::copies`). */
 const RANGES = { long_edge: [16, 100_000], max_mb: [1, 10_000], quality: [50, 100] } as const;
@@ -139,13 +154,16 @@ function jpegCan(o: CopyOptions): boolean {
 
 /** The line above the buttons: what Save will write (issue 279). */
 export function copiesSummary(o: CopyOptions, count: number): string {
-  if (o.mode === "original") return t.summaryOriginal(count);
+  const sidecars = o.sidecar && carriesAlbumInfo(o);
+  if (o.mode === "original") return t.summaryOriginal(count) + (sidecars ? `, ${t.summarySidecars}` : "");
   const parts: string[] = [];
   if (!o.edits) parts.push(t.summaryNoEdits);
   if (o.resize) parts.push(t.summaryLongEdge(o.long_edge));
   if (o.limit) parts.push(t.summaryUnder(o.max_mb));
   if (o.metadata === "no_location") parts.push(t.summaryNoLocation);
   if (o.metadata === "none") parts.push(t.summaryNoMetadata);
+  parts.push(carriesAlbumInfo(o) ? t.summaryAlbumInfo : t.summaryNoAlbumInfo);
+  if (sidecars) parts.push(t.summarySidecars);
   const format = o.format === "keep" ? t.summaryOwnFormat : t.formats[o.format];
   return t.summaryChanged(count, format, parts);
 }
@@ -184,7 +202,7 @@ function CopiesForm({ asking }: { asking: Asking }) {
   const remembered = useSettingsStore((s) => s.settings?.save_copies) ?? COPY_DEFAULTS;
   // Original files are written in their own format, whatever was remembered.
   const [o, setO] = useState<CopyOptions>(() => {
-    const start = { ...COPY_DEFAULTS, ...remembered };
+    const start = { ...COPY_DEFAULTS, ...remembered, album: { ...COPY_DEFAULTS.album, ...remembered.album } };
     return start.mode === "original" ? { ...start, format: "keep" } : start;
   });
   const [numbers, setNumbers] = useState<Record<NumberKey, string>>(() => ({
@@ -359,6 +377,22 @@ function CopiesForm({ asking }: { asking: Asking }) {
                 { value: "none", label: t.metadataNone },
               ]}
             />
+          </Section>
+          <Section title={t.album} note={changed ? t.albumHelp : t.albumHelpOriginal}>
+            {ALBUM_PARTS.map((part) => {
+              const noPlace = part === "place" && changed && o.metadata === "no_location";
+              return (
+                <Checkbox
+                  key={part}
+                  label={t.albumParts[part]}
+                  description={noPlace ? t.albumNoPlace : undefined}
+                  disabled={noPlace || (!changed && !o.sidecar)}
+                  checked={o.album[part] && !noPlace}
+                  onChange={(on) => set({ album: { ...o.album, [part]: on } })}
+                />
+              );
+            })}
+            <Checkbox label={t.sidecar} description={t.sidecarHelp} checked={o.sidecar} onChange={(sidecar) => set({ sidecar })} />
           </Section>
         </div>
       </div>

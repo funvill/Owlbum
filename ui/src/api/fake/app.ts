@@ -43,6 +43,8 @@ export const defaultSettings: Settings = {
     format: "keep",
     quality: 90,
     metadata: "keep",
+    album: { typed: true, place: true, people: true, keywords: true, description: true },
+    sidecar: false,
   },
   "edit.presets": [],
 };

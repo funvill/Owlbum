@@ -191,7 +191,7 @@ describe("the Save as… dialog", () => {
     await show(2);
     const dialog = await openDialog(1);
     const why = "Original files are copied exactly. Choose Changed copies to change them.";
-    for (const name of ["Size", "Metadata"]) {
+    for (const name of ["Size", "Metadata from the file"]) {
       const section = within(dialog).getByRole("group", { name });
       expect(section).toBeDisabled();
       expect(section).toHaveAccessibleDescription(why);
@@ -224,17 +224,68 @@ describe("the Save as… dialog", () => {
     );
     fireEvent.click(within(dialog).getByRole("radio", { name: /Remove location only/ }));
     expect(within(dialog).getByTestId("copies-summary")).toHaveTextContent(
-      "2 photos → PNG, longest side 2,048 px, under 20 MB, location removed",
+      "2 photos → PNG, longest side 2,048 px, under 20 MB, location removed, with album info",
     );
     expect(within(dialog).getByRole("group", { name: "Size" })).toHaveAccessibleDescription("longest side 2,048 px, under 20 MB");
     expect(within(dialog).getByRole("button", { name: "Save" })).toHaveAccessibleDescription(
-      "2 photos → PNG, longest side 2,048 px, under 20 MB, location removed",
+      "2 photos → PNG, longest side 2,048 px, under 20 MB, location removed, with album info",
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(callsOf("file_save_copies")).toHaveLength(1));
     expect(callsOf("file_save_copies")[0]).toMatchObject({
       options: { mode: "changed", format: "png", resize: true, limit: true, metadata: "no_location" },
     });
+  });
+
+  it("chooses the album info a copy carries, and a file beside each copy", async () => {
+    setup({ folder: "D:/Out", mode: "changed" });
+    await show(2);
+    const dialog = await openDialog(1);
+    const box = (name: RegExp) => within(dialog).getByRole("checkbox", { name });
+    for (const name of [/Title, notes, star/, /^Place/, /^People/, /Keywords and species/, /Description text/]) {
+      expect(box(name)).toBeChecked();
+    }
+    expect(box(/Also write a \.xmp file/)).not.toBeChecked();
+    expect(within(dialog).getByTestId("copies-summary")).toHaveTextContent("with album info");
+
+    // With the location removed, the place is left out and says why.
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Remove location only/ }));
+    expect(box(/^Place/)).toBeDisabled();
+    expect(box(/^Place/)).not.toBeChecked();
+    expect(box(/^Place/)).toHaveAccessibleDescription("Left out: the location is removed.");
+
+    fireEvent.click(box(/^People/));
+    fireEvent.click(box(/Also write a \.xmp file/));
+    expect(within(dialog).getByTestId("copies-summary")).toHaveTextContent(
+      "1 photo → their own format, location removed, with album info, .xmp files beside them",
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(callsOf("file_save_copies")).toHaveLength(1));
+    expect(callsOf("file_save_copies")[0]).toMatchObject({
+      options: { sidecar: true, album: { typed: true, place: true, people: false, keywords: true, description: true } },
+    });
+  });
+
+  it("an exact copy carries album info only in a file beside it", async () => {
+    setup({ folder: "D:/Out" });
+    await show(2);
+    const dialog = await openDialog(1);
+    const box = (name: RegExp) => within(dialog).getByRole("checkbox", { name });
+    expect(within(dialog).getByRole("group", { name: "Info from the album" })).toHaveAccessibleDescription(
+      "An exact copy cannot hold it. A file beside each copy can.",
+    );
+    expect(box(/^People/)).toBeDisabled();
+    expect(within(dialog).getByTestId("copies-summary")).toHaveTextContent(/^1 exact copy$/);
+    fireEvent.click(box(/Also write a \.xmp file/));
+    expect(box(/^People/)).toBeEnabled();
+    expect(within(dialog).getByTestId("copies-summary")).toHaveTextContent("1 exact copy, .xmp files beside them");
+  });
+
+  it("a choice remembered before album info opens with everything on", async () => {
+    setup({ folder: "D:/Out", mode: "changed", album: undefined, sidecar: undefined } as never);
+    await show(2);
+    const dialog = await openDialog(1);
+    expect(within(dialog).getByRole("checkbox", { name: /^People/ })).toBeChecked();
   });
 
   it("original files are always in their own format", async () => {

@@ -485,6 +485,7 @@ command! {
         job.stop.store(false, Ordering::SeqCst);
         let stop = Arc::clone(&job.stop);
         let emit_to = app.clone();
+        let album_info = options.album_info();
         let out = off_main(text::files::SAVING_COPIES, move || {
             let open = scanner.open();
             let targets = files::resolve(open.album, open.overlay, &photo_ids, usize::MAX, &exists)?;
@@ -496,6 +497,8 @@ command! {
                         t,
                         files::stored_edit(open.album, t.photo.id),
                         owlbum_core::info::exif_edit::overrides_of(open.album, t.photo.id),
+                        owlbum_core::info::travel::info_of(open.album, t.photo.id, album_info),
+                        owlbum_core::info::travel::place_of(open.album, t.photo.id, album_info),
                     )
                 })
                 .collect();

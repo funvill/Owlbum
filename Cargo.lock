@@ -3955,7 +3955,7 @@ dependencies = [
 
 [[package]]
 name = "owlbum"
-version = "0.2.10"
+version = "0.2.11"
 dependencies = [
  "arboard",
  "clipboard-win",
@@ -3985,7 +3985,7 @@ dependencies = [
 
 [[package]]
 name = "owlbum-core"
-version = "0.2.10"
+version = "0.2.11"
 dependencies = [
  "chrono",
  "fast_image_resize",
@@ -4025,7 +4025,7 @@ dependencies = [
 
 [[package]]
 name = "owlbum-fixtures"
-version = "0.2.10"
+version = "0.2.11"
 dependencies = [
  "image",
  "jxl-oxide",

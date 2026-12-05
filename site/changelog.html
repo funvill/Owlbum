@@ -33,6 +33,7 @@
       <h1 id="page-heading">Changelog</h1>
       <p class="lead">What changed in each version of Owlbum, newest first. Versions below 1.0.0 are test builds.</p>
       <ul class="plain toc">
+      <li><a href="#v0-2-11">0.2.11</a> <span class="muted">2026-12-05</span></li>
       <li><a href="#v0-2-10">0.2.10</a> <span class="muted">2026-12-05</span></li>
       <li><a href="#v0-2-9">0.2.9</a> <span class="muted">2026-12-05</span></li>
       <li><a href="#v0-2-8">0.2.8</a> <span class="muted">2026-12-03</span></li>
@@ -55,6 +56,25 @@
       </ul>
     </div>
   </section>
+
+<section id="v0-2-11" class="band" aria-labelledby="v0-2-11-heading">
+  <div class="wrap narrow">
+    <h2 id="v0-2-11-heading"><a href="https://github.com/funvill/Owlbum/tree/f59db43">0.2.11</a> <span class="muted">2026-12-05</span></h2>
+    <h3>Added</h3>
+    <ul class="plain">
+      <li>Save as can write what the album knows about a photo into each copy: title, notes, star, your own fields, place, people, the keywords and species from photo tagging, and the description. It is written as XMP, which other photo programs read. The new Info from the album section of the dialog has a check box for each (issue 312).</li>
+      <li>Also write a .xmp file beside each copy, in the same section, puts the info in a small file named after the copy, such as IMG_1234.jpg.xmp. That is how an exact copy, a RAW file or a video takes its info along (issue 312).</li>
+      <li>Keep a .xmp file beside each photo, in Settings &gt; Photo info, keeps such a file next to every photo of the album that has info and writes it again a few seconds after the info changes. A file that is already there keeps what other programs wrote in it (issue 312).</li>
+      <li>Owlbum reads titles, descriptions, people, places, ratings and keywords that other programs wrote into JPEG, PNG and WebP pictures or into .xmp files beside the photos. A value fills an empty box the first time, and replaces Owlbum's when another program changes the file later. Keywords need a field of your own written as Keywords (issue 312).</li>
+      <li>Written as, on each field of your own in Settings &gt; Photo info, chooses where its value goes in a copy or a .xmp file: a standard place such as Title, Keywords, Creator, Copyright or City, or Owlbum's own (issue 312).</li>
+    </ul>
+    <h3>Changed</h3>
+    <ul class="plain">
+      <li>Remove location only, in Save as, now takes just the place out of a photo's XMP data and keeps the rest. Before, it left out all of the XMP data when any of it named a place (issue 312).</li>
+      <li>Moving a photo to the Recycle Bin moves its .xmp file with it (issue 312).</li>
+    </ul>
+  </div>
+</section>
 
 <section id="v0-2-10" class="band" aria-labelledby="v0-2-10-heading">
   <div class="wrap narrow">

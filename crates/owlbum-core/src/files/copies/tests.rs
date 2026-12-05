@@ -1023,6 +1023,23 @@ fn has(bytes: &[u8], needle: &[u8]) -> bool {
 }
 
 #[test]
+fn a_webp_kept_in_its_own_format_stays_lossless() {
+    let s = Setup::new();
+    let item = s.photo("a.webp", "webp", &encode::webp(&noise(320, 240)));
+    let opts = CopyOptions {
+        format: CopyFormat::Keep,
+        lossless: false,
+        resize: true,
+        long_edge: 160,
+        ..s.opts(CopyMode::Changed)
+    };
+    assert_eq!(run(&[item], &opts).saved, 1);
+    let copy = fs::read(s.out().join("a.webp")).unwrap();
+    assert!(has(&copy, b"VP8L") && !has(&copy, b"VP8 "));
+    assert_eq!(size_of(&copy), (160, 120));
+}
+
+#[test]
 fn a_lossy_webp_is_smaller_keeps_its_metadata_and_reads_back() {
     let s = Setup::new();
     let bytes = encode::jpeg(&noise(320, 240), 95, &camera());

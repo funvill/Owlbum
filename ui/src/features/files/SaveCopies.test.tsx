@@ -405,6 +405,63 @@ describe("the Save as… dialog", () => {
     expect(toasts().map((t) => t.message)).toContain("Added the preset Website gallery (2)");
   });
 
+  it("renames and deletes a preset of your own, with its folder", async () => {
+    const mine = { name: "Mine", options: { ...COPY_DEFAULTS, mode: "changed" as const, quality: 77 } };
+    setup({ folder: "D:/Out", mode: "changed", quality: 77, preset: "Mine" });
+    const before = useSettingsStore.getState().settings;
+    if (before === null) throw new Error("no settings");
+    useSettingsStore.setState({
+      settings: { ...before, "save_copies.presets": [mine], "save_copies.folders": { Mine: "D:/Out", Other: "D:/X" } },
+    });
+    await show(2);
+    const dialog = await openDialog(1);
+    const preset = within(dialog).getByRole("combobox", { name: "Preset" });
+    await waitFor(() => expect(within(preset).getAllByRole("option").length).toBeGreaterThan(1));
+    expect(preset).toHaveValue("Mine");
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "More for presets" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Rename…" }));
+    const form = within(dialog).getByRole("form", { name: "Rename" });
+    fireEvent.change(within(form).getByRole("textbox", { name: "Preset name" }), { target: { value: "Site" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Rename" }));
+    await waitFor(() => expect(callsOf("app_settings_set")).toHaveLength(1));
+    const renamed = (callsOf("app_settings_set")[0] as { patch: Record<string, unknown> }).patch;
+    expect(renamed["save_copies.presets"]).toMatchObject([{ name: "Site" }]);
+    expect(renamed["save_copies.folders"]).toEqual({ Site: "D:/Out", Other: "D:/X" });
+    await waitFor(() => expect(within(preset).getAllByRole("option").map((o) => o.textContent)).toContain("Site"));
+    await waitFor(() => expect(preset).toHaveValue("Site"));
+    expect(within(dialog).queryByText(/^Changed from/)).toBeNull();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "More for presets" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    await waitFor(() => expect(callsOf("app_settings_set")).toHaveLength(2));
+    const deleted = (callsOf("app_settings_set")[1] as { patch: Record<string, unknown> }).patch;
+    expect(deleted["save_copies.presets"]).toEqual([]);
+    expect(deleted["save_copies.folders"]).toEqual({ Other: "D:/X" });
+    await waitFor(() => expect(preset).toHaveValue(""));
+    expect(within(dialog).getByRole("spinbutton", { name: /^Quality/ })).toHaveValue(77);
+  });
+
+  it("does not say a preset was saved when it could not be stored", async () => {
+    setup(
+      { folder: "D:/Out" },
+      {
+        app_settings_set: () => {
+          throw new Error("disk full");
+        },
+      },
+    );
+    await show(2);
+    const dialog = await openDialog(1);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save as preset…" }));
+    const form = within(dialog).getByRole("form", { name: "Save preset" });
+    fireEvent.change(within(form).getByRole("textbox", { name: "Preset name" }), { target: { value: "Mine" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save preset" }));
+    await waitFor(() => expect(toasts().some((t) => t.kind === "error")).toBe(true));
+    expect(toasts().map((t) => t.message)).not.toContain("Saved the preset Mine");
+    expect(within(dialog).getByRole("form", { name: "Save preset" })).toBeInTheDocument();
+  });
+
   it("a changed number is a changed preset", async () => {
     setup({ folder: "D:/Out" });
     await show(2);

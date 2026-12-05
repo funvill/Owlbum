@@ -1385,3 +1385,52 @@ fn a_copy_is_written_under_a_part_name_that_never_stays() {
     assert!(s.out().join("a (4).jpg").is_file() && !s.out().join("a (3).jpg").exists());
     assert_eq!(fs::read(s.out().join("a (3).jpg.part")).unwrap(), b"theirs");
 }
+
+#[test]
+fn an_unticked_part_is_left_out_of_a_drawn_webp_copy() {
+    // The Website gallery's path: the copy is drawn, made smaller and
+    // written as a lossy WebP.
+    let s = Setup::new();
+    let png = metadata::png_with_xmp(encode::png_rgb(&noise(64, 48)), RATED);
+    let mut item = s.photo("a.png", "png", &png);
+    item.info.add(Prop::Subject, "birds");
+    let opts = CopyOptions {
+        album: AlbumInfo {
+            star: false,
+            people: false,
+            keywords: false,
+            ..AlbumInfo::ALL
+        },
+        format: CopyFormat::Webp,
+        lossless: false,
+        resize: true,
+        long_edge: 32,
+        ..s.opts(CopyMode::Changed)
+    };
+    assert_eq!(run(&[item], &opts).saved, 1);
+    let copy = fs::read(s.out().join("a.webp")).unwrap();
+    assert_eq!(size_of(&copy), (32, 24));
+    let packet = String::from_utf8(xmp_of(&copy).unwrap()).unwrap();
+    assert!(!packet.contains("Rating") && !packet.contains("peacock") && !packet.contains("Grace"));
+    assert!(packet.contains("birds") && packet.contains("crs:Exposure2012"));
+}
+
+#[test]
+fn unticked_parts_a_file_does_not_hold_leave_the_copy_exact() {
+    let s = Setup::new();
+    // THEIRS holds a title and a city, and none of what is unticked.
+    let png = metadata::png_with_xmp(encode::png_rgb(&noise(8, 8)), THEIRS);
+    let item = s.photo("a.png", "png", &png);
+    let opts = CopyOptions {
+        album: AlbumInfo {
+            star: false,
+            people: false,
+            keywords: false,
+            description: false,
+            ..AlbumInfo::ALL
+        },
+        ..s.opts(CopyMode::Changed)
+    };
+    assert_eq!(run(&[item], &opts).saved, 1);
+    assert_eq!(fs::read(s.out().join("a.png")).unwrap(), png);
+}

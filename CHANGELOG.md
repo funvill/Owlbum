@@ -9,6 +9,8 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+## [0.2.10] - 2026-12-05
+
 ### Added
 
 - Title: a one-line title for each photo, above Notes in the details
@@ -840,7 +842,8 @@ The first test build: milestones 0 (foundation), 1 (browse) and 2
   text search, undo, and Tidy.
 - Timeline and map views, and reopening where you were.
 
-[Unreleased]: https://github.com/funvill/Owlbum/compare/77a3bb2...HEAD
+[Unreleased]: https://github.com/funvill/Owlbum/compare/ff81371...HEAD
+[0.2.10]: https://github.com/funvill/Owlbum/tree/ff81371
 [0.2.9]: https://github.com/funvill/Owlbum/tree/77a3bb2
 [0.2.8]: https://github.com/funvill/Owlbum/tree/8fa465a
 [0.2.7]: https://github.com/funvill/Owlbum/tree/2b1b9f8

@@ -12,7 +12,7 @@ use crate::xmp::{Info, Prop};
 
 /// Which album info is written, as the Save as dialog's checkboxes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(default)]
+#[serde(default, from = "StoredAlbumInfo")]
 pub struct AlbumInfo {
     /// Title, notes and the fields of the Notes section.
     pub typed: bool,
@@ -32,6 +32,46 @@ pub struct AlbumInfo {
 impl Default for AlbumInfo {
     fn default() -> Self {
         Self::ALL
+    }
+}
+
+/// The choices as they are stored. Settings from before issue 313 have no
+/// star of their own: it went with what was typed, so it follows that.
+#[derive(Deserialize)]
+#[serde(default)]
+struct StoredAlbumInfo {
+    typed: bool,
+    star: Option<bool>,
+    place: bool,
+    people: bool,
+    keywords: bool,
+    description: bool,
+}
+
+impl Default for StoredAlbumInfo {
+    fn default() -> Self {
+        let all = AlbumInfo::ALL;
+        Self {
+            typed: all.typed,
+            star: None,
+            place: all.place,
+            people: all.people,
+            keywords: all.keywords,
+            description: all.description,
+        }
+    }
+}
+
+impl From<StoredAlbumInfo> for AlbumInfo {
+    fn from(s: StoredAlbumInfo) -> Self {
+        Self {
+            typed: s.typed,
+            star: s.star.unwrap_or(s.typed),
+            place: s.place,
+            people: s.people,
+            keywords: s.keywords,
+            description: s.description,
+        }
     }
 }
 

@@ -405,6 +405,28 @@ describe("the Save as… dialog", () => {
     expect(toasts().map((t) => t.message)).toContain("Added the preset Website gallery (2)");
   });
 
+  it("a changed number is a changed preset", async () => {
+    setup({ folder: "D:/Out" });
+    await show(2);
+    const dialog = await openDialog(1);
+    const preset = within(dialog).getByRole("combobox", { name: "Preset" });
+    await waitFor(() => expect(within(preset).getAllByRole("option").length).toBeGreaterThan(1));
+    fireEvent.change(preset, { target: { value: "Website gallery" } });
+    fireEvent.change(within(dialog).getByRole("spinbutton", { name: /^Quality/ }), { target: { value: "70" } });
+    expect(preset).toHaveValue("");
+    expect(within(dialog).getByText("Changed from Website gallery")).toBeInTheDocument();
+  });
+
+  it("a remembered preset that is gone leaves the choices with no preset", async () => {
+    setup({ folder: "D:/Out", mode: "changed", quality: 77, preset: "Deleted since" });
+    await show(2);
+    const dialog = await openDialog(1);
+    const preset = within(dialog).getByRole("combobox", { name: "Preset" });
+    await waitFor(() => expect(preset).toHaveValue(""));
+    expect(within(dialog).getByRole("spinbutton", { name: /^Quality/ })).toHaveValue(77);
+    expect(within(dialog).queryByText(/^Changed from/)).toBeNull();
+  });
+
 });
 
 describe("the job", () => {

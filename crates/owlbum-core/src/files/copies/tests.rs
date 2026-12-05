@@ -1108,6 +1108,11 @@ fn slugs_are_lower_case_words_joined_by_hyphens() {
     assert_eq!(slug("  Café “Zoë” — Ærø, 2024! "), "cafe-zoe-aero-2024");
     assert_eq!(slug("IMG_1234"), "img-1234");
     assert_eq!(slug("?!"), "photo");
+    assert_eq!(slug("The heron's nest"), "the-herons-nest");
+    assert_eq!(slug("The heron’s nest"), "the-herons-nest");
+    assert_eq!(slug("CON"), "con-photo");
+    assert_eq!(slug("Com1"), "com1-photo");
+    assert_eq!(slug("Common"), "common");
     assert_eq!(slug(&"word ".repeat(40)).chars().count(), 79);
     assert_eq!(
         numbered("heron", ".webp", 2, CopyNames::Title),
@@ -1217,4 +1222,64 @@ fn the_star_has_its_own_choice() {
     );
     assert!(old.lossless && !old.srgb && !old.private);
     assert_eq!(old.names, CopyNames::Original);
+    // Before issue 313 the star went with what was typed.
+    let off: CopyOptions = serde_json::from_str(r#"{"album":{"typed":false}}"#).unwrap();
+    assert!(!off.album.star && off.album.place);
+    let own: CopyOptions =
+        serde_json::from_str(r#"{"album":{"typed":false,"star":true}}"#).unwrap();
+    assert!(own.album.star && !own.album.typed);
+}
+
+/// By hand: writes a Website gallery export of a large, turned photo with
+/// private details into `OWLBUM_OUT`, for ExifTool to read (issue 313).
+#[test]
+#[ignore = "writes into OWLBUM_OUT"]
+fn website_gallery_for_another_reader() {
+    let out = std::env::var("OWLBUM_OUT").expect("OWLBUM_OUT");
+    let s = Setup::new();
+    let meta = Meta {
+        serial: Some("SN-4471-OWL"),
+        owner: Some("Ada Lovelace"),
+        lens: Some("Hoot 100-400"),
+        orientation: 6,
+        exposure: Some([1, 1000]),
+        f_number_x10: Some(63),
+        iso: Some(640),
+        focal_mm: Some(435),
+        ..camera()
+    };
+    let bytes = encode::jpeg(&noise(4000, 3000), 92, &meta);
+    let mut info = Info::default();
+    info.add(Prop::Title, "Great blue heron at dusk");
+    info.add(Prop::Description, "Fishing in the shallows.");
+    info.add(Prop::Subject, "birds");
+    info.add(Prop::Location, "Stanley Park");
+    info.add(Prop::City, "Vancouver");
+    let item = s
+        .photo("IMG_0001.JPG", "jpeg", &bytes)
+        .titled(Some("Great blue heron at dusk".into()));
+    let item = CopySource { info, ..item };
+    let opts = CopyOptions {
+        folder: Some(out),
+        ..crate::files::presets::built_in().remove(0).options
+    };
+    assert_eq!(run(&[item], &opts).saved, 1);
+}
+
+/// By hand: a Website gallery export of the JPEG named in `OWLBUM_IN`
+/// (a real camera's file) into `OWLBUM_OUT`.
+#[test]
+#[ignore = "reads OWLBUM_IN and writes into OWLBUM_OUT"]
+fn website_gallery_of_a_real_file() {
+    let source = PathBuf::from(std::env::var("OWLBUM_IN").expect("OWLBUM_IN"));
+    let out = std::env::var("OWLBUM_OUT").expect("OWLBUM_OUT");
+    let s = Setup::new();
+    let item = s
+        .photo("real.jpg", "jpeg", &fs::read(source).unwrap())
+        .titled(Some("A real camera's photo".into()));
+    let opts = CopyOptions {
+        folder: Some(out),
+        ..crate::files::presets::built_in().remove(0).options
+    };
+    assert_eq!(run(&[item], &opts).saved, 1);
 }

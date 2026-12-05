@@ -287,6 +287,12 @@ function CopiesForm({ asking }: { asking: Asking }) {
   const setNumber = (key: NumberKey, v: string) => {
     setDirty(true);
     setNumbers((n) => ({ ...n, [key]: v }));
+    setO((now) => (now.preset === null ? now : { ...now, preset: null }));
+  };
+  // The remembered preset was deleted or renamed since: the choices stay.
+  const presetGone = () => {
+    setBase(null);
+    setO((now) => (now.preset === null ? now : { ...now, preset: null }));
   };
   const changed = o.mode === "changed";
   const withQuality = qualityUsed(o);
@@ -374,7 +380,7 @@ function CopiesForm({ asking }: { asking: Asking }) {
         </>
       }
     >
-      <PresetRow options={options} base={base} blocked={firstBad !== undefined} onUse={usePreset} onNamed={setBase} />
+      <PresetRow options={options} base={base} blocked={firstBad !== undefined} onUse={usePreset} onNamed={setBase} onGone={presetGone} />
       <div className="ow-copies">
         <div className="ow-copies__column">
           <Section title={t.where}>
@@ -515,16 +521,19 @@ interface PresetRowProps {
   onUse: (preset: CopyPreset, folder: string | null) => void;
   /** The choices were saved under, or renamed to, this name. */
   onNamed: (name: string) => void;
+  /** The preset the choices name is not in the list any more. */
+  onGone: () => void;
 }
 
 /**
  * The first row of the dialog (issue 313): the preset picker, Save as
  * preset…, and a menu to rename, delete, write to a file and read from one.
  */
-function PresetRow({ options, base, blocked, onUse, onNamed }: PresetRowProps) {
+function PresetRow({ options, base, blocked, onUse, onNamed, onGone }: PresetRowProps) {
   const own = useSettingsStore((s) => s.settings?.["save_copies.presets"]) ?? NO_PRESETS;
   const folders = useSettingsStore((s) => s.settings?.["save_copies.folders"]) ?? NO_FOLDERS;
-  const [builtIn, setBuiltIn] = useState<CopyPreset[]>([]);
+  // Null until they are read, so a preset is not taken for gone too soon.
+  const [loaded, setBuiltIn] = useState<CopyPreset[] | null>(null);
   const [naming, setNaming] = useState<{ kind: "save" | "rename"; name: string } | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
 
@@ -535,14 +544,21 @@ function PresetRow({ options, base, blocked, onUse, onNamed }: PresetRowProps) {
       .then((list) => {
         if (!gone) setBuiltIn(list);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!gone) setBuiltIn([]);
+      });
     return () => {
       gone = true;
     };
   }, []);
 
+  const builtIn = loaded ?? NO_PRESETS;
   const all = [...builtIn, ...own];
   const picked = options.preset;
+  const stale = loaded !== null && picked !== null && !all.some((p) => p.name === picked);
+  useEffect(() => {
+    if (stale) onGone();
+  }, [stale, onGone]);
   const mine = own.find((p) => p.name === picked);
   const taken = (name: string, but?: string) =>
     all.some((p) => p.name !== but && p.name.toLowerCase() === name.toLowerCase());
@@ -561,7 +577,10 @@ function PresetRow({ options, base, blocked, onUse, onNamed }: PresetRowProps) {
         : [...own, { name, options: presetOptions(options) }];
     // A renamed preset keeps the folder it was used with.
     const moved = naming.kind === "rename" && picked !== null ? folders[picked] : undefined;
-    const extra = moved !== undefined ? { "save_copies.folders": { ...folders, [name]: moved } } : {};
+    const extra =
+      moved !== undefined && picked !== null
+        ? { "save_copies.folders": { ...without(folders, picked), [name]: moved } }
+        : {};
     store(list, extra)
       .then(() => {
         setNaming(null);
@@ -575,7 +594,11 @@ function PresetRow({ options, base, blocked, onUse, onNamed }: PresetRowProps) {
 
   const remove = () => {
     if (mine === undefined) return;
-    store(own.filter((p) => p.name !== mine.name))
+    const extra = mine.name in folders ? { "save_copies.folders": without(folders, mine.name) } : {};
+    store(
+      own.filter((p) => p.name !== mine.name),
+      extra,
+    )
       .then(() => onUse({ name: "", options: presetOptions(options) }, null))
       .catch(fail);
   };
@@ -655,7 +678,7 @@ function PresetRow({ options, base, blocked, onUse, onNamed }: PresetRowProps) {
         />
         <Button
           size="sm"
-          disabledReason={full ?? (blocked ? t.presetNameNeeded : undefined)}
+          disabledReason={full ?? (blocked ? t.presetFixNumber : undefined)}
           onClick={() => {
             setNameError(null);
             setNaming({ kind: "save", name: "" });
@@ -696,6 +719,11 @@ function PresetRow({ options, base, blocked, onUse, onNamed }: PresetRowProps) {
 }
 
 const NO_PRESETS: CopyPreset[] = [];
+
+/** The folders remembered per preset, without one name. */
+function without(folders: Record<string, string>, name: string): Record<string, string> {
+  return Object.fromEntries(Object.entries(folders).filter(([k]) => k !== name));
+}
 const NO_FOLDERS: Record<string, string> = {};
 
 /**

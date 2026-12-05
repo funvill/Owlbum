@@ -99,7 +99,9 @@ pub const SLUG_MAX: usize = 80;
 
 /// `text` as a file name that is also a web address: lower case, the
 /// accents of Latin letters folded away, letters and digits kept, and
-/// every run of anything else one hyphen. `photo` when nothing is left.
+/// every run of anything else one hyphen; an apostrophe joins what is on
+/// its two sides. `photo` when nothing is left, and a name Windows keeps
+/// for a device (`con`, `nul`, `com1`) gets `-photo` after it.
 pub fn slug(text: &str) -> String {
     let mut out = String::new();
     let mut gap = false;
@@ -125,6 +127,9 @@ pub fn slug(text: &str) -> String {
             'ź' | 'ż' | 'ž' => "z",
             _ => "",
         };
+        if matches!(c, '\'' | '\u{2019}' | '\u{2018}') {
+            continue;
+        }
         if !folded.is_empty() {
             if gap && !out.is_empty() {
                 out.push('-');
@@ -143,8 +148,14 @@ pub fn slug(text: &str) -> String {
     }
     let cut: String = out.chars().take(SLUG_MAX).collect();
     let cut = cut.trim_end_matches('-');
+    let device = matches!(cut, "con" | "prn" | "aux" | "nul")
+        || (cut.len() == 4
+            && (cut.starts_with("com") || cut.starts_with("lpt"))
+            && cut.ends_with(|c: char| c.is_ascii_digit()));
     if cut.is_empty() {
         "photo".to_owned()
+    } else if device {
+        format!("{cut}-photo")
     } else {
         cut.to_owned()
     }

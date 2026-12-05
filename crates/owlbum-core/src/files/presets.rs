@@ -127,7 +127,7 @@ pub fn clean_list(v: &Value) -> Value {
 /// each preset, by the preset's name.
 pub fn valid_folders(v: &Value) -> bool {
     v.as_object()
-        .is_some_and(|m| m.len() <= OWN_MAX + built_in().len() && m.values().all(Value::is_string))
+        .is_some_and(|m| m.len() <= 10 * OWN_MAX && m.values().all(Value::is_string))
 }
 
 /// The text of a preset file.

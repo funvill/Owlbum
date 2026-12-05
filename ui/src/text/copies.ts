@@ -35,6 +35,7 @@ export const copiesText = {
   presetNameRename: "Rename",
   presetNameTaken: "A preset already has that name.",
   presetNameNeeded: "Give the preset a name.",
+  presetFixNumber: "A number above is out of range.",
   presetFull: (n: number) => `There is room for ${group(n)} presets of your own.`,
   presetSaved: (name: string) => `Saved the preset ${name}`,
   presetWritten: (path: string) => `Wrote the preset to ${path}`,

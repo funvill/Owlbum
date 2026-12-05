@@ -419,8 +419,28 @@ fn numbered(stem: &str, ext: &str, n: u32, names: CopyNames) -> String {
     }
 }
 
+/// What a copy is called while it is being written (issue 314): whatever
+/// reads the folder never sees a half-written file under its real name.
+pub const PART: &str = ".part";
+
+/// Gives `part` the name `path`, never over a file that is there.
+fn publish(part: &Path, path: &Path) -> io::Result<()> {
+    // A hard link is refused when the name is taken, in one step.
+    match fs::hard_link(part, path) {
+        Ok(()) => {
+            let _ = fs::remove_file(part);
+            Ok(())
+        }
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => Err(e),
+        // A drive without hard links (FAT, some shares): look, then move.
+        Err(_) if path.exists() => Err(io::ErrorKind::AlreadyExists.into()),
+        Err(_) => fs::rename(part, path),
+    }
+}
+
 /// Creates the first free name in `dir`, never over a file that is there,
-/// and fills it with `fill`. A failure removes the new file. Answers its
+/// and fills it with `fill`. The file is written as `<name>.part` and
+/// takes its name once it is whole. A failure removes it. Answers its
 /// path.
 fn write_new(
     dir: &Path,
@@ -429,25 +449,42 @@ fn write_new(
     fill: &dyn Fn(&mut fs::File) -> io::Result<()>,
 ) -> Result<PathBuf, String> {
     for n in 1..=MAX_NAMES {
-        let path = dir.join(numbered(stem, ext, n, names));
+        let name = numbered(stem, ext, n, names);
+        let path = dir.join(&name);
+        if path.symlink_metadata().is_ok() {
+            continue;
+        }
+        // A `.part` that is there is another copy being written, or one a
+        // crash left: its name is taken too.
+        let part = dir.join(format!("{name}{PART}"));
         let mut file = match fs::OpenOptions::new()
             .write(true)
             .create_new(true)
-            .open(&path)
+            .open(&part)
         {
             Ok(f) => f,
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(e.to_string()),
         };
-        if let Err(e) = fill(&mut file).and_then(|()| file.sync_all()) {
-            drop(file);
-            let _ = fs::remove_file(&path);
-            return Err(e.to_string());
-        }
-        if let Some(t) = modified {
+        let filled = fill(&mut file).and_then(|()| file.sync_all());
+        if filled.is_ok()
+            && let Some(t) = modified
+        {
             let _ = file.set_modified(t);
         }
-        return Ok(path);
+        drop(file);
+        match filled.and_then(|()| publish(&part, &path)) {
+            Ok(()) => return Ok(path),
+            Err(e) => {
+                let _ = fs::remove_file(&part);
+                // The name was taken while this copy was written: the
+                // next one.
+                if e.kind() == io::ErrorKind::AlreadyExists && path.symlink_metadata().is_ok() {
+                    continue;
+                }
+                return Err(e.to_string());
+            }
+        }
     }
     Err(text::files::NO_FREE_NAME.to_owned())
 }
@@ -533,7 +570,7 @@ fn copy_one(item: &CopySource, opts: &CopyOptions, dir: &Path) -> Result<Outcome
     } else {
         kept
     }
-    .with_info(&item.info);
+    .with_info(&item.info, &opts.album_info().left_out());
     let done = |saved: PathBuf| {
         write_sidecar(item, opts, &saved);
         Outcome::Saved(saved)

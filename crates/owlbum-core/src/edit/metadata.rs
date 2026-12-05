@@ -255,15 +255,34 @@ impl Kept {
     /// The same metadata with the album's `info` in the XMP packet (issue
     /// 312): the properties `info` holds replace the file's own, and every
     /// other property of the file's packet stays. A packet that cannot be
-    /// read is replaced by one with `info` alone. Nothing changes when
-    /// `info` is empty.
+    /// read is replaced by one with `info` alone.
+    ///
+    /// The properties in `left_out` are taken out of the file's packet
+    /// when `info` does not hold them (issue 314): the parts of the
+    /// album's info the owner unticked. Nothing changes when `info` is
+    /// empty and the packet holds none of them.
     #[must_use]
-    pub fn with_info(mut self, info: &Info) -> Kept {
+    pub fn with_info(mut self, info: &Info, left_out: &[xmp::Prop]) -> Kept {
+        let mut owned = info.held();
+        owned.extend(left_out.iter().filter(|p| !info.held().contains(p)));
         if info.is_empty() {
+            let Some(old) = self.xmp.as_deref() else {
+                return self;
+            };
+            if left_out.is_empty() {
+                return self;
+            }
+            // A packet that cannot be read may hold what was to be left
+            // out, so it goes.
+            let packet = xmp::build(Some(old), &owned, info, Wrapper::Embedded).unwrap_or(None);
+            if packet.as_deref() != Some(old) {
+                self.xmp = packet;
+                self.info_added = true;
+            }
             return self;
         }
         let alone = xmp::alone(info, Wrapper::Embedded);
-        self.xmp = match xmp::build(self.xmp.as_deref(), &info.held(), info, Wrapper::Embedded) {
+        self.xmp = match xmp::build(self.xmp.as_deref(), &owned, info, Wrapper::Embedded) {
             Ok(packet) => packet,
             Err(()) => alone.clone(),
         };

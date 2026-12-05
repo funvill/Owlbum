@@ -1304,3 +1304,84 @@ fn website_gallery_of_a_real_file() {
     };
     assert_eq!(run(&[item], &opts).saved, 1);
 }
+
+/// A packet with a rating, keywords and a person another program wrote.
+const RATED: &[u8] = b"<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\" xmlns:crs=\"http://ns.adobe.com/camera-raw-settings/1.0/\" xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:Iptc4xmpExt=\"http://iptc.org/std/Iptc4xmpExt/2008-02-29/\" crs:Exposure2012=\"+0.35\" xmp:Rating=\"0\"><dc:subject><rdf:Bag><rdf:li>peacock</rdf:li></rdf:Bag></dc:subject><Iptc4xmpExt:PersonInImage><rdf:Bag><rdf:li>Grace</rdf:li></rdf:Bag></Iptc4xmpExt:PersonInImage></rdf:Description></rdf:RDF></x:xmpmeta>";
+
+fn rated_copy(album: AlbumInfo, info: Info) -> String {
+    let s = Setup::new();
+    let png = metadata::png_with_xmp(encode::png_rgb(&noise(8, 8)), RATED);
+    let mut item = s.photo("a.png", "png", &png);
+    item.info = info;
+    let opts = CopyOptions {
+        album,
+        ..s.opts(CopyMode::Changed)
+    };
+    assert_eq!(run(&[item], &opts).saved, 1);
+    let copy = fs::read(s.out().join("a.png")).unwrap();
+    image::load_from_memory(&copy).unwrap();
+    String::from_utf8(xmp_of(&copy).unwrap()).unwrap()
+}
+
+#[test]
+fn an_unticked_part_is_taken_out_of_the_files_own_packet() {
+    let gallery = AlbumInfo {
+        star: false,
+        people: false,
+        keywords: false,
+        ..AlbumInfo::ALL
+    };
+    let mut titled = Info::default();
+    titled.add(Prop::Title, "Barred owl");
+    // With info to write, and with none: the file's own rating, keywords
+    // and person go either way, and another program's settings stay.
+    for info in [titled, Info::default()] {
+        let packet = rated_copy(gallery, info);
+        assert!(!packet.contains("Rating"), "{packet}");
+        assert!(!packet.contains("peacock") && !packet.contains("Grace"));
+        assert!(packet.contains("crs:Exposure2012=\"+0.35\""));
+    }
+    // A keyword field of the owner's is still written.
+    let mut birds = Info::default();
+    birds.add(Prop::Subject, "birds");
+    let packet = rated_copy(gallery, birds);
+    assert!(packet.contains("birds") && !packet.contains("peacock"));
+    // Every part ticked: what the album does not hold stays the file's.
+    let packet = rated_copy(AlbumInfo::ALL, Info::default());
+    assert!(packet.contains("xmp:Rating=\"0\"") && packet.contains("peacock"));
+}
+
+fn names_in(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn a_copy_is_written_under_a_part_name_that_never_stays() {
+    let s = Setup::new();
+    let jpeg = encode::jpeg(&noise(40, 30), 90, &camera());
+    // Exact, changed, and one that fails.
+    let good = s.photo("a.jpg", "jpeg", &jpeg);
+    let bad = s.photo("b.jpg", "jpeg", b"not a picture");
+    for mode in [CopyMode::Original, CopyMode::Changed] {
+        let opts = CopyOptions {
+            resize: true,
+            long_edge: 20,
+            ..s.opts(mode)
+        };
+        run(&[good.clone(), bad.clone()], &opts);
+    }
+    let names = names_in(&s.out());
+    assert!(names.iter().all(|n| !n.ends_with(PART)), "{names:?}");
+    assert!(names.contains(&"a.jpg".to_owned()) && names.contains(&"a (2).jpg".to_owned()));
+    // A `.part` left by another job holds its name: the copy takes the
+    // next one and the `.part` is not touched.
+    fs::write(s.out().join("a (3).jpg.part"), b"theirs").unwrap();
+    assert_eq!(run(&[good], &s.opts(CopyMode::Original)).saved, 1);
+    assert!(s.out().join("a (4).jpg").is_file() && !s.out().join("a (3).jpg").exists());
+    assert_eq!(fs::read(s.out().join("a (3).jpg.part")).unwrap(), b"theirs");
+}

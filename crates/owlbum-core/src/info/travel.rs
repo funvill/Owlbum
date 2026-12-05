@@ -98,6 +98,33 @@ impl AlbumInfo {
         self == Self::NONE
     }
 
+    /// The properties a changed copy must not carry because their part is
+    /// unticked (issue 314): the file's own values of them are taken out,
+    /// so a rating or a keyword another program wrote does not ride along
+    /// in a copy that was asked to leave it out. The keywords stay out
+    /// unless a field of the owner's writes some. The place is not here:
+    /// what the file says about where it was taken follows "Metadata from
+    /// the file". The creator and the copyright are the file's own.
+    pub fn left_out(self) -> Vec<Prop> {
+        let mut out = Vec::new();
+        if !self.typed {
+            out.extend([Prop::Title, Prop::Description, Prop::Headline, Prop::Fields]);
+        }
+        if !self.star {
+            out.push(Prop::Rating);
+        }
+        if !self.people {
+            out.push(Prop::People);
+        }
+        if !self.keywords {
+            out.push(Prop::Subject);
+        }
+        if !self.description {
+            out.push(Prop::AltText);
+        }
+        out
+    }
+
     /// The same without the place, for "Remove location only".
     #[must_use]
     pub fn without_place(mut self) -> Self {

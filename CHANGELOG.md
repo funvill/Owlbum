@@ -9,6 +9,8 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+## [0.2.16] - 2026-12-05
+
 ### Fixed
 
 - Save copies opened with the choices remembered by an older version,
@@ -981,7 +983,8 @@ The first test build: milestones 0 (foundation), 1 (browse) and 2
   text search, undo, and Tidy.
 - Timeline and map views, and reopening where you were.
 
-[Unreleased]: https://github.com/funvill/Owlbum/compare/3478da5...HEAD
+[Unreleased]: https://github.com/funvill/Owlbum/compare/c249ba2...HEAD
+[0.2.16]: https://github.com/funvill/Owlbum/tree/c249ba2
 [0.2.15]: https://github.com/funvill/Owlbum/tree/3478da5
 [0.2.14]: https://github.com/funvill/Owlbum/tree/bc269d8
 [0.2.13]: https://github.com/funvill/Owlbum/tree/946f0b1

@@ -188,9 +188,17 @@ impl Logger {
     }
 }
 
+/// Whether `target` is one of Owlbum's own areas. Debug lines come only
+/// from these: a library's own debug lines (an EXIF reader's, say) can
+/// quote bytes read from a photo, which the log never holds (#317).
+pub fn is_own_area(target: &str) -> bool {
+    AREAS.contains(&target)
+}
+
 impl Subscriber for Logger {
     fn enabled(&self, metadata: &Metadata<'_>) -> bool {
-        *metadata.level() <= self.max
+        let level = *metadata.level();
+        level <= self.max && (level <= Level::INFO || is_own_area(metadata.target()))
     }
 
     fn max_level_hint(&self) -> Option<LevelFilter> {
@@ -403,6 +411,24 @@ mod tests {
         let text = read(file.path().unwrap());
         assert_eq!(text.lines().count(), 1, "{text}");
         assert!(text.contains("DEBUG thumbs made one"), "{text}");
+    }
+
+    #[test]
+    fn debug_lines_come_only_from_owlbums_own_areas() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = Arc::new(LogFile::open(&folders(tmp.path(), tmp.path()), false));
+        tracing::subscriber::with_default(Logger::new(Arc::clone(&file), true), || {
+            tracing::debug!(target: "scan", "ours");
+            tracing::debug!(target: "nom_exif::exif", "a library's, with bytes from a file");
+            tracing::warn!(target: "nom_exif::exif", "a library's warning");
+        });
+        let text = read(file.path().unwrap());
+        assert!(text.contains("DEBUG scan ours"), "{text}");
+        assert!(!text.contains("bytes from a file"), "{text}");
+        assert!(
+            text.contains("WARN nom_exif::exif a library's warning"),
+            "{text}"
+        );
     }
 
     #[test]

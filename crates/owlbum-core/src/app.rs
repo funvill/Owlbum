@@ -300,11 +300,12 @@ shown. With no folder, Owlbum opens the last album or the start screen.
 Options:
   --log       Write a detailed log: what each scan stage is doing, slow
               files, and each command the window calls. The lines go to the
-              log file (Help > Open the log folder) and to this terminal.
-              The same as setting OWLBUM_LOG=debug.
+              log file and to this terminal. The same as setting
+              OWLBUM_LOG=debug.
   -h, --help  Show this and exit.
 
-The log file is owlbum.log in the logs folder of Owlbum's data folder.
+The log file is owlbum.log in the logs folder of Owlbum's data folder
+(More menu > Open the data folder).
 ";
 
 /// The folder named on a command line: [`launch`]'s folder.

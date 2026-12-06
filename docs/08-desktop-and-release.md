@@ -638,7 +638,7 @@ Recording on close means a crash during start shows the notes again next time.
 | Fallback | If that folder cannot be written: `<system temp>/owlbum-logs/owlbum.log`. If neither works, logging is off and nothing else is affected. |
 | Rotation | When the log is first opened in a run and `owlbum.log` is over 2,000,000 bytes, it is renamed `owlbum.previous.log`, replacing the older one. It is not rotated again during that run. At most two files exist. |
 | Line format | `[<UTC time, ISO 8601 with milliseconds>] <LEVEL> <area> <message>` |
-| Levels | `ERROR`, `WARN`, `INFO`. `DEBUG` lines are written only when `OWLBUM_LOG=debug` or with `--log` on the command line (see [Command line](#command-line)). The start line says whether they are on (`debug_log=`). |
+| Levels | `ERROR`, `WARN`, `INFO`. `DEBUG` lines are written only when `OWLBUM_LOG=debug` or with `--log` on the command line (see [Command line](#command-line)), and only from Owlbum's own areas below: a library's debug lines (the EXIF reader's) quote bytes read from photos, which the log never holds (#317). The start line says whether they are on (`debug_log=`). |
 | Areas | `app`, `album`, `scan`, `thumbs`, `tagging`, `edit`, `file`, `update`, `page`, `command`. |
 | Write failures | Ignored. A full disk never stops the program because of the log. |
 | Development builds, and `--log` | Lines also go to the console. |

@@ -9,6 +9,16 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Fixed
+
+- With debug lines on (`--log` or `OWLBUM_LOG=debug`), the photo reading
+  library's own debug lines went into the log too: thousands of them,
+  quoting bytes read from the photos. Debug lines now come only from
+  Owlbum itself.
+- `owlbum --help` pointed to a Help menu that does not exist. It now
+  says the log is in the logs folder of the data folder (More menu >
+  Open the data folder).
+
 ## [0.2.17] - 2026-12-06
 
 ### Added

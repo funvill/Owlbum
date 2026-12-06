@@ -220,6 +220,12 @@ pub struct CopyOptions {
     /// Write [`MANIFEST`], the list of the copies, once the last copy is
     /// whole (issue 314).
     pub manifest: bool,
+    /// Each photo needs one of these keywords in its changed copy, or
+    /// Save lists it first ([`check`], issue 315). Empty: no such check.
+    pub need_keywords: Vec<String>,
+    /// List the photos with no date, and the ones smaller than
+    /// `long_edge`, before a changed copy is saved (issue 315).
+    pub check: bool,
 }
 
 impl Default for CopyOptions {
@@ -243,6 +249,8 @@ impl Default for CopyOptions {
             album: AlbumInfo::ALL,
             sidecar: false,
             manifest: false,
+            need_keywords: Vec::new(),
+            check: false,
         }
     }
 }
@@ -251,6 +259,9 @@ impl Default for CopyOptions {
 pub const LONG_EDGE: (u32, u32) = (16, 100_000);
 pub const MAX_MB: (u32, u32) = (1, 10_000);
 pub const QUALITY: (u8, u8) = (50, 100);
+/// The most keywords in `need_keywords`, and the most characters of one.
+pub const NEED_MAX: usize = 50;
+pub const NEED_CHARS: usize = 60;
 
 impl CopyOptions {
     /// True when every number is in its range.
@@ -258,6 +269,17 @@ impl CopyOptions {
         (LONG_EDGE.0..=LONG_EDGE.1).contains(&self.long_edge)
             && (MAX_MB.0..=MAX_MB.1).contains(&self.max_mb)
             && (QUALITY.0..=QUALITY.1).contains(&self.quality)
+            && self.need_keywords.len() <= NEED_MAX
+            && self.need_keywords.iter().all(|k| {
+                let n = k.trim().chars().count();
+                (1..=NEED_CHARS).contains(&n)
+            })
+    }
+
+    /// True when Save asks [`check`] first: only changed copies are
+    /// checked, since an exact copy is the file as it is.
+    pub fn checks(&self) -> bool {
+        self.mode == CopyMode::Changed && (self.check || !self.need_keywords.is_empty())
     }
 
     /// The album info a copy made by these choices carries: none in an
@@ -643,6 +665,116 @@ fn write_sidecar(item: &CopySource, opts: &CopyOptions, copy: &Path) {
     {
         let _ = io::Write::write_all(&mut f, &packet);
     }
+}
+
+/// A photo smaller than the size asked for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SmallCopy {
+    pub name: String,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// `file_copies_check`'s answer: what the owner may want to fix before
+/// the copies are saved (issue 315). Each list holds file names, in the
+/// order of the photos.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CopiesCheck {
+    /// Photos whose copy would carry none of `need_keywords`.
+    pub no_keyword: Vec<String>,
+    /// Photos with no date, from the file or typed.
+    pub no_date: Vec<String>,
+    /// Photos whose longest side is under `long_edge`.
+    pub small: Vec<SmallCopy>,
+    /// `.part` files in the folder: copies an earlier job never
+    /// finished, which hold their names.
+    pub parts: Vec<String>,
+}
+
+impl CopiesCheck {
+    /// True when nothing was found.
+    pub fn is_clear(&self) -> bool {
+        self.no_keyword.is_empty()
+            && self.no_date.is_empty()
+            && self.small.is_empty()
+            && self.parts.is_empty()
+    }
+}
+
+/// One photo as [`check`] sees it.
+#[derive(Debug, Clone)]
+pub struct Checked {
+    pub name: String,
+    /// A video or an animated picture: left out of changed copies.
+    pub skipped: bool,
+    /// The keywords its copy would carry (the album's, as gathered).
+    pub keywords: Vec<String>,
+    /// It has a date, from its file or typed.
+    pub dated: bool,
+    /// Its size, upright, before any edit.
+    pub width: u32,
+    pub height: u32,
+}
+
+/// What to tell the owner before `photos` are saved by `opts`. Nothing
+/// when `opts` asks for no check. A keyword matches whatever its case.
+/// The size is the photo's own: a crop in its edit is not counted.
+pub fn check(photos: &[Checked], opts: &CopyOptions) -> CopiesCheck {
+    let mut out = CopiesCheck::default();
+    if !opts.checks() {
+        return out;
+    }
+    let need: Vec<String> = opts
+        .need_keywords
+        .iter()
+        .map(|k| k.trim().to_lowercase())
+        .collect();
+    for p in photos.iter().filter(|p| !p.skipped) {
+        if !need.is_empty()
+            && !p
+                .keywords
+                .iter()
+                .any(|k| need.contains(&k.trim().to_lowercase()))
+        {
+            out.no_keyword.push(p.name.clone());
+        }
+        if !opts.check {
+            continue;
+        }
+        if !p.dated {
+            out.no_date.push(p.name.clone());
+        }
+        let long = p.width.max(p.height);
+        if opts.resize && long > 0 && long < opts.long_edge {
+            out.small.push(SmallCopy {
+                name: p.name.clone(),
+                width: p.width,
+                height: p.height,
+            });
+        }
+    }
+    if opts.check
+        && let Ok(dir) = folder_as_is(opts)
+        && let Ok(entries) = fs::read_dir(dir)
+    {
+        out.parts = entries
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.ends_with(PART))
+            .collect();
+        out.parts.sort();
+    }
+    out
+}
+
+/// The folder of `opts` when one is chosen and is there; nothing is made.
+fn folder_as_is(opts: &CopyOptions) -> Result<PathBuf, ()> {
+    let folder = opts.folder.as_deref().map(str::trim).unwrap_or_default();
+    let dir = PathBuf::from(folder);
+    if folder.is_empty() || !dir.is_dir() {
+        return Err(());
+    }
+    Ok(dir)
 }
 
 /// The list of the copies a job made, written last (issue 314): a program

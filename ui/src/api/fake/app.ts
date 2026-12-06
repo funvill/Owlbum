@@ -51,6 +51,8 @@ export const defaultSettings: Settings = {
     album: { typed: true, star: true, place: true, people: true, keywords: true, description: true },
     sidecar: false,
     manifest: false,
+    need_keywords: [],
+    check: false,
   },
   "save_copies.presets": [],
   "save_copies.folders": {},

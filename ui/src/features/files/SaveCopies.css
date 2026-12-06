@@ -90,3 +90,18 @@
   flex: 1;
   min-width: 0;
 }
+
+/* The check before saving (issue 315): what was found, list by list. */
+.ow-copies__check {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.ow-copies__names {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-5);
+  font: var(--text-sm);
+  columns: 2;
+  column-gap: var(--space-6);
+}

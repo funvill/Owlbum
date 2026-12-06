@@ -441,6 +441,31 @@ pub fn copy_info_of(album: &Album, id: i64, what: AlbumInfo) -> Info {
         .unwrap_or_default()
 }
 
+/// What the check before saving asks of photo `id` (issue 315): whether
+/// it has a date, from its file or typed, and its size, upright. No date
+/// and no size for a photo that is not there.
+pub fn check_facts(album: &Album, id: i64) -> (bool, u32, u32) {
+    album
+        .db()
+        .read(move |conn| {
+            Ok(conn
+                .query_row(
+                    "SELECT coalesce(date_override, captured_at) IS NOT NULL, width, height
+                       FROM photos WHERE id = ?1",
+                    [id],
+                    |r| {
+                        Ok((
+                            r.get::<_, bool>(0)?,
+                            r.get::<_, u32>(1)?,
+                            r.get::<_, u32>(2)?,
+                        ))
+                    },
+                )
+                .unwrap_or((false, 0, 0)))
+        })
+        .unwrap_or((false, 0, 0))
+}
+
 /// The place set in the album for photo `id` (not the camera's), when
 /// `what` carries the place.
 pub fn place_of(album: &Album, id: i64, what: AlbumInfo) -> Option<(f64, f64)> {

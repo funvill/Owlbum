@@ -573,6 +573,9 @@ mod tests {
             "private": false,
             "album": album,
             "sidecar": false,
+            "manifest": false,
+            "need_keywords": [],
+            "check": false,
         });
         assert_eq!(
             serde_json::to_value(Settings::default()).unwrap(),

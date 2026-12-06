@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { create } from "zustand";
 import { api, toAppError } from "../../api";
+import type { CopiesCheck } from "../../api/bindings/CopiesCheck";
 import type { CopiesProgress } from "../../api/bindings/CopiesProgress";
 import type { CopyOptions } from "../../api/bindings/CopyOptions";
 import type { CopyPreset } from "../../api/bindings/CopyPreset";
@@ -79,7 +80,30 @@ export const COPY_DEFAULTS: CopyOptions = {
   album: { typed: true, star: true, place: true, people: true, keywords: true, description: true },
   sidecar: false,
   manifest: false,
+  need_keywords: [],
+  check: false,
 };
+
+/** The most keywords a photo can be asked for, and the longest one: Rust's `NEED_MAX` and `NEED_CHARS`. */
+const NEED_MAX = 50;
+const NEED_CHARS = 60;
+
+/** The keywords typed in one line, separated by commas. */
+function keywordsOf(text: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of text.split(",")) {
+    const word = part.trim().replace(/\s+/g, " ").slice(0, NEED_CHARS).trim();
+    const key = word.toLowerCase();
+    if (word === "" || seen.has(key)) continue;
+    seen.add(key);
+    out.push(word);
+  }
+  return out.slice(0, NEED_MAX);
+}
+
+/** How many names of each list the check before saving shows. */
+const FOUND_SHOWN = 20;
 
 /** The album info checkboxes, in the dialog's order. */
 const ALBUM_PARTS = ["typed", "star", "place", "people", "keywords", "description"] as const;
@@ -267,6 +291,11 @@ function CopiesForm({ asking }: { asking: Asking }) {
     max_mb: String(o.max_mb),
     quality: String(o.quality),
   }));
+  // The keywords as typed; `o.need_keywords` is the list they make.
+  const [need, setNeed] = useState(() => o.need_keywords.join(", "));
+  // What the check before saving found, while it is shown (issue 315).
+  const [found, setFound] = useState<CopiesCheck | null>(null);
+  const [checking, setChecking] = useState(false);
   // Once a choice changes, a click beside the dialog no longer drops it.
   const [dirty, setDirty] = useState(false);
   const summaryId = useId();
@@ -284,6 +313,7 @@ function CopiesForm({ asking }: { asking: Asking }) {
     const name = p.name === "" ? null : p.name;
     setBase(name);
     setO((now) => ({ ...COPY_DEFAULTS, ...p.options, folder: folder ?? now.folder, preset: name }));
+    setNeed((p.options.need_keywords ?? []).join(", "));
     setNumbers({
       long_edge: String(p.options.long_edge),
       max_mb: String(p.options.max_mb),
@@ -335,7 +365,26 @@ function CopiesForm({ asking }: { asking: Asking }) {
     }
   };
 
+  // Save asks for the check first when the choices want one; with nothing
+  // found the copies are saved as before.
   const save = () => {
+    const wanted = options.mode === "changed" && (options.check || options.need_keywords.length > 0);
+    if (!wanted) return go();
+    if (checking) return;
+    setChecking(true);
+    api()
+      .invoke("file_copies_check", { photo_ids: [...asking.ids], options })
+      .then((check) => {
+        const clear =
+          check.no_keyword.length + check.no_date.length + check.small.length + check.parts.length === 0;
+        if (clear) go();
+        else setFound(check);
+      })
+      .catch((e: unknown) => showToast({ kind: "error", message: toAppError(e).message }))
+      .finally(() => setChecking(false));
+  };
+
+  const go = () => {
     close();
     const settings = useSettingsStore.getState();
     const folders = settings.settings?.["save_copies.folders"] ?? {};
@@ -366,6 +415,51 @@ function CopiesForm({ asking }: { asking: Asking }) {
     o.limit ? t.summaryUnder(options.max_mb) : null,
   ].filter((p) => p !== null);
   const sizeNote = sizeParts.length > 0 ? sizeParts.join(", ") : t.sizeFull;
+
+  if (found !== null) {
+    const list = (heading: string, names: string[], note?: string) =>
+      names.length > 0 && (
+        <section className="ow-copies__found">
+          <h3 className="ow-copies__heading">{heading}</h3>
+          {note !== undefined && <p className="ow-copies__note">{note}</p>}
+          <ul className="ow-copies__names">
+            {names.slice(0, FOUND_SHOWN).map((name) => (
+              <li key={name}>{name}</li>
+            ))}
+          </ul>
+          {names.length > FOUND_SHOWN && <p className="ow-copies__note">{t.foundMore(names.length - FOUND_SHOWN)}</p>}
+        </section>
+      );
+    return (
+      <Dialog
+        open
+        size="xl"
+        dirty
+        title={t.foundTitle}
+        onClose={close}
+        actions={
+          <>
+            <p className="ow-copies__summary">{t.foundNothingSaved}</p>
+            <Button onClick={() => setFound(null)}>{t.foundBack}</Button>
+            <Button kind="primary" onClick={go}>
+              {t.foundSave}
+            </Button>
+          </>
+        }
+      >
+        <div className="ow-copies__check" data-testid="copies-check">
+          {list(t.foundNoKeyword(found.no_keyword.length), found.no_keyword, t.foundNoKeywordNote(options.need_keywords.join(", ")))}
+          {list(t.foundNoDate(found.no_date.length), found.no_date, t.foundNoDateNote)}
+          {list(
+            t.foundSmall(found.small.length, options.long_edge),
+            found.small.map((p) => t.foundSmallName(p.name, p.width, p.height)),
+            t.foundSmallNote,
+          )}
+          {list(t.foundParts(found.parts.length), found.parts, t.foundPartsNote)}
+        </div>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog
@@ -510,6 +604,18 @@ function CopiesForm({ asking }: { asking: Asking }) {
               );
             })}
             <Checkbox label={t.sidecar} description={t.sidecarHelp} checked={o.sidecar} onChange={(sidecar) => set({ sidecar })} />
+          </Section>
+          <Section title={t.check} note={t.checkHelp} disabledReason={onlyChanged}>
+            <TextField
+              label={t.needKeywords}
+              value={need}
+              onChange={(v) => {
+                setNeed(v);
+                set({ need_keywords: keywordsOf(v) });
+              }}
+            />
+            <p className="ow-copies__note">{t.needKeywordsHelp}</p>
+            <Checkbox label={t.checkBox} checked={o.check && changed} onChange={(check) => set({ check })} />
           </Section>
         </div>
       </div>

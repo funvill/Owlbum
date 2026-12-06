@@ -1476,3 +1476,83 @@ fn the_list_of_copies_is_written_last_and_only_for_a_finished_job() {
     let out = save_copies(&[a], &opts, &stop, &|_| {}).unwrap();
     assert!(out.cancelled && !list.exists());
 }
+
+fn checked(name: &str, keywords: &[&str], dated: bool, (width, height): (u32, u32)) -> Checked {
+    Checked {
+        name: name.to_owned(),
+        skipped: false,
+        keywords: keywords.iter().map(|k| (*k).to_owned()).collect(),
+        dated,
+        width,
+        height,
+    }
+}
+
+#[test]
+fn the_check_before_saving_lists_what_to_fix() {
+    let s = Setup::new();
+    let photos = [
+        checked("owl.jpg", &["Birds", "owl"], true, (6000, 4000)),
+        checked("snake.jpg", &["garter snake"], true, (1616, 1080)),
+        checked("moon.jpg", &[], false, (2372, 1483)),
+        Checked {
+            skipped: true,
+            ..checked("clip.mp4", &[], false, (640, 480))
+        },
+    ];
+    let gallery = CopyOptions {
+        need_keywords: vec!["birds".into(), " Sky ".into()],
+        check: true,
+        resize: true,
+        long_edge: 2560,
+        ..s.opts(CopyMode::Changed)
+    };
+    fs::create_dir_all(s.out()).unwrap();
+    fs::write(s.out().join("owl.webp.part"), b"").unwrap();
+    let found = check(&photos, &gallery);
+    assert_eq!(found.no_keyword, ["snake.jpg", "moon.jpg"]);
+    assert_eq!(found.no_date, ["moon.jpg"]);
+    let small: Vec<&str> = found.small.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(small, ["snake.jpg", "moon.jpg"]);
+    assert_eq!((found.small[0].width, found.small[0].height), (1616, 1080));
+    assert_eq!(found.parts, ["owl.webp.part"]);
+    assert!(!found.is_clear());
+
+    // Only the keywords: no dates, sizes or part files.
+    let only = check(
+        &photos,
+        &CopyOptions {
+            check: false,
+            ..gallery.clone()
+        },
+    );
+    assert_eq!(only.no_keyword.len(), 2);
+    assert!(only.no_date.is_empty() && only.small.is_empty() && only.parts.is_empty());
+    // Not making them smaller: no photo is too small.
+    let full = check(
+        &photos,
+        &CopyOptions {
+            resize: false,
+            ..gallery.clone()
+        },
+    );
+    assert!(full.small.is_empty());
+    // Exact copies, and no check asked for: nothing.
+    let exact = CopyOptions {
+        mode: CopyMode::Original,
+        ..gallery.clone()
+    };
+    assert!(check(&photos, &exact).is_clear());
+    assert!(check(&photos, &s.opts(CopyMode::Changed)).is_clear());
+
+    // The list of keywords has its limits.
+    let long = CopyOptions {
+        need_keywords: vec!["x".repeat(NEED_CHARS + 1)],
+        ..gallery.clone()
+    };
+    let blank = CopyOptions {
+        need_keywords: vec![" ".into()],
+        ..gallery.clone()
+    };
+    assert!(gallery.in_range() && !long.in_range() && !blank.in_range());
+}

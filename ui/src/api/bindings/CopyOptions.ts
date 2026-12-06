@@ -74,4 +74,14 @@ sidecar: boolean,
  * Write [`MANIFEST`], the list of the copies, once the last copy is
  * whole (issue 314).
  */
-manifest: boolean, };
+manifest: boolean, 
+/**
+ * Each photo needs one of these keywords in its changed copy, or
+ * Save lists it first ([`check`], issue 315). Empty: no such check.
+ */
+need_keywords: Array<string>, 
+/**
+ * List the photos with no date, and the ones smaller than
+ * `long_edge`, before a changed copy is saved (issue 315).
+ */
+check: boolean, };

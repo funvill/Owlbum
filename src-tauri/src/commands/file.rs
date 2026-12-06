@@ -15,7 +15,9 @@ use crate::commands::off_main;
 use crate::session::Session;
 use crate::{area, command};
 use owlbum_core::album::{AlbumChanged, ChangeReason};
-use owlbum_core::files::copies::{self, CopiesProgress, CopyOptions, CopySource, SavedCopies};
+use owlbum_core::files::copies::{
+    self, Checked, CopiesCheck, CopiesProgress, CopyOptions, CopySource, SavedCopies,
+};
 use owlbum_core::files::presets::{self, CopyPreset};
 use owlbum_core::files::{
     self, Capabilities, CopiedFiles, CopiedImage, CopiedPaths, CopyAs, DragCache, Dragged,
@@ -35,6 +37,7 @@ area! {
         file_copy_preset_read,
         file_copy_preset_write,
         file_copy_presets,
+        file_copies_check,
         file_copies_reveal,
         file_copy_files,
         file_copy_image,
@@ -559,6 +562,47 @@ command! {
             Ok(desktop
                 .pick_folder(text::files::COPIES_PICK_TITLE, start.as_deref())
                 .map(|p| p.display().to_string()))
+        })
+        .await
+    }
+}
+
+command! {
+    /// What the owner may want to fix before the photos `photo_ids` are
+    /// saved by `options` (docs/06, "The check before saving", issue
+    /// 315): photos with none of the keywords asked for, with no date, or
+    /// smaller than the size, and `.part` files left in the folder.
+    /// Empty lists when `options` asks for no check. Nothing is written.
+    /// Errors: `photo_not_found`, `setting_out_of_range`.
+    pub async fn file_copies_check<R: Runtime>(photo_ids: Vec<i64>, options: CopyOptions; app: AppHandle<R>) -> CopiesCheck {
+        if !options.in_range() {
+            return Err(AppError::new(ErrorCode::SettingOutOfRange, text::files::COPIES_BAD_OPTIONS));
+        }
+        if !options.checks() {
+            return Ok(CopiesCheck::default());
+        }
+        let scanner = scanner(&app)?;
+        let album_info = options.album_info();
+        off_main(text::files::SAVING_COPIES, move || {
+            let open = scanner.open();
+            let targets = files::resolve(open.album, open.overlay, &photo_ids, usize::MAX, &exists)?;
+            let photos: Vec<Checked> = targets
+                .photos
+                .iter()
+                .map(|t| {
+                    let info = owlbum_core::info::travel::copy_info_of(open.album, t.photo.id, album_info);
+                    let (dated, width, height) = owlbum_core::info::travel::check_facts(open.album, t.photo.id);
+                    Checked {
+                        name: t.name.clone(),
+                        skipped: t.photo.kind == MediaKind::Video || t.photo.duration_ms.is_some(),
+                        keywords: info.list(owlbum_core::xmp::Prop::Subject).to_vec(),
+                        dated,
+                        width,
+                        height,
+                    }
+                })
+                .collect();
+            Ok(copies::check(&photos, &options))
         })
         .await
     }

@@ -38,6 +38,8 @@ export function fakeWebsitePreset(): CopyPreset {
       album: { typed: true, star: false, place: true, people: false, keywords: false, description: true },
       sidecar: false,
       manifest: true,
+      need_keywords: [],
+      check: true,
     },
   };
 }
@@ -48,6 +50,8 @@ export const fileHandlers: AreaHandlers<FileCommands> = {
   file_copies_pick_folder: () => null,
   file_copies_reveal: () => null,
   file_copy_presets: () => [fakeWebsitePreset()],
+  // Nothing to fix. A test of the check replaces this.
+  file_copies_check: () => ({ no_keyword: [], no_date: [], small: [], parts: [] }),
   // The file dialogs were cancelled. A test that picks a file replaces these.
   file_copy_preset_read: () => null,
   file_copy_preset_write: () => null,

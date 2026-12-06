@@ -65,6 +65,10 @@ pub fn built_in() -> Vec<CopyPreset> {
             },
             sidecar: false,
             manifest: true,
+            // The keywords a site sorts by are its own: the owner types
+            // theirs and saves a preset (issue 315).
+            need_keywords: Vec::new(),
+            check: true,
         },
     }]
 }
@@ -215,7 +219,7 @@ mod tests {
         assert_eq!(o.metadata, CopyMetadata::Keep);
         assert!(o.album.typed && o.album.place && o.album.description);
         assert!(!o.album.people && !o.album.star && !o.album.keywords && !o.sidecar);
-        assert!(o.manifest);
+        assert!(o.manifest && o.check && o.need_keywords.is_empty());
     }
 
     #[test]

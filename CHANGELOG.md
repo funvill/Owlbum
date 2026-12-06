@@ -20,6 +20,12 @@ the window's title shows the version that is running.
   gives them. They go with Place (issue 314).
 - A date you typed for a photo is written into its copy even when the
   original file has no camera data to hold it (issue 314).
+- Check before saving, a new part of Save as for changed copies. Type
+  the keywords each photo needs one of, or tick "Check for photos with
+  no date or smaller than the size", and Save first lists the photos to
+  fix under Before you save. Back returns to the choices and Save anyway
+  saves them all. The Website gallery preset checks dates and sizes
+  (issue 315).
 
 ## [0.2.13] - 2026-12-05
 

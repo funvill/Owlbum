@@ -162,6 +162,63 @@ describe("the Save as… dialog", () => {
     await waitFor(() => expect(toasts().map((t) => t.message)).toContain("Saved 1 copy"));
   });
 
+  it("checks before saving, and Save anyway or Back decide (issue 315)", async () => {
+    const found = {
+      no_keyword: ["snake.jpg"],
+      no_date: ["moon.jpg"],
+      small: [{ name: "bear.jpg", width: 1616, height: 1080 }],
+      parts: [],
+    };
+    setup({ folder: "D:/Out", mode: "changed", resize: true, long_edge: 2560 }, { file_copies_check: () => found });
+    await show(2);
+    let dialog = await openDialog(1);
+    // No check is asked for until a choice wants one.
+    expect(within(dialog).getByRole("checkbox", { name: /no date or smaller/ })).not.toBeChecked();
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /needs one of these keywords/ }), {
+      target: { value: "birds,  Sky ,birds" },
+    });
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /no date or smaller/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    const panel = await screen.findByTestId("copies-check");
+    const sent = callsOf("file_copies_check")[0] as { options: typeof COPY_DEFAULTS };
+    expect(sent.options.need_keywords).toEqual(["birds", "Sky"]);
+    expect(sent.options.check).toBe(true);
+    expect(panel).toHaveTextContent("None of your keywords: 1 photo");
+    expect(panel).toHaveTextContent("snake.jpg");
+    expect(panel).toHaveTextContent("No date: 1 photo");
+    expect(panel).toHaveTextContent("Smaller than 2,560 px: 1 photo");
+    expect(panel).toHaveTextContent("bear.jpg (1,616 × 1,080)");
+    expect(panel).not.toHaveTextContent("Unfinished copies");
+    expect(callsOf("file_save_copies")).toEqual([]);
+
+    // Back shows the choices again, as they were.
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("textbox", { name: /needs one of these keywords/ })).toHaveValue("birds,  Sky ,birds");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await screen.findByTestId("copies-check");
+    fireEvent.click(screen.getByRole("button", { name: "Save anyway" }));
+    await waitFor(() => expect(callsOf("file_save_copies")).toHaveLength(1));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("saves at once when the check finds nothing, and asks for none with exact copies", async () => {
+    setup({ folder: "D:/Out", mode: "changed", check: true });
+    await show(2);
+    let dialog = await openDialog(1);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(callsOf("file_save_copies")).toHaveLength(1));
+    expect(callsOf("file_copies_check")).toHaveLength(1);
+    await waitFor(() => expect(useCopiesStore.getState().running).toBeNull());
+
+    dialog = await openDialog(1);
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Original files/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(callsOf("file_save_copies")).toHaveLength(2));
+    expect(callsOf("file_copies_check")).toHaveLength(1);
+  });
+
   it("opens with the remembered choices", async () => {
     setup({ folder: "D:/Out", mode: "changed", resize: true, long_edge: 1600, metadata: "none", edits: false });
     await show(1);

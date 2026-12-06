@@ -79,6 +79,7 @@
     "allow-edit-transform",
     "allow-edit-turn",
     "allow-file-copies-cancel",
+    "allow-file-copies-check",
     "allow-file-copies-pick-folder",
     "allow-file-copies-reveal",
     "allow-file-copy-files",

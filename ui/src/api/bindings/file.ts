@@ -4,6 +4,7 @@
 import type { CopiedFiles } from "./CopiedFiles";
 import type { CopiedImage } from "./CopiedImage";
 import type { CopiedPaths } from "./CopiedPaths";
+import type { CopiesCheck } from "./CopiesCheck";
 import type { CopiesProgress } from "./CopiesProgress";
 import type { CopyOptions } from "./CopyOptions";
 import type { CopyPreset } from "./CopyPreset";
@@ -15,6 +16,7 @@ import type { Trashed } from "./Trashed";
 
 export type FileCommands = {
   file_copies_cancel: { args: Record<string, never>; result: null };
+  file_copies_check: { args: { photo_ids: Array<number>; options: CopyOptions }; result: CopiesCheck };
   file_copies_pick_folder: { args: { start: string | null }; result: string | null };
   file_copies_reveal: { args: Record<string, never>; result: null };
   file_copy_files: { args: { photo_ids: Array<number> }; result: CopiedFiles };

@@ -33,6 +33,7 @@
       <h1 id="page-heading">Changelog</h1>
       <p class="lead">What changed in each version of Owlbum, newest first. Versions below 1.0.0 are test builds.</p>
       <ul class="plain toc">
+      <li><a href="#v0-2-18">0.2.18</a> <span class="muted">2026-12-06</span></li>
       <li><a href="#v0-2-17">0.2.17</a> <span class="muted">2026-12-06</span></li>
       <li><a href="#v0-2-16">0.2.16</a> <span class="muted">2026-12-05</span></li>
       <li><a href="#v0-2-15">0.2.15</a> <span class="muted">2026-12-05</span></li>
@@ -62,6 +63,17 @@
       </ul>
     </div>
   </section>
+
+<section id="v0-2-18" class="band" aria-labelledby="v0-2-18-heading">
+  <div class="wrap narrow">
+    <h2 id="v0-2-18-heading"><a href="https://github.com/funvill/Owlbum/tree/5ffb49a">0.2.18</a> <span class="muted">2026-12-06</span></h2>
+    <h3>Fixed</h3>
+    <ul class="plain">
+      <li>With debug lines on (<code>--log</code> or <code>OWLBUM_LOG=debug</code>), the photo reading library's own debug lines went into the log too: thousands of them, quoting bytes read from the photos. Debug lines now come only from Owlbum itself.</li>
+      <li><code>owlbum --help</code> pointed to a Help menu that does not exist. It now says the log is in the logs folder of the data folder (More menu &gt; Open the data folder).</li>
+    </ul>
+  </div>
+</section>
 
 <section id="v0-2-17" class="band" aria-labelledby="v0-2-17-heading">
   <div class="wrap narrow">

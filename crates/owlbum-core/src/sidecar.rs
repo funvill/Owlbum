@@ -91,6 +91,9 @@ struct Pending {
     /// When a photo was last marked.
     last: Option<Instant>,
     stop: bool,
+    /// Photos taken by the writer whose files are not written yet: still
+    /// waiting, as far as anyone asking can tell.
+    writing: usize,
 }
 
 /// The photos whose sidecars wait to be written.
@@ -128,9 +131,10 @@ impl Queue {
         self.on.load(Ordering::SeqCst)
     }
 
-    /// Photos waiting for their file.
+    /// Photos waiting for their file, those being written included.
     pub fn waiting(&self) -> usize {
-        self.pending().ids.len()
+        let p = self.pending();
+        p.ids.len() + p.writing
     }
 
     /// The info of `ids` changed. Nothing is kept while the setting is off.
@@ -165,6 +169,8 @@ impl Queue {
     /// is to be written.
     fn next(&self, quiet: Duration) -> Option<Vec<i64>> {
         let mut p = self.pending();
+        // Asking for more means the last chunk is written.
+        p.writing = 0;
         loop {
             if p.stop && (p.ids.is_empty() || p.ids.len() > FLUSH_AT_CLOSE) {
                 return None;
@@ -175,6 +181,7 @@ impl Queue {
                 for id in &take {
                     p.ids.remove(id);
                 }
+                p.writing = take.len();
                 return Some(take);
             }
             p = if p.ids.is_empty() {

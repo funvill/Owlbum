@@ -263,6 +263,16 @@ impl Kept {
     /// empty and the packet holds none of them.
     #[must_use]
     pub fn with_info(mut self, info: &Info, left_out: &[xmp::Prop]) -> Kept {
+        // A guessed value gives way to the file's own.
+        let mut firm = info.clone();
+        if !info.soft.is_empty()
+            && let Some(old) = self.xmp.as_deref()
+        {
+            let theirs = xmp::read(old);
+            firm.props
+                .retain(|p, _| !info.soft.contains(p) || theirs.text(*p).is_none());
+        }
+        let info = &firm;
         let mut owned = info.held();
         owned.extend(left_out.iter().filter(|p| !info.held().contains(p)));
         if info.is_empty() {

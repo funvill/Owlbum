@@ -1556,3 +1556,68 @@ fn the_check_before_saving_lists_what_to_fix() {
     };
     assert!(gallery.in_range() && !long.in_range() && !blank.in_range());
 }
+
+#[test]
+fn a_looked_up_place_name_gives_way_to_the_files_own() {
+    let s = Setup::new();
+    // THEIRS says Paris; the lookup guessed a city and a country.
+    let png = metadata::png_with_xmp(encode::png_rgb(&noise(8, 8)), THEIRS);
+    let mut item = s.photo("a.png", "png", &png);
+    item.info.add(Prop::City, "Riley Park");
+    item.info.add(Prop::Country, "Canada");
+    item.info.soft = vec![Prop::City, Prop::Country];
+    assert_eq!(run(&[item], &s.opts(CopyMode::Changed)).saved, 1);
+    let back = xmp::read(&xmp_of(&fs::read(s.out().join("a.png")).unwrap()).unwrap());
+    assert_eq!(back.text(Prop::City), Some("Paris"));
+    assert_eq!(back.text(Prop::Country), Some("Canada"));
+}
+
+/// By hand: a Website gallery export of every photo of the album folder
+/// named in `OWLBUM_ALBUM`, with the album's info as the app gathers it,
+/// into `OWLBUM_OUT`. Run it on a copy of an album.
+#[test]
+#[ignore = "reads OWLBUM_ALBUM and writes into OWLBUM_OUT"]
+fn website_gallery_of_an_album() {
+    use crate::album::{Album, OpenOptions};
+    use crate::info::travel;
+    let root = PathBuf::from(std::env::var("OWLBUM_ALBUM").expect("OWLBUM_ALBUM"));
+    let out = std::env::var("OWLBUM_OUT").expect("OWLBUM_OUT");
+    let album = Album::open(&root, &OpenOptions::default()).unwrap();
+    let opts = CopyOptions {
+        folder: Some(out),
+        preset: Some("Website gallery".into()),
+        ..crate::files::presets::built_in().remove(0).options
+    };
+    let rows: Vec<(i64, String)> = album
+        .db()
+        .read(|conn| {
+            let mut st = conn
+                .prepare("SELECT id, rel_path FROM photos ORDER BY rel_path")
+                .unwrap();
+            let rows = st
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect::<Vec<_>>();
+            Ok(rows)
+        })
+        .unwrap();
+    let items: Vec<CopySource> = rows
+        .iter()
+        .map(|(id, rel)| CopySource {
+            path: root.join(rel),
+            name: rel.rsplit('/').next().unwrap_or(rel).to_owned(),
+            id: *id,
+            kind: MediaKind::Image,
+            format: format_by_id("jpeg"),
+            animated: false,
+            edit: None,
+            overrides: Vec::new(),
+            info: travel::copy_info_of(&album, *id, opts.album_info()),
+            place: None,
+            title: travel::title_of(&album, *id),
+        })
+        .collect();
+    let saved = run(&items, &opts);
+    println!("saved {} failed {:?}", saved.saved, saved.failed);
+}

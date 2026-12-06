@@ -396,7 +396,8 @@ pub fn info_of(album: &Album, id: i64, what: AlbumInfo) -> Info {
 ///   no EXIF block has nowhere else to say when it was taken.
 /// - The city, the state or province and the country of the place, looked
 ///   up in the bundled data ([`locality_at`]), each only when no field of
-///   the owner's gave it. They go with the place.
+///   the owner's gave it. They go with the place, and are marked as
+///   guesses ([`Info::soft`]): the file's own name for one stays.
 fn for_copy(conn: &Connection, id: i64, what: AlbumInfo, info: &mut Info) {
     if what.typed
         && let Ok(Some(date)) = conn.query_row(
@@ -420,6 +421,7 @@ fn for_copy(conn: &Connection, id: i64, what: AlbumInfo, info: &mut Info) {
                 && let Some(name) = name
             {
                 info.add(prop, name);
+                info.soft.push(prop);
             }
         }
     }

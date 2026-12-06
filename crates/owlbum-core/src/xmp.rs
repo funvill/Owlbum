@@ -187,6 +187,10 @@ pub struct Info {
     pub props: BTreeMap<Prop, Vec<String>>,
     /// `owlbum:Fields`: a field's name and one of its values.
     pub fields: Vec<(String, String)>,
+    /// Properties whose value here is a guess (a place name looked up
+    /// from the position, issue 314): in a copy, a value the file's own
+    /// packet has for one of them stays instead.
+    pub soft: Vec<Prop>,
 }
 
 impl Info {

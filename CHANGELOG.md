@@ -16,8 +16,8 @@ the window's title shows the version that is running.
   copies are complete. Tick "Write a list of the copies when they are
   all saved"; the Website gallery preset has it ticked (issue 314).
 - A copy now carries the city, state or province and country of its
-  position, looked up on your computer, unless a field of yours already
-  gives them. They go with Place (issue 314).
+  position, looked up on your computer, unless a field of yours or the
+  original file already gives them. They go with Place (issue 314).
 - A date you typed for a photo is written into its copy even when the
   original file has no camera data to hold it (issue 314).
 - Check before saving, a new part of Save as for changed copies. Type

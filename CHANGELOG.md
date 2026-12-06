@@ -16,8 +16,9 @@ the window's title shows the version that is running.
 - A Local program tagger can be told the photo's title: `{title}` in its
   arguments or request body becomes the typed title, and Owlbum's own
   request body now carries a `title`. Telling a describing model "a bald
-  eagle" stops it guessing; it is not turned on for you, since a model
-  told the answer can repeat it without looking (#316).
+  eagle" can stop it guessing. It is not turned on for you, and it has
+  not been tried against a real model yet: a model told the answer can
+  repeat it without looking (#316).
 
 ## [0.2.14] - 2026-12-05
 

@@ -284,3 +284,33 @@ fn a_copy_takes_the_typed_date_and_the_names_of_its_place() {
     assert_eq!(untyped.text(Prop::DateCreated), None);
     assert!(copy_info_of(&album, id, AlbumInfo::NONE).is_empty());
 }
+
+#[test]
+fn the_newest_sentence_of_any_tagger_is_the_alt_text() {
+    let tmp = tempfile::tempdir().unwrap();
+    let album = album(tmp.path());
+    let id = photo(&album, "a.jpg");
+    // The built-in describer's sentence, then a Local program's, later.
+    album
+        .write_photos(move |tx, _| {
+            for (tagger, text, at) in [
+                ("describe", "A bird with a pink beak.", 5),
+                ("t-mine", "A bald eagle on a branch.", 9),
+                ("t-off", "Not done.", 12),
+            ] {
+                let status = if tagger == "t-off" { "failed" } else { "done" };
+                tx.execute(
+                    "INSERT INTO tags (photo_id, tagger, tagger_name, model_id, status, description, made_at)
+                     VALUES (?1, ?2, ?2, 'm', ?3, ?4, ?5)",
+                    rusqlite::params![id, tagger, status, text, at],
+                )
+                .unwrap();
+            }
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(
+        copy_info_of(&album, id, AlbumInfo::ALL).text(Prop::AltText),
+        Some("A bald eagle on a branch.")
+    );
+}

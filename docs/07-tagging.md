@@ -1298,13 +1298,15 @@ pub enum Program {
 
 ### Telling a describer the title
 
-(Issue 316, from #314.) A model asked in words describes a photo better when it is told what the photo is: told "a bald eagle", it no longer guesses at a pink beak. A body template or an argument can hold `{title}` for this, as in `"prompt": "This photo is titled \"{title}\". Describe what you see in one sentence."`. It is the owner's choice, not a default, for three reasons:
+(Issue 316, from #314.) A model asked in words can describe a photo better when it is told what the photo is: told "a bald eagle", it has less reason to guess at a pink beak. This has not yet been tried against a real model. A body template or an argument can hold `{title}` for this, as in `"prompt": "This photo is titled \"{title}\". Describe what you see in one sentence."`. It is the owner's choice, not a default, for three reasons:
 
 - A model told the answer may repeat it without looking. Compare a few photos with and without the title (a large bird, a small one, a landscape) before tagging a whole album this way.
 - A photo with no title gets an empty one, so the prompt should still read sensibly without it (`titled ""`, or `Title: {title}`).
 - The title is read when the photo is tagged. A title typed afterwards changes nothing until the tagger runs on the photo again. Regenerate is for the built-in Describe models only, so for a Local program that means a change to the tagger's options, which tags all its photos again: type the titles first, then add the tagger.
 
 The built-in Describe models take no prompt, so this is only for a Local program.
+
+**Which sentence a copy gets.** A saved copy's alt text (`Iptc4xmpCore:AltTextAccessibility`, [Editing](06-editing-and-file-actions.md)) is the newest `done` sentence of any tagger for the photo. A Local program that runs after the built-in Describe tagger therefore wins, but a later Regenerate of the built-in one takes it back. To be sure the copies carry the program's sentences, pause or remove the built-in Describe tagger.
 
 ### An Ollama example
 

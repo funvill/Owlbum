@@ -517,7 +517,7 @@ command! {
                         t,
                         files::stored_edit(open.album, t.photo.id),
                         owlbum_core::info::exif_edit::overrides_of(open.album, t.photo.id),
-                        owlbum_core::info::travel::info_of(open.album, t.photo.id, album_info),
+                        owlbum_core::info::travel::copy_info_of(open.album, t.photo.id, album_info),
                         owlbum_core::info::travel::place_of(open.album, t.photo.id, album_info),
                     )
                     .titled(owlbum_core::info::travel::title_of(open.album, t.photo.id))

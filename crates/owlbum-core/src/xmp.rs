@@ -61,6 +61,9 @@ pub enum Prop {
     People,
     /// `xmp:Rating`.
     Rating,
+    /// `photoshop:DateCreated`: when the photo was taken, as
+    /// `YYYY-MM-DDTHH:MM:SS`.
+    DateCreated,
     /// `exif:GPSLatitude`.
     GpsLat,
     /// `exif:GPSLongitude`.
@@ -83,7 +86,7 @@ enum Form {
 
 impl Prop {
     /// Every property, in the order they are written.
-    pub const ALL: [Prop; 16] = [
+    pub const ALL: [Prop; 17] = [
         Prop::Title,
         Prop::Description,
         Prop::Subject,
@@ -97,6 +100,7 @@ impl Prop {
         Prop::AltText,
         Prop::People,
         Prop::Rating,
+        Prop::DateCreated,
         Prop::GpsLat,
         Prop::GpsLon,
         Prop::Fields,
@@ -128,6 +132,7 @@ impl Prop {
             Prop::AltText => (IPTC_CORE, "Iptc4xmpCore", "AltTextAccessibility", Form::Alt),
             Prop::People => (IPTC_EXT, "Iptc4xmpExt", "PersonInImage", Form::Bag),
             Prop::Rating => (XMP, "xmp", "Rating", Form::Text),
+            Prop::DateCreated => (PHOTOSHOP, "photoshop", "DateCreated", Form::Text),
             Prop::GpsLat => (EXIF, "exif", "GPSLatitude", Form::Text),
             Prop::GpsLon => (EXIF, "exif", "GPSLongitude", Form::Text),
             Prop::Fields => (OWLBUM, "owlbum", "Fields", Form::Pairs),

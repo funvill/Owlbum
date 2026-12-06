@@ -217,6 +217,9 @@ pub struct CopyOptions {
     pub album: AlbumInfo,
     /// Write a `.xmp` file with the album's info beside each copy.
     pub sidecar: bool,
+    /// Write [`MANIFEST`], the list of the copies, once the last copy is
+    /// whole (issue 314).
+    pub manifest: bool,
 }
 
 impl Default for CopyOptions {
@@ -239,6 +242,7 @@ impl Default for CopyOptions {
             private: false,
             album: AlbumInfo::ALL,
             sidecar: false,
+            manifest: false,
         }
     }
 }
@@ -641,6 +645,41 @@ fn write_sidecar(item: &CopySource, opts: &CopyOptions, copy: &Path) {
     }
 }
 
+/// The list of the copies a job made, written last (issue 314): a program
+/// that reads the folder takes the file being there to mean the job is
+/// done.
+pub const MANIFEST: &str = "export-manifest.json";
+
+/// Writes [`MANIFEST`] into `dir`: who made it, the preset, the counts and
+/// each copy's name and size in bytes, in the order written. It is
+/// Owlbum's own file, so the one of an earlier job is replaced; it is
+/// written under another name first, so it is never there half-written.
+fn write_manifest(
+    dir: &Path,
+    opts: &CopyOptions,
+    out: &SavedCopies,
+    files: &[(String, u64)],
+) -> io::Result<()> {
+    let list: Vec<serde_json::Value> = files
+        .iter()
+        .map(|(name, bytes)| serde_json::json!({ "name": name, "bytes": bytes }))
+        .collect();
+    let body = serde_json::json!({
+        "made_by": concat!("Owlbum ", env!("CARGO_PKG_VERSION")),
+        "preset": opts.preset,
+        "count": files.len(),
+        "skipped": out.skipped,
+        "failed": out.failed.len(),
+        "files": list,
+    });
+    let text = serde_json::to_string_pretty(&body).map_err(io::Error::other)?;
+    let part = dir.join(format!("{MANIFEST}{PART}"));
+    fs::write(&part, text + "\n")?;
+    fs::rename(&part, dir.join(MANIFEST)).inspect_err(|_| {
+        let _ = fs::remove_file(&part);
+    })
+}
+
 /// The folder of `opts`, made when it is not there.
 ///
 /// # Errors
@@ -694,6 +733,11 @@ pub fn save_copies(
     let total = u32::try_from(items.len()).unwrap_or(u32::MAX);
     let mut out = SavedCopies::default();
     let mut done = 0u32;
+    let mut files: Vec<(String, u64)> = Vec::new();
+    if opts.manifest {
+        // The list of an earlier job says nothing about this one.
+        let _ = fs::remove_file(dir.join(MANIFEST));
+    }
     for item in items {
         if stop.load(Ordering::SeqCst) {
             out.cancelled = true;
@@ -707,6 +751,11 @@ pub fn save_copies(
         match copy_one(item, opts, &dir) {
             Ok(Outcome::Saved(path)) => {
                 out.saved += 1;
+                if opts.manifest {
+                    let name = path.file_name().unwrap_or_default().to_string_lossy();
+                    let bytes = fs::metadata(&path).map_or(0, |m| m.len());
+                    files.push((name.into_owned(), bytes));
+                }
                 out.first.get_or_insert(path);
             }
             Ok(Outcome::Skipped) => out.skipped += 1,
@@ -717,6 +766,17 @@ pub fn save_copies(
             }),
         }
         done += 1;
+    }
+    // A job that was stopped is not done, so it leaves no list.
+    if opts.manifest
+        && !out.cancelled
+        && let Err(e) = write_manifest(&dir, opts, &out, &files)
+    {
+        out.failed.push(FileFailure {
+            id: 0,
+            name: MANIFEST.to_owned(),
+            message: text::files::copy_failed(&e.to_string()),
+        });
     }
     progress(CopiesProgress {
         done,

@@ -64,6 +64,7 @@ pub fn built_in() -> Vec<CopyPreset> {
                 ..AlbumInfo::ALL
             },
             sidecar: false,
+            manifest: true,
         },
     }]
 }
@@ -214,6 +215,7 @@ mod tests {
         assert_eq!(o.metadata, CopyMetadata::Keep);
         assert!(o.album.typed && o.album.place && o.album.description);
         assert!(!o.album.people && !o.album.star && !o.album.keywords && !o.sidecar);
+        assert!(o.manifest);
     }
 
     #[test]

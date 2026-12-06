@@ -50,6 +50,7 @@ export const defaultSettings: Settings = {
     private: false,
     album: { typed: true, star: true, place: true, people: true, keywords: true, description: true },
     sidecar: false,
+    manifest: false,
   },
   "save_copies.presets": [],
   "save_copies.folders": {},

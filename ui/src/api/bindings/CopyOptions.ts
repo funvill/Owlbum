@@ -69,4 +69,9 @@ album: AlbumInfo,
 /**
  * Write a `.xmp` file with the album's info beside each copy.
  */
-sidecar: boolean, };
+sidecar: boolean, 
+/**
+ * Write [`MANIFEST`], the list of the copies, once the last copy is
+ * whole (issue 314).
+ */
+manifest: boolean, };

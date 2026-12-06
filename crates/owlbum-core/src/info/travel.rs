@@ -8,6 +8,7 @@ use ts_rs::TS;
 
 use crate::album::Album;
 use crate::info::fields::{self, Field, FieldSection};
+use crate::info::locality::locality_at;
 use crate::xmp::{Info, Prop};
 
 /// Which album info is written, as the Save as dialog's checkboxes.
@@ -383,6 +384,60 @@ pub fn info_of(album: &Album, id: i64, what: AlbumInfo) -> Info {
     album
         .db()
         .read(move |conn| Ok(gather(conn, id, what)))
+        .unwrap_or_default()
+}
+
+/// What only a copy carries, added to [`gather`]'s (issue 314). A sidecar
+/// of the album does not take these: the date and the names are not the
+/// album's own words there.
+///
+/// - The date the owner typed, as `photoshop:DateCreated`, with what was
+///   typed. It also goes into the EXIF block (issue 280), but a file with
+///   no EXIF block has nowhere else to say when it was taken.
+/// - The city, the state or province and the country of the place, looked
+///   up in the bundled data ([`locality_at`]), each only when no field of
+///   the owner's gave it. They go with the place.
+fn for_copy(conn: &Connection, id: i64, what: AlbumInfo, info: &mut Info) {
+    if what.typed
+        && let Ok(Some(date)) = conn.query_row(
+            "SELECT date_override FROM photos WHERE id = ?1",
+            [id],
+            |r| r.get::<_, Option<String>>(0),
+        )
+    {
+        info.add(Prop::DateCreated, &date);
+    }
+    if what.place
+        && let Some((lat, lon)) = info.gps()
+    {
+        let at = locality_at(lat, lon);
+        for (prop, name) in [
+            (Prop::City, at.city),
+            (Prop::State, at.region),
+            (Prop::Country, at.country),
+        ] {
+            if info.text(prop).is_none()
+                && let Some(name) = name
+            {
+                info.add(prop, name);
+            }
+        }
+    }
+}
+
+/// The info a copy of photo `id` carries: [`gather`]'s and [`for_copy`]'s;
+/// nothing when it cannot be read.
+pub fn copy_info_of(album: &Album, id: i64, what: AlbumInfo) -> Info {
+    if what.is_none() {
+        return Info::default();
+    }
+    album
+        .db()
+        .read(move |conn| {
+            let mut info = gather(conn, id, what);
+            for_copy(conn, id, what, &mut info);
+            Ok(info)
+        })
         .unwrap_or_default()
 }
 

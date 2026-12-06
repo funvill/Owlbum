@@ -78,6 +78,7 @@ export const COPY_DEFAULTS: CopyOptions = {
   private: false,
   album: { typed: true, star: true, place: true, people: true, keywords: true, description: true },
   sidecar: false,
+  manifest: false,
 };
 
 /** The album info checkboxes, in the dialog's order. */
@@ -407,6 +408,7 @@ function CopiesForm({ asking }: { asking: Asking }) {
               ]}
             />
             <p className="ow-copies__note">{t.namesHelp[o.names]}</p>
+            <Checkbox label={t.manifest} description={t.manifestHelp} checked={o.manifest} onChange={(manifest) => set({ manifest })} />
           </Section>
           <Section title={t.what}>
             <RadioGroup

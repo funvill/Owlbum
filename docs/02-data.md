@@ -278,6 +278,8 @@ Owner's request (#312): what the album knows about a photo must be able to follo
 | Title | `typed` | `dc:title` | Language alternative with one `x-default` item. |
 | Notes | `typed` | `dc:description` | Language alternative. |
 | Star | `star` | `xmp:Rating`, `5` | Text. A photo without a star gets no property. |
+| The typed date (copies only, #314) | `date_override` | `photoshop:DateCreated` | Text, `YYYY-MM-DDTHH:MM:SS`. Not in a sidecar of the album, and never read back. |
+| City, state and country of the position (copies only, #314) | looked up | `photoshop:City`, `photoshop:State`, `photoshop:Country` | Text, each only when no field gave it. Not in a sidecar of the album. |
 | A field of the owner's shown in Notes | `typed` | By its `property`, below. | |
 | Place name | `place` | `Iptc4xmpCore:Location` | Text. |
 | The place: the one set in the album (`loc_lat`, `loc_lon`), else the camera's (`gps_lat`, `gps_lon`) | `place` | `exif:GPSLatitude`, `exif:GPSLongitude` | Text: degrees, minutes to six decimals and the hemisphere, `49,16.980000N`. |

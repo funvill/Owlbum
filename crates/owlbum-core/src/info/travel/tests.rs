@@ -230,3 +230,57 @@ fn a_photo_that_is_not_there_has_nothing() {
     let album = album(tmp.path());
     assert!(info_of(&album, 99, AlbumInfo::ALL).is_empty());
 }
+
+#[test]
+fn a_copy_takes_the_typed_date_and_the_names_of_its_place() {
+    let dir = tempfile::tempdir().unwrap();
+    let album = album(dir.path());
+    let id = photo(&album, "a.jpg");
+    // Nothing typed: the place gives its names, and there is no date.
+    let info = copy_info_of(&album, id, AlbumInfo::ALL);
+    // The nearest city the data holds, which can be a district of one.
+    assert!(info.text(Prop::City).is_some());
+    assert_eq!(info.text(Prop::State), Some("British Columbia"));
+    assert_eq!(info.text(Prop::Country), Some("Canada"));
+    assert_eq!(info.text(Prop::DateCreated), None);
+    // A sidecar of the album takes neither.
+    let mine = info_of(&album, id, AlbumInfo::ALL);
+    assert_eq!(mine.text(Prop::City), None);
+    assert_eq!(mine.text(Prop::Country), None);
+
+    // The owner's own town wins; the rest is still looked up.
+    let town = add_field(
+        &album,
+        "Town",
+        FieldKind::Short,
+        "city",
+        FieldSection::Place,
+    );
+    set(
+        &album,
+        id,
+        json!({ "date_override": "2021-08-23T18:02:26", "fields": { town: ["Kitsilano"] } }),
+    );
+    let info = copy_info_of(&album, id, AlbumInfo::ALL);
+    assert_eq!(info.text(Prop::City), Some("Kitsilano"));
+    assert_eq!(info.text(Prop::Country), Some("Canada"));
+    assert_eq!(info.text(Prop::DateCreated), Some("2021-08-23T18:02:26"));
+    assert_eq!(
+        info_of(&album, id, AlbumInfo::ALL).text(Prop::DateCreated),
+        None
+    );
+
+    // Without the place there are no names; without what was typed, no date.
+    let no_place = copy_info_of(&album, id, AlbumInfo::ALL.without_place());
+    assert!(no_place.text(Prop::Country).is_none() && no_place.text(Prop::City).is_none());
+    let untyped = copy_info_of(
+        &album,
+        id,
+        AlbumInfo {
+            typed: false,
+            ..AlbumInfo::ALL
+        },
+    );
+    assert_eq!(untyped.text(Prop::DateCreated), None);
+    assert!(copy_info_of(&album, id, AlbumInfo::NONE).is_empty());
+}

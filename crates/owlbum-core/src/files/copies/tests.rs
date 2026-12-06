@@ -1434,3 +1434,45 @@ fn unticked_parts_a_file_does_not_hold_leave_the_copy_exact() {
     assert_eq!(run(&[item], &opts).saved, 1);
     assert_eq!(fs::read(s.out().join("a.png")).unwrap(), png);
 }
+
+#[test]
+fn the_list_of_copies_is_written_last_and_only_for_a_finished_job() {
+    let s = Setup::new();
+    let jpeg = encode::jpeg(&noise(40, 30), 90, &camera());
+    let a = s.photo("a.jpg", "jpeg", &jpeg);
+    let b = s.photo("b.jpg", "jpeg", b"not a picture");
+    let list = s.out().join(MANIFEST);
+    // Not asked for: none.
+    run(std::slice::from_ref(&a), &s.opts(CopyMode::Original));
+    assert!(!list.exists());
+
+    let opts = CopyOptions {
+        manifest: true,
+        preset: Some("Website gallery".into()),
+        resize: true,
+        long_edge: 20,
+        ..s.opts(CopyMode::Changed)
+    };
+    let out = run(&[a.clone(), b], &opts);
+    assert_eq!((out.saved, out.failed.len()), (1, 1));
+    let v: serde_json::Value = serde_json::from_slice(&fs::read(&list).unwrap()).unwrap();
+    assert_eq!(v["preset"], "Website gallery");
+    assert_eq!(
+        (v["count"].as_u64(), v["failed"].as_u64()),
+        (Some(1), Some(1))
+    );
+    // Only this job's copy, by the name it got, with its size.
+    let name = v["files"][0]["name"].as_str().unwrap();
+    assert_eq!(name, "a (2).jpg");
+    assert_eq!(
+        v["files"][0]["bytes"].as_u64().unwrap(),
+        fs::metadata(s.out().join(name)).unwrap().len()
+    );
+    assert!(v["made_by"].as_str().unwrap().starts_with("Owlbum "));
+    assert!(names_in(&s.out()).iter().all(|n| !n.ends_with(PART)));
+
+    // A job that is stopped takes the old list away and leaves none.
+    let stop = AtomicBool::new(true);
+    let out = save_copies(&[a], &opts, &stop, &|_| {}).unwrap();
+    assert!(out.cancelled && !list.exists());
+}

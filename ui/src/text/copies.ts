@@ -114,6 +114,8 @@ export const copiesText = {
     description: "Description text",
   },
   albumNoPlace: "Left out: the location is removed.",
+  manifest: "Write a list of the copies when they are all saved",
+  manifestHelp: "A file named export-manifest.json, written last, so a program that reads the folder knows the copies are complete.",
   sidecar: "Also write a .xmp file beside each copy",
   sidecarHelp: "Named after the copy, such as IMG_1234.jpg.xmp. Only for photos that have info.",
   outOfRange: (lo: number, hi: number) => `A whole number from ${group(lo)} to ${group(hi)}`,

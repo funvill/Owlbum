@@ -9,6 +9,8 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+## [0.2.17] - 2026-12-06
+
 ### Added
 
 - `owlbum --log` writes a detailed log: what each step of a scan is
@@ -999,7 +1001,8 @@ The first test build: milestones 0 (foundation), 1 (browse) and 2
   text search, undo, and Tidy.
 - Timeline and map views, and reopening where you were.
 
-[Unreleased]: https://github.com/funvill/Owlbum/compare/c249ba2...HEAD
+[Unreleased]: https://github.com/funvill/Owlbum/compare/2f75ff2...HEAD
+[0.2.17]: https://github.com/funvill/Owlbum/tree/2f75ff2
 [0.2.16]: https://github.com/funvill/Owlbum/tree/c249ba2
 [0.2.15]: https://github.com/funvill/Owlbum/tree/3478da5
 [0.2.14]: https://github.com/funvill/Owlbum/tree/bc269d8

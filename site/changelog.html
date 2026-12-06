@@ -33,6 +33,7 @@
       <h1 id="page-heading">Changelog</h1>
       <p class="lead">What changed in each version of Owlbum, newest first. Versions below 1.0.0 are test builds.</p>
       <ul class="plain toc">
+      <li><a href="#v0-2-17">0.2.17</a> <span class="muted">2026-12-06</span></li>
       <li><a href="#v0-2-16">0.2.16</a> <span class="muted">2026-12-05</span></li>
       <li><a href="#v0-2-15">0.2.15</a> <span class="muted">2026-12-05</span></li>
       <li><a href="#v0-2-14">0.2.14</a> <span class="muted">2026-12-05</span></li>
@@ -61,6 +62,20 @@
       </ul>
     </div>
   </section>
+
+<section id="v0-2-17" class="band" aria-labelledby="v0-2-17-heading">
+  <div class="wrap narrow">
+    <h2 id="v0-2-17-heading"><a href="https://github.com/funvill/Owlbum/tree/2f75ff2">0.2.17</a> <span class="muted">2026-12-06</span></h2>
+    <h3>Added</h3>
+    <ul class="plain">
+      <li><code>owlbum --log</code> writes a detailed log: what each step of a scan is doing and how fast, files that are slow to read, and each command the window calls. The lines also go to the terminal it was started from. <code>owlbum --help</code> lists the options.</li>
+    </ul>
+    <h3>Changed</h3>
+    <ul class="plain">
+      <li>The bar under the top bar now says which step of reading a folder is running, with a count that moves in each: "Scanning the folder… 12,400 found", "Checking for moved photos", "Reading photo details", "Making thumbnails", then "Reading info in the files". A first scan of a very large folder used to show "Reading photos 0 / 295813" for a long time while it read every photo's details.</li>
+    </ul>
+  </div>
+</section>
 
 <section id="v0-2-16" class="band" aria-labelledby="v0-2-16-heading">
   <div class="wrap narrow">

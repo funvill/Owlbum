@@ -9,6 +9,8 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+## [0.2.14] - 2026-12-05
+
 ### Added
 
 - Save as can write a list of the copies, export-manifest.json, once
@@ -957,7 +959,8 @@ The first test build: milestones 0 (foundation), 1 (browse) and 2
   text search, undo, and Tidy.
 - Timeline and map views, and reopening where you were.
 
-[Unreleased]: https://github.com/funvill/Owlbum/compare/946f0b1...HEAD
+[Unreleased]: https://github.com/funvill/Owlbum/compare/bc269d8...HEAD
+[0.2.14]: https://github.com/funvill/Owlbum/tree/bc269d8
 [0.2.13]: https://github.com/funvill/Owlbum/tree/946f0b1
 [0.2.12]: https://github.com/funvill/Owlbum/tree/c633902
 [0.2.11]: https://github.com/funvill/Owlbum/tree/f59db43

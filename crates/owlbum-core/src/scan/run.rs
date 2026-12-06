@@ -244,7 +244,10 @@ pub fn run_with(scan: &Scan<'_>, request: Request, walked: impl FnOnce(&Walk)) -
         let (sink, batcher) = if scan.album.is_view_only() {
             (Sink::Memory, None)
         } else {
-            let (send, receive) = mpsc::channel::<Op>();
+            // Bounded, so the passes wait for the writer instead of running
+            // ahead of it: `done` then counts what is saved, and no long
+            // silent wait for the writer follows the last file (#317).
+            let (send, receive) = mpsc::sync_channel::<Op>(scan.env.batch_rows * WAITING_BATCHES);
             let batcher = threads.spawn(|| batch_writes(scan, receive, &changes, &stats));
             (Sink::Db(send), Some(batcher))
         };
@@ -329,9 +332,12 @@ struct StatsInner {
 }
 
 /// Where a scan's ops go.
+/// How many batches the passes may get ahead of the writer.
+const WAITING_BATCHES: usize = 4;
+
 enum Sink {
     /// To the batcher, which commits them on the writer thread.
-    Db(mpsc::Sender<Op>),
+    Db(mpsc::SyncSender<Op>),
     /// Straight into the overlay: a view-only album.
     Memory,
 }
@@ -495,7 +501,8 @@ impl Work<'_, '_> {
         match &self.sink {
             Sink::Db(ops) => {
                 // The batcher only stops after this end of the channel is
-                // dropped, so a send cannot fail.
+                // dropped, so a send cannot fail. It waits while the writer
+                // is that far behind.
                 let _ = ops.send(op);
             }
             Sink::Memory => {

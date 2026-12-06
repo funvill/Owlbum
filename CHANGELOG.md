@@ -9,6 +9,15 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Fixed
+
+- On a large album the reading bar could sit at its full count ("Making
+  thumbnails 20,000 / 20,000") for a long time with nothing moving, and
+  the log said nothing meanwhile: the photos were read, but saving them
+  had fallen far behind. Reading now waits for saving, so the count
+  moves at the speed photos are saved and the 30-second log lines keep
+  coming until the end (#317).
+
 ## [0.2.18] - 2026-12-06
 
 ### Fixed

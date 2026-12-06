@@ -283,6 +283,9 @@ impl Progress {
     /// apart however long a thread is held up mid-send (#93). While another
     /// thread is sending, this tick is not due and returns at once.
     fn tick(&self) {
+        // The log does not wait on the page: a send held up must not hold
+        // up the 30-second line too.
+        self.log_now();
         let mut last = match self.last_sent.try_lock() {
             Ok(last) => last,
             Err(TryLockError::Poisoned(p)) => p.into_inner(),
@@ -291,16 +294,13 @@ impl Progress {
         if last.is_some_and(|t| t.elapsed() < self.every) {
             return;
         }
-        let now = self.now(false, false);
-        emit(&*self.emitter, &now);
+        emit(&*self.emitter, &self.now(false, false));
         *last = Some(Instant::now());
-        drop(last);
-        self.log_now(&now);
     }
 
     /// A line in the log every [`LOG_EVERY`] while a stage runs, so a scan
     /// that looks stuck shows where it is and how fast it goes (#317).
-    fn log_now(&self, now: &ScanProgress) {
+    fn log_now(&self) {
         let mut clock = match self.clock.try_lock() {
             Ok(c) => c,
             Err(TryLockError::Poisoned(p)) => p.into_inner(),
@@ -313,6 +313,7 @@ impl Progress {
         let secs = clock.stage.elapsed().as_secs_f64();
         let base = clock.base;
         drop(clock);
+        let now = &self.now(false, false);
         let (n, of) = match now.phase {
             ScanPhase::Walking => (now.found, None),
             ScanPhase::Matching | ScanPhase::Listing | ScanPhase::ReadBack => {

@@ -5,9 +5,9 @@
 //! Two forms:
 //!
 //! - **Command**: an executable and its arguments, run once per photo. The
-//!   placeholders `{path}` (the photo's file) and `{image}` (a JPEG of its
-//!   medium thumbnail, written to a temporary file for the run) are filled
-//!   in inside each argument, and each argument stays one argument: nothing
+//!   placeholders `{path}` (the photo's file), `{image}` (a JPEG of its
+//!   medium thumbnail, written to a temporary file for the run) and
+//!   `{title}` (its typed title) are filled in inside each argument, and each argument stays one argument: nothing
 //!   goes through a shell. The reply is read from stdout; stderr is kept for
 //!   the error. The program, and everything it started, is killed when it
 //!   passes its time limit; what it leaves running is stopped when the run
@@ -91,15 +91,15 @@ pub static MODEL: ModelChoice = ModelChoice {
 #[serde(tag = "form", rename_all = "snake_case")]
 pub enum Program {
     /// An executable on this computer and its arguments, one argument per
-    /// entry; `{path}` and `{image}` are filled in inside each.
+    /// entry; `{path}`, `{image}` and `{title}` are filled in inside each.
     Command {
         program: String,
         #[serde(default)]
         args: Vec<String>,
     },
     /// An `http://` address on this computer. `body` is a JSON template
-    /// whose strings may hold `{image}`, `{path}` and `{name}`; null sends
-    /// `{"image": …, "name": …, "path": …}`.
+    /// whose strings may hold `{image}`, `{path}`, `{name}` and `{title}`;
+    /// null sends `{"image": …, "name": …, "path": …, "title": …}`.
     Endpoint {
         url: String,
         #[serde(default)]
@@ -143,6 +143,8 @@ pub struct Input<'a> {
     pub path: Option<&'a Path>,
     /// The file name.
     pub name: &'a str,
+    /// The photo's typed title (issue 316), empty when it has none.
+    pub title: &'a str,
 }
 
 /// Checks a program as the user gave it and answers it tidied: the
@@ -299,7 +301,7 @@ fn fill_arg(
     let mut out = OsString::new();
     let mut rest = arg;
     loop {
-        let next = ["{path}", "{image}"]
+        let next = ["{path}", "{image}", "{title}"]
             .iter()
             .filter_map(|p| rest.find(p).map(|i| (i, *p)))
             .min_by_key(|(i, _)| *i);
@@ -308,7 +310,9 @@ fn fill_arg(
             return Ok(out);
         };
         out.push(&rest[..i]);
-        if what == "{path}" {
+        if what == "{title}" {
+            out.push(input.title);
+        } else if what == "{path}" {
             let path = input
                 .path
                 .ok_or_else(|| Failure::Failed(words::PROGRAM_NEEDS_PATH.to_owned()))?;
@@ -482,19 +486,46 @@ pub fn base64(bytes: &[u8]) -> String {
 }
 
 /// Fills the placeholders inside every string of a template.
-fn fill_json(v: &mut Value, image: &str, path: &str, name: &str) {
+fn fill_json(v: &mut Value, image: &str, path: &str, input: &Input<'_>) {
     match v {
         Value::String(s) => {
             if s.contains('{') {
-                *s = s
-                    .replace("{image}", image)
-                    .replace("{path}", path)
-                    .replace("{name}", name);
+                *s = fill_text(
+                    s,
+                    &[
+                        ("{image}", image),
+                        ("{path}", path),
+                        ("{name}", input.name),
+                        ("{title}", input.title),
+                    ],
+                );
             }
         }
-        Value::Array(a) => a.iter_mut().for_each(|x| fill_json(x, image, path, name)),
-        Value::Object(o) => o.values_mut().for_each(|x| fill_json(x, image, path, name)),
+        Value::Array(a) => a.iter_mut().for_each(|x| fill_json(x, image, path, input)),
+        Value::Object(o) => o
+            .values_mut()
+            .for_each(|x| fill_json(x, image, path, input)),
         _ => {}
+    }
+}
+
+/// `s` with each placeholder replaced in one pass, so a value that holds
+/// another placeholder's text (a title typed as "{image}") stays as typed.
+fn fill_text(s: &str, with: &[(&str, &str)]) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    loop {
+        let next = with
+            .iter()
+            .filter_map(|(p, v)| rest.find(p).map(|i| (i, *p, *v)))
+            .min_by_key(|(i, _, _)| *i);
+        let Some((i, p, v)) = next else {
+            out.push_str(rest);
+            return out;
+        };
+        out.push_str(&rest[..i]);
+        out.push_str(v);
+        rest = &rest[i + p.len()..];
     }
 }
 
@@ -506,11 +537,13 @@ fn request_body(template: Option<&str>, input: &Input<'_>) -> Result<String, Fai
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_default();
     let body = match template {
-        None => serde_json::json!({ "image": image, "name": input.name, "path": path }),
+        None => serde_json::json!({
+            "image": image, "name": input.name, "path": path, "title": input.title,
+        }),
         Some(t) => {
             let mut v: Value = serde_json::from_str(t)
                 .map_err(|_| Failure::Failed(words::PROGRAM_BODY.to_owned()))?;
-            fill_json(&mut v, &image, &path, input.name);
+            fill_json(&mut v, &image, &path, input);
             v
         }
     };
@@ -910,21 +943,27 @@ mod tests {
             rgb: &rgb,
             path: Some(Path::new("/photos/a b.jpg")),
             name: "a b.jpg",
+            title: "Bald eagle {path}",
         };
         let body = request_body(
-            Some(r#"{"model": "llava", "images": ["{image}"], "prompt": "Name {name} at {path}"}"#),
+            Some(
+                r#"{"model": "llava", "images": ["{image}"], "prompt": "Name {name} at {path}", "about": "This is a {title}."}"#,
+            ),
             &input,
         )
         .unwrap();
         let v: Value = serde_json::from_str(&body).unwrap();
         assert_eq!(v["model"], "llava");
         assert_eq!(v["prompt"], "Name a b.jpg at /photos/a b.jpg");
+        // The title goes in as typed, braces and all.
+        assert_eq!(v["about"], "This is a Bald eagle {path}.");
         assert!(
             v["images"][0].as_str().unwrap().starts_with("/9j/"),
             "a base64 JPEG"
         );
         let plain: Value = serde_json::from_str(&request_body(None, &input).unwrap()).unwrap();
         assert_eq!(plain["name"], "a b.jpg");
+        assert_eq!(plain["title"], "Bald eagle {path}");
         assert!(plain["image"].as_str().unwrap().starts_with("/9j/"));
     }
 
@@ -935,11 +974,16 @@ mod tests {
             rgb: &rgb,
             path: Some(Path::new("C:/My Photos/a; rm -rf b.jpg")),
             name: "x",
+            title: "Owl; at {image}",
         };
         let mut temp = None;
         assert_eq!(
             fill_arg("--file={path}", &input, &mut temp).unwrap(),
             OsString::from("--file=C:/My Photos/a; rm -rf b.jpg")
+        );
+        assert_eq!(
+            fill_arg("--title={title}", &input, &mut temp).unwrap(),
+            OsString::from("--title=Owl; at {image}")
         );
         assert!(temp.is_none(), "no picture written when none is asked for");
         let image = fill_arg("{image}", &input, &mut temp).unwrap();
@@ -951,6 +995,7 @@ mod tests {
             rgb: &rgb,
             path: None,
             name: "x",
+            title: "",
         };
         assert!(fill_arg("{path}", &none, &mut None).is_err());
     }
@@ -1081,6 +1126,7 @@ mod endpoint_tests {
             rgb,
             path: Some(Path::new("/photos/heron.jpg")),
             name: "heron.jpg",
+            title: "",
         }
     }
 

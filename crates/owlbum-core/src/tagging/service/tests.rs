@@ -2341,3 +2341,40 @@ fn the_album_s_pictures_give_a_program_the_photo_s_own_file() {
     assert!(matches!(pictures.picture(id), Picture::Ready(..)));
     assert_eq!(pictures.path(id + 1000), None);
 }
+
+#[test]
+fn a_local_program_is_told_the_photo_s_title() {
+    let server = local::test_server::Server::start(local::test_server::ok(r#"{"text": "Seen."}"#));
+    let mut fx = Fx::new(&["a.jpg", "b.jpg"]);
+    let mut d = program_draft("Describe", &server.url);
+    d.options.program = Some(local::Program::Endpoint {
+        url: server.url.clone(),
+        body: Some(r#"{"prompt": "This is {title}. Describe it.", "images": ["{image}"]}"#.into()),
+    });
+    fx.tagging.add_tagger(&d).unwrap();
+    fx.open_idle();
+    let patch: crate::info::typed::InfoPatch =
+        serde_json::from_value(serde_json::json!({ "title": "a bald eagle" })).unwrap();
+    crate::info::typed::set_info(fx.album(), vec![fx.id("a.jpg")], patch).unwrap();
+    fx.tagging.runtime().start();
+    assert_eq!(fx.finished().done, 2);
+    let mut prompts: Vec<String> = server
+        .seen
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(_, body)| {
+            let v: serde_json::Value = serde_json::from_str(body).unwrap();
+            v["prompt"].as_str().unwrap().to_owned()
+        })
+        .collect();
+    prompts.sort();
+    // A photo with no title gets an empty one.
+    assert_eq!(
+        prompts,
+        [
+            "This is . Describe it.",
+            "This is a bald eagle. Describe it."
+        ]
+    );
+}

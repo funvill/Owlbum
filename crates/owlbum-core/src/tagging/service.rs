@@ -1100,10 +1100,12 @@ impl Tagging {
                 words::PROGRAM_NEEDED,
             ));
         };
+        let title = crate::info::travel::title_of(&work.album, id).unwrap_or_default();
         let input = local::Input {
             rgb: &rgb,
             path: path.as_deref(),
             name: &name,
+            title: &title,
         };
         let deadline = Deadline::after(local::time_limit(d.options.time_limit));
         let scoring = local::scoring(d.options.threshold, d.options.max_labels);

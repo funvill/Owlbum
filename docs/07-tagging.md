@@ -1269,6 +1269,7 @@ pub enum Program {
 |---|---|
 | `{path}` | The photo's file, as it is on disk. A photo whose file cannot be found fails the run. |
 | `{image}` | A JPEG (quality 85) of the photo's medium thumbnail, the picture the models get, written to the temporary folder as `owlbum-photo-<random>.jpg` for this run and deleted when it ends. Use it for a RAW file or a video, which a program may not read. |
+| `{title}` | The photo's typed title (issue 316), as typed; empty when it has none or the album's Title field is off. See "Telling a describer the title" below. |
 
 - **Reading the answer.** The reply is read from stdout (at most 1 MB). Stdin is empty. Stderr is kept (at most 64 KB) for the error: a program that ends with a code other than 0 fails the run with "The program ended with code {n}: {the end of stderr}". On Windows no console window opens.
 - **The time limit.** A program still running at its limit is killed, together with every program it started, and the run fails with "The program took longer than its time limit." A program that ends but leaves a child holding its output fails with "The program ended, but its output did not." Each command runs in a group of its own (a Job Object on Windows, a process group on Linux), and when the run ends, however it ends, whatever the program left running in that group is stopped, so a wrapper (a `.cmd` file, a shell script, `python script.py`) leaves nothing behind. A server the program needs between photos is started before tagging, not by the program.
@@ -1277,7 +1278,7 @@ pub enum Program {
 
 - **Where it may go.** `url` must be `http://` with the host `localhost`, `127.0.0.1` or `[::1]`, an optional port and any path; anything else is refused when the tagger is saved and again before each request ("{host} is not this computer. Only localhost, 127.0.0.1 and [::1] are allowed, so the photo never leaves the computer."). A name such as `localhost.example.com` is not `localhost`. Text without `http://` gets it (`localhost:11434/api/generate`). Before each request the host is resolved, and every address it resolves to must be a loopback address. No user name, no `https`.
 - **No redirects, no proxy.** A redirect is never followed: any 3xx answer fails the run ("The address answered with a redirect…"). The request never uses a proxy, whatever the environment says, since a proxy would carry the photo off the computer.
-- **What is sent.** One `POST` with `Content-Type: application/json` and the `User-Agent` `Owlbum/{version}`. With no body template, the body is `{"image": "<base64 JPEG of the medium thumbnail>", "name": "<file name>", "path": "<the photo's file>"}`. A **body template** (JSON, at most 64 KB) replaces it: in every string of the template, `{image}` becomes the base64 JPEG, `{path}` the file and `{name}` the file name. This is how the request is shaped for a server such as Ollama.
+- **What is sent.** One `POST` with `Content-Type: application/json` and the `User-Agent` `Owlbum/{version}`. With no body template, the body is `{"image": "<base64 JPEG of the medium thumbnail>", "name": "<file name>", "path": "<the photo's file>", "title": "<its title, or empty>"}`. A **body template** (JSON, at most 64 KB) replaces it: in every string of the template, `{image}` becomes the base64 JPEG, `{path}` the file, `{name}` the file name and `{title}` the title, all in one pass, so a title that holds a placeholder's text (`{image}`) goes in as typed. This is how the request is shaped for a server such as Ollama.
 - **What is read.** A 2xx answer's body, at most 1 MB. Any other status fails the run with "The address answered {status}: {the start of its body}". The time limit covers the whole request.
 
 ### The reply
@@ -1294,6 +1295,16 @@ pub enum Program {
 - **Errors** say what is wrong: "The reply is not JSON. Expected {"text": "…", "labels": ["…"]}.", "In the reply, "labels" must be a list.", "Label 2 of the reply must be a string or {"label": "…", "score": 0.9} with a score from 0 to 1.", "The reply has no text and no labels.", "The reply is larger than 1 MB."
 
 **Stored** like any tagger's results: the text in the row's `description`, the labels in its `keywords` with their scores, under the model id `local-program`. The photo info panel shows them in the tagger's own section (written by "Local program"), and they are in the text search, `tag:` and `<tagger name>:value`.
+
+### Telling a describer the title
+
+(Issue 316, from #314.) A model asked in words describes a photo better when it is told what the photo is: told "a bald eagle", it no longer guesses at a pink beak. A body template or an argument can hold `{title}` for this, as in `"prompt": "This photo is titled \"{title}\". Describe what you see in one sentence."`. It is the owner's choice, not a default, for three reasons:
+
+- A model told the answer may repeat it without looking. Compare a few photos with and without the title (a large bird, a small one, a landscape) before tagging a whole album this way.
+- A photo with no title gets an empty one, so the prompt should still read sensibly without it (`titled ""`, or `Title: {title}`).
+- The title is read when the photo is tagged. A title typed afterwards changes nothing until the tagger runs on the photo again. Regenerate is for the built-in Describe models only, so for a Local program that means a change to the tagger's options, which tags all its photos again: type the titles first, then add the tagger.
+
+The built-in Describe models take no prompt, so this is only for a Local program.
 
 ### An Ollama example
 

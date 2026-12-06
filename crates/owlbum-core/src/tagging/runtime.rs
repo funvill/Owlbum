@@ -1504,10 +1504,12 @@ fn tag(
             }
             if let Work::Program(program, limit, scoring) = &t.work {
                 let path = work.pictures.path(id);
+                let title = crate::info::travel::title_of(&work.album, id).unwrap_or_default();
                 let input = local::Input {
                     rgb,
                     path: path.as_deref(),
                     name: &name,
+                    title: &title,
                 };
                 let deadline = Deadline::new(*limit, Arc::clone(stop));
                 running(

@@ -25,6 +25,7 @@ fn run_on(program: &Program, path: &Path, limit: Duration) -> Result<local::Prog
         rgb: &rgb,
         path: Some(path),
         name: "a photo.jpg",
+        title: "",
     };
     local::run(
         program,

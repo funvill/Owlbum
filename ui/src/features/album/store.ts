@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { api, toAppError } from "../../api";
 import type { AppError, Unlisten } from "../../api";
 import type { ScanProgress } from "../../api/bindings/ScanProgress";
-import { albumText } from "../../text/album";
+import { readingLabel } from "./reading";
 
 /** No scan has run, or the last one ended. */
 export const idleScan: ScanProgress = {
@@ -10,6 +10,8 @@ export const idleScan: ScanProgress = {
   found: 0,
   done: 0,
   failed: 0,
+  step: 0,
+  step_total: 0,
   finished: false,
   cancelled: false,
 };
@@ -60,15 +62,8 @@ export const useScanStore = create<ScanState>()((set) => ({
   },
 }));
 
-/** The status-bar text for a scan; null when no scan runs. */
+/** The status-bar text for a scan; null when no scan runs. The reading bar's words, without an estimate. */
 export function scanLabel(p: ScanProgress, firstScan = false): string | null {
-  if (p.finished) return null;
-  switch (p.phase) {
-    case "walking":
-      return firstScan ? albumText.scanFirst : albumText.scanRescan;
-    case "reading":
-      return albumText.scanReading(p.done, p.found);
-    case "idle":
-      return null;
-  }
+  if (p.finished || p.phase === "idle") return null;
+  return readingLabel(p, null, 0, firstScan);
 }

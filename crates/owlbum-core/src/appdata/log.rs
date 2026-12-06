@@ -14,9 +14,9 @@
 //!   is renamed `owlbum.previous.log`, replacing the older one. It is not
 //!   rotated again during that run.
 //! - `ERROR`, `WARN` and `INFO` are written; `DEBUG` only when
-//!   `OWLBUM_LOG=debug`.
-//! - A failed write is ignored. Development builds also copy each line to
-//!   the console.
+//!   `OWLBUM_LOG=debug` or with `--log` on the command line.
+//! - A failed write is ignored. Development builds, and `--log`, also copy
+//!   each line to the console.
 
 use std::fs::{File, OpenOptions};
 use std::io::Write;
@@ -51,7 +51,7 @@ pub const LEVEL_VAR: &str = "OWLBUM_LOG";
 
 /// The areas a line may name (docs/08-desktop-and-release.md, "Logs").
 pub const AREAS: &[&str] = &[
-    "app", "album", "scan", "thumbs", "tagging", "edit", "file", "update", "page",
+    "app", "album", "scan", "thumbs", "tagging", "edit", "file", "update", "page", "command",
 ];
 
 /// The folders to try for the log, in order: `<app data>/logs`, then

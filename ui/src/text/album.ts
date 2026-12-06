@@ -26,7 +26,14 @@ export const albumText = {
   scanFirst: "Scanning the folder…",
   /** …and a rescan or a pass the watch started. */
   scanRescan: "Rescanning the folder…",
-  scanReading: (done: number, found: number) => `Reading photos ${done} / ${found}`,
+  /** While the walk runs, once files are found (#317). */
+  scanWalking: (firstScan: boolean, found: number) =>
+    `${firstScan ? "Scanning" : "Rescanning"} the folder… ${count(found)} found`,
+  /** The stages after the walk, each with its own count (#317). */
+  scanMatching: (n: number, total: number) => `Checking for moved photos ${count(n)} / ${count(total)}`,
+  scanListing: (n: number, total: number) => `Reading photo details ${count(n)} / ${count(total)}`,
+  scanReading: (done: number, found: number) => `Making thumbnails ${count(done)} / ${count(found)}`,
+  scanReadBack: (n: number, total: number) => `Reading info in the files ${count(n)} / ${count(total)}`,
   lessThanAMinute: "less than a minute left",
   minutesLeft: (m: number) => `about ${m} ${plural(m, "minute", "minutes")} left`,
   hoursLeft: (h: number, m: number) =>

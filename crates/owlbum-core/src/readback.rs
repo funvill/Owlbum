@@ -370,22 +370,33 @@ fn stamp(album: &Album, sql: &'static str, rows: Stamps) {
 
 /// Reads the own packet of every picture whose file Owlbum has not read
 /// it from yet. Answers the photos changed.
-fn embedded(album: &Album, cancel: &AtomicBool) -> u32 {
+fn embedded(
+    album: &Album,
+    cancel: &AtomicBool,
+    progress: Option<&crate::scan::progress::Progress>,
+) -> u32 {
     const SQL: &str = "UPDATE photos SET xmp_key = ?2, xmp_hash = ?3 WHERE id = ?1";
     let Ok(rows) = unread(album) else {
         return 0;
     };
     let root = album.location().root.clone();
     let scope = album.location().scope.clone();
-    let mut changed = 0;
-    let mut stamps: Stamps = Vec::new();
     // A scoped open touches no row outside its folder.
-    for row in rows
+    let rows: Vec<_> = rows
         .into_iter()
         .filter(|r| crate::scan::walk::is_under(&r.rel_path, &scope))
-    {
+        .collect();
+    if let Some(p) = progress {
+        p.stage(crate::scan::ScanPhase::ReadBack, rows.len());
+    }
+    let mut changed = 0;
+    let mut stamps: Stamps = Vec::new();
+    for row in rows {
         if cancel.load(Ordering::SeqCst) {
             break;
+        }
+        if let Some(p) = progress {
+            p.step();
         }
         let packet = own_packet(&root.join(&row.rel_path));
         let hash = packet.as_deref().map(sidecar::hash_of);
@@ -481,10 +492,22 @@ fn sidecars(album: &Album, found: &[Listed], cancel: &AtomicBool) -> u32 {
 /// pictures' own packets. Answers the photos whose info changed. Does
 /// nothing in a view-only album.
 pub fn after_scan(album: &Album, found: &[Listed], cancel: &AtomicBool) -> u32 {
+    after_scan_counted(album, found, cancel, None)
+}
+
+/// [`after_scan`], reporting the pictures' own packets as the scan's
+/// `read_back` stage on `progress` (#317): on a new album that is every
+/// still, and it can take as long as a stage of the scan.
+pub fn after_scan_counted(
+    album: &Album,
+    found: &[Listed],
+    cancel: &AtomicBool,
+    progress: Option<&crate::scan::progress::Progress>,
+) -> u32 {
     if album.is_view_only() {
         return 0;
     }
-    sidecars(album, found, cancel) + embedded(album, cancel)
+    sidecars(album, found, cancel) + embedded(album, cancel, progress)
 }
 
 #[cfg(test)]

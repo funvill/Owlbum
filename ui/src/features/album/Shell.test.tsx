@@ -80,6 +80,8 @@ const progress = (p: Partial<ScanProgress>): ScanProgress => ({
   found: 0,
   done: 0,
   failed: 0,
+  step: 0,
+  step_total: 0,
   finished: false,
   cancelled: false,
   ...p,

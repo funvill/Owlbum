@@ -11,7 +11,7 @@ import { listenLifecycle, startLifecycle } from "../app/lifecycle";
 import { restoreSession, showPhoto, type SavedSession } from "../grid";
 import { followEditStatus } from "../edit/save";
 import { flushSession, followSession, stopSession } from "./reopen";
-import type { ReadStart } from "./reading";
+import { stageStart, type ReadStart } from "./reading";
 
 /** A question `album_open` asked, with what the dialog needs to answer it. */
 export type OpenQuestion =
@@ -208,6 +208,8 @@ const idle: ScanProgress = {
   found: 0,
   done: 0,
   failed: 0,
+  step: 0,
+  step_total: 0,
   finished: false,
   cancelled: false,
 };
@@ -271,9 +273,7 @@ export const useAlbumStore = create<AlbumState>()((set, get) => {
       if (get().status !== null) void get().refresh();
       return;
     }
-    const readStart =
-      get().readStart ??
-      (p.phase === "reading" ? { done: p.done, at: Date.now() } : null);
+    const readStart = stageStart(p, get().readStart, Date.now());
     if (get().reading !== null) {
       set({ reading: p, readStart });
       return;

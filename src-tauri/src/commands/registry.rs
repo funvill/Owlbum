@@ -120,6 +120,39 @@ pub fn invoke_handler<R: Runtime>(
     }
 }
 
+/// Writes a debug line for one command when it ends: its name and how long
+/// it took, never its arguments, which can hold paths and typed text
+/// (docs/08-desktop-and-release.md, "Logs"; #317). Does nothing unless
+/// debug lines are on.
+pub struct CommandLog {
+    name: &'static str,
+    started: Option<std::time::Instant>,
+}
+
+impl CommandLog {
+    /// Starts timing `name`.
+    pub fn start(name: &'static str) -> Self {
+        let on = tracing::enabled!(target: "command", tracing::Level::DEBUG);
+        Self {
+            name,
+            started: on.then(std::time::Instant::now),
+        }
+    }
+}
+
+impl Drop for CommandLog {
+    fn drop(&mut self) {
+        if let Some(started) = self.started {
+            tracing::debug!(
+                target: "command",
+                "{} took {:.1} ms",
+                self.name,
+                started.elapsed().as_secs_f64() * 1000.0
+            );
+        }
+    }
+}
+
 /// Declares a command.
 ///
 /// Write the function as usual, without `#[tauri::command]` and with the
@@ -153,7 +186,11 @@ macro_rules! command {
         #[::tauri::command(rename_all = "snake_case")]
         $v $($async)? fn $name $(< $($g : $gb),* >)? (
             $($arg: $argty,)* $($($inj: $injty,)*)?
-        ) -> ::std::result::Result<$ret, ::owlbum_core::AppError> $body
+        ) -> ::std::result::Result<$ret, ::owlbum_core::AppError> {
+            // Logs the command and how long it took, when debug lines are on.
+            let _logged = $crate::commands::registry::CommandLog::start(::std::stringify!($name));
+            $body
+        }
 
         #[doc(hidden)]
         #[allow(non_camel_case_types, dead_code)]
@@ -201,4 +238,30 @@ macro_rules! area {
             }
         }
     };
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use owlbum_core::appdata::log::{LogFile, Logger, folders};
+
+    use super::CommandLog;
+
+    fn logged(debug: bool) -> String {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = Arc::new(LogFile::open(&folders(tmp.path(), tmp.path()), false));
+        tracing::subscriber::with_default(Logger::new(Arc::clone(&file), debug), || {
+            drop(CommandLog::start("album_open"));
+        });
+        std::fs::read_to_string(file.path().unwrap()).unwrap()
+    }
+
+    #[test]
+    fn a_command_is_logged_with_its_time_only_when_debug_lines_are_on() {
+        let text = logged(true);
+        assert!(text.contains("DEBUG command album_open took "), "{text}");
+        assert!(text.trim_end().ends_with(" ms"), "{text}");
+        assert_eq!(logged(false), "");
+    }
 }

@@ -54,7 +54,7 @@ The window is one column. Parts appear top to bottom in this order:
 +--------------------------------------------------------------------------------------------+
 | BANNER (only when needed)  View only: this album is open on STUDIO-PC. Stars, notes, …     |
 +--------------------------------------------------------------------------------------------+
-| READING BAR (only while scanning)  [=======-------] Reading photos 120 / 400 · about 2 …   |
+| READING BAR (only while scanning)  [=======-------] Making thumbnails 120 / 400 · about 2 … |
 +--------------------------------------------------------------------------------------------+
 | TAGGING BAR (see 07)               [===----] Tagging 120 of 2,140              [Pause]     |
 +--------------------------------------------------------------------------------------------+
@@ -229,16 +229,21 @@ A banner is a full-width strip under the top bar. Its look (fill, icon, text siz
 
 ## Reading bar
 
-Shown from `album_open` until a `scan_progress` event arrives with `finished: true`. It is a `role=progressbar` labelled "Reading photos": a bar up to 420px wide and 6px high, filled with `--accent` in proportion `done / found`, then a label.
+Shown from `album_open` until a `scan_progress` event arrives with `finished: true`. It is a `role=progressbar` labelled "Reading photos": a bar up to 420px wide and 6px high, filled in proportion to the current stage's count (below), then a label. Each stage after the walk has its own words and count (owner's feedback on 0.2.16, #317; the stages are in [Media and scanning](03-media-and-scanning.md#progress-and-change-events)).
 
-| Condition | Label |
-|---|---|
-| `phase` is `walking`, or `found = 0` | "Scanning the folder…" on a new album's first scan (the album opened scanning with no photos), else "Rescanning the folder…" for a rescan or a pass the watch started (#228) |
-| `phase` is `reading` | "Reading photos {done} / {found}", then " · {estimate}" when there is one |
+| Condition | Label | Bar |
+|---|---|---|
+| `phase` is `walking`, or there is no count yet | "Scanning the folder…" on a new album's first scan (the album opened scanning with no photos), else "Rescanning the folder…" for a rescan or a pass the watch started (#228); once files are found, " {found} found" is added: "Scanning the folder… 12,400 found" | Moving, no total |
+| `phase` is `matching` | "Checking for moved photos {step} / {step_total}" | `step / step_total` |
+| `phase` is `listing` | "Reading photo details {step} / {step_total}" | `step / step_total` |
+| `phase` is `reading` | "Making thumbnails {done} / {found}" | `done / found` |
+| `phase` is `read_back` | "Reading info in the files {step} / {step_total}" | `step / step_total` |
+
+Numbers have thousands separators. While making thumbnails, " · {estimate}" follows the count when there is one. The other stages give no estimate: a time left on a short early stage would read as the time left for the whole scan.
 
 `found` can grow while the walk is still running, so the bar may step back. That is expected.
 
-**Estimate.** Unchanged files need no reading and are counted in `done` at once, so they must not count as work done. Let `start` be the value of `done` on the first event whose `phase` is `reading`, and `read = done − start`. There is no estimate until `read` is at least 5 and 2 seconds of reading have passed. After that it is `elapsed reading time / read × (found − done)` seconds, written as:
+**Estimate.** Unchanged files need no reading and are counted in `done` at once, so they must not count as work done. Let `start` be the value of `done` on the first event whose `phase` is `reading`, and `read = done − start`. There is no estimate until `read` is at least 5 and 2 seconds of the thumbnail pass have passed. After that it is `elapsed time in the thumbnail pass / read × (found − done)` seconds, written as:
 
 | Remaining | Text |
 |---|---|

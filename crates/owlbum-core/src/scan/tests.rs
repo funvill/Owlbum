@@ -1665,11 +1665,18 @@ fn scan_progress_is_at_most_ten_a_second_and_ends_finished() {
             w[1] - w[0]
         );
     }
-    // Walking comes before reading, and no event but the last is finished.
+    // The stages come in the order they run (walking, matching, listing,
+    // reading, #317), and no event but the last is finished.
     let phases: Vec<ScanPhase> = events.iter().map(|(p, _)| p.phase).collect();
-    let first_reading = phases.iter().position(|p| *p == ScanPhase::Reading);
-    if let Some(i) = first_reading {
-        assert!(phases[..i].iter().all(|p| *p == ScanPhase::Walking));
+    assert!(phases.windows(2).all(|w| w[0] <= w[1]), "{phases:?}");
+    // A stage's count never passes its total: 300 new files, each keyed and
+    // listed once, and each one's own info packet read once.
+    for (p, _) in &events {
+        if p.phase.counts_steps() {
+            assert!(p.step <= p.step_total && p.step_total == 300, "{p:?}");
+        } else {
+            assert_eq!((p.step, p.step_total), (0, 0), "{p:?}");
+        }
     }
     assert!(events[..events.len() - 1].iter().all(|(p, _)| !p.finished));
 }

@@ -11,7 +11,7 @@ use super::folders::{Folders, MAX_FOLDERS};
 use super::keys::{self, Sample};
 use super::memory::Overlay;
 use super::order::natural_cmp;
-use super::progress::{Changes, Progress};
+use super::progress::{Changes, Progress, ScanPhase};
 use super::reader::{MediaReader, Reader};
 use super::rows::{self, Facts, Known, Op};
 use super::walk::{self, Listed, Walk};
@@ -266,8 +266,12 @@ pub fn run_with(scan: &Scan<'_>, request: Request, walked: impl FnOnce(&Walk)) -
     let stopped =
         scan.cancel.load(Ordering::SeqCst) || stats.0.lock().is_ok_and(|s| s.error.is_some());
     if !stopped {
-        summary.read_back =
-            crate::readback::after_scan(scan.album, &summary.walk.sidecars, scan.cancel);
+        summary.read_back = crate::readback::after_scan_counted(
+            scan.album,
+            &summary.walk.sidecars,
+            scan.cancel,
+            Some(scan.progress),
+        );
         if summary.read_back > 0 {
             changes.changed([]);
             crate::events::emit(
@@ -293,6 +297,19 @@ pub fn run_with(scan: &Scan<'_>, request: Request, walked: impl FnOnce(&Walk)) -
 /// The last `scan_progress`, and the counts into the summary.
 fn finish(scan: &Scan<'_>, summary: &mut ScanSummary) {
     summary.cancelled = scan.cancel.load(Ordering::SeqCst);
+    tracing::info!(
+        target: "scan",
+        "scan totals: {} new, {} changed, {} moved, {} missing, {} with info read back{}",
+        summary.added,
+        summary.changed,
+        summary.moved,
+        summary.missing,
+        summary.read_back,
+        summary
+            .error
+            .as_ref()
+            .map_or_else(String::new, |e| format!(", stopped: {}", e.message)),
+    );
     let now = scan.progress.now(true, summary.cancelled);
     summary.found = now.found;
     summary.done = now.done;
@@ -388,6 +405,22 @@ fn commit(scan: &Scan<'_>, ops: Vec<Op>, changes: &Changes<'_>, stats: &Stats) {
             scan.cancel.store(true, Ordering::SeqCst);
         }
     }
+}
+
+/// A file that takes longer than this in one stage is named in the debug
+/// log (#317).
+pub const SLOW_FILE: Duration = Duration::from_secs(5);
+
+/// Runs `f` for the file at `rel`, and names it in the debug log when it
+/// took longer than [`SLOW_FILE`].
+fn slow_file<R>(stage: &str, rel: &str, f: impl FnOnce() -> R) -> R {
+    let started = Instant::now();
+    let r = f();
+    let took = started.elapsed();
+    if took > SLOW_FILE {
+        tracing::debug!(target: "scan", "slow file in the {stage} step: {rel} took {:.1} s", took.as_secs_f64());
+    }
+    r
 }
 
 /// Files per scan thread read in parallel before their rows are written,
@@ -589,14 +622,16 @@ impl Work<'_, '_> {
             .filter(|k| !walk.is_under_unreadable(&k.rel_path) && !walk.is_online_only(&k.rel_path))
             .collect();
         gone.sort_by(|a, b| natural_cmp(&a.rel_path, &b.rel_path));
-        progress.reading();
+        progress.stage(ScanPhase::Matching, new_files.len());
 
         // Match moves: keys for new files, read in parallel; pairing in
         // walker order.
         let root = &self.scan.album.location().root;
         let samples = parallel(env.threads, &new_files, self.scan.cancel, None, |&i| {
-            env.reader
-                .sample(&walk::absolute(root, &walk.files[i].rel_path))
+            let rel = &walk.files[i].rel_path;
+            let sample = slow_file("key", rel, || env.reader.sample(&walk::absolute(root, rel)));
+            progress.step();
+            sample
         });
         let mut by_key: HashMap<&str, Vec<usize>> = HashMap::new();
         for (c, k) in gone.iter().enumerate() {
@@ -657,12 +692,16 @@ impl Work<'_, '_> {
         // Facts pass. Files are read in parallel a chunk at a time and
         // written in walker order, so new rows get their ids in that order.
         facts_jobs.sort_by_key(|j| j.index);
+        progress.stage(ScanPhase::Listing, facts_jobs.len());
         let facts_jobs: Vec<Mutex<FactsJob<'_>>> = facts_jobs.into_iter().map(Mutex::new).collect();
         let (mut added, mut changed, mut rekeyed) = (0, 0, Vec::new());
         for chunk in facts_jobs.chunks(env.threads.max(1) * FACTS_CHUNK) {
             let read = parallel(env.threads, chunk, self.scan.cancel, None, |job| {
                 let mut job = job.lock().unwrap_or_else(|p| p.into_inner());
-                self.facts(&mut job)
+                let rel = job.file.rel_path.clone();
+                let read = slow_file("details", &rel, || self.facts(&mut job));
+                progress.step();
+                read
             });
             for (op, outcome) in read.into_iter().flatten() {
                 self.send(op);
@@ -687,6 +726,7 @@ impl Work<'_, '_> {
 
         // Pixels pass: cheap handlers first, then walker order.
         pixels_jobs.sort_by_key(|j| (j.cost, j.index));
+        progress.stage(ScanPhase::Reading, pixels_jobs.len());
         let heavy = (env.threads / 2).max(1);
         let is_heavy = |j: &PixelsJob| j.cost == Cost::Heavy;
         parallel(
@@ -694,7 +734,7 @@ impl Work<'_, '_> {
             &pixels_jobs,
             self.scan.cancel,
             Some((&is_heavy, heavy)),
-            |job| self.pixels(job),
+            |job| slow_file("thumbnail", &job.rel_path, || self.pixels(job)),
         );
         if self.cancelled() {
             return;

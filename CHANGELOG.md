@@ -9,6 +9,22 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Added
+
+- `owlbum --log` writes a detailed log: what each step of a scan is
+  doing and how fast, files that are slow to read, and each command the
+  window calls. The lines also go to the terminal it was started from.
+  `owlbum --help` lists the options.
+
+### Changed
+
+- The bar under the top bar now says which step of reading a folder is
+  running, with a count that moves in each: "Scanning the folder…
+  12,400 found", "Checking for moved photos", "Reading photo details",
+  "Making thumbnails", then "Reading info in the files". A first scan of
+  a very large folder used to show "Reading photos 0 / 295813" for a
+  long time while it read every photo's details.
+
 ## [0.2.16] - 2026-12-05
 
 ### Fixed

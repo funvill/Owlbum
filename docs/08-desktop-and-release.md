@@ -27,7 +27,7 @@ Behaviour of the grid, viewer, filters, edits and tagging belongs to parts 4 to 
 ### Command line
 
 ```text
-owlbum [folder]
+owlbum [--log] [--help] [folder]
 ```
 
 | Rule | Detail |
@@ -35,7 +35,9 @@ owlbum [folder]
 | The folder | The first argument that does not begin with `-`. |
 | A relative path | Resolved against the working directory of the launch that gave it. |
 | A file instead of a folder | The folder that holds the file is opened, with that picture current and shown (owner's feedback, #184; see [Browsing](04-browsing.md#opening-a-picture)). This is how the file manager opens a picture with Owlbum: `"owlbum.exe" "%1"`. |
-| Arguments beginning with `-` | Ignored, with two exceptions for the Windows installer (#193): `--associate-pictures` or `--forget-pictures` as the first argument registers or removes Owlbum's picture entries for the current user (see [Opening pictures](#opening-pictures)) and exits at once, with no window, no app data and no log. |
+| `--log` (or `--log=debug`) | Turns on debug lines in the log, as `OWLBUM_LOG=debug` does, and copies every line to the terminal (stderr), as a development build does (owner's feedback on 0.2.16, #317). For a scan that looks stuck: the log then says which stage it is in, how fast it goes, which files are slow, and each command the window calls with its time. A Windows release build has no terminal, so there the lines are only in the log file. It applies to the copy that starts; given to a second launch, it changes nothing in the copy already running. |
+| `--help` or `-h` | Prints the usage and the options (`owlbum_core::app::HELP`) and exits, before app data or the log are opened. A Windows release build has no terminal to print to, so there it exits showing nothing. |
+| Other arguments beginning with `-` | Ignored, with two exceptions for the Windows installer (#193): `--associate-pictures` or `--forget-pictures` as the first argument registers or removes Owlbum's picture entries for the current user (see [Opening pictures](#opening-pictures)) and exits at once, with no window, no app data and no log. |
 | A path that cannot be opened | Owlbum starts normally and the page shows the `album_open` error (see [Browsing](04-browsing.md)). |
 
 ### Which album opens at start
@@ -636,12 +638,12 @@ Recording on close means a crash during start shows the notes again next time.
 | Fallback | If that folder cannot be written: `<system temp>/owlbum-logs/owlbum.log`. If neither works, logging is off and nothing else is affected. |
 | Rotation | When the log is first opened in a run and `owlbum.log` is over 2,000,000 bytes, it is renamed `owlbum.previous.log`, replacing the older one. It is not rotated again during that run. At most two files exist. |
 | Line format | `[<UTC time, ISO 8601 with milliseconds>] <LEVEL> <area> <message>` |
-| Levels | `ERROR`, `WARN`, `INFO`. `DEBUG` lines are written only when `OWLBUM_LOG=debug`. |
-| Areas | `app`, `album`, `scan`, `thumbs`, `tagging`, `edit`, `file`, `update`, `page`. |
+| Levels | `ERROR`, `WARN`, `INFO`. `DEBUG` lines are written only when `OWLBUM_LOG=debug` or with `--log` on the command line (see [Command line](#command-line)). The start line says whether they are on (`debug_log=`). |
+| Areas | `app`, `album`, `scan`, `thumbs`, `tagging`, `edit`, `file`, `update`, `page`, `command`. |
 | Write failures | Ignored. A full disk never stops the program because of the log. |
-| Development builds | Lines also go to the console. |
+| Development builds, and `--log` | Lines also go to the console. |
 
-**What is logged:** the start line; an album opening and closing, with its folder and whether it is view-only; scan totals; each file that could not be read, with its path and the reason; trash, copy, reveal, drag and save-edit results as counts; model downloads starting, finishing and failing; update lines (the feed when overridden, each check and its outcome, download, install, call-off); refused navigations and new windows, with their addresses; errors and warnings the page reports through `app_log`; panics with their backtrace; fatal errors with their technical block.
+**What is logged:** the start line; an album opening and closing, with its folder and whether it is view-only; each scan stage's start and end with its counts and time, at most a line every 30 seconds while a stage's files finish, and the scan's totals (#317); with debug lines on, files that take more than 5 seconds in one scan stage, with their path, and each command the window calls, with its name and time but not its arguments (area `command`); each file that could not be read, with its path and the reason; trash, copy, reveal, drag and save-edit results as counts; model downloads starting, finishing and failing; update lines (the feed when overridden, each check and its outcome, download, install, call-off); refused navigations and new windows, with their addresses; errors and warnings the page reports through `app_log`; panics with their backtrace; fatal errors with their technical block.
 
 As built: the log file, its fallback and its rotation are `owlbum_core::appdata::log`. `app_log` (#61) writes the page's lines under area `page`; the page sends every uncaught error and unhandled promise rejection (`ui/src/features/app/pageLog.ts`). Lines over 2,000 characters are cut, and lines past 100 in a minute are dropped.
 
@@ -1081,7 +1083,7 @@ Done (2026-11-28): the signing key, the two secrets and the public key; Owlbum 0
 | `OWLBUM_NO_UPDATE_CHECK` | Shell | Any non-empty value stops the quiet update check. An empty value is the same as unset. |
 | `OWLBUM_UPDATE_FEED` | Shell | Replaces the update feed address. For testing. |
 | `OWLBUM_NO_WHATS_NEW` | Shell | Any non-empty value stops What's new from showing at start. |
-| `OWLBUM_LOG` | Shell | `debug` adds debug lines to the log. |
+| `OWLBUM_LOG` | Shell | `debug` adds debug lines to the log. `--log` on the command line does the same and also copies the lines to the terminal. |
 | `OWLBUM_PICK_FOLDER` | Shell, smoke test | The folder dialog is not shown and answers this folder. An empty value is the same as unset. |
 | `OWLBUM_NO_BROWSER` | Shell, smoke test | Any non-empty value logs the addresses the program would open (Give feedback, release notes) instead of opening the browser. |
 | `OWLBUM_TEST_MODELS_DIR` | Tests | Points the real-model test at downloaded models. Unset skips it. |

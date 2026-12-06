@@ -114,6 +114,13 @@ pub fn run() {
     use owlbum_core::app::fatal::Fatal;
     // The installer's and uninstaller's picture registration: no window.
     assoc::run_installer_mode();
+    // Command-line options (#317): `--help` prints them and ends here.
+    let options = owlbum_core::app::options(std::env::args_os());
+    if options.help {
+        use std::io::Write;
+        let _ = std::io::stdout().write_all(owlbum_core::app::HELP.as_bytes());
+        return;
+    }
     let context = tauri::generate_context!();
     let dev = is_dev_build(cfg!(debug_assertions), &context.config().identifier);
     let package = owlbum_core::app::package_kind(dev, std::env::var_os("APPIMAGE").is_some());
@@ -131,15 +138,15 @@ pub fn run() {
             return;
         }
     };
+    // `--log` adds the debug lines and copies every line to the terminal,
+    // as a development build does (#317).
     let file = Arc::new(LogFile::open(
         &log::folders(&location.dir, &std::env::temp_dir()),
-        dev,
+        dev || options.log,
     ));
-    Logger::new(
-        Arc::clone(&file),
-        log::debug_requested(std::env::var_os(log::LEVEL_VAR).as_deref()),
-    )
-    .install();
+    let debug_log =
+        options.log || log::debug_requested(std::env::var_os(log::LEVEL_VAR).as_deref());
+    Logger::new(Arc::clone(&file), debug_log).install();
     fatal::set_facts(fatal::Facts {
         package: package.to_owned(),
         data_dir: location.dir.display().to_string(),
@@ -158,7 +165,7 @@ pub fn run() {
     };
     tracing::info!(
         target: "app",
-        "start version={} platform={} arch={} dev={} identifier={} data={} data_overridden={}",
+        "start version={} platform={} arch={} dev={} identifier={} data={} data_overridden={} debug_log={}",
         owlbum_core::app::version().version,
         std::env::consts::OS,
         std::env::consts::ARCH,
@@ -166,6 +173,7 @@ pub fn run() {
         context.config().identifier,
         data.dir().display(),
         location.overridden,
+        debug_log,
     );
     // HEIC and AVIF are photos only where the system can decode them
     // (docs/03-media-and-scanning.md, "The system image handler"). Asked

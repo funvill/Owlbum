@@ -263,6 +263,50 @@ where
     Some(Launch { folder, photo })
 }
 
+/// The options a command line may give (docs/08-desktop-and-release.md,
+/// "Command line"; #317).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Options {
+    /// `--log`: debug lines in the log, and every line on the terminal.
+    pub log: bool,
+    /// `--help` or `-h`: print the options and exit.
+    pub help: bool,
+}
+
+/// The options in a command line. Unknown arguments that begin with `-`
+/// are ignored, as before.
+pub fn options<I, S>(args: I) -> Options
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<std::ffi::OsStr>,
+{
+    let mut o = Options::default();
+    for a in args.into_iter().skip(1) {
+        match a.as_ref().to_string_lossy().as_ref() {
+            "--log" | "--log=debug" => o.log = true,
+            "--help" | "-h" => o.help = true,
+            _ => {}
+        }
+    }
+    o
+}
+
+/// What `owlbum --help` prints.
+pub const HELP: &str = "Usage: owlbum [options] [folder or picture]
+
+Opens the folder, or the folder that holds the picture with that picture
+shown. With no folder, Owlbum opens the last album or the start screen.
+
+Options:
+  --log       Write a detailed log: what each scan stage is doing, slow
+              files, and each command the window calls. The lines go to the
+              log file (Help > Open the log folder) and to this terminal.
+              The same as setting OWLBUM_LOG=debug.
+  -h, --help  Show this and exit.
+
+The log file is owlbum.log in the logs folder of Owlbum's data folder.
+";
+
 /// The folder named on a command line: [`launch`]'s folder.
 pub fn launch_folder<I, S>(args: I, cwd: &Path) -> Option<PathBuf>
 where
@@ -275,6 +319,26 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_command_line_options_are_read_and_unknown_ones_ignored() {
+        let o = |args: &[&str]| options(std::iter::once("owlbum").chain(args.iter().copied()));
+        assert_eq!(o(&[]), Options::default());
+        assert!(o(&["--log"]).log);
+        assert!(o(&["D:/Photos", "--log=debug"]).log);
+        assert!(o(&["--help"]).help && o(&["-h"]).help);
+        assert_eq!(o(&["--verbose", "D:/Photos"]), Options::default());
+        // The program's own name is never an option.
+        assert_eq!(options(["--log"]), Options::default());
+        // An option is never taken for the folder to open.
+        let cwd = Path::new("/photos");
+        assert_eq!(
+            launch(["owlbum", "--log", "trip"], cwd).unwrap().folder,
+            cwd.join("trip")
+        );
+        assert!(launch(["owlbum", "--log"], cwd).is_none());
+        assert!(HELP.contains("--log") && HELP.contains("--help"));
+    }
 
     #[test]
     fn version_is_the_workspace_version() {

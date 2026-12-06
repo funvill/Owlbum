@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ProgressBar } from "../../controls";
 import { albumText } from "../../text/album";
-import { readingLabel } from "./reading";
+import { readingLabel, stageCount } from "./reading";
 import { useAlbumStore } from "./session";
 
 /** Shown while a scan runs (docs/04-browsing.md, "Reading bar"). */
@@ -18,13 +18,13 @@ export function ReadingBar() {
     return () => clearInterval(tick);
   }, [shown]);
   if (p === null) return null;
-  const known = p.phase === "reading" && p.found > 0;
+  const count = stageCount(p);
   return (
     <div className="ow-reading" role="region" aria-label={albumText.readingRegion}>
       <ProgressBar
         label={readingLabel(p, start, now, firstScan)}
-        value={known ? p.done : undefined}
-        max={known ? p.found : undefined}
+        value={count?.n}
+        max={count?.total}
       />
     </div>
   );

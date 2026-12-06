@@ -18,6 +18,16 @@ done: number,
  */
 failed: number, 
 /**
+ * Files the current stage has finished, while `matching`, `listing`
+ * or `read_back`; 0 otherwise.
+ */
+step: number, 
+/**
+ * Files the current stage has to do, while `matching`, `listing` or
+ * `read_back`; 0 otherwise.
+ */
+step_total: number, 
+/**
  * True on the last event of a scan, including a cancelled one.
  */
 finished: boolean, 

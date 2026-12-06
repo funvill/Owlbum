@@ -9,6 +9,17 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Fixed
+
+- Save copies opened with the choices remembered by an older version,
+  still named after the built-in Website gallery preset. A version that
+  saved with it before 0.2.13 kept the keywords and had no list of the
+  copies and no check, though the name said Website gallery. The dialog
+  now opens on the preset's choices as they are now, in the folder last
+  used.
+- Toasts had a coloured stripe down their left side. They now have an
+  even border in the same colour.
+
 ## [0.2.15] - 2026-12-05
 
 ### Added

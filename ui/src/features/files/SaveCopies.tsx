@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { create } from "zustand";
 import { api, toAppError } from "../../api";
 import type { CopiesCheck } from "../../api/bindings/CopiesCheck";
@@ -307,8 +307,8 @@ function CopiesForm({ asking }: { asking: Asking }) {
     const keeps = Object.keys(patch).every((k) => k === "folder");
     setO((now) => ({ ...now, ...patch, preset: keeps ? now.preset : null }));
   };
-  const usePreset = (p: CopyPreset, folder: string | null) => {
-    setDirty(true);
+  const applyPreset = (p: CopyPreset, folder: string | null, picked = true) => {
+    if (picked) setDirty(true);
     // No name: the choices stay and belong to no preset (one was deleted).
     const name = p.name === "" ? null : p.name;
     setBase(name);
@@ -325,6 +325,11 @@ function CopiesForm({ asking }: { asking: Asking }) {
     setNumbers((n) => ({ ...n, [key]: v }));
     setO((now) => (now.preset === null ? now : { ...now, preset: null }));
   };
+  // The dialog opens on a preset's current choices, not the ones remembered
+  // with its name: a built-in preset changes between versions (a choice
+  // remembered by 0.2.12 kept the keywords 0.2.13 leaves out). The folder
+  // shown stays.
+  const freshPreset = (p: CopyPreset) => applyPreset(p, null, false);
   // The remembered preset was deleted or renamed since: the choices stay.
   const presetGone = () => {
     setBase(null);
@@ -480,7 +485,7 @@ function CopiesForm({ asking }: { asking: Asking }) {
         </>
       }
     >
-      <PresetRow options={options} base={base} blocked={firstBad !== undefined} onUse={usePreset} onNamed={setBase} onGone={presetGone} />
+      <PresetRow options={options} base={base} blocked={firstBad !== undefined} onUse={applyPreset} onNamed={setBase} onGone={presetGone} onFresh={freshPreset} />
       <div className="ow-copies">
         <div className="ow-copies__column">
           <Section title={t.where}>
@@ -636,13 +641,15 @@ interface PresetRowProps {
   onNamed: (name: string) => void;
   /** The preset the choices name is not in the list any more. */
   onGone: () => void;
+  /** Once the presets are read: the preset the dialog opened on, as it is now. */
+  onFresh: (p: CopyPreset) => void;
 }
 
 /**
  * The first row of the dialog (issue 313): the preset picker, Save as
  * preset…, and a menu to rename, delete, write to a file and read from one.
  */
-function PresetRow({ options, base, blocked, onUse, onNamed, onGone }: PresetRowProps) {
+function PresetRow({ options, base, blocked, onUse, onNamed, onGone, onFresh }: PresetRowProps) {
   const own = useSettingsStore((s) => s.settings?.["save_copies.presets"]) ?? NO_PRESETS;
   const folders = useSettingsStore((s) => s.settings?.["save_copies.folders"]) ?? NO_FOLDERS;
   // Null until they are read, so a preset is not taken for gone too soon.
@@ -672,6 +679,14 @@ function PresetRow({ options, base, blocked, onUse, onNamed, onGone }: PresetRow
   useEffect(() => {
     if (stale) onGone();
   }, [stale, onGone]);
+  // Only the preset the dialog opened on, once: a later pick sets its own.
+  const opened = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (loaded === null || opened.current !== undefined) return;
+    opened.current = picked;
+    const now = [...loaded, ...own].find((p) => p.name === picked);
+    if (now !== undefined) onFresh(now);
+  }, [loaded, own, picked, onFresh]);
   const mine = own.find((p) => p.name === picked);
   const taken = (name: string, but?: string) =>
     all.some((p) => p.name !== but && p.name.toLowerCase() === name.toLowerCase());

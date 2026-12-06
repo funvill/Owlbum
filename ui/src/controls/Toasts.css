@@ -25,7 +25,8 @@
   max-width: var(--size-dialog-wide);
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
   background: var(--panel-3);
-  border-left: var(--size-toast-edge) solid var(--select);
+  /* An even edge in the tone's colour, never a stripe down one side. */
+  border: 1px solid var(--select);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
   color: var(--text);
@@ -45,7 +46,7 @@
 }
 
 .ow-toast--success {
-  border-left-color: var(--ok);
+  border-color: var(--ok);
 }
 
 .ow-toast--success .ow-toast__icon {
@@ -53,7 +54,7 @@
 }
 
 .ow-toast--error {
-  border-left-color: var(--error);
+  border-color: var(--error);
 }
 
 .ow-toast--error .ow-toast__icon {

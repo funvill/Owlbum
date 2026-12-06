@@ -268,7 +268,6 @@ The sizes above are tokens as well, so that no component writes a pixel size of 
 | `--size-dialog-wide` | 620 px | Wide dialog; also the height of the extra-wide one. |
 | `--size-dialog-xl` | 860 px | Extra-wide dialog: Settings, with its tabs (#268). |
 | `--size-tooltip-max` | 280 px | The widest tooltip. |
-| `--size-toast-edge` | 3 px | The coloured left edge of a toast. |
 | `--size-focus` | 2 px | The focus ring, and the gap inside it. |
 | `--size-mark` | 64 px | The owl mark in empty states. |
 
@@ -502,7 +501,7 @@ The edit badge in the preview and the viewer is a pill with `--marker-ink` text:
 
 ### Toasts
 
-Toasts appear at the bottom centre of the window, 16 px above the edge, newest at the bottom, at most three at once. Each is `--panel-3` with `--shadow`, `--radius-lg`, `--text` text, a 3 px coloured left edge and a matching icon.
+Toasts appear at the bottom centre of the window, 16 px above the edge, newest at the bottom, at most three at once. Each is `--panel-3` with `--shadow`, `--radius-lg`, `--text` text, a 1 px border in the tone's colour on every side and a matching icon. Never a coloured stripe down one side: that is a well-known sign of a generated interface.
 
 | Kind | Edge and icon | Stays for |
 |---|---|---|

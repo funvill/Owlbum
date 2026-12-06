@@ -230,6 +230,30 @@ describe("the Save as… dialog", () => {
     expect(within(dialog).getByRole("radio", { name: /Remove all/ })).toBeChecked();
   });
 
+  it("opens on a preset's choices as they are now, not as remembered with its name", async () => {
+    // Remembered by 0.2.12: the Website gallery then kept keywords, and had
+    // no list of the copies and no check.
+    setup({
+      folder: "D:/Old",
+      preset: "Website gallery",
+      mode: "changed",
+      format: "webp",
+      album: { ...COPY_DEFAULTS.album, keywords: true },
+      manifest: false,
+      check: false,
+    });
+    await show(1);
+    const dialog = await openDialog(0);
+    const preset = within(dialog).getByRole("combobox", { name: "Preset" });
+    await waitFor(() => expect(within(dialog).getByRole("checkbox", { name: /^Keywords/ })).not.toBeChecked());
+    expect(preset).toHaveValue("Website gallery");
+    expect(within(dialog).queryByText(/Changed from/)).not.toBeInTheDocument();
+    expect(within(dialog).getByRole("checkbox", { name: /Write a list of the copies/ })).toBeChecked();
+    expect(within(dialog).getByRole("checkbox", { name: /no date or smaller/ })).toBeChecked();
+    // The folder shown is kept.
+    expect(within(dialog).getByTestId("copies-folder")).toHaveTextContent("D:/Old");
+  });
+
   it("refuses a quality out of range", async () => {
     setup({ folder: "D:/Out", mode: "changed" });
     await show(2);

@@ -9,6 +9,8 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+## [0.2.20] - 2026-12-09
+
 ### Changed
 
 - Thumbnails in the grid and the timeline are no longer cropped to
@@ -1041,7 +1043,8 @@ The first test build: milestones 0 (foundation), 1 (browse) and 2
   text search, undo, and Tidy.
 - Timeline and map views, and reopening where you were.
 
-[Unreleased]: https://github.com/funvill/Owlbum/compare/1588bff...HEAD
+[Unreleased]: https://github.com/funvill/Owlbum/compare/1c7808e...HEAD
+[0.2.20]: https://github.com/funvill/Owlbum/tree/1c7808e
 [0.2.19]: https://github.com/funvill/Owlbum/tree/1588bff
 [0.2.18]: https://github.com/funvill/Owlbum/tree/5ffb49a
 [0.2.17]: https://github.com/funvill/Owlbum/tree/2f75ff2

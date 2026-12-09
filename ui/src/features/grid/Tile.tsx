@@ -44,7 +44,9 @@ interface TileProps {
   x: number;
   /** In the bottom strip: `x` runs down the strip's height. */
   across?: boolean;
-  side: number;
+  /** The tile's width and height in the layout (issue 319): its photo's shape at the row's height. */
+  w: number;
+  h: number;
   thumb: "s" | "m";
   selected: boolean;
   current: boolean;
@@ -55,13 +57,14 @@ interface TileProps {
   actions: TileActions;
 }
 
-/** One square of the grid (docs/04-browsing.md, "Tiles"). */
+/** One tile of the grid, the photo drawn whole inside (docs/04-browsing.md, "Tiles"). */
 export const Tile = memo(function Tile({
   index,
   row,
   x,
   across = false,
-  side,
+  w,
+  h,
   thumb,
   selected,
   current,
@@ -71,7 +74,9 @@ export const Tile = memo(function Tile({
   actions,
 }: TileProps) {
   const [, redraw] = useState(0);
-  const style: CSSProperties = { width: side, height: side, transform: `translate${across ? "Y" : "X"}(${x}px)` };
+  // Across, the layout's rows run down the strip: its width is the strip's height.
+  const [width, height] = across ? [h, w] : [w, h];
+  const style: CSSProperties = { width, height, transform: `translate${across ? "Y" : "X"}(${x}px)` };
   const classes = ["ow-tile"];
   if (selected) classes.push("ow-tile--selected");
   if (current) classes.push("ow-tile--current");
@@ -146,9 +151,9 @@ export const Tile = memo(function Tile({
             <EditedImage
               plan={row.edit_plan}
               src={url}
-              boxW={side}
-              boxH={side}
-              fit="cover"
+              boxW={width}
+              boxH={height}
+              fit="contain"
               onError={onError}
             />
           </span>

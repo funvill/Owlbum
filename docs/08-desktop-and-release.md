@@ -309,6 +309,8 @@ What each action does is owned by the part named in the last column. This table 
 | `app.next_region`, `app.previous_region` | everywhere | `F6`, `Shift+F6` | Move focus to the next or previous region: top bar, filter bar, grid, preview, details panel | typing | [09](09-visual-design.md#accessibility-baseline) |
 | `browse.previous`, `browse.next` | browse | `ArrowLeft`, `ArrowRight` | Previous or next photo | repeat | [04](04-browsing.md) |
 | `browse.extend_previous`, `browse.extend_next` | browse | `Shift+ArrowLeft`, `Shift+ArrowRight` | Extend the selection one photo | repeat | 04 |
+| `browse.up`, `browse.down` | browse | `ArrowUp`, `ArrowDown` | The photo in the row above or below, nearest by position (#319) | repeat | 04 |
+| `browse.page_up`, `browse.page_down` | browse | `PageUp`, `PageDown` | The photo a viewport's height up or down | repeat | 04 |
 | `browse.first`, `browse.last` | browse | `Home`, `End` | First or last photo | | 04 |
 | `browse.open_viewer` | browse | `Enter`, `Space` | Open the full-screen viewer | | 04 |
 | `browse.escape` | browse | `Escape` | Close the photo menu, else reduce the selection to the current photo | | 04 |
@@ -316,7 +318,7 @@ What each action does is owned by the part named in the last column. This table 
 | `browse.select_none` | browse | `Ctrl+D` | Select nothing | | 04 |
 | `browse.star` | browse | `F`, `S` | Star or unstar | | [05](05-organising.md) |
 | `browse.hide` | browse | `H` | Hide or unhide | | 05 |
-| `browse.score_up`, `browse.score_down` | browse | `ArrowUp`, `ArrowDown` | Photo score up or down one | | 05 |
+| `browse.score_up`, `browse.score_down` | browse | `Ctrl+ArrowUp`, `Ctrl+ArrowDown` | Photo score up or down one (plain Up and Down until #319 gave them to moving between rows) | | 05 |
 | `browse.undo` | browse | `Ctrl+Z` | Undo | | 05 |
 | `browse.edit` | browse | `E` | Edit the current photo | | [06](06-editing-and-file-actions.md) |
 | `browse.rotate_left`, `browse.rotate_right` | browse | `[`, `]` | Rotate anticlockwise or clockwise | | 06 |
@@ -335,7 +337,7 @@ What each action does is owned by the part named in the last column. This table 
 | `viewer.fit` | viewer | `0` | Back to fit | | 04 |
 | `viewer.star` | viewer | `F`, `S` | Star or unstar the shown photo | | 05 |
 | `viewer.hide` | viewer | `H` | Hide or unhide the shown photo | | 05 |
-| `viewer.score_up`, `viewer.score_down` | viewer | `ArrowUp`, `ArrowDown` | Photo score up or down one | | 05 |
+| `viewer.score_up`, `viewer.score_down` | viewer | `ArrowUp` or `Ctrl+ArrowUp`, `ArrowDown` or `Ctrl+ArrowDown` | Photo score up or down one; Ctrl as on the review screen | | 05 |
 | `viewer.undo` | viewer | `Ctrl+Z` | Undo | | 05 |
 | `viewer.rotate_left`, `viewer.rotate_right` | viewer | `[`, `]` | Rotate anticlockwise or clockwise | | 06 |
 | `viewer.before` | viewer | `\` | Show the original | hold | 06 |

@@ -4,14 +4,14 @@ use crate::session::Session;
 use crate::{area, command};
 use owlbum_core::query::{
     Arg, Facets, Filter, Keep, Located, MapPoints, ParsedBox, Query, QueryResult, Row, TaggerRef,
-    parse_box,
+    TileShapes, parse_box,
 };
 use owlbum_core::{AppError, text};
 use tauri::{AppHandle, Runtime, State};
 
 area! {
     prefix: "query",
-    commands: [query_facets, query_ids, query_locate, query_map, query_parse, query_run, query_window],
+    commands: [query_facets, query_ids, query_locate, query_map, query_parse, query_run, query_shapes, query_window],
     events: [],
 }
 
@@ -81,6 +81,22 @@ command! {
         blocking(move || {
             let overlay = scanner.overlay();
             queries.window(scanner.album(), &overlay, &token, offset, limit)
+        })
+        .await
+    }
+}
+
+command! {
+    /// The shape of every tile of a result, in order (a closed stack's
+    /// face for the stack), so the page lays out its rows before any row
+    /// arrives: the distinct shapes, most used first, and the tiles as
+    /// indexes into them with runs folded (`owlbum_core::query::tile_shapes`).
+    /// `query_expired` for a token that was dropped.
+    pub async fn query_shapes(token: String; session: State<'_, Session>) -> TileShapes {
+        let (scanner, queries) = session.queries()?;
+        blocking(move || {
+            let overlay = scanner.overlay();
+            queries.shapes(scanner.album(), &overlay, &token)
         })
         .await
     }

@@ -11,6 +11,7 @@ use super::filter::{self, Content, Matcher};
 use super::keep::settle_stacked;
 use super::shape::{Facets, Filter, Keep, Located, Query, QueryResult, QuerySort, QueryView, Row};
 use super::stack::{self, Stacks};
+use super::tile_shapes::{TileShapes, encode, shape_of};
 use super::{search, sort, support, timeline};
 use crate::album::{Album, sqlite_error};
 use crate::error::{AppError, AppResult, ErrorCode};
@@ -351,6 +352,30 @@ impl QueryEngine {
             .collect())
     }
 
+    /// `query_shapes`: the shape of every tile of a result, in order: a
+    /// closed stack's face for the stack. The album index's size is used,
+    /// as in [`Self::window`]; a row held in memory (a view-only album)
+    /// gives its own; 1 when neither knows it.
+    pub fn shapes(&self, album: &Album, overlay: &Overlay, token: &str) -> AppResult<TileShapes> {
+        let held = self.held(token)?;
+        let shapes: Vec<f64> = album.index().read(|v| {
+            held.tiles
+                .iter()
+                .map(|&id| {
+                    v.get(id)
+                        .map(|p| (p.width, p.height))
+                        .or_else(|| {
+                            overlay
+                                .get(i64::from(id))
+                                .map(|r| (r.facts.width, r.facts.height))
+                        })
+                        .map_or(1.0, |(w, h)| shape_of(w, h))
+                })
+                .collect()
+        });
+        Ok(encode(shapes))
+    }
+
     /// `query_locate`: where photo `id` sits in a result; None when it is
     /// not in it.
     pub fn locate(&self, token: &str, id: i64) -> AppResult<Option<Located>> {
@@ -545,11 +570,7 @@ fn row(id: u32, display: Option<Display>, indexed: Option<Indexed>) -> Row {
         rel_path: d.rel_path,
         file_name: d.file_name,
         thumb_key: d.thumb_key,
-        aspect: if width > 0 && height > 0 {
-            f64::from(width) / f64::from(height)
-        } else {
-            1.0
-        },
+        aspect: shape_of(width, height),
         kind: indexed.map_or(d.kind, |i| match i.kind {
             Kind::Image => MediaKind::Image,
             Kind::Raw => MediaKind::Raw,

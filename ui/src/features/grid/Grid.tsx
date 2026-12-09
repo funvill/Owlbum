@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type KeyboardEvent,
 } from "react";
 import { gridText } from "../../text/grid";
 import { timelineText } from "../../text/timeline";
@@ -18,9 +17,13 @@ import {
   followScroll,
   gridLayout,
   realScroll,
+  rowHeight,
   scrollRatio,
   scrollToShow,
   thumbFor,
+  tileAbove,
+  tileCentre,
+  tilePageAway,
   toScrollTop,
   viewIndex,
   visibleRange,
@@ -28,10 +31,10 @@ import {
   type VisibleRange,
 } from "./layout";
 import { reportShown, startFocus } from "./focus";
-import { HEAD, groupOfRow, rowAt, rowTiles, rowTop, tileEnd, tileFrom } from "./groups";
+import { HEAD, groupOfRow, rowAt, rowOf, rowTiles, rowTop, tileEnd, tileFrom } from "./groups";
 import { MonthRail } from "./MonthRail";
 import { railFits, railShown, railYears } from "./rail";
-import { selectGroup } from "./selection";
+import { selectGroup, setGridMove } from "./selection";
 import {
   animatedLabel,
   gridBlocks,
@@ -109,6 +112,7 @@ export function Grid(props: GridProps) {
   const scroll = useGridStore((s) => s.scroll);
   const follow = useGridStore((s) => s.follow);
   const meaningStart = useGridStore((s) => s.meaningStart);
+  const shapes = useGridStore((s) => s.shapes);
   useGridStore((s) => s.formats);
   const editTarget = useSettingsStore(
     (s) => s.settings?.edit_target ?? "album",
@@ -144,8 +148,13 @@ export function Grid(props: GridProps) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const layout = useMemo(
     () =>
-      gridLayout(size.width, count, thumbSize, groups, meaningStart, across ? STRIP_ROWS : Infinity),
-    [size.width, count, thumbSize, groups, meaningStart, across],
+      gridLayout(size.width, count, thumbSize, {
+        groups,
+        meaningStart,
+        maxCols: across ? STRIP_ROWS : Infinity,
+        shapes,
+      }),
+    [size.width, count, thumbSize, groups, meaningStart, across, shapes],
   );
   // The timeline's month rail: a column beside the box, which narrows it.
   const years = useMemo(
@@ -224,7 +233,12 @@ export function Grid(props: GridProps) {
     blocks.want({
       first: next.firstIndex,
       last: next.lastIndex,
-      span: Math.max(1, Math.ceil(viewport / v.layout.stride) * v.layout.cols),
+      // About a viewport of tiles.
+      span: Math.max(
+        1,
+        tileEnd(v.layout, rowAt(v.layout, Math.max(0, real - PAD) + viewport), v.count) -
+          tileFrom(v.layout, rowAt(v.layout, Math.max(0, real - PAD)), v.count),
+      ),
       direction: v.direction,
       current: v.at,
       anchor: v.anchor?.index ?? null,
@@ -305,14 +319,29 @@ export function Grid(props: GridProps) {
     [scrollReal, update],
   );
 
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== "PageDown" && e.key !== "PageUp") return;
-    if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
-    const v = live.current;
-    if (scrollRatio(v.layout, v.size.height) === 1) return;
-    e.preventDefault();
-    scrollReal(v.real + (e.key === "PageDown" ? 1 : -1) * v.size.height);
-  };
+  // Up, Down, Page Up and Page Down move the current photo by position in
+  // the rows (issue 319). Across, the rows run down the strip, so Up and
+  // Down stay in the strip's column.
+  useEffect(
+    () =>
+      setGridMove((from, dir, page, x) => {
+        const v = live.current;
+        const l = v.layout;
+        if (from >= v.count) return null;
+        if (v.across && !page) {
+          const tiles = rowTiles(l, rowOf(l, from));
+          const next = from + dir;
+          if (tiles === null || next < tiles[0] || next >= tiles[1]) return null;
+          return { index: next, x: tileCentre(l, next) };
+        }
+        const at = x ?? tileCentre(l, from);
+        const to = page
+          ? tilePageAway(l, from, dir, at, v.size.height, v.count)
+          : tileAbove(l, from, dir, at, v.count);
+        return to === null ? null : { index: to, x: at };
+      }),
+    [],
+  );
 
   // A new layout: keep the top-left photo in the top row, keep the current photo in view.
   const before = useRef<GridLayout | null>(null);
@@ -324,15 +353,19 @@ export function Grid(props: GridProps) {
       old !== null &&
       old.width > 0 &&
       layout.width > 0 &&
-      (old.cols !== layout.cols || old.stride !== layout.stride)
+      (old.width !== layout.width || old.target !== layout.target)
     ) {
+      // Rows reflow at almost any width now (issue 319): the current photo
+      // is kept in view only when it was in view.
+      const shown =
+        v.at !== null && viewIndex(old, v.real, v.size.height, v.count, v.at) === v.at;
       scrollReal(anchorAfterResize(old, layout, v.real));
       v.real = realScroll(
         boxRef.current === null ? 0 : scrollPos(boxRef.current, v.across),
         layout,
         v.size.height,
       );
-      if (old.cols !== layout.cols && v.at !== null) {
+      if (shown && v.at !== null) {
         const to = scrollToShow(v.at, layout, v.real, v.size.height);
         if (to !== null) scrollReal(to);
       }
@@ -443,7 +476,7 @@ export function Grid(props: GridProps) {
     );
   }
 
-  const thumb = thumbFor(layout.side, globalThis.devicePixelRatio || 1);
+  const ratio = globalThis.devicePixelRatio || 1;
   const focusIndex =
     at !== null && at >= range.firstIndex && at <= range.lastIndex
       ? at
@@ -476,7 +509,8 @@ export function Grid(props: GridProps) {
       </button>
     );
   };
-  for (let r = range.firstRow; r < range.endRow; r++) {
+  // The range may be one layout behind for a render: only rows that exist are drawn.
+  for (let r = range.firstRow; r < Math.min(range.endRow, layout.rows); r++) {
     if (r === layout.meaning?.noteRow) {
       // The note over the photos found by meaning (docs/04-browsing.md, "Search by meaning").
       rows.push(
@@ -485,7 +519,7 @@ export function Grid(props: GridProps) {
           role="row"
           aria-rowindex={r + 1}
           className="ow-grid__row ow-grid__note-row"
-          style={place(layout.side, rowTop(layout, r) - firstTop)}
+          style={place(rowHeight(layout, r), rowTop(layout, r) - firstTop)}
         >
           <div role="rowheader" className="ow-grid__note-cell">
             {layout.meaning.start === 0 ? (
@@ -504,10 +538,8 @@ export function Grid(props: GridProps) {
       );
       continue;
     }
-    const tiles: [number, number] | null =
-      layout.groups === null
-        ? [tileFrom(layout, r, count), tileEnd(layout, r, count)]
-        : rowTiles(layout, r);
+    const tiles = rowTiles(layout, r);
+    if (tiles === null && layout.groups === null) continue;
     if (tiles === null) {
       // A timeline heading: a click selects its group.
       rows.push(
@@ -526,18 +558,21 @@ export function Grid(props: GridProps) {
       continue;
     }
     const [first, end] = tiles;
+    const h = rowHeight(layout, r);
     const cells = [];
-    for (let i = first; i < end; i++) {
+    for (let i = first; i < Math.min(end, count); i++) {
       const row = blocks.row(i);
+      const w = layout.widths[i]!;
       cells.push(
         <Tile
           key={i}
           index={i}
           row={row}
-          x={PAD + (i - first) * layout.stride}
+          x={PAD + layout.xs[i]!}
           across={across}
-          side={layout.side}
-          thumb={thumb}
+          w={w}
+          h={h}
+          thumb={thumbFor(Math.max(w, h), ratio)}
           selected={
             shownByIndex(i) ||
             (others && row !== undefined && selected.has(row.id))
@@ -558,7 +593,7 @@ export function Grid(props: GridProps) {
         role="row"
         aria-rowindex={r + 1}
         className="ow-grid__row"
-        style={place(layout.side, rowTop(layout, r) - firstTop)}
+        style={place(h, rowTop(layout, r) - firstTop)}
       >
         {cells}
       </div>,
@@ -574,10 +609,8 @@ export function Grid(props: GridProps) {
         aria-label={gridText.label}
         aria-multiselectable="true"
         aria-rowcount={layout.rows}
-        aria-colcount={layout.cols}
         aria-busy={result === null}
         onScroll={onScroll}
-        onKeyDown={onKeyDown}
       >
         {sticky !== null && (
           // A copy of the heading in its own place, which the screen reader already has.

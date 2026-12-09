@@ -283,14 +283,14 @@ describe("Nudge keys", () => {
     expect(toastChange({ ...up, change: 0 }, 1, 1, "preview")).toBe(1);
   });
 
-  it("Up nudges the current photo and shows the toast over the preview, without moving the selection", async () => {
+  it("Ctrl+Up nudges the current photo and shows the toast over the preview, without moving the selection", async () => {
     fake.handle("photo_nudge", ({ ids }) => ({
       changed: ids,
       total: 74,
       revision: 9,
     }));
     await show(2);
-    press("ArrowUp");
+    press("ArrowUp", { ctrlKey: true });
     await waitFor(() => expect(nudges()).toEqual([{ ids: [2], delta: 1 }]));
     const t = await within(region("Preview")).findByTestId("score-toast");
     expect(t).toHaveTextContent("+1");
@@ -299,9 +299,9 @@ describe("Nudge keys", () => {
     expect(grid().current).toEqual({ id: 2, index: 1 });
   });
 
-  it("Down nudges the whole selection, current photo first", async () => {
+  it("Ctrl+Down nudges the whole selection, current photo first", async () => {
     await show(2, [3, 4]);
-    press("ArrowDown");
+    press("ArrowDown", { ctrlKey: true });
     await waitFor(() => expect(nudges()).toHaveLength(1));
     expect(nudges()[0]).toEqual({ ids: [2, 3, 4], delta: -1 });
     await waitFor(() => expect(toast()).toHaveTextContent("−1"));
@@ -315,7 +315,7 @@ describe("Nudge keys", () => {
       revision: 1,
     }));
     await show(2);
-    press("ArrowUp");
+    press("ArrowUp", { ctrlKey: true });
     await waitFor(() => expect(toast()).toHaveTextContent("Can't nudge any further"));
   });
 
@@ -340,13 +340,13 @@ describe("Nudge keys", () => {
     const field = document.createElement("input");
     document.body.appendChild(field);
     field.focus();
-    fireEvent.keyDown(field, { key: "ArrowUp" });
+    fireEvent.keyDown(field, { key: "ArrowUp", ctrlKey: true });
     field.remove();
-    press("ArrowUp", { repeat: true });
+    press("ArrowUp", { ctrlKey: true, repeat: true });
     useAlbumStore.setState({
       status: fakeStatus("D:/Photos", { view_only: "read_only" }),
     });
-    press("ArrowDown");
+    press("ArrowDown", { ctrlKey: true });
     await new Promise((r) => setTimeout(r, 20));
     expect(nudges()).toEqual([]);
     expect(toast()).toBeNull();
@@ -354,7 +354,7 @@ describe("Nudge keys", () => {
 
   it("removes the toast after 1100 ms", async () => {
     await show(2);
-    press("ArrowUp");
+    press("ArrowUp", { ctrlKey: true });
     await waitFor(() => expect(toast()).not.toBeNull());
     await waitFor(() => expect(toast()).toBeNull(), { timeout: 2500 });
   });

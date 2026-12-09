@@ -1,12 +1,12 @@
 // The review screen's own keys (docs/04-browsing.md, "Keys", the rows
-// marked 04): stepping through the result, Enter and Space, Esc, Ctrl+A
-// and Ctrl+D. Which key reaches which row is the key table's business
+// marked 04): stepping through the result and between rows, Enter and
+// Space, Esc, Ctrl+A and Ctrl+D. Which key reaches which row is the key table's business
 // (`ui/src/keys`); this file says only what each row does.
 
 import { useEffect, useRef } from "react";
 import type { PhotoAt } from "../../api/bindings/PhotoAt";
 import { matchKey, type KeyId } from "../../keys";
-import { reduceToCurrent, selectAll, selectNone, step, stepToEnd } from "./selection";
+import { reduceToCurrent, selectAll, selectNone, step, stepRow, stepToEnd } from "./selection";
 import { useGridStore } from "./store";
 
 /** The rows of the key table this part handles on the review screen. */
@@ -15,6 +15,10 @@ export const BROWSE_KEY_IDS = [
   "browse.next",
   "browse.extend_previous",
   "browse.extend_next",
+  "browse.up",
+  "browse.down",
+  "browse.page_up",
+  "browse.page_down",
   "browse.first",
   "browse.last",
   "browse.open_viewer",
@@ -55,6 +59,11 @@ export function browseKeyHandlers(options: BrowseKeyOptions): Record<BrowseKeyId
     "browse.next": () => step(1),
     "browse.extend_previous": () => step(-1, true),
     "browse.extend_next": () => step(1, true),
+    // By position in the rows (issue 319); nothing without a grid on screen.
+    "browse.up": () => stepRow(-1),
+    "browse.down": () => stepRow(1),
+    "browse.page_up": () => stepRow(-1, true),
+    "browse.page_down": () => stepRow(1, true),
     "browse.first": () => stepToEnd("first"),
     "browse.last": () => stepToEnd("last"),
     "browse.open_viewer": () => {

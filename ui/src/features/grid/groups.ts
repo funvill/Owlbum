@@ -1,10 +1,9 @@
-// The timeline's rows (docs/04-browsing.md, "Timeline view", "Layout"): the
-// grid's tiles under one heading per group. Rows are no longer all one
-// height, so each row's top is kept in `tops` and found by binary search.
-// Pure functions, tested without a browser; `layout.ts` uses them when its
-// layout has groups.
+// The rows of the grid and the timeline (docs/04-browsing.md, "Layout
+// maths" and the timeline's "Layout"). Rows are not all one height, so each
+// row's top is kept and rows are found by binary search. Pure functions,
+// tested without a browser; `layout.ts` builds the rows they read.
 
-import { GAP, indexOfSlot, slotOf, type GridLayout } from "./layout";
+import type { GridLayout } from "./layout";
 
 /** The height of a heading row, and of the sticky heading. */
 export const HEAD = 32;
@@ -17,12 +16,8 @@ export interface GroupSpan {
   count: number;
 }
 
-/** The rows of a grouped layout. */
+/** The timeline's groups in a layout. */
 export interface GroupRows {
-  /** Each row's top, within the rows (add PAD for the box). */
-  tops: Float64Array;
-  /** Each row's first tile, or −1 − g for the heading of group g. */
-  firsts: Int32Array;
   /** The row of each group's heading. */
   headRows: Int32Array;
   /** Each group's first tile and tile count. */
@@ -30,46 +25,18 @@ export interface GroupRows {
   counts: Int32Array;
 }
 
-/** The rows of `groups` at `cols` columns of `stride`; `total` is the height of the rows. */
-export function groupRows(groups: readonly GroupSpan[], cols: number, stride: number): { rows: GroupRows; total: number } {
-  let n = 0;
-  for (const g of groups) n += 1 + Math.ceil(g.count / cols);
-  const tops = new Float64Array(n);
-  const firsts = new Int32Array(n);
-  const headRows = new Int32Array(groups.length);
-  const starts = new Int32Array(groups.length);
-  const counts = new Int32Array(groups.length);
-  let r = 0;
-  let y = 0;
-  groups.forEach((g, i) => {
-    headRows[i] = r;
-    starts[i] = g.start;
-    counts[i] = g.count;
-    tops[r] = y;
-    firsts[r++] = -1 - i;
-    y += HEAD;
-    for (let t = 0; t < g.count; t += cols) {
-      tops[r] = y;
-      firsts[r++] = g.start + t;
-      y += stride;
-    }
-    y += GROUP_GAP;
-  });
-  // The last row's gap and the last group's space are not content.
-  const last = groups.at(-1);
-  const total = last === undefined ? 0 : y - GROUP_GAP - (last.count > 0 ? GAP : 0);
-  return { rows: { tops, firsts, headRows, starts, counts }, total: Math.max(0, total) };
-}
+/** `ROW_TILES` of layout.ts, here so the two files do not import each other's values. */
+const TILES = 0;
 
 function rowsOf(l: GridLayout): GroupRows {
   if (l.groups === null) throw new Error("The layout has no groups.");
   return l.groups;
 }
 
-/** The last index in `a` (ascending) whose value is at most `x`; 0 when none is. */
-function lastAtMost(a: Float64Array | Int32Array, x: number): number {
+/** The last index in `a[0, n)` (ascending) whose value is at most `x`; 0 when none is. */
+function lastAtMost(a: Float64Array | Int32Array, x: number, n = a.length): number {
   let lo = 0;
-  let hi = a.length - 1;
+  let hi = n - 1;
   while (lo < hi) {
     const mid = (lo + hi + 1) >> 1;
     if (a[mid]! <= x) lo = mid;
@@ -78,17 +45,15 @@ function lastAtMost(a: Float64Array | Int32Array, x: number): number {
   return Math.max(0, lo);
 }
 
-/** Row `r`'s top within the rows. */
+/** Row `r`'s top within the rows; the end of the rows past the last. */
 export function rowTop(l: GridLayout, r: number): number {
-  if (l.groups === null) return r * l.stride;
-  const { tops } = l.groups;
-  return r < tops.length ? tops[r]! : l.total;
+  if (r < 0) return 0;
+  return r < l.rows ? l.tops[r]! : l.total;
 }
 
 /** The row holding position `y` within the rows. */
 export function rowAt(l: GridLayout, y: number): number {
-  if (l.groups === null) return Math.floor(y / l.stride);
-  return lastAtMost(l.groups.tops, y);
+  return lastAtMost(l.tops, y);
 }
 
 /** The group holding tile `index`. */
@@ -101,39 +66,31 @@ export function groupOfRow(l: GridLayout, r: number): number {
   return lastAtMost(rowsOf(l).headRows, r);
 }
 
-/** The row of tile `index`. */
+/**
+ * The row of tile `index`. A heading or the note row has the same first
+ * tile as the row of tiles under it, and comes before it, so the last row
+ * whose first tile is at most `index` is the tile's own.
+ */
 export function rowOf(l: GridLayout, index: number): number {
-  if (l.groups === null) return Math.floor(slotOf(l, index) / l.cols);
-  const g = groupAt(l, index);
-  const { headRows, starts } = l.groups;
-  return headRows[g]! + 1 + Math.floor((index - starts[g]!) / l.cols);
+  return lastAtMost(l.firsts, index);
 }
 
-/** The tiles of row `r`, `[first, end)`; null for a heading. */
+/** The tiles of row `r`, `[first, end)`; null for a heading or the note row. */
 export function rowTiles(l: GridLayout, r: number): [number, number] | null {
-  const { firsts, starts, counts } = rowsOf(l);
-  const first = firsts[r]!;
-  if (first < 0) return null;
-  const g = groupAt(l, first);
-  return [first, Math.min(starts[g]! + counts[g]!, first + l.cols)];
+  if (r < 0 || r >= l.rows || l.kinds[r] !== TILES) return null;
+  return [l.firsts[r]!, r + 1 < l.rows ? l.firsts[r + 1]! : l.xs.length];
 }
 
 /** The first tile in row `r` or after it; `count` when there is none. */
 export function tileFrom(l: GridLayout, r: number, count: number): number {
-  if (l.groups === null) return Math.min(count, indexOfSlot(l, r * l.cols));
-  const { firsts, starts } = l.groups;
-  if (r >= firsts.length) return count;
-  const first = firsts[r]!;
-  return first >= 0 ? first : starts[-1 - first]!;
+  if (r >= l.rows) return count;
+  return Math.min(count, l.firsts[Math.max(0, r)]!);
 }
 
 /** One past the last tile in row `r` or before it. */
 export function tileEnd(l: GridLayout, r: number, count: number): number {
-  if (l.groups === null) return Math.min(count, indexOfSlot(l, (r + 1) * l.cols));
-  const { firsts } = l.groups;
   if (r < 0) return 0;
-  if (r >= firsts.length) return count;
+  if (r >= l.rows) return count;
   const tiles = rowTiles(l, r);
-  if (tiles !== null) return tiles[1];
-  return tileFrom(l, r, count);
+  return Math.min(count, tiles === null ? l.firsts[r]! : tiles[1]);
 }

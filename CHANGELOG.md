@@ -9,6 +9,23 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Changed
+
+- Thumbnails in the grid and the timeline are no longer cropped to
+  squares. Each row is one height and each photo is as wide as its own
+  shape, so portrait, landscape and panorama photos are shown whole; the
+  rows fill the width, and the last row is left at its size. The
+  thumbnail size slider now sets the height of the rows. A very tall
+  strip or a very wide panorama is fitted inside a tile of at most 1:3
+  or 4:1. In the bottom strip the tiles stay one size, with each picture
+  fitted whole inside (#319).
+- Up and Down in the grid and the timeline now move to the photo in the
+  row above or below, the one nearest in position; a run of presses keeps
+  its column. Page Up and Page Down move by a screen. Nudging the photo
+  score moved to Ctrl+Up and Ctrl+Down on the review screen; in the
+  viewer plain Up and Down still nudge it, and Ctrl+Up and Ctrl+Down work
+  there too (#319).
+
 ## [0.2.19] - 2026-12-06
 
 ### Fixed

@@ -11,6 +11,8 @@ import type { Facets } from "../../api/bindings/Facets";
 import type { PhotoAt } from "../../api/bindings/PhotoAt";
 import type { Query } from "../../api/bindings/QueryShape";
 import type { QueryResult } from "../../api/bindings/QueryResult";
+import type { TileShapes } from "../../api/bindings/TileShapes";
+import { decodeShapes } from "../../api/shapes";
 import { QueryClient, defaultQuery, rerunFor } from "../../api/query";
 import { useSettingsStore } from "../app";
 import { BlockStore } from "./blocks";
@@ -31,6 +33,14 @@ export const MEANING_LETTERS = 3;
 /** Whether `search` has enough letters to be searched by meaning. */
 export function searchesMeaning(search: string | null | undefined): boolean {
   return (search?.match(/\p{L}/gu)?.length ?? 0) >= MEANING_LETTERS;
+}
+
+/** `shapes` with room for `count` tiles, the new ones square; null stays null. */
+function grown(shapes: Float32Array | null, count: number): Float32Array | null {
+  if (shapes === null) return null;
+  const out = new Float32Array(count).fill(1);
+  out.set(shapes.subarray(0, count));
+  return out;
 }
 
 /** The current photo, the anchor and the selection. */
@@ -90,6 +100,12 @@ export interface GridOptions {
 export interface GridState extends Selected {
   /** The newest result, once one arrived. */
   result: QueryResult | null;
+  /**
+   * Each tile's shape in the newest result (width / height), for the
+   * justified rows (issue 319); null before the first result or when
+   * they could not be read, and every tile is then square.
+   */
+  shapes: Float32Array | null;
   /**
    * Where the photos found by meaning start in the result; null until
    * `search_meaning` adds some (docs/04-browsing.md, "Search by meaning").
@@ -310,7 +326,7 @@ export const useGridStore = create<GridState>()((set, get) => {
     seq: (get().scroll?.seq ?? 0) + 1,
   });
 
-  const applyResult = (s: Session, result: QueryResult) => {
+  const applyResult = (s: Session, result: QueryResult, shapes: TileShapes | null) => {
     if (session !== s) return;
     blocks.reset(result.token, result.count);
     const kept = result.kept ?? null;
@@ -342,6 +358,7 @@ export const useGridStore = create<GridState>()((set, get) => {
       result.facets ?? (get().query.want_facets ? get().facets : null);
     set({
       result,
+      shapes: shapes === null ? null : decodeShapes(shapes, result.count),
       meaningStart: null,
       error: null,
       ...selected,
@@ -393,11 +410,22 @@ export const useGridStore = create<GridState>()((set, get) => {
           const held = get().result;
           if (session !== s || held?.token !== token) return;
           if (reply.state !== "ok" || reply.meaning_start === null) return;
+          const meaningStart = reply.meaning_start;
           const count = reply.count ?? held.count;
-          blocks.grow(count);
-          set({
-            result: { ...held, count, photos: reply.photos ?? held.photos },
-            meaningStart: reply.meaning_start,
+          // The segment's shapes come with it; without them its tiles are square.
+          const shapes = api()
+            .invoke("query_shapes", { token })
+            .then((t) => decodeShapes(t, count))
+            .catch(() => null);
+          return shapes.then((read) => {
+            const now = get().result;
+            if (session !== s || now?.token !== token) return;
+            blocks.grow(count);
+            set({
+              result: { ...now, count, photos: reply.photos ?? now.photos },
+              meaningStart,
+              shapes: read ?? grown(get().shapes, count),
+            });
           });
         })
         .catch(() => {
@@ -520,6 +548,7 @@ export const useGridStore = create<GridState>()((set, get) => {
 
   return {
     result: null,
+    shapes: null,
     meaningStart: null,
     query: defaultQuery(),
     facets: null,
@@ -548,7 +577,8 @@ export const useGridStore = create<GridState>()((set, get) => {
               view: s.view,
             };
           },
-          onResult: (result) => applyResult(s, result),
+          onResult: (result, shapes) => applyResult(s, result, shapes),
+          shapes: true,
         }),
         ready: Promise.resolve(),
         unlisten: null,
@@ -622,6 +652,7 @@ export const useGridStore = create<GridState>()((set, get) => {
       gridView = () => null;
       set({
         result: null,
+        shapes: null,
         meaningStart: null,
         error: null,
         query: defaultQuery(),

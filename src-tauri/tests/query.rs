@@ -59,6 +59,7 @@ fn the_query_commands_without_an_album_answer_no_album() {
         ),
         ("query_locate", json!({ "token": "q1", "id": 1 })),
         ("query_map", json!({ "token": "q1" })),
+        ("query_shapes", json!({ "token": "q1" })),
         (
             "query_ids",
             json!({ "token": "q1", "offset": 0, "limit": 10 }),
@@ -176,6 +177,26 @@ fn query_map_answers_every_photo_of_a_map_result_once() {
         );
     }
     let err = invoke(&window, "query_map", json!({ "token": "no-such-token" })).unwrap_err();
+    assert_eq!(err["code"], "query_expired");
+    app.state::<owlbum_lib::session::Session>().close();
+}
+
+#[test]
+fn query_shapes_answers_a_palette_and_runs_for_every_tile() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (app, window) = app_window();
+    open_trip(&app, tmp.path());
+    let r = run(&window, json!({ "query": default_query() }));
+    assert!(r.count > 0);
+    let shapes: owlbum_core::query::TileShapes =
+        invoke(&window, "query_shapes", json!({ "token": r.token }))
+            .unwrap()
+            .deserialize()
+            .unwrap();
+    let all = owlbum_core::query::tile_shapes::decode(&shapes);
+    assert_eq!(all.len(), r.count as usize, "one shape per tile");
+    assert!(all.iter().all(|&s| s > 0.0));
+    let err = invoke(&window, "query_shapes", json!({ "token": "no-such-token" })).unwrap_err();
     assert_eq!(err["code"], "query_expired");
     app.state::<owlbum_lib::session::Session>().close();
 }

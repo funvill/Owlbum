@@ -565,7 +565,7 @@ The words are owned by [Browsing](04-browsing.md#body-states) and are repeated h
 | The preview with nothing selected | Select a photo to see it here. | None |
 | The details panel with nothing selected | No photo selected | None |
 
-A tile whose thumbnail is not ready is a plain `--panel-2` square of the right shape. It does not shimmer.
+A tile whose thumbnail is not ready is a plain `--panel-2` box of its photo's shape (#319). It does not shimmer.
 
 ## Accessibility baseline
 
@@ -586,7 +586,7 @@ Every feature meets this baseline before it is called done.
 | Part | Roles and properties |
 |---|---|
 | Window regions | `banner` for the top bar (holding the `search` landmark "Photo search" around the search box), `search` labelled "Filter photos" for the filter bar, `main` for the grid and preview, `complementary` labelled "Details" for the details panel. The reading bar is a `region` labelled "Reading progress", so nothing on the page is outside a landmark. |
-| Thumbnail grid | `role="grid"` with `aria-multiselectable="true"`, `aria-rowcount` and `aria-colcount` for the whole result, not only the rows drawn. Each row is `role="row"` with `aria-rowindex`; each tile is `role="gridcell"` with `aria-selected`. One cell has `tabindex="0"`; the rest have `-1`. |
+| Thumbnail grid | `role="grid"` with `aria-multiselectable="true"` and `aria-rowcount` for the whole result, not only the rows drawn; no `aria-colcount`, since justified rows have no one column count (#319). Each row is `role="row"` with `aria-rowindex`; each tile is `role="gridcell"` with `aria-selected`. One cell has `tabindex="0"`; the rest have `-1`. |
 | A tile's name | The file name, then its state in words: "IMG_0042.jpg, starred, score 55, stack of 3". |
 | Dialogs | `role="dialog"` with `aria-modal="true"` and `aria-labelledby` pointing at the title. Focus is trapped inside. The rest of the page is `inert`. A dialog that only asks to confirm a deletion is `role="alertdialog"`. |
 | Viewer | `role="dialog"`, `aria-modal="true"`, labelled with the file name. |

@@ -42,7 +42,7 @@ describe("The score card", () => {
     expect(within(rows[4]!).getByText("−2")).toHaveClass("ow-score-card__points--minus");
     expect(within(rows[0]!).getByText("+16")).toHaveClass("ow-score-card__points--plus");
     expect(popup).not.toHaveTextContent("next scan");
-    expect(popup).toHaveTextContent("Up and Down nudge it by 1. Star +50, hidden −50.");
+    expect(popup).toHaveTextContent("Ctrl+Up and Ctrl+Down nudge it by 1. Star +50, hidden −50.");
 
     fireEvent.blur(card);
     expect(screen.queryByRole("tooltip")).toBeNull();

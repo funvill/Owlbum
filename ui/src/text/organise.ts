@@ -113,7 +113,7 @@ export const organiseText = {
     reading: "still reading the photo",
     breakdown: "What made this score",
     total: "Total",
-    footer: "Up and Down nudge it by 1. Star +50, hidden −50.",
+    footer: "Ctrl+Up and Ctrl+Down nudge it by 1. Star +50, hidden −50.",
     notAnalysed: "Focus, exposure and colour are added once the photo has been read.",
     remeasure: "Subject focus, contrast, noise and saturation are added when the next scan reads this photo again.",
   },

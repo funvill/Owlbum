@@ -217,6 +217,56 @@ export function step(delta: -1 | 1, extend = false): void {
   selectRange(base, index, false);
 }
 
+/**
+ * What the grid answers for Up, Down, Page Up and Page Down (issue 319):
+ * the tile to go to from tile `from`, nearest the horizontal position `x`
+ * (the tile's own centre when null), and the position the run keeps; null
+ * when there is no row that way.
+ */
+export type GridMove = (
+  from: number,
+  dir: -1 | 1,
+  page: boolean,
+  x: number | null,
+) => { index: number; x: number } | null;
+
+let gridMove: GridMove | null = null;
+/** The position a run of Up and Down presses keeps, and the tile it last reached. */
+let column: { index: number; x: number } | null = null;
+
+/** The grid on screen says how to move by rows; the function returned takes it back. */
+export function setGridMove(move: GridMove): () => void {
+  gridMove = move;
+  return () => {
+    if (gridMove === move) gridMove = null;
+  };
+}
+
+/**
+ * Up or Down (`page` false), Page Up or Page Down (`page` true): the tile
+ * in the row above or below nearest by position, or a viewport's height
+ * away. A run of presses keeps the position it started from; any other
+ * move of the current photo starts a new run. With no current photo, the
+ * first photo. Answers false when no grid is on screen, so the key keeps
+ * its default.
+ */
+export function stepRow(dir: -1 | 1, page = false): boolean {
+  if (gridMove === null) return false;
+  const n = count();
+  if (n === 0) return true;
+  const from = currentIndex();
+  if (from === null) {
+    stepTo(0);
+    return true;
+  }
+  const kept = column !== null && column.index === from ? column.x : null;
+  const to = gridMove(from, dir, page, kept);
+  if (to === null || to.index === from) return true;
+  column = { index: to.index, x: to.x };
+  stepTo(to.index);
+  return true;
+}
+
 /** Home or End: the first or last photo. */
 export function stepToEnd(end: "first" | "last"): void {
   const n = count();

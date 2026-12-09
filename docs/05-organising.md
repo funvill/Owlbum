@@ -167,7 +167,7 @@ The details panel shows a card reading "Photo score" with the total. When the ph
 | Your nudges     Up pressed 2 times more                  +2  |
 | ------------------------------------------------------------ |
 | Total                                                    133 |
-| Up and Down nudge it by 1. Star +50, hidden −50.             |
+| Ctrl+Up and Ctrl+Down nudge it by 1. Star +50, hidden −50.   |
 +--------------------------------------------------------------+
 ```
 
@@ -1045,6 +1045,7 @@ Commands this document adds or defines. All follow the rules in [Architecture](0
 | `query_window` | `token, offset, limit` | `Row[]` | `limit` is at most 500. Fewer rows than asked only at the end of the result. |
 | `query_locate` | `token, id` | `{ index: number } \| { folded_in: number } \| null` | `folded_in` is the id of the closed stack that holds the photo. `null`: not in the result. |
 | `query_facets` | `token` | `Facets` | For the query the token was made from. |
+| `query_shapes` | `token` | `{ palette: number[], runs: string }` | Every tile's shape (width / height, upright; 1 when the size is not known yet) in result order, for the justified rows (#319): a closed stack's face for the stack. `palette` holds each distinct shape once (to 4 places), most used first; `runs` gives the tiles as indexes into it, each a base-32 number in the digits `A`–`Z`, `a`–`z`, `0`–`9`, `-`, `_` (the first 32 end a number, the next 32 carry on), and `.` then a number repeats the tile before it that many more times. 300,000 tiles of a mix like a real album's (common shapes in runs of 1 to 8, an odd crop now and then) are about 160 kB, half a byte a tile; with no two alike in a row it is one byte a tile, 300 kB. Read from the album index, no database read. `query_expired` for a dropped token. |
 | `query_parse` | `text, enter, filter?` | `ParsedBox` | Needs an open album, for folder and people names. `filter` is the filter the page holds. |
 | `photo_set_info` | `ids, patch` | `{ changed: number[], revision: number }` | Defined in [Browsing](04-browsing.md#commands-and-events), which owns the typed fields. This document uses `{ star }` and `{ hidden }`. |
 | `photo_nudge` | `ids, delta` | `{ changed: number[], total: number \| null, revision: number }` | `delta` is `1` or `-1`; the current photo goes first and `total` is its new score. |
@@ -1100,7 +1101,7 @@ When the page re-runs its query after `album_changed` is decided by the reason, 
 
 | Area | What is tested |
 |---|---|
-| Keys | F and S star, H hides, Up and Down nudge: in the grid, the preview and the viewer. None of them fire while typing, in the filter panel, or in a view-only album. Held keys send one command. |
+| Keys | F and S star, H hides, Ctrl+Up and Ctrl+Down nudge on the review screen (plain Up and Down move between rows there since #319), and Up and Down or Ctrl+Up and Ctrl+Down in the viewer. None of them fire while typing, in the filter panel, or in a view-only album. Held keys send one command. |
 | Targets | The ids sent for one photo, for a multi-selection, for a tile's star button, and in the viewer. |
 | Selection | After a hide, the page re-runs with `keep` and selects `kept.current`. |
 | Mark and toast | The mark for each of the four changes; the toast texts "+1", "−1", "+5" after five taps, "Can't nudge any further"; no motion with reduced motion. |

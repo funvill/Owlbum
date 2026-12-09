@@ -24,6 +24,7 @@ pub mod shape;
 pub mod sort;
 mod stack;
 pub mod support;
+pub mod tile_shapes;
 pub mod timeline;
 
 pub use arg::Arg;
@@ -37,6 +38,7 @@ pub use shape::{
     QueryView, Row, RowStack, ShapeFacets, ShapeFilter, StarFacets, StarFilter, TagFilter, TagKind,
     TaggerRef, TitleFilter,
 };
+pub use tile_shapes::TileShapes;
 
 #[cfg(test)]
 mod tests;

@@ -10,6 +10,7 @@ import type { Located } from "./bindings/Located";
 import type { Query } from "./bindings/QueryShape";
 import type { QueryResult } from "./bindings/QueryResult";
 import type { Row } from "./bindings/Row";
+import type { TileShapes } from "./bindings/TileShapes";
 import { isAppError, toAppError } from "./errors";
 import type { Api, AppError, Unlisten } from "./types";
 
@@ -59,8 +60,13 @@ export function rerunFor(reason: ChangeReason, query: Query): Rerun {
 export interface QueryClientOptions {
   /** The current photo, anchor and selection to follow into the next result. */
   keep?: () => Omit<Keep, "token">;
-  /** A new result is in. */
-  onResult?: (result: QueryResult) => void;
+  /**
+   * A new result is in. With `shapes` set, it comes with every tile's shape
+   * (`query_shapes`), or null when they could not be read.
+   */
+  onResult?: (result: QueryResult, shapes: TileShapes | null) => void;
+  /** Ask for the tiles' shapes with each result of the grid or the timeline (issue 319). */
+  shapes?: boolean;
   /** The rows on screen should be fetched again (an `edit` change). */
   onRows?: () => void;
   /** A re-run started by `album_changed` failed. */
@@ -121,8 +127,18 @@ export class QueryClient {
       held !== null && this.options.keep !== undefined ? { token: held.token, ...this.options.keep() } : null;
     const result = await this.api.invoke("query_run", { query, keep });
     if (call !== this.calls) return null;
+    // The shapes come with the result, so the rows are laid out once.
+    let shapes: TileShapes | null = null;
+    if (this.options.shapes === true && query.view !== "map" && result.count > 0) {
+      try {
+        shapes = await this.api.invoke("query_shapes", { token: result.token });
+      } catch {
+        // Every tile is then square until the next result.
+      }
+      if (call !== this.calls) return null;
+    }
     this.result = result;
-    this.options.onResult?.(result);
+    this.options.onResult?.(result, shapes);
     return result;
   }
 

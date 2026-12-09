@@ -101,7 +101,7 @@
   text-overflow: ellipsis;
 }
 
-/* A tile: a square placed by transform, its picture under its marks. */
+/* A tile: a box of its photo's shape placed by transform, its picture under its marks. */
 .ow-tile {
   position: absolute;
   top: 0;
@@ -118,7 +118,9 @@
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  /* Never cropped (issue 319): a shape held at 1:3 or 4:1, or a cell of the
+     bottom strip, shows the whole picture on the tile's background. */
+  object-fit: contain;
 }
 
 .ow-tile__picture--edited {

@@ -324,3 +324,59 @@ fn a_hidden_face_hands_the_stack_and_the_selection_to_the_new_face() {
     );
     assert_eq!(r.kept.unwrap().current, Some(PhotoAt { id: b, index: 0 }));
 }
+
+#[test]
+fn query_shapes_gives_one_shape_per_tile_in_order_and_a_closed_stacks_face() {
+    let tmp = tempfile::tempdir().unwrap();
+    let album = album(tmp.path());
+    let [a, b, c, d] = burst(&album);
+    // The face c is portrait; a and b, folded, are wide; d's size is not known.
+    change(
+        &album,
+        &format!(
+            "UPDATE photos SET width = 1000, height = 2000 WHERE id = {c};
+             UPDATE photos SET width = 3000, height = 1000 WHERE id IN ({a}, {b});
+             UPDATE photos SET width = 0, height = 0 WHERE id = {d};"
+        ),
+        &[a, b, c, d],
+    );
+    let engine = QueryEngine::new();
+    let r = run(&engine, &album, &default_query());
+    let shapes = tile_shapes::decode(
+        &engine
+            .shapes(&album, &Overlay::default(), &r.token)
+            .unwrap(),
+    );
+    assert_eq!(
+        shapes,
+        vec![0.5, 1.0],
+        "the closed stack's face, then d, unknown"
+    );
+    // The same as the rows' own shapes.
+    let rows = engine
+        .window(&album, &Overlay::default(), &r.token, 0, WINDOW_MAX)
+        .unwrap();
+    let aspects: Vec<f64> = rows.iter().map(|r| r.aspect).collect();
+    assert_eq!(aspects, shapes);
+
+    // Opened, the stack's members are tiles of their own.
+    let open = run(
+        &engine,
+        &album,
+        &Query {
+            open_stacks: vec![a],
+            ..default_query()
+        },
+    );
+    let shapes = tile_shapes::decode(
+        &engine
+            .shapes(&album, &Overlay::default(), &open.token)
+            .unwrap(),
+    );
+    assert_eq!(shapes.len(), open.count as usize);
+    assert_eq!(shapes[0], 0.5);
+    assert_eq!(
+        code(engine.shapes(&album, &Overlay::default(), "gone")),
+        ErrorCode::QueryExpired
+    );
+}

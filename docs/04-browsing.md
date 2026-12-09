@@ -29,7 +29,7 @@ Other parts own behaviour that appears on these screens. This part says where th
 | Current photo | The one photo the preview and the details panel show. Held as `{ id, index }`. |
 | Selection | Every selected photo, as a set of ids. It always contains the current photo when there is one. |
 | Anchor | Where a Shift range starts. Held as `{ id, index }`. |
-| Tile | One square in the grid or timeline. A tile shows one photo, or the face of a stack. |
+| Tile | One box in the grid or timeline, of its photo's shape (#319). A tile shows one photo, or the face of a stack. |
 
 ## Whole window
 
@@ -223,7 +223,7 @@ A banner is a full-width strip under the top bar. Its look (fill, icon, text siz
 | `view_only = "chosen"` and `lock_host` is null (Open view-only with no old lock) | "View only: you opened this album view-only." | **Open for changes** calls `album_open(path)`. |
 | `conflict_file` is set | "Another computer changed this album at the same time. Owlbum is using its own copy and has not merged "<file name>"." | **x** |
 
-**What view-only disables.** Browsing, filtering, the viewer, the map, copy and drag-out work. These controls are disabled, each with a tooltip that says why, which is the first sentence of the banner in force (for example "View only: this folder can't be written to."): the star button on tiles, every typed field in the details panel, people chips' remove buttons, "Use the camera's date", Edit, Tidy, and the tagging controls. The keys S, F, H, E, `[`, `]`, Up, Down, Delete and Ctrl+Z do nothing and show the toast "This album is view-only." at most once every 4 seconds.
+**What view-only disables.** Browsing, filtering, the viewer, the map, copy and drag-out work. These controls are disabled, each with a tooltip that says why, which is the first sentence of the banner in force (for example "View only: this folder can't be written to."): the star button on tiles, every typed field in the details panel, people chips' remove buttons, "Use the camera's date", Edit, Tidy, and the tagging controls. The keys S, F, H, E, `[`, `]`, Ctrl+Up, Ctrl+Down, Delete and Ctrl+Z do nothing and show the toast "This album is view-only." at most once every 4 seconds.
 
 **Scoped open.** A scoped open has no banner. It is shown by the scope folder in the window title and the **Show whole album** link in the top bar. Counts, the result, the map and the recent list all refer to the scope only.
 
@@ -293,7 +293,7 @@ A row of five parts: the thumbnail column, a 6px splitter, the preview pane, a 6
 | |  (padding 8px 12px)       | |T |  | wheel zooms, drag pans; mini map    |  |T | +-----------------------+ |
 | +---------------------------+ |T |  | top-right when zoomed               |  |T | | Photo score       74  | |
 | | GRID (scrolls, pad 12px,  | |E |  |               "+1" toast (05)       |  |E | | > Photo               | |
-| |  gap 8px, square tiles)   | |R |  +------------------------------------+  |R | | > Description         | |
+| |  gap 8px, justified rows) | |R |  +------------------------------------+  |R | | > Description         | |
 | | [tile][tile][tile]        | |  |  | CAPTION (padding 8px 12px):         |  |  | | > Camera              | |
 | | [tile][tile][tile]        | |6 |  | 2024/Trip/IMG_0042.jpg [Starred]    |  |6 | | > Histogram           | |
 | | [ .. ][ .. ][ .. ]        | |px|  | [Hidden] [2 of 5 in stack]          |  |px| | > Place               | |
@@ -341,7 +341,7 @@ Owner's feedback on 0.1.3 (#185). The thumbnails and the details panel can each 
 | More menu (#197) | Thumbnails (checkbox) | Details panel (checkbox) |
 
 - **Where the thumbnails sit.** More > Thumbnails at the bottom (a checkbox), or Settings > Appearance > Thumbnails (**At the left** or **Along the bottom, under the preview**), sets `panel.grid_place`. Moving them also shows them.
-- **The bottom strip.** As wide as the window, under the preview and the details column, with the view switch on top. It is a filmstrip: the same grid turned on its side, whose rows run down the strip, so it holds one row of tiles, or two when the strip is tall enough for two at the chosen thumbnail size, never more (a taller strip makes the tiles bigger, not a third row). It scrolls sideways, and the mouse wheel scrolls it sideways too. Left and Right move along the strip (in a two-row strip the order runs down each column, then on to the next); selection, stacks and the meaning segment work as in the grid. Its height is `panel.strip_height` (default 200, about one row of tiles under the view switch, so the preview keeps most of the window), shown at least 120 and at most the least of: two rows of tiles at the thumbnail size plus the view switch and the scrollbar, half the review screen, and what leaves the preview 200 px above it (issue 216: a stored height past that was shown as a deep strip that took half the window). A row splitter over it sets it ("Resize thumbnail strip": drag, Up and Down by 16 px, Home and End, double-click for one row of tiles at the thumbnail size), saved like the column splitters. In the timeline each heading is a separator: a line before its group, with the date in small muted text reading upwards beside it, cut short when the strip is low; the month rail is not shown in the strip. The map, when it is the view, fills the strip.
+- **The bottom strip.** As wide as the window, under the preview and the details column, with the view switch on top. It is a filmstrip: the same grid turned on its side, whose rows run down the strip, so it holds one row of tiles, or two when the strip is tall enough for two at the chosen thumbnail size, never more (a taller strip makes the tiles bigger, not a third row). Its tiles stay one size, since its rows run down the strip, and each picture is fitted whole inside its square cell, never cropped (#319). It scrolls sideways, and the mouse wheel scrolls it sideways too. Left and Right move along the strip (in a two-row strip the order runs down each column, then on to the next), Up and Down move between the two tiles of a column, and Page Up and Page Down move by the strip's width; selection, stacks and the meaning segment work as in the grid. Its height is `panel.strip_height` (default 200, about one row of tiles under the view switch, so the preview keeps most of the window), shown at least 120 and at most the least of: two rows of tiles at the thumbnail size plus the view switch and the scrollbar, half the review screen, and what leaves the preview 200 px above it (issue 216: a stored height past that was shown as a deep strip that took half the window). A row splitter over it sets it ("Resize thumbnail strip": drag, Up and Down by 16 px, Home and End, double-click for one row of tiles at the thumbnail size), saved like the column splitters. In the timeline each heading is a separator: a line before its group, with the date in small muted text reading upwards beside it, cut short when the strip is low; the month rail is not shown in the strip. The map, when it is the view, fills the strip.
 - **The map after a move.** Moving the thumbnails between the left and the bottom makes the map again in its new place, at the place it was left at, with the markers of the result it already showed (issue 216: it used to wait for a new result that never came, and showed no markers). Hidden and shown again with T, the map stays the same map; Leaflet re-reads its size when its box changes (`invalidateSize`) and redraws the markers in view.
 - **Hidden thumbnails** stay in the page, out of sight, so the review keys, the current photo, the selection, the rows the preview needs and the store keep working: Left and Right still step through the result. When they show again the current photo is brought into view. A hidden column has no splitter, and the preview takes its room (the column widths below count only the columns in the row).
 - **A hidden details panel** is not drawn; the preview still reads the photo's details it needs.
@@ -383,7 +383,7 @@ Rows are fetched in blocks with `query_window(token, offset, limit)`.
 - **What is wanted.** On every frame in which the scroll position or size changed, the page works out the wanted index range: the rendered range, extended by `AHEAD` and `BEHIND`. Blocks touching that range, and the blocks covering indexes `current − 5` to `current + 20` (the preload window), are wanted.
 - **Order.** Blocks touching the viewport are asked for first, then outward in the scroll direction.
 - **Dropping requests.** A block that is waiting to be asked for and is no longer wanted is taken off the queue. This is what keeps a drag of the scrollbar across 100,000 photos from fetching everything it passes.
-- **Placeholders.** A tile whose row has not arrived is a placeholder: the tile's square in `--panel-2` with the usual outline and nothing else. It takes no clicks. When its row arrives the picture is shown at once, without a fade: nothing in the grid animates when rows load (see [Visual design](09-visual-design.md#motion)).
+- **Placeholders.** A tile whose row has not arrived is a placeholder: the tile's box, of its shape from `query_shapes`, in `--panel-2` with the usual outline and nothing else. It takes no clicks. When its row arrives the picture is shown at once, without a fade: nothing in the grid animates when rows load (see [Visual design](09-visual-design.md#motion)).
 - **A new token** empties the block store, except that old rows stay on screen as described above until their replacements arrive.
 
 ### When the result changes
@@ -419,39 +419,43 @@ The grid is a scroll box with 12px padding (`--space-4`), an 8px gap between til
 
 ### Layout maths
 
+The grid and the timeline are **justified rows** (#319, the owner's choice on #318, as in Google Photos and Flickr): each row is one height, each tile in it is as wide as its photo's shape at that height, and a row is scaled so its tiles and gaps fill the width exactly. Photos are shown whole, never cropped, and read left to right in result order.
+
 ```text
-width      = max(0, clientWidth − 24)                       // content width inside the 12px padding
-cols       = max(1, floor((width + gap) / (tile + gap)))    // gap = 8, tile = thumb_size
-side       = max(1, (width − (cols − 1) × gap) / cols)      // tiles stretch to fill the row
-stride     = side + gap
-rows       = ceil(count / cols)
-total      = rows > 0 ? rows × stride − gap : 0
-top        = max(0, scrollTop − 12)
-firstRow   = clamp(floor(top / stride) − 4, 0, rows)
-endRow     = clamp(ceil((top + viewport) / stride) + 4, 0, rows)
-firstIndex = firstRow × cols
-lastIndex  = min(count, endRow × cols) − 1
-tile i     → x = (i mod cols) × stride, y = floor(i / cols) × stride
+width      = max(0, clientWidth − 24)            // content width inside the 12px padding
+target     = thumb_size                          // the row height asked for; gap = 8
+shape(i)   = clamp(shapes[i], 1/3, 4)            // width / height; 1 when not known
+row        = add tiles while the row is not yet full at target height:
+             full when Σshape × target + (k − 1) × gap > width;
+             then keep the last tile or not, whichever gives a height closer to target
+height     = (width − (k − 1) × gap) / Σshape    // a full row fills the width exactly
+last row   = min(target, height)                 // the grid's and each group's last row: not stretched
+tile i     → x = Σ widths before it in its row + gaps, width = shape(i) × row height
+rows       → tops[], heights[], firsts[] (first tile), kinds[] (tiles, heading, note)
+firstRow   = clamp(rowAt(top) − 4, 0, rows)      // rowAt: binary search on tops[]
+endRow     = clamp(rowAt(top + viewport) + 1 + 4, 0, rows)
 ```
 
+- **Shapes before rows.** The layout needs every tile's shape before it places the first, so the page asks `query_shapes(token)` with each new result, before it shows it, and again when a meaning segment is added ([Organising](05-organising.md#commands-and-events)). Until a photo's size is known (early in a first scan) its shape is 1; it moves when the size becomes known and the query re-runs, and the place is kept as in [When the result changes](#when-the-result-changes). The tile's shape is the photo's own, upright; an edit that rotates or crops is drawn whole inside it.
+- **Speed.** Laying out 300,000 tiles takes well under 50 ms: it runs on every resize and slider move, in one pass over typed arrays.
 - **Measuring.** The box is watched for size changes. A scroll is handled once per animation frame.
-- **A tile's side** is never smaller than the chosen thumbnail size unless the column is narrower than one tile.
-- **Very tall content.** Browsers stop laying out elements beyond a height limit. When `total` is more than `MAX_SCROLL = 8,000,000` px, the inner box is made exactly `MAX_SCROLL` tall (plus the padding) and positions are scaled: the real scroll position is `scrollTop × (total + 24 − viewport) / (MAX_SCROLL + 24 − viewport)`, and `top` is worked out from it as above, so the last row sits exactly at the bottom at the end of the bar. Wheel and key scrolling are then applied by the page in real pixels (the wheel's delta is divided by the same ratio before it is added to `scrollTop`), so one wheel notch still moves about one row. Dragging the scrollbar moves in proportion. Below the limit none of this applies.
+- **Very tall content.** Browsers stop laying out elements beyond a height limit. When `total` is more than `MAX_SCROLL = 8,000,000` px, the inner box is made exactly `MAX_SCROLL` tall (plus the padding) and positions are scaled: the real scroll position is `scrollTop × (total + 24 − viewport) / (MAX_SCROLL + 24 − viewport)`, and `top` is worked out from it as above, so the last row sits exactly at the bottom at the end of the bar. Wheel scrolling is then applied by the page in real pixels (the wheel's delta is divided by the same ratio before it is added to `scrollTop`), so one wheel notch still moves about one row. Dragging the scrollbar moves in proportion. Below the limit none of this applies.
+- **Rows for screen readers.** Rows no longer have one column count, so the grid has no `aria-colcount`; each row stays a `row` of `gridcell`s with `aria-rowindex`.
 
 ### Keeping the current photo in view
 
-Whenever the current photo changes, or `cols` changes, and the viewer is closed, the grid scrolls just enough to show the current photo's row:
+Whenever the current photo changes, and the viewer is closed, the grid scrolls just enough to show the current photo's row; after a resize or a new thumbnail size it does so only when the photo was in view before:
 
-- its top is `12 + floor(index / cols) × stride`;
+- its top is `12 + tops[row]`;
 - if `top − 12 < scrollTop`, set `scrollTop = top − 12`;
-- else if `top + side + 12 > scrollTop + clientHeight`, scroll so that edge sits at the bottom of the box;
+- else if `top + heights[row] + 12 > scrollTop + clientHeight`, scroll so that edge sits at the bottom of the box;
 - otherwise do nothing.
 
 The index comes from the current photo's `{ id, index }`. When only an id is known (after a restore, or a pick on the map), the page calls `query_locate(token, id)` first. It answers `{ index }`, or `{ folded_in }` with the id of the closed stack that holds the photo, or null. For `folded_in` the page adds that stack to its open list and re-runs the query, so the photo shows (see [Organising](05-organising.md#stacks)). An answer of null means the photo is not in the result, and the current photo is settled as in [When the result changes](#when-the-result-changes).
 
 ### Search by meaning
 
-When a result holds photos found only by meaning, they start on a new row under a note "Also matching by meaning". The photos are a meaning segment appended to the end of the token's list by `search_meaning(token)`, which the page calls after `query_run` has answered; its reply gives `meaning_start` and the new `count` and `photos`. Which photos are in the segment is defined in [Organising](05-organising.md#how-it-combines) and [Tagging](07-tagging.md#search-by-meaning). Until that reply arrives, and whenever it reports no matches, `meaning_start` is null and there is no note. The grid's part is this: with `meaning_start = m`, `pad = ((cols − m mod cols) mod cols) + cols`; a photo at index `i ≥ m` sits in slot `i + pad`; the note fills the row before slot `m + pad`. The note row is a grid row holding a row header with `role="note"`: muted `--text-sm` text at the row's foot over a 1px `--line-soft` line. When no photo matches the words (`m = 0`), the note row is the grid's first row and reads "No photos match the words. Also matching by meaning:", its text at the top of the row with no line, so no empty band shows above it (#262). Only the grid view asks for the segment; the timeline and the map never show one.
+When a result holds photos found only by meaning, they start on a new row under a note "Also matching by meaning". The photos are a meaning segment appended to the end of the token's list by `search_meaning(token)`, which the page calls after `query_run` has answered; its reply gives `meaning_start` and the new `count` and `photos`. Which photos are in the segment is defined in [Organising](05-organising.md#how-it-combines) and [Tagging](07-tagging.md#search-by-meaning). Until that reply arrives, and whenever it reports no matches, `meaning_start` is null and there is no note. The grid's part is this: with `meaning_start = m`, the tiles before `m` are laid out as rows whose last is not stretched, then the note row (the target height), then the segment's tiles start on a fresh row. The note row is a grid row holding a row header with `role="note"`: muted `--text-sm` text at the row's foot over a 1px `--line-soft` line. When no photo matches the words (`m = 0`), the note row is the grid's first row and reads "No photos match the words. Also matching by meaning:", its text at the top of the row with no line, so no empty band shows above it (#262). Only the grid view asks for the segment; the timeline and the map never show one.
 
 ### Thumbnail size
 
@@ -461,13 +465,14 @@ When a result holds photos found only by meaning, they start on a new row under 
 | Clamping | `min(320, max(96, round(x)))`; anything that is not a finite number becomes 160. |
 | Storage | The setting `thumb_size`, saved 300 ms after the slider last moved. |
 | Scroll while resizing | The photo at the top-left of the viewport stays in the top row. |
-| Which thumbnail a tile loads | Small (`owlbum://thumb/<key>/s`, 512px) unless `side × devicePixelRatio > 512`, then medium (`/m`, 1600px). |
+| Row height | The size is the target row height of the justified rows (see [Layout maths](#layout-maths)); a full row is scaled from it to fill the width. |
+| Which thumbnail a tile loads | Small (`owlbum://thumb/<key>/s`, 512px) unless the tile's longer side × `devicePixelRatio` > 512, then medium (`/m`, 1600px). |
 
 ### Tiles
 
-A tile is a square with radius `--radius-lg`, hidden overflow, background `--panel-2` and a 1px `--line-soft` outline. Text cannot be selected in it. Its tooltip is the photo's path relative to the album root (the row's `rel_path`).
+A tile is a box of its photo's shape (held between 1:3 and 4:1) with radius `--radius-lg`, hidden overflow, background `--panel-2` and a 1px `--line-soft` outline. Text cannot be selected in it. Its tooltip is the photo's path relative to the album root (the row's `rel_path`).
 
-**Picture.** The thumbnail, drawn to cover the square, decoded off the main thread. A photo with an edit is drawn edited: the page applies the row's `edit_plan` to the same thumbnail, as [Editing and file actions](06-editing-and-file-actions.md#how-the-page-draws-a-plan) defines. There is no separate address for an edited picture. A thumbnail that fails to load leaves the `--panel-2` square with the `warning` icon in `--muted`.
+**Picture.** The thumbnail, drawn whole inside the tile (`contain`, never cropped, #319), decoded off the main thread; a photo narrower than 1:3 or wider than 4:1 shows the tile's background beside it. A photo with an edit is drawn edited: the page applies the row's `edit_plan` to the same thumbnail, as [Editing and file actions](06-editing-and-file-actions.md#how-the-page-draws-a-plan) defines. There is no separate address for an edited picture. A thumbnail that fails to load leaves the `--panel-2` tile with the `warning` icon in `--muted`.
 
 **Marks.** Their places, sizes and colours are the badges of [Visual design](09-visual-design.md#badges-on-tiles); every badge sits 4px from the tile's edge on `--badge-bg` with `--badge-text`.
 
@@ -1002,7 +1007,7 @@ The timeline shows the same photos as the grid, in date order, with a heading ov
 ```text
 for each group, in order:
   one heading row, 32px high
-  ceil(count / cols) tile rows, each `stride` high (cols, side and stride as in the grid)
+  its tiles as justified rows (as in the grid); the group's last row is not stretched
   8px of space after the group
 tops[] holds each row's top; the visible rows are found by binary search on tops[]
 ```
@@ -1096,6 +1101,8 @@ One table for the whole review screen and the viewer. "Owner" names the part tha
 |---|---|---|---|---|
 | Left, Right | Previous or next photo in the result, stopping at the ends. The photo becomes the current photo and the whole selection. Not while typing. | The same. | Yes | 04 |
 | Shift+Left, Shift+Right | Move the current photo one place and select the range from the anchor to it. Not while typing. | — | Yes | 04 |
+| Up, Down | The photo in the row above or below whose horizontal centre is nearest the current photo's (#319). A run of presses keeps the position it started from, so the selection does not drift sideways; any other move starts a new run. Headings and the meaning note are skipped; nothing happens on the first or last row. The photo becomes the current photo and the whole selection. Not while typing. | — (the viewer's Up and Down nudge the score) | Yes | 04 |
+| Page Up, Page Down | The photo nearest the same position in the row a viewport's height up or down, or in the first or last row. Not while typing. | — | Yes | 04 |
 | Home, End | First or last photo. Not while typing. | The same. | No | 04 |
 | Enter, Space | Open the viewer on the current photo. Ignored on a control or with no current photo. | Enter closes. Space plays or pauses a video and does nothing for a still photo. | No | 04 |
 | Esc | Closes the photo menu if open. Otherwise, when the preview is zoomed in or out, goes back to fit and does nothing else (owner's feedback on 0.2.1, #251). Otherwise, with more than one photo selected, reduces the selection to the current photo. | Back to fit if zoomed in; otherwise close. | No | 04 |
@@ -1107,7 +1114,7 @@ One table for the whole review screen and the viewer. "Owner" names the part tha
 | `0` | — | Back to fit. | No | 04 |
 | S, F | Star or unstar. Both keys do the same thing everywhere. Not while typing. | The same, for the shown photo, with the star mark. | No | 05 |
 | H | Hide or unhide. Not while typing. | The same, for the shown photo. | No | 05 |
-| Up, Down | Nudge the photo score by +1 or −1. They never move the selection. Not while typing. | See 05. | No | 05 |
+| Ctrl+Up, Ctrl+Down | Nudge the photo score by +1 or −1. They never move the selection. Not while typing. They were plain Up and Down until #319 gave those to moving between rows. | See 05 (Up and Down, or Ctrl+Up and Ctrl+Down). | No | 05 |
 | Ctrl+Z | Undo. While typing, the text box's own undo. | See 05. | No | 05 |
 | E | Start editing the current photo (edit mode). Not while typing. | — | No | 06 |
 | `[`, `]` | Rotate left or right: every selected photo that is shown. Not while typing. | The same, for the shown photo. | No | 06 |
@@ -1124,7 +1131,7 @@ This part reserves no key beyond its own rows. The 05, 06, 08 and 09 rows are li
 
 Rules for the 04 rows:
 
-- **With no current photo**, Left, Right and Home select the first photo of the result, and End the last.
+- **With no current photo**, Left, Right, Up, Down, Page Up, Page Down and Home select the first photo of the result, and End the last. Up, Down and the page keys need the grid or the timeline on screen; with the map or the thumbnails hidden they do nothing.
 - **Stepping needs a row.** The page moves the current photo's index at once. If the row at that index has not been fetched, it asks for its block and shows a placeholder in the preview until the row arrives. A held key keeps moving the index; only the block for where it ends up is still wanted when the key is let go.
 - **The photo menu** closes on any key in the table, and the key then acts. While focus is in the menu, its own keys (arrows, Home, End, Enter, Space, Esc, Tab) move and choose inside it instead (see [Desktop, release and tests](08-desktop-and-release.md#the-key-table)).
 - **In the viewer** every key in the table has its default action blocked, as have Tab, PageUp and PageDown, and no key reaches the page behind.
@@ -1333,7 +1340,7 @@ type Session = Partial<Query> & {   // the Query's own fields (05), less open_st
 
 ### Page tests (Vitest, against the faked API)
 
-- **Grid maths.** Columns, side, stride, total, first and last index for several widths and sizes; the scaled mapping above `MAX_SCROLL` reaches the first row at 0 and the last row at the bottom.
+- **Grid maths.** Justified rows fill the width exactly, the last row of the grid and of each group is not stretched, shapes are held between 1:3 and 4:1, an unknown shape is 1, 300,000 tiles lay out well under 50 ms; first and last index for several widths and sizes; the scaled mapping above `MAX_SCROLL` reaches the first row at 0 and the last row at the bottom.
 - **Windowing.** With a fake result of 100,000 rows: only tiles in view plus overscan are in the document; scrolling asks for the right blocks, viewport first; a jump to the end asks for the last blocks and not the ones passed over; no more than 3 requests are in flight; no more than 30 blocks are held; the current photo's block is never dropped.
 - **Placeholders.** Tiles without rows are placeholders that ignore clicks; they become pictures when the block arrives.
 - **Re-running.** An `album_changed` event re-runs the query with `keep`; old rows stay until new ones arrive; a late answer to an older call is ignored; `query_expired` causes exactly one re-run and retry; events during a scan cause at most one re-run per second.

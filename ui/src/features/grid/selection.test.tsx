@@ -250,6 +250,10 @@ describe("keys", () => {
         "browse.next",
         "browse.extend_previous",
         "browse.extend_next",
+        "browse.up",
+        "browse.down",
+        "browse.page_up",
+        "browse.page_down",
         "browse.first",
         "browse.last",
         "browse.open_viewer",
@@ -391,8 +395,9 @@ describe("keys", () => {
   it("leaves keys it does not own alone", async () => {
     await setup();
     click(2);
-    expect(key("ArrowUp")).toBe(true);
-    expect(key("PageDown")).toBe(true);
+    // Ctrl+Up nudges the score: the organising part's key, not this one's.
+    expect(key("ArrowUp", { ctrlKey: true })).toBe(true);
+    expect(key("Tab")).toBe(true);
     expect(grid().current).toEqual(at(2));
   });
 

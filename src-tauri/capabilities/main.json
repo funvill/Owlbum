@@ -110,6 +110,7 @@
     "allow-query-map",
     "allow-query-parse",
     "allow-query-run",
+    "allow-query-shapes",
     "allow-query-window",
     "allow-search-meaning",
     "allow-tagging-custom-add",

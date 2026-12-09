@@ -10,15 +10,19 @@ import type { Row } from "../../api/bindings/Row";
 import { seriousFindings } from "../../test/axe";
 import { gridText } from "../../text/grid";
 import { FilterBar } from "../organise/FilterBar";
+import { BrowseGrid } from "./BrowseGrid";
 import { Grid } from "./Grid";
 import { BLOCK, FETCHES } from "./blocks";
-import { MAX_SCROLL, PAD, STRIP_ROWS, gridLayout, scrollRatio } from "./layout";
+import { rowOf, rowTop } from "./groups";
+import { GAP, MAX_SCROLL, PAD, gridLayout, scrollRatio, tileAbove, tileCentre, type GridLayout } from "./layout";
 import { resetGrid, useGridStore } from "./store";
 import { ThumbSize } from "./ThumbSize";
 
 // jsdom does no layout: the grid's box is given a size here, and
 // ResizeObserver, which jsdom lacks, is a stub the test can fire.
-const box = { width: 420, height: 600 };
+// 352 px wide holds rows of two square photos at 160: 2 × 160 + 8 + 2 × 12.
+const WIDE = 352;
+const box = { width: WIDE, height: 600 };
 const observers = new Set<() => void>();
 
 class FakeResizeObserver {
@@ -36,6 +40,9 @@ class FakeResizeObserver {
 }
 
 const isGrid = (el: Element) => el.classList.contains("ow-grid");
+/** The first row's height and gap: every row's, for square photos. */
+const stride = (l: GridLayout) => l.heights[0]! + GAP;
+const side = (l: GridLayout) => l.heights[0]!;
 
 beforeAll(() => {
   Object.defineProperty(HTMLElement.prototype, "clientWidth", {
@@ -100,7 +107,7 @@ async function scrollTo(top: number) {
 }
 
 beforeEach(() => {
-  box.width = 420;
+  box.width = WIDE;
   box.height = 600;
   resetGrid();
 });
@@ -116,9 +123,10 @@ describe("the grid", () => {
     const grid = await screen.findByRole("grid", { name: gridText.label });
     expect(grid).toHaveAttribute("aria-multiselectable", "true");
     await waitFor(() => expect(grid).toHaveAttribute("aria-rowcount", "500"));
-    expect(grid).toHaveAttribute("aria-colcount", "2");
-    const l = gridLayout(420, 1000, 160);
-    const inView = Math.ceil(600 / l.stride) + 4;
+    // Rows no longer have one column count (issue 319).
+    expect(grid).not.toHaveAttribute("aria-colcount");
+    const l = gridLayout(WIDE, 1000, 160);
+    const inView = Math.ceil(600 / stride(l)) + 4;
     expect(tiles().length).toBeLessThanOrEqual(inView * 2);
     expect(tiles().length).toBeGreaterThan(0);
     const rows = screen.getAllByRole("row");
@@ -360,7 +368,7 @@ describe("the grid", () => {
     const row = screen.getByRole("region", { name: "Active filters" });
     await userEvent.click(within(row).getByRole("button", { name: "Clear filters" }));
     await waitFor(() => expect(tiles()).toHaveLength(3));
-    expect(screen.getByRole("grid")).toHaveAttribute("aria-colcount", "2");
+    expect(screen.getByRole("grid")).toHaveAttribute("aria-rowcount", "2");
   });
 
   it("never says no photos match while the album holds none", async () => {
@@ -370,39 +378,40 @@ describe("the grid", () => {
     expect(screen.queryByText(gridText.noMatch)).toBeNull();
   });
 
-  it("changes columns with the thumbnail size, keeping the top-left photo in the top row", async () => {
+  it("reflows with the thumbnail size, keeping the top-left photo in the top row", async () => {
     useAlbum(photos(1000));
     box.width = 1000;
     render(<Grid />);
     const grid = await screen.findByRole("grid");
-    await waitFor(() => expect(grid).toHaveAttribute("aria-colcount", "5"));
-    act(() => useGridStore.getState().setSelection({ current: null, anchor: null, selection: [] }));
     const before = gridLayout(1000, 1000, 160);
-    await scrollTo(40 * before.stride + 5); // photo 200 at the top-left
+    await waitFor(() => expect(grid).toHaveAttribute("aria-rowcount", String(before.rows)));
+    act(() => useGridStore.getState().setSelection({ current: null, anchor: null, selection: [] }));
+    await scrollTo(PAD + rowTop(before, 40) + 5); // row 40 at the top
+    const index = before.firsts[40]!;
     act(() => useGridStore.getState().setThumbSize(320));
-    await waitFor(() => expect(grid).not.toHaveAttribute("aria-colcount", "5"));
     const after = gridLayout(1000, 1000, 320);
-    expect(gridBox().scrollTop).toBe(Math.floor(200 / after.cols) * after.stride);
+    await waitFor(() => expect(grid).toHaveAttribute("aria-rowcount", String(after.rows)));
+    expect(gridBox().scrollTop).toBe(rowTop(after, rowOf(after, index)));
   });
 
   it("scrolls just enough to show the current photo when it changes", async () => {
     useAlbum(photos(1000));
     render(<Grid />);
     await screen.findByRole("grid");
-    const l = gridLayout(420, 1000, 160);
+    const l = gridLayout(WIDE, 1000, 160);
     act(() => useGridStore.getState().setSelection({ current: { id: 201, index: 200 }, anchor: null, selection: [201] }));
-    await waitFor(() => expect(gridBox().scrollTop).toBe(PAD + 100 * l.stride + l.side + PAD - 600));
+    await waitFor(() => expect(gridBox().scrollTop).toBe(PAD + 100 * stride(l) + side(l) + PAD - 600));
     act(() => useGridStore.getState().setSelection({ current: { id: 3, index: 2 }, anchor: null, selection: [3] }));
-    await waitFor(() => expect(gridBox().scrollTop).toBe(l.stride));
+    await waitFor(() => expect(gridBox().scrollTop).toBe(stride(l)));
   });
 
   it("keeps the photos in view where they were when a scan adds rows before them", async () => {
     const album = useAlbum(photos(100));
     render(<Grid />);
     const grid = await screen.findByRole("grid");
-    await waitFor(() => expect(grid).toHaveAttribute("aria-colcount", "2"));
-    const l = gridLayout(420, 100, 160);
-    await scrollTo(PAD + 20 * l.stride); // photo 41 first in view
+    await waitFor(() => expect(grid).toHaveAttribute("aria-rowcount", "50"));
+    const l = gridLayout(WIDE, 100, 160);
+    await scrollTo(PAD + 20 * stride(l)); // photo 41 first in view
     await screen.findByRole("gridcell", { name: /IMG_41\.jpg/ });
     const before = gridBox().scrollTop;
     // Four photos taken earlier sort before it: two rows.
@@ -412,7 +421,7 @@ describe("the grid", () => {
     ]);
     fake.emit("album_changed", { reason: "scan", revision });
     await waitFor(() => expect(grid).toHaveAttribute("aria-rowcount", "52"));
-    await waitFor(() => expect(gridBox().scrollTop).toBe(before + 2 * l.stride));
+    await waitFor(() => expect(gridBox().scrollTop).toBe(before + 2 * stride(l)));
     // Two more, with nothing scrolled in between: one row further.
     await screen.findByRole("gridcell", { name: /IMG_41\.jpg/ });
     const again = album.change((ps) => [
@@ -421,7 +430,7 @@ describe("the grid", () => {
     ]);
     fake.emit("album_changed", { reason: "scan", revision: again });
     await waitFor(() => expect(grid).toHaveAttribute("aria-rowcount", "53"));
-    await waitFor(() => expect(gridBox().scrollTop).toBe(before + 3 * l.stride));
+    await waitFor(() => expect(gridBox().scrollTop).toBe(before + 3 * stride(l)));
     expect(screen.getByRole("gridcell", { name: /IMG_41\.jpg/ })).toBeInTheDocument();
   });
 
@@ -440,10 +449,10 @@ describe("the grid", () => {
     useAlbum(photos(100));
     render(<Grid />);
     const grid = await screen.findByRole("grid");
-    await waitFor(() => expect(grid).toHaveAttribute("aria-colcount", "2"));
+    await waitFor(() => expect(grid).toHaveAttribute("aria-rowcount", "50"));
     box.width = 1000;
     act(() => observers.forEach((fire) => fire()));
-    await waitFor(() => expect(grid).toHaveAttribute("aria-colcount", "5"));
+    await waitFor(() => expect(grid).toHaveAttribute("aria-rowcount", String(gridLayout(1000, 100, 160).rows)));
   });
 
   it("has no serious accessibility findings", async () => {
@@ -454,19 +463,90 @@ describe("the grid", () => {
   });
 });
 
-describe("the bottom strip's layout (issue 216)", () => {
-  // Across, the layout's width is the strip's inner height and its rows are columns.
-  it("holds one row of tiles, or two when the height allows two at the size, never more", () => {
-    // 137 px inside: one 113 px tile fills the strip's height.
-    expect(gridLayout(137, 300, 160, null, null, STRIP_ROWS)).toMatchObject({ cols: 1, side: 113, rows: 300 });
-    // 224 px inside, 96 px tiles: two rows of 96.
-    expect(gridLayout(224, 300, 96, null, null, STRIP_ROWS)).toMatchObject({ cols: 2, side: 96, rows: 150 });
-    // Taller still: two rows of bigger tiles, not a third row.
-    const tall = gridLayout(600, 300, 96, null, null, STRIP_ROWS);
-    expect(tall.cols).toBe(2);
-    expect(tall.side).toBe((600 - 2 * PAD - 8) / 2);
-    // The column at the left is not capped.
-    expect(gridLayout(600, 300, 96).cols).toBe(5);
+describe("justified rows (issue 319)", () => {
+  // Portrait, landscape, square and panorama photos, and one whose size is not known yet.
+  const sizes: [number, number][] = [
+    [3000, 4000],
+    [4000, 3000],
+    [2000, 2000],
+    [8000, 1000],
+    [0, 0],
+    [1080, 1920],
+    [6000, 4000],
+    [4000, 6000],
+  ];
+  const mixed = (n: number) =>
+    photos(n, (i) => {
+      const [width, height] = sizes[i % sizes.length]!;
+      return { width, height };
+    });
+  const shapeOf = ([w, h]: [number, number]) => (w > 0 && h > 0 ? w / h : 1);
+  const layoutOf = (n: number) =>
+    gridLayout(box.width, n, 160, { shapes: Array.from({ length: n }, (_, i) => shapeOf(sizes[i % sizes.length]!)) });
+  const tileAt = (i: number) => document.querySelector<HTMLElement>(`[data-index="${i}"]`)!;
+
+  it("asks for every tile's shape with the result and draws each tile at its shape, filling the row", async () => {
+    box.width = 1000;
+    useAlbum(mixed(40));
+    render(<Grid />);
+    await waitFor(() => expect(tiles()[0]).toHaveAccessibleName(/IMG_1\.jpg/));
+    const run = fake.calls.find((c) => c.command === "query_run");
+    const shapes = fake.calls.find((c) => c.command === "query_shapes");
+    expect(shapes?.args).toEqual({ token: useGridStore.getState().result!.token });
+    expect(fake.calls.indexOf(shapes!)).toBeGreaterThan(fake.calls.indexOf(run!));
+    const l = layoutOf(40);
+    for (let i = 0; i < 8; i++) {
+      const el = tileAt(i);
+      expect(parseFloat(el.style.width)).toBeCloseTo(l.widths[i]!, 1);
+      expect(parseFloat(el.style.height)).toBeCloseTo(l.heights[rowOf(l, i)]!, 1);
+    }
+    // The panorama is held at 4:1; the photo of unknown size is square.
+    expect(parseFloat(tileAt(3).style.width) / parseFloat(tileAt(3).style.height)).toBeCloseTo(4, 3);
+    expect(parseFloat(tileAt(4).style.width) / parseFloat(tileAt(4).style.height)).toBeCloseTo(1, 3);
+  });
+
+  it("gives a placeholder its tile's shape before the row arrives", async () => {
+    box.width = 1000;
+    useAlbum(mixed(8), () => ({ query_window: () => new Promise<Row[]>(() => {}) }));
+    render(<Grid />);
+    await waitFor(() => expect(tiles().length).toBe(8));
+    const l = layoutOf(8);
+    expect(tileAt(0)).toHaveClass("ow-tile--placeholder");
+    expect(parseFloat(tileAt(0).style.width)).toBeCloseTo(l.widths[0]!, 1);
+    expect(parseFloat(tileAt(3).style.width)).toBeCloseTo(l.widths[3]!, 1);
+  });
+
+  it("moves Up and Down by position, keeping the column of a run, and Page Down by the viewport", async () => {
+    box.width = 1000;
+    useAlbum(mixed(200));
+    render(<BrowseGrid />);
+    await waitFor(() => expect(tiles()[0]).toHaveAccessibleName(/IMG_1\.jpg/));
+    const l = layoutOf(200);
+    const press = (key: string) => fireEvent.keyDown(document.body, { key });
+    // The first photo is current on opening.
+    await waitFor(() => expect(useGridStore.getState().current?.index).toBe(0));
+    press("ArrowRight");
+    press("ArrowRight");
+    await waitFor(() => expect(useGridStore.getState().current?.index).toBe(2));
+    const x = tileCentre(l, 2);
+    let at = 2;
+    for (let n = 0; n < 3; n++) {
+      at = tileAbove(l, at, 1, x, 200)!;
+      press("ArrowDown");
+      await waitFor(() => expect(useGridStore.getState().current?.index).toBe(at));
+    }
+    for (let n = 0; n < 3; n++) {
+      at = tileAbove(l, at, -1, x, 200)!;
+      press("ArrowUp");
+      await waitFor(() => expect(useGridStore.getState().current?.index).toBe(at));
+    }
+    // Up on the top row stays.
+    press("ArrowUp");
+    press("ArrowUp");
+    press("ArrowUp");
+    await waitFor(() => expect(useGridStore.getState().current?.index).toBe(tileAbove(l, 0, -1, x, 200) ?? at));
+    press("PageDown");
+    await waitFor(() => expect(rowTop(l, rowOf(l, useGridStore.getState().current!.index))).toBeGreaterThan(400));
   });
 });
 
@@ -491,12 +571,12 @@ describe("100,000 photos", () => {
     await waitFor(() => expect(grid).toHaveAttribute("aria-rowcount", String(N / 2)), { timeout: 10_000 });
     await waitFor(() => expect(tiles()[0]).toHaveAccessibleName(/IMG_1\.jpg/));
 
-    const l = gridLayout(420, N, 160);
+    const l = gridLayout(WIDE, N, 160);
     expect(l.total).toBeGreaterThan(MAX_SCROLL);
     const inner = gridBox().firstElementChild as HTMLElement;
     // jsdom writes CSS numbers to 6 significant figures.
     expect(Math.abs(parseFloat(inner.style.height) - l.height)).toBeLessThan(10);
-    const drawnMax = (Math.ceil(600 / l.stride) + 8) * 2;
+    const drawnMax = (Math.ceil(600 / stride(l)) + 8) * 2;
     expect(tiles().length).toBeLessThanOrEqual(drawnMax);
     // At the start: the first block only.
     expect(windows().map((w) => w.offset)).toEqual([0]);
@@ -518,7 +598,7 @@ describe("100,000 photos", () => {
     // Rows are placed near the drawn window, never at their real height.
     for (const row of screen.getAllByRole("row")) {
       const y = Number(/translateY\((-?[\d.]+)px\)/.exec(row.style.transform)?.[1]);
-      expect(y).toBeLessThan(100 * l.stride);
+      expect(y).toBeLessThan(100 * stride(l));
     }
 
     // The middle, then back.
@@ -532,7 +612,7 @@ describe("100,000 photos", () => {
     render(<Grid />);
     const grid = await screen.findByRole("grid");
     await waitFor(() => expect(grid).toHaveAttribute("aria-rowcount", String(N / 2)), { timeout: 10_000 });
-    const l = gridLayout(420, N, 160);
+    const l = gridLayout(WIDE, N, 160);
     await scrollTo((l.height - 600) / 2);
     const firstRow = () => screen.getAllByRole("row")[0]!.getAttribute("aria-rowindex");
     const before = firstRow();
@@ -553,7 +633,7 @@ describe("100,000 photos", () => {
     render(<Grid />);
     const grid = await screen.findByRole("grid");
     await waitFor(() => expect(grid).toHaveAttribute("aria-rowcount", String(N / 2)), { timeout: 10_000 });
-    const l = gridLayout(420, N, 160);
+    const l = gridLayout(WIDE, N, 160);
     const ratio = scrollRatio(l, 600);
     const el = gridBox();
     el.scrollTop = 1000;
@@ -616,13 +696,13 @@ describe("search by meaning", () => {
     act(() => useGridStore.getState().setQuery({ ...useGridStore.getState().query, search: "IMG_1" }));
     await waitFor(() => expect(screen.getByRole("note")).toHaveTextContent(gridText.alsoMeaning));
     await waitFor(() => expect(tiles().length).toBe(3));
-    const l = gridLayout(420, 3, 160, null, 1);
+    const l = gridLayout(WIDE, 3, 160, { meaningStart: 1 });
     const rows = screen.getAllByRole("row");
     // Word match, the note row, then the two found by meaning together.
     expect(rows.map((r) => r.getAttribute("aria-rowindex"))).toEqual(["1", "2", "3"]);
     expect(rows[1]).toHaveClass("ow-grid__note-row");
     expect(within(rows[2]!).getAllByRole("gridcell")).toHaveLength(2);
-    expect(rows[2]!.style.transform).toBe(`translateY(${2 * l.stride}px)`);
+    expect(rows[2]!.style.transform).toBe(`translateY(${2 * stride(l)}px)`);
     expect(await seriousFindings()).toEqual([]);
   });
 

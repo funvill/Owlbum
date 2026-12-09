@@ -163,9 +163,13 @@ describe("repeat and hold", () => {
       id: "browse.next",
       act: true,
     });
-    expect(matchKey(key("ArrowUp", { repeat: true }), browse)).toMatchObject({
+    expect(matchKey(key("ArrowUp", { ctrlKey: true, repeat: true }), browse)).toMatchObject({
       id: "browse.score_up",
       act: false,
+    });
+    expect(matchKey(key("ArrowUp", { repeat: true }), browse)).toMatchObject({
+      id: "browse.up",
+      act: true,
     });
     expect(matchKey(key("Enter", { repeat: true }), edit)).toMatchObject({
       id: "edit.done",

@@ -13,6 +13,7 @@ import type { Group } from "../bindings/Group";
 import type { GroupUnit } from "../bindings/GroupUnit";
 import type { MeaningResult } from "../bindings/MeaningResult";
 import type { AreaHandlers } from "./types";
+import { encodeShapes } from "../shapes";
 import { chips, folderOf, normalised, pass, validate } from "./queryFilter";
 import { isSearch, parseBox, textMatches } from "./querySearch";
 
@@ -427,6 +428,10 @@ export function createQueryFake(photos: FakePhoto[] = []): QueryFake {
       return tiles
         .slice(offset, offset + Math.min(limit, WINDOW_MAX))
         .map((id, i) => ({ ...row(id, byId.get(id)), stack: stacks.rows.get(offset + i) ?? null }));
+    },
+    query_shapes: ({ token }) => {
+      const byId = new Map(list.map((p) => [p.id, p]));
+      return encodeShapes(tilesOf(token).map((id) => row(id, byId.get(id)).aspect));
     },
     query_facets: ({ token }) => pass(list, heldOf(token).filter, "", true, heldOf(token).text).facets!,
     query_parse: ({ text, enter, filter }) => parseBox(list, text, enter, normalised(filter ?? {})),

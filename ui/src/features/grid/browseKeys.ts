@@ -82,6 +82,14 @@ export function browseKeyHandlers(options: BrowseKeyOptions): Record<BrowseKeyId
   };
 }
 
+const PAGE_KEYS: ReadonlySet<KeyId> = new Set(["browse.page_up", "browse.page_down"]);
+
+/** Whether a page key pressed on `target` moves the photo: from the grid, or from the page itself. */
+function pagesPhotos(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return true;
+  return target === document.body || target === document.documentElement || target.closest(".ow-grid") !== null;
+}
+
 const isBrowseKey = (id: KeyId): id is BrowseKeyId => (BROWSE_KEY_IDS as readonly KeyId[]).includes(id);
 
 /** Whether a modal dialog is open anywhere on the page, which stops every review key. */
@@ -103,6 +111,9 @@ export function useBrowseKeys(options: BrowseKeyOptions = {}): void {
     const onKeyDown = (e: KeyboardEvent) => {
       const match = matchKey(e, { place: "browse", focus: dialogOpen() ? "dialog" : undefined });
       if (match === null || !isBrowseKey(match.id)) return;
+      // Page Up and Page Down still scroll a panel or list that has focus;
+      // they move the photo from the grid or with nothing focused (issue 319).
+      if (PAGE_KEYS.has(match.id) && !pagesPhotos(e.target)) return;
       if (match.act && browseKeyHandlers(latest.current)[match.id]() === false) return;
       e.preventDefault();
     };

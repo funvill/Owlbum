@@ -180,7 +180,7 @@ The details panel shows a card reading "Photo score" with the total. When the ph
 
 | Rule | Detail |
 |---|---|
-| Keys | **Up** adds 1 to `score_adjust`; **Down** takes 1 away. They work in the grid, timeline, map, preview and viewer. They never move the selection. |
+| Keys | **Ctrl+Up** adds 1 to `score_adjust`; **Ctrl+Down** takes 1 away. They work in the grid, timeline, map, preview and viewer; in the viewer plain **Up** and **Down** do the same. They never move the selection. On the review screen plain Up and Down move between rows since #319 ([Browsing](04-browsing.md#keys)). |
 | Targets | The whole selection when it has more than one photo; else the current photo. In the viewer, the shown photo only. |
 | Repeat | A held key does not repeat. Each tap is one write and one undo step. |
 | Limits | `score_adjust` stays within −100,000 and +100,000. A nudge that would pass the limit leaves that photo unchanged. If no target changed, the toast reads "Can't nudge any further". |

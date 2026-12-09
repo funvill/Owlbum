@@ -545,6 +545,14 @@ describe("justified rows (issue 319)", () => {
     press("ArrowUp");
     press("ArrowUp");
     await waitFor(() => expect(useGridStore.getState().current?.index).toBe(tileAbove(l, 0, -1, x, 200) ?? at));
+    // From a focused panel outside the grid, Page Down is left to it.
+    const panel = document.createElement("div");
+    panel.tabIndex = 0;
+    document.body.append(panel);
+    const still = useGridStore.getState().current!.index;
+    expect(fireEvent.keyDown(panel, { key: "PageDown" })).toBe(true);
+    expect(useGridStore.getState().current!.index).toBe(still);
+    panel.remove();
     press("PageDown");
     await waitFor(() => expect(rowTop(l, rowOf(l, useGridStore.getState().current!.index))).toBeGreaterThan(400));
   });

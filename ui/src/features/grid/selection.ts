@@ -22,6 +22,11 @@ export interface ClickKeys {
 let op = 0;
 
 const state = () => useGridStore.getState();
+/**
+ * The position a run of Up and Down presses keeps, and the tile it last
+ * reached (issue 319); any other move of the current photo clears it.
+ */
+let column: { index: number; x: number } | null = null;
 const token = () => state().result?.token ?? null;
 const count = () => state().result?.count ?? 0;
 
@@ -137,6 +142,7 @@ export function clickPhoto(at: PhotoAt, keys: ClickKeys): void {
 
 /** What a click on the photo at `at` does, once it is known to be a photo of this result. */
 function clickAt(at: PhotoAt, keys: ClickKeys): void {
+  column = null;
   const { anchor, selection, current } = state();
   if (keys.shiftKey && anchor !== null) {
     selectRange(anchor, at.index, keys.ctrlKey);
@@ -200,6 +206,7 @@ function currentIndex(): number | null {
  * selected instead. With no current photo, the first photo.
  */
 export function step(delta: -1 | 1, extend = false): void {
+  column = null;
   const n = count();
   if (n === 0) return;
   const from = currentIndex();
@@ -231,8 +238,6 @@ export type GridMove = (
 ) => { index: number; x: number } | null;
 
 let gridMove: GridMove | null = null;
-/** The position a run of Up and Down presses keeps, and the tile it last reached. */
-let column: { index: number; x: number } | null = null;
 
 /** The grid on screen says how to move by rows; the function returned takes it back. */
 export function setGridMove(move: GridMove): () => void {
@@ -269,6 +274,7 @@ export function stepRow(dir: -1 | 1, page = false): boolean {
 
 /** Home or End: the first or last photo. */
 export function stepToEnd(end: "first" | "last"): void {
+  column = null;
   const n = count();
   if (n > 0) stepTo(end === "first" ? 0 : n - 1);
 }

@@ -9,6 +9,15 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Fixed
+
+- On Windows, copying a photo could fail with "Couldn't copy the photo:
+  ... Thread does not have a clipboard open. (os error 1418)", and copying
+  big photos one after another failed when another program, such as
+  clipboard history, was still reading the last one. Owlbum now owns the
+  clipboard while it writes, prepares the picture before opening it, waits
+  for it to be free and tries again (#322).
+
 ## [0.2.20] - 2026-12-09
 
 ### Changed

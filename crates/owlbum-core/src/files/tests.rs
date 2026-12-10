@@ -392,3 +392,48 @@ fn the_linux_clipboard_formats_list_every_file_in_order() {
         "copy\nfile:///a/1.jpg\nfile:///b%20c/2.jpg"
     );
 }
+
+/// Reads the little-endian u32 at `at`.
+fn u32_at(b: &[u8], at: usize) -> u32 {
+    u32::from_le_bytes(b[at..at + 4].try_into().unwrap())
+}
+
+#[test]
+fn the_clipboard_bitmap_is_a_v5_header_then_bottom_up_bgra_rows() {
+    // Two rows of two pixels: red, green / blue, half-clear white.
+    let rgba = vec![
+        255, 0, 0, 255, 0, 255, 0, 255, //
+        0, 0, 255, 255, 255, 255, 255, 128,
+    ];
+    let dib = clipboard_dibv5(2, 2, &rgba);
+    assert_eq!(dib.len(), 124 + 16);
+    assert_eq!(u32_at(&dib, 0), 124, "BITMAPV5HEADER size");
+    assert_eq!(u32_at(&dib, 4), 2, "width");
+    assert_eq!(u32_at(&dib, 8), 2, "height, positive: rows run bottom up");
+    assert_eq!(u16::from_le_bytes([dib[12], dib[13]]), 1, "planes");
+    assert_eq!(u16::from_le_bytes([dib[14], dib[15]]), 32, "bits per pixel");
+    assert_eq!(u32_at(&dib, 16), 3, "BI_BITFIELDS");
+    assert_eq!(u32_at(&dib, 20), 16, "size of the pixels");
+    assert_eq!(u32_at(&dib, 40), 0x00ff_0000, "red mask");
+    assert_eq!(u32_at(&dib, 44), 0x0000_ff00, "green mask");
+    assert_eq!(u32_at(&dib, 48), 0x0000_00ff, "blue mask");
+    assert_eq!(u32_at(&dib, 52), 0xff00_0000, "alpha mask");
+    assert_eq!(u32_at(&dib, 56), 0x7352_4742, "LCS_sRGB");
+    assert_eq!(u32_at(&dib, 108), 4, "LCS_GM_IMAGES");
+    // The bottom row comes first, each pixel blue, green, red, alpha.
+    assert_eq!(
+        &dib[124..140],
+        &[
+            255, 0, 0, 255, 255, 255, 255, 128, 0, 0, 255, 255, 0, 255, 0, 255
+        ]
+    );
+}
+
+#[test]
+fn the_clipboard_png_holds_the_picture() {
+    let rgba = vec![10, 20, 30, 255, 40, 50, 60, 255, 70, 80, 90, 255];
+    let png = clipboard_png(3, 1, &rgba).unwrap();
+    let back = image::load_from_memory(&png).unwrap().to_rgba8();
+    assert_eq!(back.dimensions(), (3, 1));
+    assert_eq!(back.into_raw(), rgba);
+}

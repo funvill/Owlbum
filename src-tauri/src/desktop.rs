@@ -35,6 +35,28 @@ impl<R: Runtime> NativeDesktop<R> {
         let clipboard = held.as_mut().ok_or_else(String::new)?;
         job(clipboard).map_err(|e| e.to_string())
     }
+
+    /// One write of a picture to the Windows clipboard, owned by the main
+    /// window: the PNG first, then the bitmap (issue 322).
+    #[cfg(windows)]
+    fn write_picture(&self, png: &[u8], dib: &[u8]) -> Result<(), String> {
+        /// `CF_DIBV5`.
+        const DIBV5: u32 = 17;
+        let owner = self
+            .app
+            .get_webview_window("main")
+            .and_then(|w| w.hwnd().ok())
+            .map_or(std::ptr::null_mut(), |h| h.0);
+        // 200 tries 5 ms apart: a clipboard viewer reading the last
+        // picture holds it for a moment.
+        let _open =
+            clipboard_win::Clipboard::new_attempts_for(owner, 200).map_err(|e| e.to_string())?;
+        clipboard_win::raw::empty().map_err(|e| e.to_string())?;
+        if let Some(format) = clipboard_win::register_format("PNG") {
+            clipboard_win::raw::set_without_clear(format.get(), png).map_err(|e| e.to_string())?;
+        }
+        clipboard_win::raw::set_without_clear(DIBV5, dib).map_err(|e| e.to_string())
+    }
 }
 
 impl<R: Runtime> Desktop for NativeDesktop<R> {
@@ -116,6 +138,36 @@ impl<R: Runtime> Desktop for NativeDesktop<R> {
         self.with_clipboard(|c| c.set_text(text))
     }
 
+    /// Windows (issue 322): written by Owlbum, not arboard. arboard opens
+    /// the clipboard with no owner window, and then `SetClipboardData`
+    /// may fail ("Thread does not have a clipboard open", os error 1418);
+    /// it also encodes the PNG while holding the clipboard, and gives up
+    /// after 25 ms when a clipboard viewer is reading the last picture.
+    /// Here both formats are made first, the main window owns the
+    /// clipboard, opening waits up to a second, and a failed write is
+    /// tried again.
+    #[cfg(windows)]
+    fn copy_image(&self, width: u32, height: u32, rgba: Vec<u8>) -> Result<(), String> {
+        use std::time::Duration;
+        let png = owlbum_core::files::clipboard_png(width, height, &rgba)?;
+        let dib = owlbum_core::files::clipboard_dibv5(width, height, &rgba);
+        drop(rgba);
+        // One write at a time with the other clipboard actions.
+        let _held = self.clipboard.lock().unwrap_or_else(|p| p.into_inner());
+        let mut last = String::new();
+        for attempt in 0..3 {
+            if attempt > 0 {
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            match self.write_picture(&png, &dib) {
+                Ok(()) => return Ok(()),
+                Err(e) => last = e,
+            }
+        }
+        Err(last)
+    }
+
+    #[cfg(not(windows))]
     fn copy_image(&self, width: u32, height: u32, rgba: Vec<u8>) -> Result<(), String> {
         self.with_clipboard(|c| {
             c.set_image(arboard::ImageData {

@@ -1118,6 +1118,7 @@ Ctrl+C with one photo selected, or **Copy** in the menu, calls `file_copy_image(
 | What is copied | The photo as Owlbum shows it: upright, **with its stored edit applied**, drawn by the edit renderer from the full-size working picture (`render_pixels`), then scaled to the size limit. |
 | Size limit | At most 50 megapixels. A larger picture is scaled down to fit, keeping its shape. |
 | Video | The file is copied instead, as in "Copy several". |
+| Windows | Owlbum writes the clipboard itself (issue 322), not through arboard: the picture is made as a PNG (fast compression) and a `CF_DIBV5` bitmap before the clipboard is opened, the main window is its owner (a clipboard opened with no owner may refuse the write, os error 1418), opening waits up to a second while another program such as clipboard history reads the last picture, and a failed write is tried again, three times in all. PNG is put first, as most programs take the first format they know. Linux keeps arboard. |
 | Toast | "Copied"; "Copied, made smaller to fit the clipboard" when it was scaled. |
 | Failures | "That photo is not in the album any more."; "Couldn't read that photo."; "Couldn't copy the photo: <reason>" |
 | Where the key works | The grid, the timeline, the map, the preview and the viewer. In a text field Ctrl+C stays the field's own. |

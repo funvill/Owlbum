@@ -443,6 +443,67 @@ pub fn path_lines(targets: &[Target]) -> String {
         .join(if cfg!(windows) { "\r\n" } else { "\n" })
 }
 
+/// The picture as a PNG file, the first format the Windows clipboard is
+/// given (issue 322): most programs take it before the bitmap. Made
+/// before the clipboard is opened, so it is held for a moment only.
+pub fn clipboard_png(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, String> {
+    use image::ImageEncoder;
+    let mut out = Vec::new();
+    image::codecs::png::PngEncoder::new_with_quality(
+        &mut out,
+        image::codecs::png::CompressionType::Fast,
+        image::codecs::png::FilterType::Adaptive,
+    )
+    .write_image(rgba, width, height, image::ExtendedColorType::Rgba8)
+    .map_err(|e| e.to_string())?;
+    Ok(out)
+}
+
+/// The picture as a Windows `CF_DIBV5` bitmap (issue 322): a
+/// BITMAPV5HEADER, then the rows bottom up, each pixel blue, green, red,
+/// alpha. The height is positive, as Word and WordPad cannot paste a
+/// top-down bitmap.
+pub fn clipboard_dibv5(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
+    const HEADER: u32 = 124;
+    let row = width as usize * 4;
+    let size = row * height as usize;
+    let mut out = Vec::with_capacity(HEADER as usize + size);
+    let u32s = |out: &mut Vec<u8>, values: &[u32]| {
+        for v in values {
+            out.extend_from_slice(&v.to_le_bytes());
+        }
+    };
+    u32s(&mut out, &[HEADER, width, height]);
+    out.extend_from_slice(&1u16.to_le_bytes()); // planes
+    out.extend_from_slice(&32u16.to_le_bytes()); // bits per pixel
+    #[allow(clippy::cast_possible_truncation)]
+    let size_u32 = size as u32;
+    u32s(
+        &mut out,
+        &[
+            3, // BI_BITFIELDS
+            size_u32,
+            0,           // pixels per metre, across
+            0,           // and down
+            0,           // colours used
+            0,           // colours important
+            0x00ff_0000, // red mask
+            0x0000_ff00, // green mask
+            0x0000_00ff, // blue mask
+            0xff00_0000, // alpha mask
+            0x7352_4742, // LCS_sRGB
+        ],
+    );
+    out.extend_from_slice(&[0; 36]); // endpoints, unused with sRGB
+    u32s(&mut out, &[0, 0, 0, 4, 0, 0, 0]); // gamma, LCS_GM_IMAGES, no profile
+    for line in rgba[..size].chunks_exact(row).rev() {
+        for [r, g, b, a] in line.as_chunks::<4>().0 {
+            out.extend_from_slice(&[*b, *g, *r, *a]);
+        }
+    }
+    out
+}
+
 /// A picture for the clipboard: upright, 8-bit sRGB RGBA.
 pub struct Picture {
     pub width: u32,

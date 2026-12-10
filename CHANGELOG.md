@@ -9,6 +9,8 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+## [0.2.21] - 2026-12-10
+
 ### Fixed
 
 - On Windows, copying a photo could fail with "Couldn't copy the photo:
@@ -1052,7 +1054,8 @@ The first test build: milestones 0 (foundation), 1 (browse) and 2
   text search, undo, and Tidy.
 - Timeline and map views, and reopening where you were.
 
-[Unreleased]: https://github.com/funvill/Owlbum/compare/1c7808e...HEAD
+[Unreleased]: https://github.com/funvill/Owlbum/compare/83b0c0e...HEAD
+[0.2.21]: https://github.com/funvill/Owlbum/tree/83b0c0e
 [0.2.20]: https://github.com/funvill/Owlbum/tree/1c7808e
 [0.2.19]: https://github.com/funvill/Owlbum/tree/1588bff
 [0.2.18]: https://github.com/funvill/Owlbum/tree/5ffb49a

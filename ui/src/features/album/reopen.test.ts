@@ -56,6 +56,7 @@ describe("the session's shape", () => {
     const q = {
       ...defaultQuery(),
       sort: "name" as const,
+      reversed: true,
       open_stacks: [4],
       want_facets: true,
       search: "sea",
@@ -63,6 +64,7 @@ describe("the session's shape", () => {
     expect(sessionOf(q, 7, 30)).toEqual({
       view: "grid",
       sort: "name",
+      reversed: true,
       filter: {},
       search: "sea",
       selected_id: 7,
@@ -74,6 +76,7 @@ describe("the session's shape", () => {
     const q = withSession(defaultQuery(), {
       view: "timeline",
       sort: "score",
+      reversed: true,
       search: "dog",
       timeline_unit: "month",
       open_stacks: [1],
@@ -85,8 +88,13 @@ describe("the session's shape", () => {
       ...defaultQuery(),
       view: "timeline",
       sort: "score",
+      reversed: true,
       search: "dog",
     });
+  });
+
+  it("uses the existing direction for an older saved session", () => {
+    expect(withSession(defaultQuery(), { sort: "name", selected_id: null }).reversed).toBe(false);
   });
 });
 

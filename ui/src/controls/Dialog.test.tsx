@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Dialog } from "./Dialog";
@@ -125,11 +125,16 @@ describe("Dialog", () => {
   });
 });
 
+function AutoFocusChild() {
+  useEffect(() => { screen.getByRole("button", { name: "Inside" }).focus(); }, []);
+  return <Button>Inside</Button>;
+}
+
 function NestedDialogs() {
   const [child, setChild] = useState(false);
   return <Dialog open title="Parent" onClose={() => {}}>
     <Button onClick={() => setChild(true)}>Open child</Button>
-    <Dialog open={child} title="Child" onClose={() => setChild(false)}><Button>Inside</Button></Dialog>
+    <Dialog open={child} title="Child" onClose={() => setChild(false)}><AutoFocusChild /></Dialog>
   </Dialog>;
 }
 

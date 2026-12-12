@@ -1019,7 +1019,7 @@ Issue 329 turned the tab from a list of taggers and their options into a list of
 
 **Change model** (on a card, and **Change model…** in a job's menu, except a Local program's) takes the tab's place. It shows only the models that can do that job, as a radio group with the recommended one marked, each with its size, time and licence. On a card, **Use {model}** only changes the card; Get then downloads it. On a job that is set up it saves the tagger with the new model, keeping its id, name and options (the threshold is cleared when the method changes, since its scale differs), downloads the model if needed and starts tagging, which tags the photos again; the old results stay until the new ones are ready. **Cancel** and Esc go back without closing Settings, and the focus returns to the button that opened it. Under Birds and animals it also tells how to make the EVA02 model ("A model from this computer"), with its licence, **Open the manual** and **Add from this computer…**.
 
-**Advanced** opens a separate dialog over Settings. It holds Add tagger…, Search by meaning uses and Models on this computer. Change model and Add tagger also open titled dialogs over their parent; Escape closes only the top dialog and returns focus to its opener. The parent keeps its state.
+**Advanced** opens a separate dialog over Settings. It holds Add Model, Set up a local program, Search by meaning uses and Models on this computer. Change model and Add tagger also open titled dialogs over their parent; Escape closes only the top dialog and returns focus to its opener. The parent keeps its state.
 
 **The first-album line** (`ui/src/features/album/TaggingHint.tsx`) is an info banner under the tagging bar: "Owlbum can tag your photos, describe them and name birds and insects, so you can search for what is in them. It all runs on this computer, and nothing is downloaded until you choose." It shows while an album with photos is open and not view-only, there is no tagger, and the setting `tagging.notice_seen` is false. **See photo tagging** opens this tab; that and the x ("Don't show this again") set `tagging.notice_seen`, so it never shows again. It downloads nothing.
 
@@ -1038,27 +1038,16 @@ Issue 329 turned the tab from a list of taggers and their options into a list of
 | Menu | A button named "More for {name}" with **Rename**, **Change model…**, **Edit…**, **Move up**, **Move down** and **Remove**. Move up is disabled on the first row ("It is already first.") and Move down on the last. |
 
 - **Rename** puts a text field (60 characters at most) in place of the name, focused with its text selected, with **Save** and **Cancel**. Enter saves through `tagging_tagger_update` (the same tagger with the new name); Esc cancels without closing Settings. A refusal (a name in use, a search word such as "tag", a colon or quotation mark) shows under the field, which stays open. When renaming ends, the row's menu button has the focus.
-- **Edit…** (issue 294) opens, under the row, the second step of Add tagger… (below) titled "Edit {name}", filled with the tagger's name, method, model, word list, own words (joined with ", "), threshold, most labels and program; an option the tagger leaves to its default is empty. There is no Back. **Save** makes the same page checks as Add tagger (the name may be the tagger's own) and calls `tagging_tagger_update`, so the tagger keeps its id and its pause; a refusal shows under its field as for Add tagger. **Cancel** closes it. Either way the row's menu button has the focus afterwards. Saved options that differ tag the tagger's photos again (Taggers, "Options changed").
+- **Edit…** (issue 294) opens a separate dialog over Settings titled "Edit {name}", filled with the tagger's name, method, model, word list, own words (joined with ", "), threshold, most labels and program; an option the tagger leaves to its default is empty. There is no Back. **Save** makes the same page checks as Add tagger (the name may be the tagger's own) and calls `tagging_tagger_update`, so the tagger keeps its id and its pause; a refusal shows under its field as for Add tagger. **Cancel** closes it. Either way the row's menu button has the focus afterwards. Saved options that differ tag the tagger's photos again (Taggers, "Options changed").
 - **Move up / Move down** call `tagging_tagger_move` with the index above or below.
 - **Remove** opens a strip "Remove {name}? The results it already wrote stay in your albums." with **Cancel** (focused) and **Remove**, which calls `tagging_tagger_remove`. The heading Your jobs then has the focus, or the first job's button when none is left; after Cancel the row's menu button has it.
 - Every change takes the reply (the whole `TaggerList`) as the truth, and reads `tagging_models()` again, since a change clears the not-working set. An error shows in the error line.
 
-**Add tagger…** opens a panel in place of the button, in two steps:
+**Add Model** opens a dialog over Advanced. First choose a suggested model, paste a Hugging Face link (or `owner/model`) and press **Check model**, or choose a model folder on this computer. Supported Hub links may include `/tree/<revision>` or `/blob/<revision>/…`; other sites, datasets and Spaces are refused before any request. Inspection reads metadata/settings and hashes local files; it does not register a model, copy its weights or start a download.
 
-1. **Start from** a template, a radio group: Description, Objects, Keywords, Species, Birds (issue 310), Your own words, Local program, Blank, each with a line saying what it does. **Next** goes on; **Cancel** closes.
-2. **The tagger.** The fields start from the template:
+Then name the output. The method is inferred from the checked model and shown with a plain explanation. Match words offers its word list and own words; classifiers offer Look closer. Threshold and most labels take defaults when empty. The licence is visible before confirmation. **Add Model and download {size}**, **Add Model and copy {size}**, or **Add Model** for an existing installed model states what will happen. Cancel and Back before confirmation create nothing. A Hub model is pinned to the inspected commit; a local folder is checked against the hashes of all inspected files before registration, including the copied bytes. Download progress, cancellation and retry are shown in Advanced. Adding a custom output does not start an album run: use **Start tagging**. Existing job Get/Set up recommended behavior is unchanged.
 
-| Template | Name | Method | Model | Word list |
-|---|---|---|---|---|
-| Description | Description | Describe | the first Describe model (installed first, then smaller) | |
-| Objects | Objects | Describe: Florence-2 writes the sentence and the objects together, and no method makes objects alone | as Description | |
-| Keywords | Keywords | Match words | the first CLIP model | Owlbum's 564 keywords |
-| Species | Species | Classify, or Match words when only a CLIP species model is installed | an installed species model; with none, the Hugging Face search opens | the species list (Match words) |
-| Your own words | Your own words | Match words | the first CLIP model | your own words |
-| Local program | Local program | Local program | none: a program, with the argument `{path}` | |
-| Blank | empty | Describe | none | |
-
-A template's name that is taken gets " 2", " 3"… ("Keywords 2"). The fields:
+**Set up a local program** is a separate action in Advanced, opening its own dialog directly at the command/address form. There is no Start from step. **Edit…** retains the existing tagger's fields and id. The editable fields:
 
 | Field | Rule |
 |---|---|
@@ -1076,7 +1065,7 @@ A template's name that is taken gets " 2", " 3"… ("Keywords 2"). The fields:
 | Time limit | Local program: whole seconds from 1 to 600; empty is 60. A line gives the reply format. |
 | Test on this photo | Local program: a button that calls `tagging_program_test` with the form as it is and the grid's current photo, and shows the reply's text and labels ("label (0.50)" below a score of 1), or the error, in a status line. With no current photo it says "Select a photo first, then test." The program's fields are checked first, as for Add tagger. |
 
-**Add tagger** checks what the page can (a name, not one in the list ignoring case, a model, the numbers), then calls `tagging_tagger_add`; Owlbum makes every check of Taggers again, including the search words. A refusal that names a field in `details.field` shows under it, and the first field with a problem gets the focus; any other error shows in the panel. On success the panel closes, the new tagger is last in the list, and Add tagger… has the focus. **Back** returns to the templates.
+**Adding or saving an output** checks its name and numeric options before asking Rust, which checks every Taggers rule again. A refused save keeps the form and explains the problem. A successful new output is last in the list; closing its dialog returns focus to its opener. Edit uses `tagging_tagger_update`; Add Model uses `tagging_tagger_add` after the model has been confirmed.
 
 **Search by meaning uses** is a drop-down of the taggers that can serve it (Match words on a model with `makes_vectors`), after "The first tagger that can" (with "(now {name})" when that is the one in use). Choosing calls `tagging_tagger_meaning` (null for the first). With no such tagger, a line reads "Search by meaning needs the Tags job, or another Match words tagger with a CLIP model."
 
@@ -1134,7 +1123,7 @@ The owner's feedback on 0.2.0 (#236, #239): add a model from Hugging Face throug
 
 ### What is supported
 
-A custom model is run by a tagger: an image classifier by a Classify tagger, a CLIP-family species model by a Match words tagger with the species list (or, since issue 290, the keyword list or own words). In Settings it is found and added in Add tagger… (the Species template opens the search), and becomes the model of the tagger being made; the first such tagger takes the id `species`. A CLIP-family model keeps vectors and can serve search by meaning (Taggers, "Search by meaning"); a classifier cannot. Any number can be added.
+A custom model is run by a tagger: an image classifier by a Classify tagger, a CLIP-family species model by a Match words tagger with the species list (or, since issue 290, the keyword list or own words). In Settings it is inspected through Advanced → Add Model and then given an output name; the first such tagger takes the id `species`. A CLIP-family model keeps vectors and can serve search by meaning (Taggers, "Search by meaning"); a classifier cannot. Any number can be added.
 
 Two layouts are supported: (a) an **ONNX image classifier**, one picture in and one score for each label out; (b) a **CLIP-family model** such as BioCLIP, an image encoder and a text encoder, run against the species list compiled into Owlbum (#246, below). A classifier can also come from (c) **a folder on this computer** (issue 310, below).
 
@@ -1184,7 +1173,7 @@ Issue 310: the most accurate classifiers for wildlife (EVA02-Large fine-tuned on
 | Entry | In `custom.json` with `source: "local"`: `repo` is the folder's name (1 to 100 characters), `revision` the first 40 hex characters of the ONNX file's SHA-256, `id` `local-` + the name in lower case with other characters as `-` (at most 40) + `-` + the revision's first 8 characters. Adding the same files again answers the model already added. |
 | Download | Never: `tagging_download` refuses it ("This model was added from this computer. Remove it, then add its folder again."). In Settings a local model whose files are missing or changed shows "Its files are missing or changed. Remove it, then add its folder again." and Remove. |
 
-**The Birds template** (Add tagger…, after Species) makes a Classify tagger named Birds with Look closer on and the most labels 3, on the first model added from this computer that is ready, else none. Its form says how the model is made, with **Open the manual**.
+For a converted EVA02 model, use Advanced → Add Model → choose a model folder. Name its output and enable Look closer if wanted. The folder is inspected before it is copied, and the licence is shown before confirmation.
 
 **The conversion script**, `scripts/models/inat21-to-onnx.py` (Python, PyTorch for the processor, timm, onnx, onnxruntime), downloads `timm/eva02_large_patch14_clip_336.merged2b_ft_inat21` at commit `e3840d8ba7d93092d9c23dfb02b5df5d30917f79` (CC-BY-NC-4.0), exports it with `torch.onnx.export` (opset 17, the TorchScript exporter, timm's fused attention off because it does not trace) to one float32 `model.onnx` with a free batch dimension, checks the ONNX file's top 5 against PyTorch's on three random pictures, and writes `config.json` (the model's own: `label_names` and `pretrained_cfg`) and a `README.md` with the licence and credits. Verified 2026-12-04: `model.onnx` 1,270,333,015 bytes, input `pixel_values [batch, 3, 336, 336]`, output `logits [batch, 10000]`, largest score difference 0.00004; labels are `Genus species`. Through Owlbum's runner (the opt-in test `a_custom_classifier_when_one_is_given` with `OWLBUM_TEST_CLASSIFIER_ONNX=model.onnx`) on a debug build, on the medium thumbnail: a gray hairstreak on milkweed 0.94 (0.98 with Look closer), a grizzly bear "ursus arctos" 0.91, a katydid "oak bush-cricket" 0.95 (0.98), each in about 2.3 s (35 to 50 s with Look closer).
 
@@ -1266,7 +1255,7 @@ Remove (`tagging_remove`) deletes the files and the entry, and removes the tagge
 
 ### Settings
 
-The search sits in Add tagger…, under Advanced (see Settings → Photo tagging), under **Find a model on Hugging Face** for Match words and Classify; the Species template opens it at once when no species model is installed.
+Advanced → Add Model offers suggested models and a checked Hub link. An existing tagger’s Edit dialog also retains Find a model on Hugging Face for Match words and Classify as a compatibility route.
 
 ```text
 | [ (search) bird, insect, butterfly…          ] [Search]          |
@@ -1307,6 +1296,9 @@ The search and Add are requests the user makes in Settings, by Rust, to `hugging
 | Command | Code | Message |
 |---|---|---|
 | `tagging_hf_search` | `hf_search_failed` | "Type at least 2 letters to search.", "Couldn't reach Hugging Face. Check the internet connection and try again.", "Hugging Face answered {status}. Try again later.", "Hugging Face sent an answer Owlbum did not expect." |
+| `tagging_model_inspect` | `source` (Hub link or repository) | `ModelPreview` | read-only compatibility, licence, size and method; pinned revision |
+| `tagging_model_folder_inspect` | — | `ModelPreview?` | folder picker and read-only inspection; null when cancelled |
+| `tagging_model_folder_add` | `folder`, `revision` (inspection stamp) | `ModelInfo` | verify, copy and register the inspected local model |
 | `tagging_custom_add` | `model_not_usable` | "That is not a Hugging Face model name (owner/name).", "Hugging Face has no model {repo}.", "{repo} can't be used: {reason}", or one of the search's messages. |
 
 ## Local program
@@ -1596,7 +1588,7 @@ Run with Vitest against the faked API module.
 |---|---|
 | A tagger's section | Each row of the conditions table; the section of a tagger with no entry is empty; chips toggle a filter across taggers and show `aria-pressed`; "label ×count"; Regenerate calls the section's tagger, its busy text, its lasting busy state, the toast on failure, and the dropped reply after another album opens. The panel adds the photo's tagger sections at the end, titled with their names, and saves them in the order when one is moved. |
 | Tagging bar | Each row of the bar table, including "1 photo could not be tagged."; Pause, Resume, Try again and Try failed photos again call the right command. |
-| Settings | The tagger rows (name, method and model, size and speed, Paused, Not working, a missing model); each row of the model-actions table; the size and speed text ("156 MB", "1.3 GB", "less than a second a photo", "about 6 s a photo"); the Pause switch; Move up and Move down, disabled at the ends; Rename, a refused name under the field, Esc; Remove asks with Cancel focused and gives Add tagger… the focus; the search-by-meaning choice; Models on this computer and its Remove strip; the confirm strip; the bar follows `download_progress`; the error line. Add tagger…: the six templates, Keywords and own words with a threshold and most labels, a taken name becoming "Keywords 2", empty and refused names, Blank's missing model, Back and Cancel. Species: the search's results, reasons, too-short text, failure and no-match text; Add asks, adds, downloads and chooses the model; a refused Add downloads nothing. Axe on the list, the open menu and both steps of Add tagger. |
+| Settings | Tagger rows, install/download states and errors, pause, ordering, rename/remove, licences, meaning choice and model removal. Add Model: choose first, infer method, name output, required word list and custom words/settings, cancel without side effects, checked/pinned links, actionable refusal, local-folder preview then import, explicit download without starting the album. Nested dialog focus and inert parents. Existing Edit and Local program command/test behavior remains covered. |
 | Search by meaning | The note row and the fresh row; the 300 ms wait; fewer than 3 letters makes no call; an older reply is ignored. |
 | No polling | No timer in the page asks for tagging status or model state. |
 

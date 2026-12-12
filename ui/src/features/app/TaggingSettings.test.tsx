@@ -7,7 +7,7 @@ import type { ModelsState } from "../../api/bindings/ModelsState";
 import type { TaggerDraft } from "../../api/bindings/TaggerDraft";
 import { appError, createFakeApi, type FakeApi } from "../../api/fake";
 import { Dialog } from "../../controls";
-import { createTaggingFake, fakeCustomModel, fakeModelsState } from "../../api/fake/tagging";
+import { createTaggingFake, fakeModelsState } from "../../api/fake/tagging";
 import { seriousFindings } from "../../test/axe";
 import { taggingSettingsText as t } from "../../text/app";
 import { useAlbumStore } from "../album/session";
@@ -134,9 +134,9 @@ describe("Settings → Photo tagging: the list of taggers", () => {
     show();
     expect(screen.getByText(t.loading)).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: t.jobs.title })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: t.add.open })).toBeNull();
+    expect(screen.queryByRole("button", { name: t.addModel.open })).toBeNull();
     await openAdvanced(user);
-    expect(screen.getByRole("button", { name: t.add.open })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: t.addModel.open })).toBeInTheDocument();
     expect(screen.getByText(t.meaning.none)).toBeInTheDocument();
   });
 
@@ -369,145 +369,11 @@ describe("Settings → Photo tagging: the list of taggers", () => {
   });
 });
 
-describe("Settings → Photo tagging: Add tagger…", () => {
-  const w = t.add;
-
-  async function start(user: ReturnType<typeof userEvent.setup>, template: string) {
-    await openAdvanced(user);
-    await user.click(await screen.findByRole("button", { name: w.open }));
-    await user.click(screen.getByRole("radio", { name: template }));
-    await user.click(screen.getByRole("button", { name: w.next }));
-  }
-
-  it("offers the eight templates, then fills in the Keywords tagger and adds it", async () => {
-    const user = userEvent.setup();
-    const fake = show();
-    await openAdvanced(user);
-    await user.click(await screen.findByRole("button", { name: w.open }));
-    const templates = screen.getByRole("radiogroup", { name: w.templates });
-    expect(within(templates).getAllByRole("radio").map((r) => r.closest("label")?.querySelector(".ow-check__label")?.textContent)).toEqual([
-      "Description",
-      "Objects",
-      "Keywords",
-      "Species",
-      "Birds",
-      "Your own words",
-      "Local program",
-      "Blank",
-    ]);
-    expect(within(templates).getByRole("radio", { name: "Description" })).toHaveFocus();
-    expect(await seriousFindings(document.body)).toEqual([]);
-    await user.click(within(templates).getByRole("radio", { name: "Keywords" }));
-    await user.click(screen.getByRole("button", { name: w.next }));
-
-    expect(screen.getByRole("textbox", { name: w.name })).toHaveValue("Keywords");
-    expect(screen.getByRole("textbox", { name: w.name })).toHaveFocus();
-    expect(screen.getByRole("combobox", { name: w.method })).toHaveValue("match_words");
-    expect(screen.getByRole("combobox", { name: w.model })).toHaveValue("clip-base-q8");
-    expect(screen.getByRole("combobox", { name: w.words })).toHaveValue("keywords");
-    expect(await seriousFindings(document.body)).toEqual([]);
-    await user.click(screen.getByRole("button", { name: w.submit }));
-    expect(calls(fake, "tagging_tagger_add")).toEqual([{ tagger: { ...KEYWORDS, options: { ...NO_OPTIONS, words: "keywords" } } }]);
-    await waitFor(() => expect(screen.getByRole("button", { name: w.open })).toHaveFocus());
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(names()).toEqual(["Keywords"]));
-  });
-
-  it("adds a Birds tagger with a model from this computer, looking closer (issue 310)", async () => {
-    const user = userEvent.setup();
-    const fake = show();
-    await start(user, "Birds");
-    expect(screen.getByRole("combobox", { name: w.method })).toHaveValue("classify");
-    expect(screen.getByRole("combobox", { name: w.model })).toHaveValue("");
-    expect(screen.getByText(w.birdsNote)).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: w.lookCloser })).toBeChecked();
-    expect(screen.getByRole("spinbutton", { name: w.maxLabels })).toHaveValue(3);
-    await user.click(screen.getByRole("button", { name: w.openManual }));
-    expect(calls(fake, "app_open_manual")).toHaveLength(1);
-    await user.click(screen.getByRole("button", { name: w.addFolder }));
-    await waitFor(() => expect(screen.getByRole("combobox", { name: w.model })).toHaveValue("local-owlbum-birds-model-0f3a9c21"));
-    expect(await seriousFindings(document.body)).toEqual([]);
-    await user.click(screen.getByRole("button", { name: w.submit }));
-    expect(calls(fake, "tagging_tagger_add")).toEqual([
-      {
-        tagger: {
-          name: "Birds",
-          method: "classify",
-          model_id: "local-owlbum-birds-model-0f3a9c21",
-          options: { ...NO_OPTIONS, max_labels: 3, look_closer: true },
-        },
-      },
-    ]);
-  });
-
-  it("names a copy Keywords 2, and refuses an empty or reserved name under the field", async () => {
-    const user = userEvent.setup();
-    const fake = show({}, [KEYWORDS]);
-    await start(user, "Keywords");
-    const name = screen.getByRole("textbox", { name: w.name });
-    expect(name).toHaveValue("Keywords 2");
-    await user.clear(name);
-    await user.click(screen.getByRole("button", { name: w.submit }));
-    expect(name).toHaveAccessibleDescription(w.needsName);
-    await waitFor(() => expect(name).toHaveFocus());
-    expect(calls(fake, "tagging_tagger_add")).toEqual([]);
-    await user.type(name, "Object");
-    await user.click(screen.getByRole("button", { name: w.submit }));
-    await waitFor(() => expect(name).toHaveAccessibleDescription("Object is a search word; choose another name for the tagger."));
-    expect(names()).toEqual(["Keywords"]);
-  });
-
-  it("adds a tagger for your own words, with a threshold and the most labels", async () => {
-    const user = userEvent.setup();
-    const fake = show();
-    await start(user, "Your own words");
-    expect(screen.getByRole("combobox", { name: w.words })).toHaveValue("own");
-    await user.type(screen.getByRole("textbox", { name: w.ownWords }), "receipt, whiteboard{Enter}screenshot");
-    const threshold = screen.getByRole("spinbutton", { name: w.threshold });
-    await user.type(threshold, "2");
-    await user.click(screen.getByRole("button", { name: w.submit }));
-    expect(threshold).toHaveAccessibleDescription(w.badThreshold);
-    await user.clear(threshold);
-    await user.type(threshold, "0.3");
-    await user.type(screen.getByRole("spinbutton", { name: w.maxLabels }), "4");
-    await user.click(screen.getByRole("button", { name: w.submit }));
-    expect(calls(fake, "tagging_tagger_add")).toEqual([
-      {
-        tagger: {
-          name: "Your own words",
-          method: "match_words",
-          model_id: "clip-base-q8",
-          options: { ...NO_OPTIONS, words: "own", own_words: ["receipt", "whiteboard", "screenshot"], threshold: 0.3, max_labels: 4 },
-        },
-      },
-    ]);
-    await waitFor(() => expect(names()).toEqual(["Your own words"]));
-  });
-
-  it("Objects is a Describe tagger with no options; Back returns to the templates and Cancel closes", async () => {
-    const user = userEvent.setup();
-    const fake = show();
-    await start(user, "Objects");
-    expect(screen.getByRole("combobox", { name: w.method })).toHaveValue("describe");
-    expect(screen.queryByRole("spinbutton")).toBeNull();
-    expect(screen.queryByRole("button", { name: w.findModel })).toBeNull();
-    await user.click(screen.getByRole("button", { name: w.back }));
-    expect(screen.getByRole("radiogroup", { name: w.templates })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: w.cancel }));
-    expect(screen.queryByRole("radiogroup", { name: w.templates })).toBeNull();
-    expect(calls(fake, "tagging_tagger_add")).toEqual([]);
-  });
-
-  it("Blank asks for a name and a model", async () => {
-    const user = userEvent.setup();
-    show();
-    await start(user, "Blank");
-    await user.click(screen.getByRole("button", { name: w.submit }));
-    expect(screen.getByRole("textbox", { name: w.name })).toHaveAccessibleDescription(w.needsName);
-    expect(screen.getByRole("combobox", { name: w.model })).toHaveAccessibleDescription(w.needsModel);
-    await user.selectOptions(screen.getByRole("combobox", { name: w.method }), "Match words");
-    expect(screen.getByRole("combobox", { name: w.model })).toHaveValue("clip-base-q8");
-  });
+it("shows a download error inside the open Advanced dialog", async () => {
+  const user = userEvent.setup();
+  show({}, [], { error: "The download stopped." });
+  await openAdvanced(user);
+  expect(within(screen.getByRole("dialog", { name: t.jobs.advanced })).getByRole("alert")).toHaveTextContent("The download stopped.");
 });
 
 describe("Settings → Photo tagging: Edit… (issue 294)", () => {
@@ -593,97 +459,13 @@ describe("Settings → Photo tagging: Edit… (issue 294)", () => {
   });
 });
 
-describe("Settings → Photo tagging: Species from Hugging Face (issue 239)", () => {
-  const BIRD = "chriamue/bird-species-classifier";
-  const w = t.search;
-
-  async function species(user: ReturnType<typeof userEvent.setup>) {
-    await openAdvanced(user);
-    await user.click(await screen.findByRole("button", { name: t.add.open }));
-    await user.click(screen.getByRole("radio", { name: "Species" }));
-    await user.click(screen.getByRole("button", { name: t.add.next }));
-  }
-
-  const search = async (user: ReturnType<typeof userEvent.setup>, query: string) => {
-    await user.type(screen.getByRole("searchbox", { name: w.label }), query);
-    await user.click(screen.getByRole("button", { name: w.button }));
-  };
-
-  it("opens the search, adds and downloads a model, and makes it the Species tagger's", async () => {
-    const user = userEvent.setup();
-    const fake = show();
-    await species(user);
-    expect(screen.getByRole("combobox", { name: t.add.method })).toHaveValue("classify");
-    await search(user, " bird ");
-    expect(calls(fake, "tagging_hf_search")).toEqual([{ query: "bird" }]);
-    const list = await screen.findByRole("list", { name: w.results });
-    const items = within(list).getAllByRole("listitem");
-    expect(items).toHaveLength(3);
-    expect(items[0]).toHaveTextContent(`${BIRD}216,360 downloads · mit · 34 MB`);
-    expect(items[2]).toHaveTextContent(w.notUsable("it has no ONNX file"));
-    expect(await seriousFindings(document.body)).toEqual([]);
-
-    const custom = fakeCustomModel(BIRD);
-    fake.next({}, { models: [...fakeModelsState().models, custom] });
-    await user.click(within(list).getByRole("button", { name: w.addLabel(BIRD) }));
-    const strip = screen.getByRole("group", { name: w.confirm(BIRD, "34 MB", "mit") });
-    await waitFor(() => expect(within(strip).getByRole("button", { name: w.confirmAdd })).toHaveFocus());
-    await user.click(within(strip).getByRole("button", { name: w.confirmAdd }));
-    await waitFor(() => expect(calls(fake, "tagging_custom_add")).toEqual([{ repo: BIRD, revision: "c8b211833491b1032250462c2b7e53e02f4de336" }]));
-    await waitFor(() => expect(calls(fake, "tagging_download")).toEqual([{ model: custom.id }]));
-    expect(await within(list).findByText(w.added)).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole("combobox", { name: t.add.model })).toHaveValue(custom.id));
-    // The parent is covered while the form is open; the download is visible on return.
-    act(() => fake.emit("download_progress", { model: custom.id, received: 10, total: 100, error: null, finished: false }));
-    await user.click(screen.getByRole("button", { name: t.add.submit }));
-    expect(calls(fake, "tagging_tagger_add")).toEqual([{ tagger: draft("Species", "classify", custom.id) }]);
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(names()).toEqual(["Species"]));
-  });
-
-  it("asks for 2 letters, shows a failed search and says when nothing matches", async () => {
-    const user = userEvent.setup();
-    const fake = show();
-    await species(user);
-    await search(user, "b");
-    expect(await screen.findByRole("alert")).toHaveTextContent(w.tooShort);
-    expect(calls(fake, "tagging_hf_search")).toEqual([]);
-    fake.handle("tagging_hf_search", () => {
-      throw appError("hf_search_failed", "Couldn't reach Hugging Face. Check the internet connection and try again.");
-    });
-    await search(user, "ird");
-    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't reach Hugging Face");
-    fake.handle("tagging_hf_search", () => ({ models: [] }));
-    await user.clear(screen.getByRole("searchbox", { name: w.label }));
-    await search(user, "zebra finch");
-    expect(await screen.findByText(w.none("zebra finch"))).toBeInTheDocument();
-  });
-
-  it("shows why Add refused a model, and downloads nothing", async () => {
-    const user = userEvent.setup();
-    const fake = show();
-    fake.handle("tagging_custom_add", () => {
-      throw appError("model_not_usable", `${BIRD} can't be used: its labels are numbers, not names`);
-    });
-    await species(user);
-    await search(user, "bird");
-    await user.click(await screen.findByRole("button", { name: w.addLabel(BIRD) }));
-    await user.click(screen.getByRole("button", { name: w.confirmAdd }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("its labels are numbers, not names");
-    expect(calls(fake, "tagging_download")).toEqual([]);
-    expect(screen.getByRole("button", { name: w.addLabel(BIRD) })).toBeInTheDocument();
-  });
-});
-
 describe("Settings → Photo tagging: Local program (issue 286)", () => {
   const w = t.add;
   const p = t.program;
 
   async function start(user: ReturnType<typeof userEvent.setup>) {
     await openAdvanced(user);
-    await user.click(await screen.findByRole("button", { name: w.open }));
-    await user.click(screen.getByRole("radio", { name: "Local program" }));
-    await user.click(screen.getByRole("button", { name: w.next }));
+    await user.click(await screen.findByRole("button", { name: t.addModel.program }));
   }
 
   const photo = { id: 7, index: 0 } as unknown as NonNullable<ReturnType<typeof useGridStore.getState>["current"]>;

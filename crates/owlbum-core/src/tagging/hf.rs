@@ -116,6 +116,63 @@ pub fn valid_repo(repo: &str) -> bool {
     matches!(repo.split_once('/'), Some((a, b)) if part(a) && part(b))
 }
 
+/// A model link accepted by Add Model. The reference is resolved to a
+/// commit before any files are pinned. Other hosts and Hub product types
+/// are rejected locally; they are never fetched.
+pub fn model_link(source: &str) -> Result<(String, String), String> {
+    let source = source.trim();
+    let path = if let Some(rest) = source.strip_prefix("https://") {
+        rest.strip_prefix("huggingface.co/")
+            .or_else(|| rest.strip_prefix("hf.co/"))
+            .ok_or_else(|| words::BAD_REPO.to_owned())?
+    } else if let Some(rest) = source.strip_prefix("huggingface.co/") {
+        rest
+    } else if let Some(rest) = source.strip_prefix("hf.co/") {
+        rest
+    } else {
+        source
+    };
+    let path = path
+        .split(['?', '#'])
+        .next()
+        .unwrap_or_default()
+        .trim_end_matches('/');
+    let parts: Vec<_> = path.split('/').collect();
+    if parts.len() < 2 || matches!(parts[0], "datasets" | "spaces") {
+        return Err(words::BAD_REPO.to_owned());
+    }
+    let repo = format!("{}/{}", parts[0], parts[1]);
+    if !valid_repo(&repo) {
+        return Err(words::BAD_REPO.to_owned());
+    }
+    let reference = match parts.as_slice() {
+        [_, _] => "main",
+        [_, _, "tree" | "blob" | "resolve", revision, ..]
+            if !revision.is_empty()
+                && !revision.contains("..")
+                && revision
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.')) =>
+        {
+            revision
+        }
+        _ => return Err(words::BAD_REPO.to_owned()),
+    };
+    Ok((repo, reference.to_owned()))
+}
+
+/// Read only the model's metadata and small settings, without registering
+/// it or downloading its model files.
+pub fn inspect(fetch: &dyn Fetch, source: &str) -> Result<Entry, String> {
+    let (repo, reference) = model_link(source)?;
+    let bytes = fetch_small(fetch, &info_url(&repo, &reference), MAX_JSON)
+        .map_err(|e| failed(e, Some(&repo)))?;
+    let listed = listing(&json(&bytes)?)
+        .filter(|l| l.repo == repo && valid_revision(&l.revision))
+        .ok_or_else(|| words::HF_BAD_ANSWER.to_owned())?;
+    pin(fetch, &repo, &listed.revision)
+}
+
 /// True for 40 lower-case hex characters.
 pub fn valid_revision(rev: &str) -> bool {
     rev.len() == 40
@@ -984,6 +1041,57 @@ pub(crate) mod tests {
         assert_eq!(
             search(&fetch, "bird", &|_| false).unwrap_err(),
             words::HF_BAD_ANSWER
+        );
+    }
+
+    #[test]
+    fn model_links_accept_hub_repositories_and_reject_other_destinations() {
+        for (source, reference) in [
+            ("owner/model", "main"),
+            ("https://huggingface.co/owner/model/", "main"),
+            ("hf.co/owner/model/tree/release-1", "release-1"),
+            (
+                "https://huggingface.co/owner/model/blob/main/config.json?download=true",
+                "main",
+            ),
+        ] {
+            assert_eq!(
+                model_link(source).unwrap(),
+                ("owner/model".into(), reference.into())
+            );
+        }
+        for source in [
+            "https://evil.example/owner/model",
+            "https://huggingface.co.evil/owner/model",
+            "https://huggingface.co/datasets/owner/model",
+            "https://hf.co/spaces/owner/model",
+            "https://user@huggingface.co/owner/model",
+            "http://huggingface.co/owner/model",
+            "owner/model/tree/..",
+            "../model",
+            "owner/model/not-a-ref",
+            "owner/model/tree/",
+        ] {
+            assert!(model_link(source).is_err(), "{source}");
+        }
+    }
+
+    #[test]
+    fn inspecting_a_pinned_link_reads_no_weights() {
+        let fetch = ApiFetch::bird();
+        let e = inspect(
+            &fetch,
+            &format!("https://huggingface.co/{BIRD}/tree/{BIRD_REV}"),
+        )
+        .unwrap();
+        assert_eq!(e.revision, BIRD_REV);
+        assert!(
+            fetch
+                .log
+                .lock()
+                .unwrap()
+                .iter()
+                .all(|url| !url.ends_with(".onnx"))
         );
     }
 

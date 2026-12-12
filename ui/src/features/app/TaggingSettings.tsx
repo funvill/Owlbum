@@ -11,6 +11,7 @@ import { useAlbumStore } from "../album/session";
 import { useTaggingStore } from "../album/tagging";
 import { taggingAbout } from "../album/TaggingBar";
 import { AddTagger } from "./AddTagger";
+import { AddModel } from "./AddModel";
 import { ChooseModel } from "./ChooseModel";
 import { Facts, JobCard } from "./JobCard";
 import { changedModel, choicesFor, hasJob, jobDraft, jobOf, JOBS, named, needsDownload, RECOMMENDED, recommendedFor, toDownload, type Choice, type JobId } from "./jobs";
@@ -51,6 +52,7 @@ export function TaggingSettings() {
   const [confirming, setConfirming] = useState<Confirming | null>(null);
   const [removing, setRemoving] = useState<ModelInfo | null>(null);
   const [adding, setAdding] = useState(false);
+  const [program, setProgram] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const [choosing, setChoosing] = useState<Choosing | null>(null);
   /** The model picked with Change model for a job not set up yet, by its key. */
@@ -305,7 +307,7 @@ export function TaggingSettings() {
       )}
       <p className="ow-settings__note">{t.intro}</p>
       <p role="status" className="ow-jobs__done">
-        {done}
+        {advanced ? null : done}
       </p>
       {taggers.length > 0 && (
         <section className="ow-tagging-settings__part" aria-labelledby="ow-taggers-title">
@@ -388,7 +390,7 @@ export function TaggingSettings() {
           <p className="ow-settings__note">{w.estimateNote}</p>
         </section>
       )}
-      {errors.map((e) => (
+      {!advanced && errors.map((e) => (
         <p key={e} className="ow-tagging-settings__error" role="alert">
           {e}
         </p>
@@ -401,35 +403,39 @@ export function TaggingSettings() {
             setAdvanced(false);
           }}>
             <div className="ow-tagging-settings">
-              {adding ? (
-                <Dialog open title={t.add.open} size="wide" dirty onClose={() => setAdding(false)}>
-                  <AddTagger
-                    state={state}
-                    onAddModel={addModel}
-                    onModelsChanged={() => void read()}
-                    onAdded={(list) => {
-                      showList(list);
-                      focusNext.current = "[data-add-tagger] button";
-                      setAdding(false);
-                    }}
-                    onClose={() => {
-                      focusNext.current = "[data-add-tagger] button";
-                      setAdding(false);
-                    }}
-                  />
+              <p role="status">{done}</p>
+              {errors.map((e) => <p key={e} className="ow-tagging-settings__error" role="alert">{e}</p>)}
+              {adding && (
+                <Dialog open title={program ? t.addModel.program : t.addModel.open} size="wide" dirty onClose={() => setAdding(false)}>
+                  {program ? (
+                    <AddTagger
+                      state={state}
+                      onAddModel={addModel}
+                      onModelsChanged={() => void read()}
+                      onAdded={(list) => {
+                        showList(list);
+                        setAdding(false);
+                      }}
+                      onClose={() => setAdding(false)}
+                    />
+                  ) : (
+                    <AddModel
+                      state={state}
+                      onAdded={(list) => {
+                        showList(list);
+                        setAdding(false);
+                        setDone(t.addModel.added(list.taggers.at(-1)?.name ?? ""));
+                        void read();
+                      }}
+                      onClose={() => setAdding(false)}
+                    />
+                  )}
                 </Dialog>
-              ) : (
-                <div data-add-tagger>
-                  <Button
-                    onClick={() => {
-                      setActionError(null);
-                      setAdding(true);
-                    }}
-                  >
-                    {t.add.open}
-                  </Button>
-                </div>
               )}
+              <div data-add-tagger className="ow-tagging-settings__actions">
+                <Button onClick={() => { setActionError(null); setProgram(false); setAdding(true); }}>{t.addModel.open}</Button>
+                <Button onClick={() => { setActionError(null); setProgram(true); setAdding(true); }}>{t.addModel.program}</Button>
+              </div>
               <MeaningChoice state={state} onChange={(id) => void change(() => api().invoke("tagging_tagger_meaning", { id }))} />
               {onDisk.length > 0 && (
                 <section className="ow-tagging-settings__part" aria-labelledby="ow-tagging-models-title">

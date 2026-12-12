@@ -12,7 +12,7 @@ use owlbum_core::tagging::local::ProgramReply;
 use owlbum_core::tagging::onnx::{self, OnnxBackend};
 use owlbum_core::tagging::runtime::{Limits, Runtime as TagRuntime, TaggingProgress};
 use owlbum_core::tagging::service::{
-    DownloadProgress, ModelInfo, ModelsState, RuntimeDownloadProgress, Tagging,
+    DownloadProgress, ModelInfo, ModelPreview, ModelsState, RuntimeDownloadProgress, Tagging,
 };
 use owlbum_core::tagging::tagger::{TaggerDraft, TaggerList};
 use owlbum_core::tagging::tags::PhotoTags;
@@ -51,6 +51,9 @@ area! {
         tagging_runtime_download,
         tagging_runtime_download_cancel,
         tagging_hf_search,
+        tagging_model_inspect,
+        tagging_model_folder_inspect,
+        tagging_model_folder_add,
         tagging_custom_add,
         tagging_custom_add_folder,
         tagging_licence_open,
@@ -349,6 +352,35 @@ command! {
     pub async fn tagging_hf_search<R: Runtime>(query: String; app: AppHandle<R>) -> HfSearch {
         let t = need(&app)?;
         off_main(text::appdata::READING_SETTINGS, move || t.search_models(&query)).await
+    }
+}
+
+command! {
+    /// Inspects a pasted Hugging Face model link. Reads only metadata and
+    /// small settings files, and returns its inferred method and pins.
+    pub async fn tagging_model_inspect<R: Runtime>(source: String; app: AppHandle<R>) -> ModelPreview {
+        let t = need(&app)?;
+        off_main(text::appdata::READING_SETTINGS, move || t.inspect_model(&source)).await
+    }
+}
+
+command! {
+    /// Choose a local folder and inspect it without copying its files.
+    pub async fn tagging_model_folder_inspect<R: Runtime>(; app: AppHandle<R>) -> Option<ModelPreview> {
+        let t = need(&app)?;
+        let desktop = crate::commands::file::desktop(&app)?;
+        off_main(text::appdata::READING_SETTINGS, move || {
+            let Some(folder) = desktop.pick_folder(text::tagging::LOCAL_PICK_TITLE, None) else { return Ok(None); };
+            t.inspect_model_folder(&folder).map(Some)
+        }).await
+    }
+}
+
+command! {
+    /// Copy and register the local model after Add Model confirmation.
+    pub async fn tagging_model_folder_add<R: Runtime>(folder: String, revision: String; app: AppHandle<R>) -> ModelInfo {
+        let t = need(&app)?;
+        off_main(text::appdata::READING_SETTINGS, move || t.add_inspected_folder(std::path::Path::new(&folder), &revision)).await
     }
 }
 

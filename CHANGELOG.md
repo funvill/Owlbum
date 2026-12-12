@@ -24,6 +24,8 @@ the window's title shows the version that is running.
 
 ### Changed
 
+- Add Model starts with suggested models, a checked Hugging Face link or a local folder, then asks for the output name and shows the inferred method. Downloads and local copies wait for confirmation; local programs have their own button.
+
 - Settings grows with the window. Advanced tagging, Change model and tagger forms open in separate dialogs over Settings, keeping their place and keyboard focus.
 
 - Photo tagging does the fast jobs, such as Tags, for the whole album

@@ -128,6 +128,7 @@ pub const ALREADY_ADDED: &str = "This model is already added.";
 
 // Adding a model from this computer (issue 310).
 
+pub const LOCAL_CHANGED: &str = "The model folder changed. Check it again before adding it.";
 pub const LOCAL_PICK_TITLE: &str = "Choose the model's folder";
 pub const LOCAL_NO_ONNX: &str = "That folder has no ONNX file (.onnx).";
 pub const LOCAL_MANY_ONNX: &str =

@@ -113,6 +113,27 @@ export const taggingSettingsText = {
   intro:
     "Pick a job. Owlbum gets the model it needs from Hugging Face, then tags the open album. Everything runs on this computer; your photos are never sent anywhere.",
   loading: "Loading photo tagging…",
+  addModel: {
+    open: "Add Model",
+    choose: "Choose a model",
+    name: "Name the output",
+    suggested: "Suggested models",
+    link: "Hugging Face model link",
+    check: "Check model",
+    linkNote: "Paste a model link or owner/model. Owlbum checks its files and licence before downloading anything.",
+    incompatible: "This model cannot run in Owlbum. Choose a suggested model, or use a local program such as Ollama for other formats.",
+    program: "Set up a local program",
+    detected: (method: string) => `Method: ${method} (detected from the model)`,
+    output: "Output name",
+    install: "Add Model",
+    download: (size: string) => `Add Model and download ${size}`,
+    import: (size: string) => `Add Model and copy ${size}`,
+    noStart: "The output appears in photo details. Use Start tagging when you want to tag the album.",
+    selected: (name: string) => `Choose ${name}`,
+    installed: "Installed",
+    options: "Output settings",
+    added: (name: string) => `${name} was added. Follow its download in Advanced, then use Start tagging.`,
+  },
   /** The page of jobs (docs/07-tagging.md, "Settings → Photo tagging"; issue 329). */
   jobs: {
     title: "What would you like to know about your photos?",

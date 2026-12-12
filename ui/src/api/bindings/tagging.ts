@@ -4,6 +4,7 @@
 import type { DownloadProgress } from "./DownloadProgress";
 import type { HfSearch } from "./HfSearch";
 import type { ModelInfo } from "./ModelInfo";
+import type { ModelPreview } from "./ModelPreview";
 import type { ModelsState } from "./ModelsState";
 import type { PhotoTags } from "./PhotoTags";
 import type { ProgramReply } from "./ProgramReply";
@@ -21,6 +22,9 @@ export type TaggingCommands = {
   tagging_focus: { args: { ids: Array<number> }; result: null };
   tagging_hf_search: { args: { query: string }; result: HfSearch };
   tagging_licence_open: { args: { licence: string; repo: string }; result: null };
+  tagging_model_folder_add: { args: { folder: string; revision: string }; result: ModelInfo };
+  tagging_model_folder_inspect: { args: Record<string, never>; result: ModelPreview | null };
+  tagging_model_inspect: { args: { source: string }; result: ModelPreview };
   tagging_models: { args: Record<string, never>; result: ModelsState };
   tagging_pause: { args: { paused: boolean }; result: null };
   tagging_program_test: { args: { id: number; tagger: TaggerDraft }; result: ProgramReply };

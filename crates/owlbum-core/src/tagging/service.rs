@@ -62,6 +62,16 @@ pub struct ModelInfo {
     pub local: bool,
 }
 
+/// The model inspected by Add Model. Its exact revision is used at the
+/// later confirmation so a moving branch cannot change the download.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct ModelPreview {
+    pub model: ModelInfo,
+    pub revision: String,
+    /// Chosen local folder; null for a Hub model. No files have been copied yet.
+    pub folder: Option<String>,
+}
+
 /// A download in progress.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Downloading {
@@ -963,6 +973,57 @@ impl Tagging {
         .map_err(|m| AppError::new(ErrorCode::HfSearchFailed, m))
     }
 
+    /// Inspect a pasted Hub link without installing or saving anything.
+    pub fn inspect_model(&self, source: &str) -> AppResult<ModelPreview> {
+        let e = hf::inspect(&*self.inner.fetch, source)
+            .map_err(|m| AppError::new(ErrorCode::ModelNotUsable, m))?;
+        Ok(self.preview_entry(e, None))
+    }
+
+    /// Inspect a local folder without copying any model files.
+    pub fn inspect_model_folder(&self, folder: &std::path::Path) -> AppResult<ModelPreview> {
+        let e = custom::inspect_folder(folder)
+            .map_err(|m| AppError::new(ErrorCode::ModelNotUsable, m))?;
+        let stamp = Self::folder_stamp(&e);
+        let mut preview = self.preview_entry(e, Some(folder.to_string_lossy().into_owned()));
+        preview.revision = stamp;
+        Ok(preview)
+    }
+
+    fn folder_stamp(e: &hf::Entry) -> String {
+        use sha2::{Digest, Sha256};
+        install::hex(&Sha256::digest(serde_json::to_vec(e).unwrap_or_default()))
+    }
+
+    fn preview_entry(&self, e: hf::Entry, folder: Option<String>) -> ModelPreview {
+        let clip = e.kind == hf::Kind::Clip;
+        let existing = self.models().models.into_iter().find(|m| m.id == e.id);
+        let model = existing.unwrap_or_else(|| ModelInfo {
+            id: e.id.clone(),
+            method: if clip {
+                Method::MatchWords
+            } else {
+                Method::Classify
+            },
+            words: clip.then_some(WordList::Species),
+            makes_vectors: clip,
+            size: Size::Smaller,
+            label: e.repo.clone(),
+            bytes: e.files.iter().map(|f| f.bytes).sum(),
+            licence: e.licence.clone(),
+            seconds_per_photo: 0.1,
+            state: InstallState::Absent,
+            bytes_present: 0,
+            repo: e.repo,
+            local: folder.is_some(),
+        });
+        ModelPreview {
+            model,
+            revision: e.revision,
+            folder,
+        }
+    }
+
     /// `tagging_custom_add`: pins `repo` at `revision` (the commit the
     /// search saw) and adds it to the species models, not yet downloaded.
     /// Adding a model already added answers it again.
@@ -990,6 +1051,23 @@ impl Tagging {
             .ok_or_else(|| AppError::new(ErrorCode::NoSuchModel, words::NO_SUCH_MODEL))
     }
 
+    /// Import only the local model whose contents the user previewed.
+    pub fn add_inspected_folder(
+        &self,
+        folder: &std::path::Path,
+        revision: &str,
+    ) -> AppResult<ModelInfo> {
+        let inspected = custom::inspect_folder(folder)
+            .map_err(|m| AppError::new(ErrorCode::ModelNotUsable, m))?;
+        if Self::folder_stamp(&inspected) != revision {
+            return Err(AppError::new(
+                ErrorCode::ModelNotUsable,
+                words::LOCAL_CHANGED,
+            ));
+        }
+        self.add_folder_checked(folder, Some(&inspected))
+    }
+
     /// True for a custom model added from a folder on this computer.
     fn is_local(&self, id: &str) -> bool {
         self.custom()
@@ -1007,8 +1085,22 @@ impl Tagging {
     ///
     /// `model_not_usable` with the sentence to show.
     pub fn add_folder(&self, folder: &std::path::Path) -> AppResult<ModelInfo> {
+        self.add_folder_checked(folder, None)
+    }
+
+    fn add_folder_checked(
+        &self,
+        folder: &std::path::Path,
+        expected: Option<&hf::Entry>,
+    ) -> AppResult<ModelInfo> {
         let entry = custom::from_folder(folder, &self.inner.models)
             .map_err(|m| AppError::new(ErrorCode::ModelNotUsable, m))?;
+        if expected.is_some_and(|e| e != &entry) {
+            return Err(AppError::new(
+                ErrorCode::ModelNotUsable,
+                words::LOCAL_CHANGED,
+            ));
+        }
         let id = entry.id.clone();
         let mut c = self.custom();
         if !c.entries.iter().any(|e| e.id == id) {

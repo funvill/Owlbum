@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, toAppError } from "../../api";
 import type { HfModel } from "../../api/bindings/HfModel";
 import type { Method } from "../../api/bindings/Method";
@@ -7,14 +7,13 @@ import type { ModelsState } from "../../api/bindings/ModelsState";
 import type { Tagger } from "../../api/bindings/Tagger";
 import type { TaggerList } from "../../api/bindings/TaggerList";
 import type { WordList } from "../../api/bindings/WordList";
-import { Button, Checkbox, RadioGroup, SelectField, TextArea, TextField } from "../../controls";
+import { Button, Checkbox, SelectField, TextArea, TextField } from "../../controls";
 import { taggingSettingsText as t } from "../../text/app";
 import { LicenceNote } from "./LicenceNote";
 import { ProgramTest } from "./ProgramTest";
 import { ModelSearch } from "./TaggingModels";
 import {
   METHODS,
-  TEMPLATES,
   draftOf,
   formFor,
   formOf,
@@ -27,7 +26,6 @@ import {
   type FormProblems,
   type ProgramForm,
   type TaggerForm,
-  type TemplateId,
 } from "./taggers";
 
 interface AddTaggerProps {
@@ -54,30 +52,25 @@ function without<K extends string>(problems: Partial<Record<K, string>>, field: 
 type Field = keyof FormProblems | "words" | "method";
 
 /**
- * Add tagger…: pick a template (Description, Objects, Keywords, Species, Birds,
- * Your own words, Local program or Blank), then set the name, method, model
+ * Edit a tagger, or set up a local program, with its name, method, model
  * and options (issue 284). A Local program has a command or an address in
  * place of a model, and "Test on this photo" (issue 286). The model comes from the catalogue or from the Hugging Face
  * search. Owlbum checks the tagger; a refusal shows under its field.
  */
 export function AddTagger({ state, onAddModel, onModelsChanged, onAdded, onClose, editing }: AddTaggerProps) {
   const w = t.add;
-  const titleId = useId();
   const box = useRef<HTMLElement>(null);
-  const [template, setTemplate] = useState<TemplateId>("description");
-  const [form, setForm] = useState<TaggerForm | null>(editing === undefined ? null : formOf(editing));
+  const [form, setForm] = useState<TaggerForm>(editing === undefined ? formFor("program", state.models, state.taggers.taggers) : formOf(editing));
   /** The other taggers: a name must differ from theirs. */
   const others = editing === undefined ? state.taggers.taggers : state.taggers.taggers.filter((x) => x.id !== editing.id);
   const [problems, setProblems] = useState<Partial<Record<Field, string>>>({});
   const [general, setGeneral] = useState<string | null>(null);
   const [finding, setFinding] = useState(false);
-  const [templateUsed, setTemplateUsed] = useState<TemplateId | null>(null);
   const [saving, setSaving] = useState(false);
   /** A model added from this computer (issue 310), shown until the models are read again. */
   const [addedHere, setAddedHere] = useState<ModelInfo[]>([]);
   const [addingFolder, setAddingFolder] = useState(false);
   const models = [...state.models.filter((m) => !addedHere.some((a) => a.id === m.id)), ...addedHere];
-  const step = form === null ? "template" : "details";
   /** Counts refused saves: after each, the first field with a problem gets the focus. */
   const [refusals, setRefusals] = useState(0);
 
@@ -88,16 +81,7 @@ export function AddTagger({ state, onAddModel, onModelsChanged, onAdded, onClose
   // Each step starts at its first control.
   useEffect(() => {
     box.current?.querySelector<HTMLElement>("input, select, textarea")?.focus();
-  }, [step]);
-
-  const next = () => {
-    const f = formFor(template, state.models, state.taggers.taggers);
-    setForm(f);
-    setProblems({});
-    setGeneral(null);
-    setFinding(template === "species" && f.model === "");
-    setTemplateUsed(template);
-  };
+  }, [editing?.id]);
 
   const change = (f: TaggerForm, field?: Field) => {
     setForm(f);
@@ -135,11 +119,19 @@ export function AddTagger({ state, onAddModel, onModelsChanged, onAdded, onClose
   };
 
   const addModel = async (found: HfModel) => {
-    const added = await onAddModel(found);
-    if (added === null) return false;
-    setForm((f) => (f === null ? f : withModel({ ...f, method: added.method }, added.id, [...state.models, added])));
-    setProblems((p) => without(p, "model"));
-    return true;
+    try {
+      const added = await onAddModel(found);
+      if (added === null) {
+        setGeneral(t.addModel.incompatible);
+        return false;
+      }
+      setForm((f) => withModel({ ...f, method: added.method }, added.id, [...state.models, added]));
+      setProblems((p) => without(p, "model"));
+      return true;
+    } catch (e) {
+      setGeneral(toAppError(e).message);
+      return false;
+    }
   };
 
   /** Add from this computer (issue 310): the folder picker, then the model is checked, copied and chosen. */
@@ -180,32 +172,7 @@ export function AddTagger({ state, onAddModel, onModelsChanged, onAdded, onClose
   };
 
   return (
-    <section ref={box} className="ow-tagging-settings__add" aria-labelledby={titleId}>
-      <h4 id={titleId} className="ow-settings__subheading">
-        {editing === undefined ? w.title : t.editTitle(editing.name)}
-      </h4>
-      {form === null ? (
-        <form
-          className="ow-tagging-settings__add-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            next();
-          }}
-        >
-          <RadioGroup
-            label={w.templates}
-            value={template}
-            options={TEMPLATES.map((id) => ({ value: id, label: w.template[id].label, description: w.template[id].note }))}
-            onChange={(v) => setTemplate(v as TemplateId)}
-          />
-          <div className="ow-tagging-settings__add-buttons">
-            <Button onClick={onClose}>{w.cancel}</Button>
-            <Button kind="primary" type="submit">
-              {w.next}
-            </Button>
-          </div>
-        </form>
-      ) : (
+    <section ref={box} className="ow-tagging-settings__add" aria-label={editing === undefined ? t.addModel.program : t.editTitle(editing.name)}>
         <form
           className="ow-tagging-settings__add-form"
           noValidate
@@ -231,14 +198,6 @@ export function AddTagger({ state, onAddModel, onModelsChanged, onAdded, onClose
               onChange={(id) => change(withModel(form, id, models), "model")}
               error={problems.model}
             />
-          )}
-          {templateUsed === "birds" && form.method === "classify" && (
-            <div className="ow-tagging-settings__birds">
-              <p className="ow-settings__note">{w.birdsNote}</p>
-              <Button size="sm" onClick={() => void api().invoke("app_open_manual")}>
-                {w.openManual}
-              </Button>
-            </div>
           )}
           {form.method !== "describe" && !local && (
             <div className="ow-tagging-settings__find">
@@ -293,23 +252,12 @@ export function AddTagger({ state, onAddModel, onModelsChanged, onAdded, onClose
             </p>
           )}
           <div className="ow-tagging-settings__add-buttons">
-            {editing === undefined && (
-              <Button
-                onClick={() => {
-                  setForm(null);
-                  setFinding(false);
-                }}
-              >
-                {w.back}
-              </Button>
-            )}
             <Button onClick={onClose}>{w.cancel}</Button>
             <Button kind="primary" type="submit" busy={saving}>
               {editing === undefined ? w.submit : t.save}
             </Button>
           </div>
         </form>
-      )}
     </section>
   );
 }

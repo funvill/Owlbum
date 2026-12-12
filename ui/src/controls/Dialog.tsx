@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { controlsText } from "../text/controls";
 import { IconButton } from "./Button";
@@ -54,7 +54,7 @@ function OpenDialog({ title, onClose, children, actions, size = "sm", alert = fa
   const body = useRef<HTMLDivElement>(null);
   const pressedOnBackdrop = useRef(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const root = layerRoot();
     if (dialogs.length === 0) {

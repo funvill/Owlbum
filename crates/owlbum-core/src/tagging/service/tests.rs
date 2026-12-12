@@ -1906,7 +1906,21 @@ license: cc-by-nc-4.0
 ",
     )
     .unwrap();
-    let info = t.add_folder(&folder).unwrap();
+    let preview = t.inspect_model_folder(&folder).unwrap();
+    assert!(preview.model.local);
+    assert_eq!(preview.model.state, InstallState::Absent);
+    assert!(custom::load(t.models_dir()).is_empty());
+    assert!(!t.models_dir().join(&preview.model.id).exists());
+    std::fs::write(folder.join("model.onnx"), b"changed").unwrap();
+    assert_eq!(
+        t.add_inspected_folder(&folder, &preview.revision)
+            .unwrap_err()
+            .code,
+        ErrorCode::ModelNotUsable
+    );
+    assert!(custom::load(t.models_dir()).is_empty());
+    std::fs::write(folder.join("model.onnx"), b"weights").unwrap();
+    let info = t.add_inspected_folder(&folder, &preview.revision).unwrap();
     assert!(info.id.starts_with("local-my-birds-"), "{}", info.id);
     assert!(info.local);
     assert_eq!(info.method, Method::Classify);
@@ -2592,4 +2606,21 @@ fn a_local_program_is_told_the_photo_s_title() {
             "This is a bald eagle. Describe it."
         ]
     );
+}
+
+#[test]
+fn model_preview_does_not_register_or_download_a_model() {
+    use hf::tests::{ApiFetch, BIRD, BIRD_REV};
+    let (t, _tmp) = over_api(ApiFetch::bird());
+    let before = t.models().models;
+    let preview = t
+        .inspect_model(&format!("https://hf.co/{BIRD}/tree/{BIRD_REV}"))
+        .unwrap();
+    assert_eq!(preview.model.method, Method::Classify);
+    assert_eq!(preview.revision, BIRD_REV);
+    assert_eq!(t.models().models, before);
+    assert!(custom::load(t.models_dir()).is_empty());
+    assert!(t.models().downloading.is_none());
+    t.shutdown();
+    drop(t);
 }

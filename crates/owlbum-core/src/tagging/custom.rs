@@ -170,6 +170,15 @@ fn copy_hashed(from: &Path, to: &Path) -> std::io::Result<String> {
 /// a `README.md` whose `license:` line names the licence. A model already
 /// copied is not copied again. The error is the sentence to show.
 pub fn from_folder(folder: &Path, models: &Path) -> Result<Entry, String> {
+    folder_entry(folder, Some(models))
+}
+
+/// Validate and hash a local model without making a copy or registering it.
+pub fn inspect_folder(folder: &Path) -> Result<Entry, String> {
+    folder_entry(folder, None)
+}
+
+fn folder_entry(folder: &Path, models: Option<&Path>) -> Result<Entry, String> {
     use crate::text::tagging as words;
     let raw_name = folder
         .file_name()
@@ -259,15 +268,35 @@ pub fn from_folder(folder: &Path, models: &Path) -> Result<Entry, String> {
     // Copied into a folder of its own first: the id needs the ONNX
     // file's hash.
     let failed = |e: std::io::Error| words::local_copy_failed(&e.to_string());
-    let incoming = models.join(format!("local-incoming-{}", uuid::Uuid::new_v4().simple()));
-    std::fs::create_dir_all(&incoming).map_err(failed)?;
+    let incoming =
+        models.map(|m| m.join(format!("local-incoming-{}", uuid::Uuid::new_v4().simple())));
+    if let Some(dir) = &incoming {
+        std::fs::create_dir_all(dir).map_err(failed)?;
+    }
     let copied = (|| -> std::io::Result<Vec<hf::EntryFile>> {
         let mut files = Vec::new();
         for n in &keep {
-            let sha256 = copy_hashed(&folder.join(n), &incoming.join(n))?;
+            let sha256 = match &incoming {
+                Some(dir) => copy_hashed(&folder.join(n), &dir.join(n))?,
+                None => {
+                    use sha2::{Digest, Sha256};
+                    use std::io::Read;
+                    let mut file = std::fs::File::open(folder.join(n))?;
+                    let mut hash = Sha256::new();
+                    let mut buf = vec![0u8; 1 << 20];
+                    loop {
+                        let count = file.read(&mut buf)?;
+                        if count == 0 {
+                            break;
+                        }
+                        hash.update(&buf[..count]);
+                    }
+                    super::install::hex(&hash.finalize())
+                }
+            };
             files.push(hf::EntryFile {
                 path: n.clone(),
-                bytes: std::fs::metadata(incoming.join(n))?.len(),
+                bytes: std::fs::metadata(folder.join(n))?.len(),
                 sha256,
             });
         }
@@ -276,7 +305,9 @@ pub fn from_folder(folder: &Path, models: &Path) -> Result<Entry, String> {
     let files = match copied {
         Ok(f) => f,
         Err(e) => {
-            let _ = std::fs::remove_dir_all(&incoming);
+            if let Some(dir) = &incoming {
+                let _ = std::fs::remove_dir_all(dir);
+            }
             return Err(failed(e));
         }
     };
@@ -299,6 +330,9 @@ pub fn from_folder(folder: &Path, models: &Path) -> Result<Entry, String> {
         text_onnx: None,
         min_cosine: None,
         source: Source::Local,
+    };
+    let (Some(models), Some(incoming)) = (models, incoming) else {
+        return Ok(entry);
     };
     let dir = models.join(&entry.id);
     if dir.exists() {

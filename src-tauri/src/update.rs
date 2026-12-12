@@ -26,6 +26,9 @@ pub trait UpdateSource: Send + Sync {
     /// administrator password first (a Linux `.deb`), or a problem that
     /// stops the install ("Cannot install").
     fn install_check(&self) -> rules::InstallCheck;
+    /// Whether a downloaded version installs by itself when Owlbum closes
+    /// (a Linux AppImage).
+    fn installs_on_close(&self) -> bool;
     /// Installs the new version. On Windows the installer takes over and
     /// this process ends.
     fn install(&self) -> Result<(), String>;
@@ -133,6 +136,15 @@ fn say<R: Runtime>(app: &AppHandle<R>, message: UpdateMessage) {
     let _ = crate::events::emit(app, &message);
 }
 
+/// "Ready to install", with what closing Owlbum would do to it.
+fn say_downloaded<R: Runtime>(app: &AppHandle<R>, version: String) {
+    let on_close = app
+        .try_state::<Updates>()
+        .and_then(|u| u.source())
+        .is_some_and(|s| s.installs_on_close());
+    say(app, UpdateMessage::Downloaded { version, on_close });
+}
+
 fn current_version() -> String {
     owlbum_core::app::version().version
 }
@@ -182,12 +194,7 @@ pub fn check<R: Runtime>(app: &AppHandle<R>, manual: bool) {
             return;
         }
         UpdateStateKind::Ready if manual => {
-            say(
-                app,
-                UpdateMessage::Downloaded {
-                    version: now.version.unwrap_or_default(),
-                },
-            );
+            say_downloaded(app, now.version.unwrap_or_default());
             return;
         }
         _ => return,
@@ -285,7 +292,7 @@ pub fn download<R: Runtime>(app: &AppHandle<R>) {
             Ok(()) => {
                 tracing::info!(target: "update", "{version} downloaded and verified");
                 set(&app, state(UpdateStateKind::Ready, Some(version.clone())));
-                say(&app, UpdateMessage::Downloaded { version });
+                say_downloaded(&app, version);
             }
             Err(e) => {
                 tracing::warn!(target: "update", "the download failed: {e}");
@@ -392,6 +399,44 @@ pub fn after_close<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
+/// Owlbum is closing for good, and its album is closed: an AppImage update
+/// that was downloaded and left for later is installed now, so the next
+/// start is the new version (docs/08, "Install", issue 324). Nothing is
+/// started again. A failure is kept for the next start to say.
+pub fn install_on_close<R: Runtime>(app: &AppHandle<R>) {
+    let Some(updates) = app.try_state::<Updates>() else {
+        return;
+    };
+    let now = updates.current();
+    // `Installing`: Restart now was chosen while a close was under way.
+    if !matches!(
+        now.state,
+        UpdateStateKind::Ready | UpdateStateKind::Installing
+    ) {
+        return;
+    }
+    let Some(source) = updates.source().filter(|s| s.installs_on_close()) else {
+        return;
+    };
+    let version = now.version.unwrap_or_default();
+    tracing::info!(target: "update", "installing {version} while closing");
+    let done = match source.install_check() {
+        rules::InstallCheck::Cannot(problem) => Err(problem),
+        rules::InstallCheck::Go | rules::InstallCheck::AskPassword => source.install(),
+    };
+    match done {
+        Ok(()) => {
+            tracing::info!(target: "update", "{version} is installed; the next start runs it");
+        }
+        Err(e) => {
+            tracing::error!(target: "update", "the install failed: {e}");
+            if let Some(data) = app.try_state::<AppData>() {
+                rules::record_install_failed(data.dir(), &e);
+            }
+        }
+    }
+}
+
 /// At `app_startup`: an install the copy before could not run is said now
 /// ("Install failed"), once.
 pub fn report_failed_install<R: Runtime>(app: &AppHandle<R>) {
@@ -414,7 +459,7 @@ pub fn menu_chosen<R: Runtime>(app: &AppHandle<R>) {
                 .try_state::<Updates>()
                 .and_then(|u| u.current().version)
                 .unwrap_or_default();
-            say(app, UpdateMessage::Downloaded { version });
+            say_downloaded(app, version);
         }
         _ => check(app, true),
     }
@@ -550,6 +595,10 @@ impl<R: Runtime> UpdateSource for PluginSource<R> {
         )
     }
 
+    fn installs_on_close(&self) -> bool {
+        rules::installs_on_close(&package())
+    }
+
     fn install(&self) -> Result<(), String> {
         let update = self
             .offered
@@ -563,10 +612,13 @@ impl<R: Runtime> UpdateSource for PluginSource<R> {
             .unwrap_or_else(PoisonError::into_inner)
             .take()
             .ok_or("the downloaded update is gone.")?;
-        if package() == rules::Package::Deb {
-            return install_deb(&bytes, &update.version);
+        match package() {
+            rules::Package::Deb => install_deb(&bytes, &update.version),
+            // Not by the plugin, which moves the old file away before it
+            // writes the new one (issue 324).
+            rules::Package::AppImage(file) => rules::replace_appimage(&file, &bytes),
+            rules::Package::Other => update.install(bytes).map_err(|e| e.to_string()),
         }
-        update.install(bytes).map_err(|e| e.to_string())
     }
 }
 

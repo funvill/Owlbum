@@ -76,7 +76,7 @@ function shape(m: UpdateMessage): Shape {
       };
     case "downloaded":
       return {
-        text: u.downloaded(m.version),
+        text: u.downloaded(m.version, m.on_close),
         buttons: [
           { label: u.restartNow, act: () => updateCommand("app_update_install") },
           { label: u.later, act: () => {} },

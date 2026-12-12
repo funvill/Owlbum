@@ -272,6 +272,8 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
         }
         return;
     }
+    // A downloaded AppImage update goes in now (docs/08, "Install").
+    crate::update::install_on_close(app);
     tracing::info!(target: "app", "closing");
     match closing.exit_hook() {
         Some(hook) => hook(Exit::Closed),

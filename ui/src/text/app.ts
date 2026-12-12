@@ -308,7 +308,12 @@ export const updateText = {
   close: "Close",
   downloadFailed: (reason: string) => `The update did not download: ${reason}`,
   tryAgain: "Try again",
-  downloaded: (version: string) => `Owlbum ${version} is ready to install. Owlbum will close and start again.`,
+  downloaded: (version: string, onClose: boolean) =>
+    `Owlbum ${version} is ready to install. Owlbum will close and start again. ${
+      onClose
+        ? "If you choose Later, Owlbum installs it when you close it."
+        : "If you choose Later and close Owlbum, the update has to be downloaded again."
+    }`,
   restartNow: "Restart now",
   cannotInstall: (problem: string) =>
     `Owlbum cannot install this update by itself: ${problem} Download it from the release page and install it from there.`,

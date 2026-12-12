@@ -15,6 +15,13 @@ the window's title shows the version that is running.
   password, or the password prompt was closed, Owlbum started the old
   version again without a word. It now says that the update did not
   install, why, and how to install it by hand (#324).
+- With the Linux AppImage, choosing Later after downloading an update and
+  then closing Owlbum lost the update without a word, and the old version
+  started again. Owlbum now installs it as it closes, so the next start is
+  the new version. On Windows and with the `.deb`, the message now says
+  that the update has to be downloaded again (#324).
+- An AppImage update that is interrupted, as when the computer shuts down,
+  can no longer leave a broken program file (#324).
 
 ## [0.2.21] - 2026-12-10
 

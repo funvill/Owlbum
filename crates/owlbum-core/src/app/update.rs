@@ -87,8 +87,10 @@ pub enum UpdateMessage {
     NotSetUp,
     /// The download failed: Try again, Close.
     DownloadFailed { reason: String },
-    /// The installer is ready: Restart now, Later.
-    Downloaded { version: String },
+    /// The installer is ready: Restart now, Later. `on_close`: after Later
+    /// it installs when Owlbum closes ([`installs_on_close`]); otherwise
+    /// closing Owlbum loses the download.
+    Downloaded { version: String, on_close: bool },
     /// Something stops the install before anything closes.
     CannotInstall { problem: String },
     /// A Linux `.deb` installs through `pkexec`, which asks for an
@@ -243,6 +245,47 @@ pub fn install_check(
     }
 }
 
+/// Whether a downloaded update installs by itself when Owlbum closes
+/// (docs/08, "Install", issue 324): only an AppImage, which needs no
+/// installer window, no password and no second start.
+pub fn installs_on_close(package: &Package) -> bool {
+    matches!(package, Package::AppImage(_))
+}
+
+/// Puts a new AppImage in the old one's place (docs/08, "Install", issue
+/// 324). The new file is written in full beside the old one and then takes
+/// its name in one step, so a computer that shuts down in between keeps a
+/// whole program. The file's name and permissions stay; a link to it is
+/// followed.
+///
+/// # Errors
+///
+/// The words of what went wrong; the old file is then untouched.
+pub fn replace_appimage(file: &std::path::Path, new: &[u8]) -> Result<(), String> {
+    use std::io::Write;
+    if !new.starts_with(b"\x7fELF") {
+        return Err("the downloaded file is not an AppImage.".to_owned());
+    }
+    let write = || -> std::io::Result<()> {
+        let file = std::fs::canonicalize(file)?;
+        let permissions = std::fs::metadata(&file)?.permissions();
+        let beside = file.with_file_name(format!(".owlbum-update-{}", std::process::id()));
+        let written = (|| {
+            let mut out = std::fs::File::create(&beside)?;
+            out.write_all(new)?;
+            out.set_permissions(permissions)?;
+            out.sync_all()?;
+            drop(out);
+            std::fs::rename(&beside, &file)
+        })();
+        if written.is_err() {
+            let _ = std::fs::remove_file(&beside);
+        }
+        written
+    };
+    write().map_err(|e| format!("{}: {e}", file.display()))
+}
+
 /// Whether a new file can be made in `folder`: one is made and removed.
 pub fn folder_writable(folder: &std::path::Path) -> bool {
     let probe = folder.join(format!(".owlbum-update-check-{}", std::process::id()));
@@ -305,7 +348,9 @@ mod tests {
 
     #[test]
     fn only_an_appimage_installs_when_owlbum_closes() {
-        assert!(installs_on_close(&Package::AppImage("/a/O.AppImage".into())));
+        assert!(installs_on_close(&Package::AppImage(
+            "/a/O.AppImage".into()
+        )));
         assert!(!installs_on_close(&Package::Deb));
         assert!(!installs_on_close(&Package::Other));
     }
@@ -332,7 +377,11 @@ mod tests {
             let mode = std::fs::metadata(&app).unwrap().permissions().mode();
             assert_eq!(mode & 0o777, 0o750, "still a program");
         }
-        assert_eq!(std::fs::read_dir(tmp.path()).unwrap().count(), 1, "nothing left over");
+        assert_eq!(
+            std::fs::read_dir(tmp.path()).unwrap().count(),
+            1,
+            "nothing left over"
+        );
 
         let gone = tmp.path().join("gone").join("O.AppImage");
         assert!(replace_appimage(&gone, b"\x7fELFnew").is_err());

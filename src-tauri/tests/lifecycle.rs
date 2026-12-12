@@ -332,9 +332,9 @@ fn download(f: &Fixture, fake: &Fake) {
 /// answers how the process would have ended.
 fn quit(f: &Fixture) -> Exit {
     let (tx, rx) = std::sync::mpsc::channel();
-    f.app
-        .state::<Closing>()
-        .set_exit_hook(Arc::new(move |how| drop(tx.send(how))));
+    f.app.state::<Closing>().set_exit_hook(Arc::new(move |how| {
+        let _ = tx.send(how);
+    }));
     invoke(&f.window, "app_quit", json!({})).unwrap();
     invoke(&f.window, "app_close_ready", json!({})).unwrap();
     rx.recv_timeout(Duration::from_secs(15)).expect("an exit")

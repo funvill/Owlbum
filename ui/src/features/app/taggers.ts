@@ -22,7 +22,7 @@ export function modelSpeed(seconds: number): string {
 }
 
 /** The methods a tagger can be given here. */
-export const METHODS: readonly Method[] = ["describe", "match_words", "classify", "local_program"];
+export const METHODS: readonly Method[] = ["describe", "match_words", "detect", "classify", "local_program"];
 
 /** The templates of Add tagger…, in the order shown. */
 export type TemplateId = "description" | "objects" | "keywords" | "species" | "birds" | "own" | "program" | "blank";
@@ -102,8 +102,12 @@ export function formFor(template: TemplateId, models: readonly ModelInfo[], tagg
   const name = freeName(template === "blank" ? "" : t.add.template[template].label, taggers);
   switch (template) {
     case "description":
-    case "objects":
       return { ...blank, name, method: "describe", model: first("describe")?.id ?? "" };
+    case "objects": {
+      const detector = first("detect");
+      return detector === undefined ? { ...blank, name, method: "describe", model: first("describe")?.id ?? "" }
+        : { ...blank, name, method: "detect", model: detector.id };
+    }
     case "keywords":
     case "own": {
       const clip = first("match_words", (m) => m.words === "keywords");

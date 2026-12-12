@@ -22,6 +22,7 @@ use tokenizers::Tokenizer;
 use super::backend::{BackendError, Deadline, TagBackend, TagImage, TextEmbedder, Words};
 use super::catalogue::{Family, ModelChoice};
 use super::classify::{self, Spec};
+use super::detect;
 use super::results::{self, Described, KeywordScore, Keyworded, Scoring};
 use super::vocabulary::VOCABULARY;
 use super::zeroshot;
@@ -1038,6 +1039,78 @@ fn choose(row: &[f32], banned: &[u32], pick: Pick, rng: &mut u64) -> u32 {
 
 /// A custom image classifier (docs/07-tagging.md, "Custom models"): one
 /// session, one picture in, one score for each label out.
+struct Detector {
+    session: Session,
+    input: String,
+    spec: detect::Spec,
+}
+
+impl Detector {
+    fn load(model: &ModelChoice, dir: &Path, threads: usize) -> Result<Self, BackendError> {
+        let file =
+            super::custom::onnx_file(model).ok_or_else(|| load_err("it has no ONNX file"))?;
+        let config = read_json(dir, super::hf::CONFIG)?;
+        let pre = read_json(dir, super::hf::PREPROCESSOR)?;
+        let spec = detect::parse(&config, &pre).map_err(load_err)?;
+        let session = session(dir, file, threads)?;
+        let shape = |o: &ort::value::Outlet| -> Vec<i64> {
+            o.dtype()
+                .tensor_shape()
+                .map(|s| s.iter().copied().collect())
+                .unwrap_or_default()
+        };
+        let input = session
+            .inputs()
+            .first()
+            .ok_or_else(|| load_err("it has no image input"))?;
+        let output = |name: &str| session.outputs().iter().find(|o| o.name() == name);
+        let (Some(logits), Some(boxes)) = (output("logits"), output("pred_boxes")) else {
+            return Err(load_err("the detector must return logits and pred_boxes"));
+        };
+        if session.inputs().len() != 1
+            || [input, logits, boxes]
+                .iter()
+                .any(|o| o.dtype().tensor_type() != Some(ort::value::TensorElementType::Float32))
+        {
+            return Err(load_err(
+                "the detector must take one float RGB image and return float scores and boxes",
+            ));
+        }
+        detect::check_shapes(&spec, &shape(input), &shape(logits), &shape(boxes))
+            .map_err(load_err)?;
+        let input = input.name().to_owned();
+        Ok(Self {
+            session,
+            input,
+            spec,
+        })
+    }
+
+    fn detect(
+        &mut self,
+        scoring: &Scoring,
+        image: &TagImage,
+        deadline: &Deadline,
+    ) -> Result<Described, BackendError> {
+        deadline.check()?;
+        if image.rgb.width() == 0 || image.rgb.height() == 0 {
+            return Err(BackendError::Photo("the picture has no pixels".into()));
+        }
+        let (shape, data) = detect::tensor(&self.spec, image.rgb);
+        let input = Tensor::from_array((shape, data)).map_err(lost)?;
+        let dog = Watchdog::start(deadline)?;
+        let out = self
+            .session
+            .run_with_options(ort::inputs![self.input.as_str() => input], &dog.options)
+            .map_err(run_err(deadline))?;
+        let (_, logits) = out["logits"].try_extract_tensor::<f32>().map_err(lost)?;
+        let (_, boxes) = out["pred_boxes"]
+            .try_extract_tensor::<f32>()
+            .map_err(lost)?;
+        detect::objects(&self.spec, logits, boxes, scoring).map_err(BackendError::Photo)
+    }
+}
+
 struct Classifier {
     session: Session,
     input: String,
@@ -1300,6 +1373,7 @@ enum Runner {
     Florence(Box<Florence>),
     Clip(Clip),
     Classifier(Classifier),
+    Detector(Detector),
     ClipSpecies(ClipSpecies),
 }
 
@@ -1376,6 +1450,7 @@ impl TagBackend for OnnxBackend {
             Family::Florence2 => Runner::Florence(Box::new(Florence::load(dir, threads)?)),
             Family::Clip => Runner::Clip(Clip::load(model, dir, threads, deadline)?),
             Family::Classifier => Runner::Classifier(Classifier::load(model, dir, threads)?),
+            Family::Detector => Runner::Detector(Detector::load(model, dir, threads)?),
             Family::ClipSpecies => Runner::ClipSpecies(ClipSpecies::load(dir, model, threads)?),
             Family::Fake => return Err(load_err("a fake model cannot run here")),
             Family::Program => return Err(load_err("a local program has no model")),
@@ -1477,6 +1552,21 @@ impl TagBackend for OnnxBackend {
         match self.runner(model)? {
             Runner::Classifier(c) => c.classify(scoring, image, deadline),
             _ => Err(BackendError::Lost(format!("{model} is not a classifier"))),
+        }
+    }
+
+    fn detect(
+        &mut self,
+        model: &str,
+        scoring: &Scoring,
+        image: &TagImage,
+        deadline: &Deadline,
+    ) -> Result<Described, BackendError> {
+        match self.runner(model)? {
+            Runner::Detector(d) => d.detect(scoring, image, deadline),
+            _ => Err(BackendError::Lost(format!(
+                "{model} is not an object detector"
+            ))),
         }
     }
 
@@ -1612,6 +1702,65 @@ mod tests {
         if let Ok(expect) = std::env::var("OWLBUM_TEST_CLASSIFIER_EXPECT") {
             assert!(species.iter().any(|k| k.label == expect), "{species:?}");
         }
+    }
+
+    /// Optional real-model contract check; never downloads or reads an album.
+    #[test]
+    fn a_dfine_detector_when_one_is_given() {
+        let Some(dir) = std::env::var_os("OWLBUM_TEST_DETECTOR").map(PathBuf::from) else {
+            return;
+        };
+        let file = |path: &str| super::super::hf::EntryFile {
+            path: path.into(),
+            bytes: 1,
+            sha256: "0".repeat(64),
+        };
+        let entry = super::super::hf::Entry {
+            id: "hf-test-detector-00000000".into(),
+            repo: "test/detector".into(),
+            revision: "0".repeat(40),
+            licence: "apache-2.0".into(),
+            onnx: "model.onnx".into(),
+            files: vec![
+                file("config.json"),
+                file("preprocessor_config.json"),
+                file("model.onnx"),
+            ],
+            labels: 80,
+            threshold: 0.5,
+            kind: super::super::hf::Kind::Detector,
+            text_onnx: None,
+            min_cosine: None,
+            source: super::super::hf::Source::Local,
+        };
+        let m = Box::leak(Box::new(super::super::custom::choice(
+            &entry,
+            Family::Classifier,
+        )));
+        let mut backend = OnnxBackend::new().expect("ONNX Runtime starts");
+        let deadline = Deadline::after(Duration::from_secs(120));
+        backend
+            .load(m, &dir, 2, &deadline)
+            .expect("the detector loads");
+        let black = image::RgbImage::new(23, 17);
+        let out = backend
+            .detect(
+                m.id,
+                &Scoring {
+                    threshold: 0.5,
+                    floor: None,
+                    max: 100,
+                    closer: false,
+                },
+                &TagImage {
+                    rgb: &black,
+                    name: "generated black image",
+                },
+                &deadline,
+            )
+            .expect("the detector runs");
+        assert!(out.description.is_none());
+        assert!(out.objects.is_empty() && out.found.is_empty());
     }
 
     /// The opt-in photos: `;`-separated paths, decoded.
@@ -1935,7 +2084,7 @@ mod tests {
                     assert!(o.keywords.iter().all(|k| own.contains(&k.label)));
                     assert_eq!(o.vector, k.vector, "one picture, one vector");
                 }
-                Method::Classify | Method::LocalProgram => {}
+                Method::Classify | Method::Detect | Method::LocalProgram => {}
             }
             b.unload(m.id);
         }

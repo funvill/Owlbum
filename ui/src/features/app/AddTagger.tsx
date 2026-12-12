@@ -204,14 +204,14 @@ export function AddTagger({ state, onAddModel, onModelsChanged, onAdded, onClose
               <Button size="sm" aria-expanded={finding} onClick={() => setFinding((v) => !v)}>
                 {finding ? w.hideFind : w.findModel}
               </Button>
-              {form.method === "classify" && (
+              {(form.method === "classify" || form.method === "detect") && (
                 <Button size="sm" busy={addingFolder} onClick={() => void addFolder()}>
                   {w.addFolder}
                 </Button>
               )}
             </div>
           )}
-          {form.method === "classify" && <p className="ow-settings__note">{w.addFolderNote}</p>}
+          {(form.method === "classify" || form.method === "detect") && <p className="ow-settings__note">{w.addFolderNote}</p>}
           {finding && form.method !== "describe" && !local && <ModelSearch onAdd={addModel} />}
           {form.method === "classify" && (
             <Checkbox label={w.lookCloser} description={w.lookCloserNote} checked={form.closer} onChange={(v) => change({ ...form, closer: v })} />
@@ -233,7 +233,7 @@ export function AddTagger({ state, onAddModel, onModelsChanged, onAdded, onClose
                 {...err("threshold")}
               />
               <TextField
-                label={w.maxLabels}
+                label={form.method === "detect" ? w.maxObjects : w.maxLabels}
                 type="number"
                 inputMode="numeric"
                 min={1}

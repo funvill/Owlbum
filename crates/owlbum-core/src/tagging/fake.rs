@@ -470,6 +470,40 @@ impl TagBackend for FakeBackend {
         ))
     }
 
+    fn detect(
+        &mut self,
+        model: &str,
+        scoring: &Scoring,
+        image: &TagImage,
+        deadline: &Deadline,
+    ) -> Result<Described, BackendError> {
+        self.run(Method::Detect, model, image, deadline)?;
+        let labels: Vec<String> = words(image.name).into_iter().take(scoring.max).collect();
+        Ok(Described {
+            description: None,
+            objects: labels
+                .iter()
+                .map(|label| ObjectCount {
+                    label: label.clone(),
+                    count: 1,
+                })
+                .collect(),
+            found: labels
+                .into_iter()
+                .map(|label| Found {
+                    label,
+                    score: Some(0.9),
+                    at: Rect {
+                        x: 0.1,
+                        y: 0.2,
+                        w: 0.3,
+                        h: 0.4,
+                    },
+                })
+                .collect(),
+        })
+    }
+
     /// The file name's words that are in the list, each with score 1 /
     /// count (what the softmax gives when their cosines are equal and the
     /// rest far below), cut to the scoring's most; the vector from every

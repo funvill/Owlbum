@@ -164,6 +164,7 @@ pub enum Work {
     Describe,
     MatchWords(List, Scoring),
     Classify(Scoring),
+    Detect(Scoring),
     /// A Local program: what to run, its time limit, how labels are kept.
     Program(Arc<Program>, Duration, Scoring),
 }
@@ -196,6 +197,7 @@ impl Active {
                 Work::MatchWords(list, scoring)
             }
             Method::Classify => Work::Classify(scoring),
+            Method::Detect => Work::Detect(scoring),
             Method::LocalProgram => Work::Program(
                 Arc::new(t.options.program.clone()?),
                 local::time_limit(t.options.time_limit),
@@ -251,12 +253,12 @@ impl Pass {
             Work::MatchWords(List::Species, _) if !list_ready => Pass::List,
             Work::Describe | Work::Program(..) => Pass::Slow,
             Work::Classify(s) if s.closer => Pass::Slow,
-            Work::MatchWords(..) | Work::Classify(_)
+            Work::MatchWords(..) | Work::Classify(_) | Work::Detect(_)
                 if a.model.seconds_per_photo >= SLOW_SECONDS =>
             {
                 Pass::Slow
             }
-            Work::MatchWords(..) | Work::Classify(_) => Pass::Fast,
+            Work::MatchWords(..) | Work::Classify(_) | Work::Detect(_) => Pass::Fast,
         }
     }
 }
@@ -1842,6 +1844,7 @@ fn tag(
             let image = TagImage { rgb, name: &name };
             let limit = match t.work {
                 Work::Describe => shared.limits.describe,
+                Work::Detect(_) => shared.limits.keywords,
                 Work::MatchWords(..) => shared.limits.keywords,
                 // Look closer runs the model on up to about 30 parts.
                 Work::Classify(s) if s.closer => shared.limits.species * CLOSER_RUNS,
@@ -2022,6 +2025,7 @@ fn rerun_output(
         };
         let limit = match t.work {
             Work::Describe => shared.limits.describe,
+            Work::Detect(_) => shared.limits.keywords,
             Work::MatchWords(..) => shared.limits.keywords,
             Work::Classify(s) if s.closer => shared.limits.species * CLOSER_RUNS,
             Work::Classify(_) => shared.limits.species,
@@ -2345,6 +2349,11 @@ fn run_tagger(
         }
         Work::Classify(scoring) => {
             row.keywords = b.classify(m.id, scoring, image, deadline)?;
+        }
+        Work::Detect(scoring) => {
+            let result = b.detect(m.id, scoring, image, deadline)?;
+            row.objects = result.objects;
+            row.found = result.found;
         }
         Work::Program(..) => return Err(BackendError::Lost("not a model".into())),
     }

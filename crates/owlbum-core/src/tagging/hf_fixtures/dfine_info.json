@@ -1,0 +1,38 @@
+{
+  "id": "onnx-community/dfine_s_coco-ONNX",
+  "sha": "a3cf03147a9b86c78475139115c8ac142577352d",
+  "pipeline_tag": "object-detection",
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "d_fine",
+    "object-detection",
+    "base_model:ustc-community/dfine-small-coco",
+    "base_model:quantized:ustc-community/dfine-small-coco",
+    "region:us"
+  ],
+  "gated": false,
+  "private": false,
+  "siblings": [
+    {
+      "rfilename": "config.json",
+      "blobId": "22fcb7d42e2f76cc3001d5a8704e3bc2674e204b",
+      "size": 6656
+    },
+    {
+      "rfilename": "onnx/model.onnx",
+      "blobId": "c9bccf039170fd4e77da589ca59ec41f0b0d2114",
+      "size": 41535197,
+      "lfs": {
+        "sha256": "cd8a49a945feda6d28c6304ae8ae85c2759ba1d78a5a83a22c5ce8db82ef7238",
+        "size": 41535197,
+        "pointerSize": 133
+      }
+    },
+    {
+      "rfilename": "preprocessor_config.json",
+      "blobId": "fcdff16b42e5ebc51d28f59184490c6eff91a88b",
+      "size": 444
+    }
+  ]
+}

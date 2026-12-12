@@ -7,7 +7,7 @@ import type { ModelsState } from "../../api/bindings/ModelsState";
 import type { TaggerDraft } from "../../api/bindings/TaggerDraft";
 import { appError, createFakeApi, type FakeApi } from "../../api/fake";
 import { fakeStatus } from "../../api/fake/album";
-import { createTaggingFake, fakeBioclip, fakeLocalModel, fakeModelsState, idleProgress } from "../../api/fake/tagging";
+import { createTaggingFake, fakeBioclip, fakeDetector, fakeLocalModel, fakeModelsState, idleProgress } from "../../api/fake/tagging";
 import { Dialog } from "../../controls";
 import { seriousFindings } from "../../test/axe";
 import { taggingSettingsText as t } from "../../text/app";
@@ -79,13 +79,14 @@ describe("Settings → Photo tagging: the jobs (issue 329)", () => {
   it("shows three jobs with size, estimate and licence, and no scores", async () => {
     show();
     expect(await screen.findByRole("heading", { name: w.title })).toBeInTheDocument();
-    expect(jobCards()).toEqual(["tags", "descriptions", "birds"]);
+    expect(jobCards()).toEqual(["tags", "objects", "descriptions", "birds"]);
     const list = screen.getByRole("list", { name: w.list });
     const facts = (job: keyof typeof w.job) => card(job).getByText(w.change).parentElement;
     expect(facts("tags")).toHaveTextContent(/^CLIP base · 156 MB · estimate: 4 min for this album's 2,140 photos · MIT licence/);
     expect(facts("descriptions")).toHaveTextContent(/^Florence-2 base · 277 MB · estimate: 3 h 34 min for this album's 2,140 photos · MIT/);
     // An added model's speed is not a measurement, so no time is promised.
     expect(facts("birds")).toHaveTextContent(new RegExp(`^BioCLIP · 303 MB · ${w.notMeasured} · MIT licence`));
+    expect(facts("objects")).toHaveTextContent(new RegExp(`^D-FINE small · 42 MB · ${w.notMeasured} · Apache-2.0 licence`));
     expect(card("birds").getByText(w.slowStart)).toBeInTheDocument();
     expect(card("birds").getByText(new RegExp(w.birdsOnly))).toBeInTheDocument();
     expect(card("birds").queryByText(w.recommended)).toBeNull();
@@ -131,7 +132,7 @@ describe("Settings → Photo tagging: the jobs (issue 329)", () => {
     await waitFor(() => expect(calls(fake, "tagging_start")).toHaveLength(1));
     expect(useTaggingStore.getState().dismissed).toEqual(["C:\\Other"]);
     await waitFor(() => expect(screen.getByRole("heading", { name: w.yours })).toHaveFocus());
-    expect(jobCards()).toEqual(["descriptions", "birds"]);
+    expect(jobCards()).toEqual(["objects", "descriptions", "birds"]);
     expect(screen.getByText(`Tags added. ${w.thenDownload}`)).toBeInTheDocument();
     expect(await seriousFindings(document.body)).toEqual([]);
   });
@@ -154,7 +155,7 @@ describe("Settings → Photo tagging: the jobs (issue 329)", () => {
     const list = await yours();
     expect(within(list).getAllByRole("listitem").map((li) => li.querySelector("strong")?.textContent)).toEqual(["Tags", "Descriptions"]);
     expect(screen.queryByRole("region", { name: w.setUp.title })).toBeNull();
-    expect(jobCards()).toEqual(["birds"]);
+    expect(jobCards()).toEqual(["objects", "birds"]);
     await waitFor(() => expect(calls(fake, "tagging_download")).toEqual([{ model: "clip-base-q8" }]));
     expect(within(list).getByText(w.queued)).toBeInTheDocument();
     await finish(fake, "clip-base-q8");
@@ -215,7 +216,23 @@ describe("Settings → Photo tagging: the jobs (issue 329)", () => {
     ]);
     await waitFor(() => expect(calls(fake, "tagging_download")).toEqual([{ model: fakeBioclip().id }]));
     expect(await within(list).findByText("BioCLIP")).toBeInTheDocument();
-    expect(jobCards()).toEqual(["tags", "descriptions"]);
+    expect(jobCards()).toEqual(["tags", "objects", "descriptions"]);
+  });
+
+  it("adds the pinned Objects detector without changing the description job", async () => {
+    const user = userEvent.setup();
+    const fake = show();
+    await screen.findByRole("heading", { name: w.title });
+    await user.click(card("objects").getByRole("button", { name: w.getLabel("Objects", "D-FINE small") }));
+    await yours();
+    expect(calls(fake, "tagging_custom_add")).toEqual([{
+      repo: "onnx-community/dfine_s_coco-ONNX", revision: "a3cf03147a9b86c78475139115c8ac142577352d",
+    }]);
+    expect(calls(fake, "tagging_tagger_add")).toEqual([{ tagger: draft("Objects", "detect", fakeDetector().id) }]);
+    await waitFor(() => expect(calls(fake, "tagging_download")).toEqual([{ model: fakeDetector().id }]));
+    expect(jobCards()).toEqual(["tags", "descriptions", "birds"]);
+    expect(jobOf({ ...draft("Find", "detect", fakeDetector().id), id: "find", paused: false }, [fakeDetector()])).toBe("objects");
+    expect(choicesFor("objects", [fakeDetector()]).map((m) => m.key)).toEqual([fakeDetector().id]);
   });
 
   it("promises only what the model chosen can name", async () => {
@@ -346,7 +363,7 @@ describe("Settings → Photo tagging: someone who has taggers already (issue 329
     });
     const list = await yours();
     expect(within(list).getAllByRole("listitem").map((li) => li.querySelector("strong")?.textContent)).toEqual(["Description", "Keywords", "Ollama"]);
-    expect(jobCards()).toEqual(["birds"]);
+    expect(jobCards()).toEqual(["objects", "birds"]);
     expect(screen.queryByRole("region", { name: w.setUp.title })).toBeNull();
     expect(screen.getByRole("heading", { name: w.another })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: t.menu("Ollama") }));

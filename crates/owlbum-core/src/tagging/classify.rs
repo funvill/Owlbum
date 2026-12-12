@@ -132,7 +132,7 @@ pub fn labels_are_names(labels: &[String]) -> bool {
 
 /// The labels of `config.json`: `id2label` (transformers) or
 /// `label_names` (timm), in output order.
-fn labels(config: &Value) -> Result<Vec<String>, String> {
+pub(crate) fn labels(config: &Value) -> Result<Vec<String>, String> {
     let raw: Vec<String> = if let Some(map) = config["id2label"].as_object() {
         let mut out = vec![None; map.len()];
         for (k, v) in map {

@@ -1000,7 +1000,9 @@ impl Tagging {
         let existing = self.models().models.into_iter().find(|m| m.id == e.id);
         let model = existing.unwrap_or_else(|| ModelInfo {
             id: e.id.clone(),
-            method: if clip {
+            method: if e.kind == hf::Kind::Detector {
+                Method::Detect
+            } else if clip {
                 Method::MatchWords
             } else {
                 Method::Classify

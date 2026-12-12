@@ -48,6 +48,8 @@ pub enum Kind {
     /// (a) An ONNX image classifier: one picture in, a score per label out.
     #[default]
     Classifier,
+    /// A supported D-FINE object detector.
+    Detector,
     /// (b) A CLIP-family model such as BioCLIP: an image encoder and a text
     /// encoder, run against the species list compiled into Owlbum.
     Clip,
@@ -245,7 +247,8 @@ pub fn listing(v: &Value) -> Option<Listing> {
         .filter_map(Value::as_str)
         .find_map(|t| t.strip_prefix("license:"))
         .filter(|l| !l.is_empty() && *l != "unknown" && l.len() <= 64)
-        .map(str::to_owned);
+        .map(str::to_owned)
+        .or_else(|| super::detect::original_licence(&repo, &revision).map(str::to_owned));
     let files = v["siblings"]
         .as_array()
         .into_iter()
@@ -298,6 +301,7 @@ pub struct Judgement {
 /// Sizes and hashes are checked only when the listing has them (a search
 /// result has not; a repository's details have).
 pub fn judge(l: &Listing) -> Judgement {
+    let detector = l.pipeline.as_deref() == Some("object-detection");
     let has = |name: &str| l.files.iter().find(|f| f.name == name);
     let classifier = ONNX_CHOICES.iter().any(|n| has(n).is_some());
     let clip_pair = || matches!(encoders(l), (Some(_), Some(_)));
@@ -339,12 +343,14 @@ pub fn judge(l: &Listing) -> Judgement {
     });
     let why = if l.gated || l.private {
         Some(words::WHY_GATED.to_owned())
-    } else if l.pipeline.as_deref() != Some("image-classification") {
+    } else if l.pipeline.as_deref() != Some("image-classification") && !detector {
         Some(words::WHY_NOT_CLASSIFIER.to_owned())
     } else if onnx.is_none() {
         Some(words::WHY_NO_ONNX.to_owned())
     } else if has(CONFIG).is_none() {
         Some(words::WHY_NO_CONFIG.to_owned())
+    } else if detector && has(PREPROCESSOR).is_none() {
+        Some("the detector has no preprocessor_config.json".to_owned())
     } else if external {
         Some(words::WHY_EXTERNAL_DATA.to_owned())
     } else if l.licence.is_none() {
@@ -362,7 +368,11 @@ pub fn judge(l: &Listing) -> Judgement {
         None
     };
     Judgement {
-        kind: Kind::Classifier,
+        kind: if detector {
+            Kind::Detector
+        } else {
+            Kind::Classifier
+        },
         onnx,
         text_onnx: None,
         files,
@@ -510,15 +520,17 @@ pub fn search(
     let q = search_text(query).ok_or_else(|| words::SEARCH_TOO_SHORT.to_owned())?;
     let list = fetch_small(fetch, &search_url(&q), MAX_JSON).map_err(|e| failed(e, None))?;
     let mut found = results_of(&json(&list)?);
-    // CLIP-family models are a second list; when it fails, the
-    // classifiers still show.
-    if let Some(more) = fetch_small(fetch, &zero_shot_url(&q), MAX_JSON)
-        .ok()
-        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-    {
-        for (l, j) in results_of(&more) {
-            if !found.iter().any(|(f, _)| f.repo == l.repo) {
-                found.push((l, j));
+    // Other supported pipelines supplement the classifier search; a
+    // failed supplementary request does not hide the results we have.
+    for url in [zero_shot_url(&q), search_url_for(&q, "object-detection")] {
+        if let Some(more) = fetch_small(fetch, &url, MAX_JSON)
+            .ok()
+            .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+        {
+            for (l, j) in results_of(&more) {
+                if !found.iter().any(|(f, _)| f.repo == l.repo) {
+                    found.push((l, j));
+                }
             }
         }
     }
@@ -763,12 +775,21 @@ pub fn pin(fetch: &dyn Fetch, repo: &str, revision: &str) -> Result<Entry, Strin
         entry.files.push(file);
         texts.push(json(&bytes).map_err(|_| words::not_usable(repo, words::WHY_NO_CONFIG))?);
     }
-    let spec = classify::parse(&texts[0], texts.get(1)).map_err(|r| words::not_usable(repo, &r))?;
+    let labels = if j.kind == Kind::Detector {
+        let pre = texts
+            .get(1)
+            .ok_or_else(|| words::not_usable(repo, "the detector has no picture settings"))?;
+        entry.threshold = super::detect::THRESHOLD;
+        super::detect::parse(&texts[0], pre).map(|s| s.labels.len())
+    } else {
+        classify::parse(&texts[0], texts.get(1)).map(|s| s.labels.len())
+    }
+    .map_err(|r| words::not_usable(repo, &r))?;
     for name in j.files.iter().filter(|n| external_data(&onnx, n)) {
         entry.files.push(lfs(name)?);
     }
     entry.files.push(lfs(&onnx)?);
-    entry.labels = spec.labels.len() as u32;
+    entry.labels = labels as u32;
     Ok(entry)
 }
 
@@ -805,6 +826,24 @@ pub(crate) mod tests {
     }
 
     impl ApiFetch {
+        pub(crate) fn detector() -> Self {
+            let f = Self::default();
+            let repo = super::super::detect::REPO;
+            let revision = super::super::detect::REVISION;
+            f.answer(&info_url(repo, revision), 200, fixture("dfine_info.json"));
+            f.answer(
+                &file_url(repo, revision, CONFIG),
+                200,
+                fixture("dfine_config.json"),
+            );
+            f.answer(
+                &file_url(repo, revision, PREPROCESSOR),
+                200,
+                fixture("dfine_preprocessor.json"),
+            );
+            f
+        }
+
         /// The recorded bird search and the bird classifier's files.
         pub(crate) fn bird() -> Self {
             let f = Self::default();
@@ -854,6 +893,33 @@ pub(crate) mod tests {
 
     fn found() -> Vec<(Listing, Judgement)> {
         results_of(&serde_json::from_slice(&fixture("search_bird.json")).unwrap())
+    }
+
+    #[test]
+    fn a_dfine_pin_has_detector_defaults_and_the_checked_original_licence() {
+        let f = ApiFetch::detector();
+        let e = pin(
+            &f,
+            super::super::detect::REPO,
+            super::super::detect::REVISION,
+        )
+        .unwrap();
+        assert_eq!(e.kind, Kind::Detector);
+        assert_eq!(e.labels, 80);
+        assert_eq!(e.threshold, 0.5);
+        assert_eq!(e.licence, "apache-2.0");
+        assert_eq!(e.files.iter().map(|f| f.bytes).sum::<u64>(), 41_542_297);
+        let mut info: Value = serde_json::from_slice(&fixture("dfine_info.json")).unwrap();
+        info["sha"] = "0".repeat(40).into();
+        let other = listing(&info).unwrap();
+        assert!(
+            other.licence.is_none(),
+            "the fallback is for the verified pin only"
+        );
+        assert_eq!(
+            judge(&other).why_not.as_deref(),
+            Some(words::WHY_NO_LICENCE)
+        );
     }
 
     fn why(repo: &str) -> Option<String> {
@@ -929,7 +995,7 @@ pub(crate) mod tests {
         };
         assert_eq!(with(&|l| l.gated = true).as_deref(), Some(words::WHY_GATED));
         assert_eq!(
-            with(&|l| l.pipeline = Some("object-detection".into())).as_deref(),
+            with(&|l| l.pipeline = Some("text-generation".into())).as_deref(),
             Some(words::WHY_NOT_CLASSIFIER)
         );
         assert_eq!(
@@ -1010,11 +1076,12 @@ pub(crate) mod tests {
         let usable = r.models.iter().take_while(|m| m.why_not.is_none()).count();
         assert_eq!(usable, 3);
         assert!(r.models[usable..].iter().all(|m| m.why_not.is_some()));
-        // The two searches (the zero-shot one finds nothing here), then
+        // The three searches (the extra pipelines find nothing here), then
         // sizes for the usable ones only.
         let log = fetch.log.lock().unwrap().clone();
-        assert_eq!(log.len(), 5, "{log:?}");
+        assert_eq!(log.len(), 6, "{log:?}");
         assert_eq!(log[1], zero_shot_url("bird"));
+        assert_eq!(log[2], search_url_for("bird", "object-detection"));
     }
 
     #[test]

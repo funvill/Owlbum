@@ -177,7 +177,7 @@ pub fn words_for(words: Option<WordList>, model: &ModelChoice) -> Option<WordLis
 fn list_fits(model: &ModelChoice, _list: WordList) -> bool {
     match model.family {
         Family::Clip | Family::ClipSpecies | Family::Fake => true,
-        Family::Florence2 | Family::Classifier | Family::Program => false,
+        Family::Florence2 | Family::Classifier | Family::Detector | Family::Program => false,
     }
 }
 
@@ -396,6 +396,7 @@ pub fn scoring(t: &Tagger, model: &ModelChoice) -> Scoring {
     // Another list takes that list's defaults (issue 290).
     let own_list = |list: WordList| words_for(None, model) == Some(list);
     let (threshold, floor, max) = match (t.method, words_for(t.options.words, model)) {
+        (Method::Detect, _) => (super::detect::THRESHOLD, None, super::detect::MAX_OBJECTS),
         (Method::MatchWords, Some(WordList::Keywords)) => (
             model
                 .keyword_threshold

@@ -2740,6 +2740,64 @@ fn a_classifier_can_be_tested_before_start_and_keeps_its_provenance() {
 }
 
 #[test]
+fn a_detector_preview_and_forced_run_have_objects_boxes_and_no_caption() {
+    let mut e = fake_entry();
+    e.kind = hf::Kind::Detector;
+    e.threshold = 0.5;
+    let content = fake::file_content(&e.id, hf::PREPROCESSOR);
+    e.files.push(hf::EntryFile {
+        path: hf::PREPROCESSOR.into(),
+        bytes: content.len() as u64,
+        sha256: install::hex(&<sha2::Sha256 as sha2::Digest>::digest(&content)),
+    });
+    let mut fx = Fx::with_custom(&["dog.jpg", "cat.jpg"], std::slice::from_ref(&e));
+    fx.install(&e.id);
+    let added = fx
+        .tagging
+        .add_tagger(&draft("Objects", Method::Detect, &e.id))
+        .unwrap();
+    let tagger = &added.taggers[0].id;
+    fx.open_idle();
+    let id = fx.id("dog.jpg");
+    let reply = fx.tagging.rerun(fx.album(), id, tagger).unwrap();
+    let shown = section(&reply, tagger);
+    assert!(shown.description.is_none());
+    assert!(shown.labels.is_empty());
+    assert_eq!(
+        shown.objects,
+        [crate::tagging::results::ObjectCount {
+            label: "dog".into(),
+            count: 1
+        }]
+    );
+    assert!(shown.can_regenerate);
+    let boxes = fx
+        .album()
+        .db()
+        .read(|c| crate::regions::found(c, id, (tagger, &e.id)))
+        .unwrap();
+    assert_eq!(boxes.len(), 1);
+    assert_eq!(boxes[0].score, Some(0.9));
+    assert!(fx.row("cat.jpg", &e.id).is_none());
+    assert!(!fx.status().started);
+
+    let api = hf::tests::ApiFetch::detector();
+    let (t, _tmp) = over_api(api);
+    let preview = t
+        .inspect_model(&format!(
+            "{}/tree/{}",
+            super::super::detect::REPO,
+            super::super::detect::REVISION
+        ))
+        .unwrap();
+    assert_eq!(preview.model.method, Method::Detect);
+    assert_eq!(preview.model.words, None);
+    assert!(!preview.model.makes_vectors);
+    t.shutdown();
+    drop(t);
+}
+
+#[test]
 fn a_local_program_can_be_forced_without_starting_the_model_runtime() {
     let server = local::test_server::Server::start(local::test_server::ok(
         r#"{"text":"A new result.","labels":["fixture"]}"#,

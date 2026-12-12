@@ -41,7 +41,7 @@ export function AddModel({ state, onAdded, onClose }: Props) {
   const select = (p: ModelPreview) => {
     setPreview(p);
     const model = p.model;
-    const base = model.method === "describe" ? "description" : model.method === "match_words" && model.words === "keywords" ? "keywords" : "species";
+    const base = model.method === "detect" ? "objects" : model.method === "describe" ? "description" : model.method === "match_words" && model.words === "keywords" ? "keywords" : "species";
     const f = withModel(formFor(base, [model], state.taggers.taggers), model.id, [model]);
     setForm({ ...f, name: freeName(f.name, state.taggers.taggers) });
     setProblems({});
@@ -160,7 +160,7 @@ export function AddModel({ state, onAdded, onClose }: Props) {
       {form.method !== "describe" && <div className="ow-tagging-settings__numbers">
         <TextField label={t.add.threshold} type="number" min={0} max={1} step={0.01} value={form.threshold}
           onChange={(v) => setForm({ ...form, threshold: v })} {...(problems.threshold === undefined ? {} : { error: problems.threshold })} />
-        <TextField label={t.add.maxLabels} type="number" min={1} max={100} step={1} value={form.maxLabels}
+        <TextField label={form.method === "detect" ? t.add.maxObjects : t.add.maxLabels} type="number" min={1} max={100} step={1} value={form.maxLabels}
           onChange={(v) => setForm({ ...form, maxLabels: v })} {...(problems.max_labels === undefined ? {} : { error: problems.max_labels })} />
       </div>}
       <p className="ow-settings__note">{w.noStart}</p>

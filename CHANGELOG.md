@@ -11,6 +11,8 @@ the window's title shows the version that is running.
 
 ### Added
 
+- Objects is a separate photo-tagging job, with D-FINE small recommended. It finds and counts everyday objects without writing descriptions, and stores their scored boxes for the coming overlay. Compatible D-FINE models can also be added from Hugging Face or a local folder. The model's size and original-model Apache-2.0 licence are shown before downloading; album speed and accuracy are not yet measured (#342).
+
 - Names stored in standard MWG face regions are read from photo metadata and sidecars. They join the photo's people without removing existing names; face boxes and recognition are separate work (#328).
 
 - The Sort control says which way it runs, such as "Oldest first", and a press turns it round: newest first, lowest score first, Z to A. Photos without a date or a score stay last either way (#326).

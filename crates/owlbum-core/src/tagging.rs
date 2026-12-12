@@ -25,6 +25,7 @@ pub mod backend;
 pub mod catalogue;
 pub mod classify;
 pub mod custom;
+pub mod detect;
 pub mod download;
 pub mod fake;
 pub mod hf;

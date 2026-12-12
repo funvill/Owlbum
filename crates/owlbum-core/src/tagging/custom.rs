@@ -62,7 +62,7 @@ pub fn sound(e: &Entry) -> bool {
             local_name(&e.repo)
                 && hf::valid_revision(&e.revision)
                 && e.id == hf::local_id(&e.repo, &e.revision)
-                && e.kind == Kind::Classifier,
+                && matches!(e.kind, Kind::Classifier | Kind::Detector),
             MAX_LOCAL_BYTES,
         ),
     };
@@ -73,7 +73,11 @@ pub fn sound(e: &Entry) -> bool {
         && e.threshold < 1.0
         && e.files.iter().any(|f| f.path == e.onnx)
         && match e.kind {
-            Kind::Classifier => e.files.iter().any(|f| f.path == hf::CONFIG),
+            Kind::Classifier | Kind::Detector => {
+                e.files.iter().any(|f| f.path == hf::CONFIG)
+                    && (e.kind != Kind::Detector
+                        || e.files.iter().any(|f| f.path == hf::PREPROCESSOR))
+            }
             Kind::Clip => {
                 e.text_onnx
                     .as_ref()
@@ -244,8 +248,16 @@ fn folder_entry(folder: &Path, models: Option<&Path>) -> Result<Entry, String> {
     } else {
         None
     };
-    let spec =
-        super::classify::parse(&config, pre.as_ref()).map_err(|r| words::not_usable(&name, &r))?;
+    let detector = config["model_type"].as_str() == Some("d_fine");
+    let labels = if detector {
+        let pre = pre
+            .as_ref()
+            .ok_or_else(|| words::not_usable(&name, "the detector has no picture settings"))?;
+        super::detect::parse(&config, pre).map(|s| s.labels.len())
+    } else {
+        super::classify::parse(&config, pre.as_ref()).map(|s| s.labels.len())
+    }
+    .map_err(|r| words::not_usable(&name, &r))?;
     let mut keep: Vec<String> = vec![hf::CONFIG.to_owned()];
     if has_pre {
         keep.push(hf::PREPROCESSOR.to_owned());
@@ -324,9 +336,17 @@ fn folder_entry(folder: &Path, models: Option<&Path>) -> Result<Entry, String> {
         licence,
         onnx,
         files,
-        labels: spec.labels.len() as u32,
-        threshold: super::classify::SPECIES_THRESHOLD,
-        kind: Kind::Classifier,
+        labels: labels as u32,
+        threshold: if detector {
+            super::detect::THRESHOLD
+        } else {
+            super::classify::SPECIES_THRESHOLD
+        },
+        kind: if detector {
+            Kind::Detector
+        } else {
+            Kind::Classifier
+        },
         text_onnx: None,
         min_cosine: None,
         source: Source::Local,
@@ -357,6 +377,7 @@ fn leak(s: &str) -> &'static str {
 pub fn choice(e: &Entry, family: Family) -> ModelChoice {
     let family = match (family, e.kind) {
         (Family::Classifier, Kind::Clip) => Family::ClipSpecies,
+        (Family::Classifier, Kind::Detector) => Family::Detector,
         (f, _) => f,
     };
     let mut ordered: Vec<&hf::EntryFile> = e.files.iter().collect();
@@ -380,7 +401,9 @@ pub fn choice(e: &Entry, family: Family) -> ModelChoice {
     ModelChoice {
         id: leak(&e.id),
         // A classifier, or a CLIP model run against the species list.
-        method: if family == Family::ClipSpecies || (family == Family::Fake && e.kind == Kind::Clip)
+        method: if e.kind == Kind::Detector {
+            Method::Detect
+        } else if family == Family::ClipSpecies || (family == Family::Fake && e.kind == Kind::Clip)
         {
             Method::MatchWords
         } else {
@@ -425,6 +448,36 @@ mod tests {
 
     fn bird() -> Entry {
         hf::pin(&ApiFetch::bird(), BIRD, BIRD_REV).unwrap()
+    }
+
+    #[test]
+    fn a_local_dfine_folder_is_inferred_and_copied_as_a_detector() {
+        let temp = tempfile::tempdir().unwrap();
+        let source = temp.path().join("my-objects");
+        let models = temp.path().join("models");
+        std::fs::create_dir(&source).unwrap();
+        std::fs::write(
+            source.join(hf::CONFIG),
+            include_bytes!("hf_fixtures/dfine_config.json"),
+        )
+        .unwrap();
+        std::fs::write(
+            source.join(hf::PREPROCESSOR),
+            include_bytes!("hf_fixtures/dfine_preprocessor.json"),
+        )
+        .unwrap();
+        std::fs::write(source.join("model.onnx"), b"fixture weights, not executed").unwrap();
+        std::fs::write(source.join("README.md"), "---\nlicense: apache-2.0\n---\n").unwrap();
+        let preview = inspect_folder(&source).unwrap();
+        assert_eq!(preview.kind, Kind::Detector);
+        assert!(sound(&preview));
+        assert!(!models.exists());
+        let copied = from_folder(&source, &models).unwrap();
+        assert_eq!(preview, copied);
+        let model = choice(&copied, Family::Classifier);
+        assert_eq!(model.method, Method::Detect);
+        assert_eq!(model.family, Family::Detector);
+        assert_eq!(model.keyword_threshold, Some(0.5));
     }
 
     #[test]

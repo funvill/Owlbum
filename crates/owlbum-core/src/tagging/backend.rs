@@ -139,6 +139,18 @@ pub enum Words<'a> {
 /// Runs models. A model is loaded once, whatever number of taggers use it,
 /// and is named by its id.
 pub trait TagBackend: Send {
+    /// Object detection: scores, boxes and counts, without a caption.
+    fn detect(
+        &mut self,
+        model: &str,
+        _scoring: &Scoring,
+        _image: &TagImage,
+        _deadline: &Deadline,
+    ) -> Result<Described, BackendError> {
+        Err(BackendError::Lost(format!(
+            "{model} is not an object detector"
+        )))
+    }
     /// Loads `model` from the files in `dir`. A CLIP model embeds the
     /// keyword vocabulary here; other lists are made ready by `prepare`.
     fn load(

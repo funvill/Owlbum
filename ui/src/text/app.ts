@@ -148,6 +148,11 @@ export const taggingSettingsText = {
     recommended: "Recommended",
     examples: "For example",
     job: {
+        objects: {
+          label: "Objects",
+          note: "Finds and counts people, animals and everyday objects without writing a description.",
+          examples: ["person ×3", "dog ×2", "car"],
+        },
       tags: {
         label: "Tags",
         note: "Short words for what is in each photo. Also lets you search by describing a photo.",
@@ -222,10 +227,12 @@ export const taggingSettingsText = {
       "florence2-large-q8": "The larger one. Good to leave running overnight.",
       bioclip: "Names 11,000 birds and 20,000 insects. Its first start reads the whole list once, from a few minutes to an hour.",
       birdClassifier: "Knows 525 kinds of birds and nothing else. No slow first start.",
+      dfine: "Finds 80 kinds of everyday objects and keeps their places. Apache-2.0 is stated by the original D-FINE model linked by the ONNX conversion.",
       added: "A model you added.",
     },
     /** A model's name where its repository's would say little. */
     bioclip: "BioCLIP",
+    dfine: "D-FINE small",
     status: {
       finished: (photos: number) => `${formatNumber(photos)} ${photos === 1 ? "photo" : "photos"} done.`,
       start: "Start tagging",
@@ -245,12 +252,14 @@ export const taggingSettingsText = {
     describe: "Describe",
     match_words: "Match words",
     classify: "Classify",
+    detect: "Detect objects",
     local_program: "Local program",
   },
   methodNotes: {
     describe: "Writes a sentence about each photo, and lists the things in it with counts.",
     match_words: "Compares each photo with a list of words and keeps the closest ones.",
     classify: "Runs an image classifier, such as a bird or plant model, and keeps its best labels.",
+    detect: "Finds objects and their places, and counts each kind. It does not write a description.",
     local_program:
       "Sends each photo to a program on this computer, such as a script or a local Ollama model, and keeps the text and labels it answers. Nothing leaves the computer.",
   },
@@ -355,7 +364,7 @@ export const taggingSettingsText = {
     findModel: "Find a model on Hugging Face",
     hideFind: "Hide the Hugging Face search",
     addFolder: "Add from this computer…",
-    addFolderNote: "A folder with an ONNX image classifier and its config.json, such as the Birds model the conversion script makes.",
+    addFolderNote: "A folder with a compatible ONNX classifier or D-FINE detector, config.json and picture settings. The Birds conversion script makes one for its classifier.",
     birdsNote:
       "The Birds model is made once on this computer by a script that comes with Owlbum, then added with Add from this computer. The manual's Birds section shows how. Its licence (CC-BY-NC-4.0) allows any use but commercial use.",
     openManual: "Open the manual",
@@ -368,6 +377,7 @@ export const taggingSettingsText = {
     ownPlaceholder: "receipt, whiteboard, screenshot",
     threshold: "Threshold (0 to 1; empty: the model's default)",
     maxLabels: "Most labels to keep (1 to 100; empty: the default)",
+    maxObjects: "Most objects to keep (1 to 100; empty: 100)",
     needsName: "Give the tagger a name.",
     nameTaken: (name: string) => `There is already a tagger called ${name}.`,
     badThreshold: "The threshold must be above 0 and at most 1.",

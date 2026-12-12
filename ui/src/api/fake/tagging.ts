@@ -55,6 +55,15 @@ export function fakeCustomModel(repo: string, bytes = 33_774_613, licence = "mit
 }
 
 const BIOCLIP = "jsteinshouer/trail-bingo-bioclip-onnx";
+const DFINE = "onnx-community/dfine_s_coco-ONNX";
+
+/** The recommended D-FINE detector, offered without measured speed. */
+export function fakeDetector(): ModelInfo {
+  return { ...fakeCustomModel(DFINE, 41_542_297, "apache-2.0"),
+    id: "hf-onnx-community-dfine-s-coco-onnx-a3cf0314", method: "detect" };
+}
+
+const customModel = (repo: string) => repo === BIOCLIP ? fakeBioclip() : repo === DFINE ? fakeDetector() : fakeCustomModel(repo);
 
 /** BioCLIP as Add answers it: a CLIP species model, not downloaded (issue 329). */
 export function fakeBioclip(): ModelInfo {
@@ -306,11 +315,11 @@ export function createTaggingFake(): AreaHandlers<TaggingCommands> {
   tagging_hf_search: () => fakeHfSearch(),
   tagging_model_inspect: ({ source }) => {
     const repo = source.replace(/^https:\/\/(huggingface\.co|hf\.co)\//, "").split("/").slice(0, 2).join("/");
-    return { model: repo === BIOCLIP ? fakeBioclip() : fakeCustomModel(repo), revision: "c8b211833491b1032250462c2b7e53e02f4de336", folder: null };
+    return { model: customModel(repo), revision: repo === DFINE ? "a3cf03147a9b86c78475139115c8ac142577352d" : "c8b211833491b1032250462c2b7e53e02f4de336", folder: null };
   },
   tagging_model_folder_inspect: () => ({ model: { ...fakeLocalModel(), state: "absent", bytes_present: 0 }, revision: "0f3a9c2100000000000000000000000000000000", folder: "C:/models/birds" }),
   tagging_model_folder_add: () => add(fakeLocalModel()),
-  tagging_custom_add: ({ repo }) => add(repo === BIOCLIP ? fakeBioclip() : fakeCustomModel(repo)),
+  tagging_custom_add: ({ repo }) => add(customModel(repo)),
   tagging_custom_add_folder: () => add(fakeLocalModel()),
   tagging_licence_open: () => null,
   tagging_status: () => ({ ...idleProgress }),

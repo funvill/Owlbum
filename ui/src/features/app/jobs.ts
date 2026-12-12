@@ -9,10 +9,10 @@ import { taggingSettingsText as t } from "../../text/app";
 import { draftOf, formFor, formOf, freeName, modelsOf, withModel } from "./taggers";
 
 /** A question a user can ask about their photos. */
-export type JobId = "tags" | "descriptions" | "birds";
+export type JobId = "tags" | "objects" | "descriptions" | "birds";
 
 /** The jobs, in the order shown. */
-export const JOBS: readonly JobId[] = ["tags", "descriptions", "birds"];
+export const JOBS: readonly JobId[] = ["tags", "objects", "descriptions", "birds"];
 
 /** What Set up recommended gives; the others are one click away. */
 export const RECOMMENDED: readonly JobId[] = ["tags", "descriptions"];
@@ -30,6 +30,13 @@ const BIOCLIP: Offered = {
   revision: "25d50dd481d6a748ce78c8bc513a420bf7d3d279",
   bytes: 302_697_006,
   licence: "MIT",
+};
+
+const DFINE: Offered = {
+  repo: "onnx-community/dfine_s_coco-ONNX",
+  revision: "a3cf03147a9b86c78475139115c8ac142577352d",
+  bytes: 41_542_297,
+  licence: "Apache-2.0",
 };
 
 const BIRD_CLASSIFIER: Offered = {
@@ -75,7 +82,8 @@ export function measuredSeconds(m: ModelInfo): number | null {
 
 /** The models with a name where the repository's says little: BioCLIP. */
 export function named(models: readonly ModelInfo[]): ModelInfo[] {
-  return models.map((m) => (m.repo === BIOCLIP.repo && !m.local ? { ...m, label: t.jobs.bioclip } : m));
+  return models.map((m) => (!m.local && m.repo === BIOCLIP.repo ? { ...m, label: t.jobs.bioclip }
+    : !m.local && m.repo === DFINE.repo ? { ...m, label: t.jobs.dfine } : m));
 }
 
 function choiceOf(m: ModelInfo, note: string, recommended = false): Choice {
@@ -104,6 +112,10 @@ function offered(o: Offered, models: readonly ModelInfo[], label: string, note: 
 /** The models that can do `job`, the recommended one first, then smaller first, then those the user added. */
 export function choicesFor(job: JobId, models: readonly ModelInfo[]): Choice[] {
   const w = t.jobs.models;
+  if (job === "objects") {
+    return [offered(DFINE, models, t.jobs.dfine, w.dfine, true, false),
+      ...models.filter((m) => m.method === "detect" && (m.local || m.repo !== DFINE.repo)).map((m) => choiceOf(m, w.added))];
+  }
   if (job === "birds") {
     const known = [BIOCLIP.repo, BIRD_CLASSIFIER.repo];
     const added = models.filter(
@@ -142,6 +154,8 @@ export function jobOf(x: Tagger, models: readonly ModelInfo[]): JobId | null {
       return wordsOf(x, models) === "species" ? "birds" : "tags";
     case "classify":
       return "birds";
+    case "detect":
+      return "objects";
     case "local_program":
       return null;
   }
@@ -166,7 +180,7 @@ export function hasJob(job: JobId, taggers: readonly Tagger[], models: readonly 
 export function jobDraft(job: JobId, model: ModelInfo, taggers: readonly Tagger[]): TaggerDraft {
   const blank = { ...formFor("blank", [model], taggers), name: freeName(t.jobs.job[job].label, taggers) };
   // A wildlife model the user made is used as the Birds template uses it (issue 310).
-  const own = model.local ? { closer: true, maxLabels: "3" } : {};
+  const own = job === "birds" && model.local ? { closer: true, maxLabels: "3" } : {};
   return draftOf(withModel({ ...blank, ...own }, model.id, [model]));
 }
 

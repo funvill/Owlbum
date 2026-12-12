@@ -20,6 +20,7 @@ Tagging is a list of **taggers** the user builds (issue 270). A tagger is one jo
 | Describe | `describe` | A sentence about the photo, and the things in it with their counts. | Florence-2 |
 | Match words | `match_words` | Compares the picture with a word list and keeps the closest words; it also stores the picture's vector, which search by meaning uses. | CLIP or a CLIP species model, each with any list: the keywords, the species list or own words (issue 290) |
 | Classify | `classify` | Runs an image classifier and keeps its best labels. | a custom image classifier (Custom models) |
+| Detect objects | `detect` | Finds objects, their boxes, scores and counts, without a sentence. | a supported D-FINE detector |
 | Local program | `local_program` | Sends the photo to a program on this computer (a command, or an `http://localhost` address) and keeps the text and labels it answers (see Local program). | none: the program is the user's |
 
 ```rust
@@ -54,6 +55,7 @@ pub struct TaggerOptions {       // each optional: a missing one takes the defau
 | Match words, species list | the model's (0.25) | the model's minimum cosine (0.30) | 3 |
 | Match words, own words | 0.25 | the model's meaning threshold (CLIP base 0.27, large 0.24; a CLIP species model its minimum cosine, 0.30) | 5 |
 | Classify | the model's (0.25) | none | 3 |
+| Detect | 0.5 | none | 100 objects |
 
 A model's own thresholds are for its own list (a built-in CLIP model's for the keywords, a CLIP species model's for the species). With another list (issue 290) a tagger takes that list's defaults: the keyword list on a CLIP species model 0.05, no floor, 12; the species list on a built-in CLIP model a share of 0.10 with a floor 0.03 above the model's meaning threshold (CLIP base 0.30, CLIP large 0.27), 3. These were chosen on 2026-11-30 from CLIP base on the 7 workshop photos of the demo album, none with a bird or insect: their best species had a share of at most 0.004 over the 31,344 names and a cosine of 0.248 to 0.280. No photo with a bird or insect, no CLIP large and no CLIP species model was on the build machine, so the values for real matches, for CLIP large and for the keyword list and search by meaning on a CLIP species model are not measured yet (the opt-in tests under "Real-model tests" print them). Embedding the species list took 168 s with CLIP base (about 5 ms a name, release build).
 
@@ -83,11 +85,11 @@ The sections below were written for the three parts; where they say "part", read
 
 ## The model catalogue
 
-The catalogue is a table compiled into `owlbum-core`. It is never fetched. Adding or replacing a built-in model is a code change: a new entry, with a new id. Custom models the user added (see Custom models) are appended to it at run time from `custom.json`, as Classify models of the family `Classifier` (or Match words models of the family `ClipSpecies`) with the licence their repository states; the rules below are for the compiled-in models. An id is never reused for different files, because rows in `tags` and `vectors` are keyed by it.
+The catalogue is a table compiled into `owlbum-core`. It is never fetched. Adding or replacing a built-in model is a code change: a new entry, with a new id. Custom models the user added (see Custom models) are appended to it at run time from `custom.json`, as Classify models of the family `Classifier`, Match words models of the family `ClipSpecies`, or Detect models of the family `Detector` with the licence their repository states; the rules below are for the compiled-in models. An id is never reused for different files, because rows in `tags` and `vectors` are keyed by it.
 
 ```rust
-pub enum Method { Describe, MatchWords, Classify, LocalProgram }   // what its taggers do
-pub enum Family { Florence2, Clip }           // which pipeline in this document runs the files
+pub enum Method { Describe, MatchWords, Classify, Detect, LocalProgram }   // what its taggers do
+pub enum Family { Florence2, Clip, Classifier, ClipSpecies, Detector, Fake, Program }
 pub enum Size { Smaller, Larger }
 pub enum Licence { Mit, Apache2, Bsd3Clause }
 
@@ -496,6 +498,16 @@ There is no threshold and no limit. Labels are always lower case. Where each obj
 
 `describe` for one photo is the greedy caption followed by object detection. Both must succeed for the row to be `done`.
 
+### Object detectors (D-FINE)
+
+The Objects job offers `onnx-community/dfine_s_coco-ONNX` at revision `a3cf03147a9b86c78475139115c8ac142577352d` (#342). Its full ONNX file is 41,535,197 bytes, SHA-256 `cd8a49a945feda6d28c6304ae8ae85c2759ba1d78a5a83a22c5ce8db82ef7238`; config and preprocessor bring the download to 41,542,297 bytes. No quantized alternative is claimed tested. The converter links to `ustc-community/dfine-small-coco`, whose model card states Apache-2.0. For this exact checked repository/revision only, that is the licence fallback; the card explains its original-model source. Other models still need their own stated licence.
+
+Supported Hub or local folders have `model_type=d_fine`, focal scores, contiguous named labels and the checked RT-DETR image preprocessing layout. RGB is stretched to the configured width/height (640×640 for this pin), bilinear, rescaled by 1/255, without padding, normalization or crop. The native runner requires one float image input, named float outputs `logits` and `pred_boxes`, and shapes matching the configured query/label counts. Unsupported layouts get a reason before use where metadata can establish it, or a load refusal when checking the ONNX graph.
+
+Focal logits become sigmoid scores. As in the model's focal postprocessor, rank query/class pairs globally, with stable ties, retaining at most the query count and the configured object limit. There is no softmax or NMS. Default threshold is 0.5, default limit 100 objects (the form says Most objects to keep). Centre/size boxes become normalized left/top/width/height boxes, clipped to the picture; empty boxes are ignored. Damaged shapes or non-finite output refuse the run, preserving a previous result during explicit regeneration. Labels use Owlbum's common object terms (motorbike → motorcycle, aeroplane → airplane, sofa → couch, pottedplant → potted plant, diningtable → dining table, tvmonitor → tv).
+
+A Detect row has no caption or keywords: its object counts use the normal object search, and its scored boxes use the shared regions table. It follows fast-job scheduling and the keywords time limit (30 seconds), cancellation, exact-copy propagation, information and full regeneration. Test on this photo works before Start tagging. Boxes are stored here; drawing and correction remain separate work under #330. Actual-model contract checks use generated input; album speed/quality figures remain pending, with no invented bars.
+
 ### Keywords and the vector (CLIP)
 
 ```text
@@ -554,6 +566,8 @@ For each photo and each active tagger, one row of `tags`, keyed by (photo, tagge
 | `error` | the message, on `failed` only | the message, on `failed` only |
 | `made_at` | milliseconds since the epoch | the same |
 
+A Detect row uses the Describe column for `objects` and the error/status columns, with NULL description and keywords; it stores scored boxes in `regions`. It never stores a search vector.
+
 A `done` Match words row of a model with `dim` (CLIP) always has a row in `vectors` with the same photo id and model id, written in the same transaction: `dim` and `dim × 4` bytes of little-endian float32. Two taggers on one model share its vector row.
 
 Rows for models and taggers that are no longer chosen are kept. Switching back to an earlier model costs no tagging.
@@ -598,7 +612,7 @@ When work starts, the active taggers are put into steps (see Ordering), and one 
 
 | Step | Taggers |
 |---|---|
-| Fast | Match words, and Classify without Look closer, when the model's estimate is under 1 second a photo. A model the user added has no measured speed, and counts as fast. |
+| Fast | Detect, Match words, and Classify without Look closer, when the model's estimate is under 1 second a photo. A model the user added has no measured speed, and counts as fast. |
 | Slow | Describe, Look closer, models of 1 second a photo or more, and Local programs, whose time is not known. |
 | Waiting for its list | A Match words tagger whose species list is not ready (no finished cache in the model's folder). When no other step has work, the list is made ready; then the tagger joins the fast step and its photos are tagged. |
 
@@ -1005,13 +1019,14 @@ Issue 329 turned the tab from a list of taggers and their options into a list of
 | Job | Recommended model | The tagger it makes | Other models under Change model |
 |---|---|---|---|
 | Tags | CLIP base | Match words, Owlbum's 564 keywords | CLIP large |
+| Objects | D-FINE small (`onnx-community/dfine_s_coco-ONNX`) | Detect objects | Supported D-FINE detectors added from Hugging Face or this computer |
 | Descriptions (also counts objects) | Florence-2 base | Describe | Florence-2 large |
 | Birds and animals | BioCLIP (`jsteinshouer/trail-bingo-bioclip-onnx`) | Match words, the species list | `chriamue/bird-species-classifier` (Classify), and every classifier or species model the user added |
 
-- Objects is not a job of its own: one model writes the sentence and the objects together (a detector that only finds objects is planned in issue 330), so the Descriptions card says that it also counts objects.
+- Objects is its own job (#342), independent of Descriptions. Descriptions still keeps its Florence-2 object results. Set up recommended remains Tags and Descriptions; Objects is offered separately.
 - Birds and animals is not one of the two recommended jobs. Its card says that the first start is slow, and that BioCLIP names birds and insects only, because the species list has no other animals. With another model chosen, the card shows that model's own line instead of the examples.
-- The two Hugging Face models are offered at the commit they were tried at ("Verified model"); Get adds them with `tagging_custom_add`, as the search does, so they need the network at that moment and go through every check of Custom models.
-- The tagger has the job's name ("Tags 2" when it is taken) and the defaults of its method. With a model from this computer it looks closer and keeps 3 labels, as the Birds template does.
+- The Hugging Face models are offered at the commit they were tried at ("Verified model"); Get adds them with `tagging_custom_add`, as the search does, so they need the network at that moment and go through every check of Custom models.
+- The tagger has the job's name ("Tags 2" when it is taken) and the defaults of its method. For Birds and animals only, a model from this computer looks closer and keeps 3 labels, as the Birds template does. A local detector keeps its detector defaults.
 
 **What a card shows.** The model's size (", already downloaded" when it is), a time, and its licence. There are no scores and no bars for accuracy or speed: nobody has measured the models side by side. The time is `seconds_per_photo` times the photos of the open album, labelled as an estimate ("estimate: 4 min for this album's 2,140 photos"), or the speed for one photo when no album is open. `seconds_per_photo` of a model that was added is a placeholder, so it says "time per photo not measured" instead.
 
@@ -1058,13 +1073,14 @@ Then name the output. The method is inferred from the checked model and shown wi
 | Field | Rule |
 |---|---|
 | Name | A text field, focused. |
-| Method | Describe, Match words, Classify or Local program, with a line saying what it does. Changing it picks that method's first model. |
+| Method | Describe, Match words, Detect objects, Classify or Local program, with a line saying what it does. Changing it picks that method's first model. |
 | Model | The method's models, installed first, then smaller first: "{label} ({size})", with " · not downloaded yet" when its state is not `ok`. Such a model may be chosen: the tagger waits for it, and its row offers Download. |
-| Find a model on Hugging Face | For Match words and Classify: shows the search of Custom models. A model added there is downloaded and becomes the chosen model (its method too). |
+| Find a model on Hugging Face | For Match words, Detect objects and Classify: shows the search of Custom models. A model added there is downloaded and becomes the chosen model (its method too). |
 | Word list | Match words on a CLIP model: Owlbum's 564 keywords, or your own words. A species model has only the species list, so there is no choice. |
 | Your words | With own words: a text area; words are split at commas and new lines. |
-| Threshold | Match words and Classify: a number above 0 and at most 1; empty is the model's default. |
+| Threshold | Match words, Detect objects and Classify: a number above 0 and at most 1; empty is the model's default. |
 | Most labels to keep | Match words, Classify and Local program: a whole number from 1 to 100; empty is the default. |
+| Most objects to keep | Detect: a whole number from 1 to 100; empty keeps at most 100 detections. |
 | Runs | Local program, in place of Model and the search: **A program** or **An address on this computer**. |
 | Program, Arguments | A program: the executable (refused when empty) and a text area of arguments, one per line (empty lines dropped), with a line on `{path}` and `{image}`. |
 | Address, Request body | An address: the URL (placeholder `localhost:11434/api/generate`, with the line "Only localhost, 127.0.0.1 and [::1] are allowed…") and an optional JSON body template. |

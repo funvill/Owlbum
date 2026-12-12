@@ -14,6 +14,8 @@ pub enum Method {
     Describe,
     /// An image classifier with its own labels: the best labels.
     Classify,
+    /// An object detector: labels, scores, boxes and counts.
+    Detect,
     /// A CLIP-family model against a word list: the words that match, and
     /// a vector for search by meaning when the model makes one.
     MatchWords,
@@ -24,13 +26,19 @@ pub enum Method {
 
 impl Method {
     /// Every method that runs a model, in the order Settings lists them.
-    pub const WITH_MODELS: [Method; 3] = [Method::Describe, Method::Classify, Method::MatchWords];
+    pub const WITH_MODELS: [Method; 4] = [
+        Method::Describe,
+        Method::Classify,
+        Method::Detect,
+        Method::MatchWords,
+    ];
 
     /// The name used in logs.
     pub fn as_str(self) -> &'static str {
         match self {
             Method::Describe => "describe",
             Method::Classify => "classify",
+            Method::Detect => "detect",
             Method::MatchWords => "match_words",
             Method::LocalProgram => "local_program",
         }
@@ -44,6 +52,8 @@ pub enum Family {
     Clip,
     /// An ONNX image classifier added from Hugging Face ("Custom models").
     Classifier,
+    /// D-FINE object detection with focal logits and normalized boxes.
+    Detector,
     /// A CLIP-family model added from Hugging Face (BioCLIP), run against
     /// the species list compiled into Owlbum.
     ClipSpecies,
@@ -447,7 +457,7 @@ pub(crate) mod tests {
                     assert!(m.dim.is_none() && m.keyword_threshold.is_none());
                     assert!(m.meaning_threshold.is_none());
                 }
-                Method::Classify | Method::LocalProgram => {
+                Method::Classify | Method::Detect | Method::LocalProgram => {
                     panic!("{}: classifiers are added by the user", m.id)
                 }
             }

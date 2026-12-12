@@ -4,7 +4,7 @@ import type { ModelInfo } from "../../api/bindings/ModelInfo";
 import type { ModelsState } from "../../api/bindings/ModelsState";
 import type { Tagger } from "../../api/bindings/Tagger";
 import type { TaggerList } from "../../api/bindings/TaggerList";
-import { Button, MenuButton, TextField, type MenuEntry } from "../../controls";
+import { Button, Dialog, MenuButton, TextField, type MenuEntry } from "../../controls";
 import { Icon } from "../../icons";
 import { taggingSettingsText as t } from "../../text/app";
 import { AddTagger } from "./AddTagger";
@@ -233,20 +233,22 @@ export function TaggerRow({
       </div>
       {local && !changing && <ProgramTest draft={() => renamed(tagger, tagger.name)} label={t.program.testLabel(tagger.name)} />}
       {changing && (
-        <AddTagger
-          state={state}
-          editing={tagger}
-          onAddModel={onAddModel}
-          onAdded={(list) => {
-            back.current = true;
-            setChanging(false);
-            onEdited(list);
-          }}
-          onClose={() => {
-            back.current = true;
-            setChanging(false);
-          }}
-        />
+        <Dialog open title={t.editTitle(tagger.name)} size="wide" dirty onClose={() => setChanging(false)}>
+          <AddTagger
+            state={state}
+            editing={tagger}
+            onAddModel={onAddModel}
+            onAdded={(list) => {
+              back.current = true;
+              setChanging(false);
+              onEdited(list);
+            }}
+            onClose={() => {
+              back.current = true;
+              setChanging(false);
+            }}
+          />
+        </Dialog>
       )}
       {removing && (
         <ConfirmStrip

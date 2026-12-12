@@ -24,6 +24,8 @@ the window's title shows the version that is running.
 
 ### Changed
 
+- Settings grows with the window. Advanced tagging, Change model and tagger forms open in separate dialogs over Settings, keeping their place and keyboard focus.
+
 - Photo tagging does the fast jobs, such as Tags, for the whole album
   first, and then the slow ones, such as Descriptions, so you can search by
   tags in minutes. The photo you select still gets every job at once. The

@@ -92,7 +92,7 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>, name: string) 
 /** Opens Advanced: the form for any tagger, search by meaning and the models on this computer. */
 async function openAdvanced(user: ReturnType<typeof userEvent.setup>) {
   const button = await screen.findByRole("button", { name: t.jobs.advanced });
-  if (button.getAttribute("aria-expanded") === "false") await user.click(button);
+  await user.click(button);
 }
 
 beforeEach(() => {
@@ -364,6 +364,7 @@ describe("Settings → Photo tagging: the list of taggers", () => {
     await waitFor(() => expect(within(strip).getByRole("button", { name: t.cancel })).toHaveFocus());
     await user.click(within(strip).getByRole("button", { name: t.remove }));
     expect(calls(fake, "tagging_remove")).toEqual([{ model: "clip-base-q8" }]);
+    await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("list", { name: t.jobs.yours })).toBeNull());
   });
 });
@@ -407,8 +408,9 @@ describe("Settings → Photo tagging: Add tagger…", () => {
     expect(await seriousFindings(document.body)).toEqual([]);
     await user.click(screen.getByRole("button", { name: w.submit }));
     expect(calls(fake, "tagging_tagger_add")).toEqual([{ tagger: { ...KEYWORDS, options: { ...NO_OPTIONS, words: "keywords" } } }]);
-    await waitFor(() => expect(names()).toEqual(["Keywords"]));
     await waitFor(() => expect(screen.getByRole("button", { name: w.open })).toHaveFocus());
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(names()).toEqual(["Keywords"]));
   });
 
   it("adds a Birds tagger with a model from this computer, looking closer (issue 310)", async () => {
@@ -631,12 +633,11 @@ describe("Settings → Photo tagging: Species from Hugging Face (issue 239)", ()
     await waitFor(() => expect(calls(fake, "tagging_download")).toEqual([{ model: custom.id }]));
     expect(await within(list).findByText(w.added)).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("combobox", { name: t.add.model })).toHaveValue(custom.id));
-    // Its download shows, and can be cancelled, before any tagger uses it.
+    // The parent is covered while the form is open; the download is visible on return.
     act(() => fake.emit("download_progress", { model: custom.id, received: 10, total: 100, error: null, finished: false }));
-    expect(modelRow(BIRD).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "10");
-    expect(modelRow(BIRD).getByRole("button", { name: t.cancel })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: t.add.submit }));
     expect(calls(fake, "tagging_tagger_add")).toEqual([{ tagger: draft("Species", "classify", custom.id) }]);
+    await user.keyboard("{Escape}");
     await waitFor(() => expect(names()).toEqual(["Species"]));
   });
 

@@ -26,7 +26,7 @@ interface ChooseModelProps {
 /**
  * Change model (docs/07-tagging.md, "Settings → Photo tagging"; issue 329):
  * only the models that can do the job, each with its size, time and licence,
- * one of them recommended. It takes the page's place until Use or Cancel.
+ * one of them recommended. It opens over Settings until Use or Cancel.
  */
 export function ChooseModel({ job, name, choices, current, existing, photos, onUse, onCancel, onAdded }: ChooseModelProps) {
   const w = t.jobs.choose;
@@ -61,7 +61,7 @@ export function ChooseModel({ job, name, choices, current, existing, photos, onU
     <section
       ref={box}
       className="ow-tagging-settings__part ow-jobs"
-      aria-labelledby={`${id}-title`}
+      aria-label={w.title(name)}
       onKeyDown={(e) => {
         if (e.key !== "Escape") return;
         // Back to the jobs; Settings stays open.
@@ -69,9 +69,6 @@ export function ChooseModel({ job, name, choices, current, existing, photos, onU
         onCancel();
       }}
     >
-      <h3 id={`${id}-title`} className="ow-jobs__title">
-        {w.title(name)}
-      </h3>
       <p className="ow-settings__note">{w.note(name)}</p>
       <div role="radiogroup" aria-label={w.models} className="ow-jobs__cards">
         {choices.map((c, i) => {

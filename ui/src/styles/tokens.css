@@ -134,6 +134,8 @@
   --size-dialog: 440px;
   --size-dialog-wide: 620px;
   --size-dialog-xl: 860px;
+  --size-settings-width: 1440px;
+  --size-settings-height: 1000px;
   --size-tooltip-max: 280px;
   --size-focus: 2px;
   --size-mark: 64px;

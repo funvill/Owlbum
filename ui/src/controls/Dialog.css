@@ -76,3 +76,14 @@
     opacity: 0;
   }
 }
+
+/* Settings grows with the desktop while keeping the tabs in place. */
+.ow-dialog--settings {
+  width: min(var(--size-settings-width), 90vw, 100vw - var(--space-6));
+  height: min(var(--size-settings-height), 90vh, 100vh - var(--space-8));
+}
+
+.ow-dialog--settings .ow-dialog__body {
+  flex: 1;
+  min-height: 0;
+}

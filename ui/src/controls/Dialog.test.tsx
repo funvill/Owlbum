@@ -124,3 +124,36 @@ describe("Dialog", () => {
     expect(await seriousFindings(layerRoot())).toEqual([]);
   });
 });
+
+function NestedDialogs() {
+  const [child, setChild] = useState(false);
+  return <Dialog open title="Parent" onClose={() => {}}>
+    <Button onClick={() => setChild(true)}>Open child</Button>
+    <Dialog open={child} title="Child" onClose={() => setChild(false)}><Button>Inside</Button></Dialog>
+  </Dialog>;
+}
+
+it("makes covered dialogs inert and restores focus when the child closes", async () => {
+  render(<NestedDialogs />);
+  const parent = screen.getByRole("dialog", { name: "Parent" });
+  const opener = screen.getByRole("button", { name: "Open child" });
+  await userEvent.click(opener);
+  expect(parent.closest("[inert]")).not.toBeNull();
+  expect(screen.getByRole("button", { name: "Inside" })).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog", { name: "Child" })).toBeNull();
+  expect(parent.closest("[inert]")).toBeNull();
+  expect(opener).toHaveFocus();
+});
+
+it("keeps an initially open child on top and restores the page when both unmount", () => {
+  const { container, unmount } = render(<Dialog open title="Parent" onClose={() => {}}>
+    <Button>Parent action</Button>
+    <Dialog open title="Child" onClose={() => {}}><Button>Child action</Button></Dialog>
+  </Dialog>);
+  const parent = document.querySelector(".ow-dialog-layer[aria-hidden=true] [role=dialog]")!;
+  expect(parent.closest("[inert]")).not.toBeNull();
+  expect(screen.getByRole("button", { name: "Child action" })).toHaveFocus();
+  unmount();
+  expect(container).not.toHaveAttribute("inert");
+});

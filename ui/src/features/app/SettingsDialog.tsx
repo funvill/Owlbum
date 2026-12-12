@@ -238,7 +238,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
     <Dialog
       open={open}
       title={t.title}
-      size="xl"
+      size="settings"
       onClose={onClose}
       actions={<Button onClick={onClose}>{t.close}</Button>}
     >

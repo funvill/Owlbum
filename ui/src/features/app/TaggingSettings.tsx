@@ -5,8 +5,7 @@ import type { ModelInfo } from "../../api/bindings/ModelInfo";
 import type { ModelsState } from "../../api/bindings/ModelsState";
 import type { TaggerList } from "../../api/bindings/TaggerList";
 import type { Tagger } from "../../api/bindings/Tagger";
-import { Button, SelectField } from "../../controls";
-import { Icon } from "../../icons";
+import { Button, Dialog, SelectField } from "../../controls";
 import { taggingSettingsText as t } from "../../text/app";
 import { useAlbumStore } from "../album/session";
 import { useTaggingStore } from "../album/tagging";
@@ -107,7 +106,7 @@ export function TaggingSettings() {
 
   useEffect(() => {
     if (focusNext.current !== null) {
-      const target = page.current?.querySelector<HTMLElement>(focusNext.current);
+      const target = document.querySelector<HTMLElement>(focusNext.current);
       if (target != null) {
         focusNext.current = null;
         target.focus();
@@ -116,7 +115,7 @@ export function TaggingSettings() {
     if (focusRemove.current !== null && state !== null) {
       const label = t.models.removeLabel(focusRemove.current);
       focusRemove.current = null;
-      [...(page.current?.querySelectorAll<HTMLElement>("button") ?? [])].find((b) => b.getAttribute("aria-label") === label)?.focus();
+      [...(document.querySelectorAll<HTMLElement>("button") ?? [])].find((b) => b.getAttribute("aria-label") === label)?.focus();
     }
   });
 
@@ -260,28 +259,6 @@ export function TaggingSettings() {
     return added;
   };
 
-  if (choosing !== null) {
-    const { job, tagger } = choosing;
-    return (
-      <div ref={page} className="ow-tagging-settings">
-        <ChooseModel
-          job={job}
-          name={tagger?.name ?? w.job[job].label}
-          choices={choicesFor(job, state.models)}
-          current={tagger === null ? (choiceFor(job)?.key ?? null) : tagger.model_id}
-          existing={tagger !== null}
-          photos={photos}
-          onUse={(c) => void use(c)}
-          onCancel={closeChoice}
-          onAdded={(m) => {
-            setState((s) => (s === null ? s : { ...s, models: [...s.models.filter((x) => x.id !== m.id), m] }));
-            void read();
-          }}
-        />
-      </div>
-    );
-  }
-
   // Rust keeps the last failure only; the queue keeps each model's.
   const errors = [...new Set([actionError, ...Object.values(queue.failed), state.error])].filter((e): e is string => e !== null);
   // A model downloading shows here too, so a download no tagger uses yet can be followed and cancelled.
@@ -307,6 +284,24 @@ export function TaggingSettings() {
         <h3 className="ow-jobs__title" id="ow-jobs-title">
           {w.title}
         </h3>
+      )}
+      {choosing !== null && (
+        <Dialog open title={w.choose.title(choosing.tagger?.name ?? w.job[choosing.job].label)} size="wide" onClose={closeChoice}>
+          <ChooseModel
+            job={choosing.job}
+            name={choosing.tagger?.name ?? w.job[choosing.job].label}
+            choices={choicesFor(choosing.job, state.models)}
+            current={choosing.tagger === null ? (choiceFor(choosing.job)?.key ?? null) : choosing.tagger.model_id}
+            existing={choosing.tagger !== null}
+            photos={photos}
+            onUse={(c) => void use(c)}
+            onCancel={closeChoice}
+            onAdded={(m) => {
+              setState((s) => (s === null ? s : { ...s, models: [...s.models.filter((x) => x.id !== m.id), m] }));
+              void read();
+            }}
+          />
+        </Dialog>
       )}
       <p className="ow-settings__note">{t.intro}</p>
       <p role="status" className="ow-jobs__done">
@@ -399,104 +394,108 @@ export function TaggingSettings() {
         </p>
       ))}
       <section className="ow-tagging-settings__part" aria-label={w.advanced}>
-        <button type="button" className="ow-jobs__advanced" aria-expanded={advanced} onClick={() => setAdvanced((v) => !v)}>
-          <Icon name={advanced ? "chevron-down" : "chevron-right"} size="sm" />
-          {w.advanced}
-        </button>
+        <Button onClick={() => setAdvanced(true)}>{w.advanced}</Button>
         {advanced && (
-          <div className="ow-tagging-settings">
-            {adding ? (
-              <AddTagger
-                state={state}
-                onAddModel={addModel}
-                onModelsChanged={() => void read()}
-                onAdded={(list) => {
-                  showList(list);
-                  focusNext.current = "[data-add-tagger] button";
-                  setAdding(false);
-                }}
-                onClose={() => {
-                  focusNext.current = "[data-add-tagger] button";
-                  setAdding(false);
-                }}
-              />
-            ) : (
-              <div data-add-tagger>
-                <Button
-                  onClick={() => {
-                    setActionError(null);
-                    setAdding(true);
+          <Dialog open title={w.advanced} size="wide" onClose={() => {
+            setAdding(false);
+            setAdvanced(false);
+          }}>
+            <div className="ow-tagging-settings">
+              {adding ? (
+                <Dialog open title={t.add.open} size="wide" dirty onClose={() => setAdding(false)}>
+                  <AddTagger
+                    state={state}
+                    onAddModel={addModel}
+                    onModelsChanged={() => void read()}
+                    onAdded={(list) => {
+                      showList(list);
+                      focusNext.current = "[data-add-tagger] button";
+                      setAdding(false);
+                    }}
+                    onClose={() => {
+                      focusNext.current = "[data-add-tagger] button";
+                      setAdding(false);
+                    }}
+                  />
+                </Dialog>
+              ) : (
+                <div data-add-tagger>
+                  <Button
+                    onClick={() => {
+                      setActionError(null);
+                      setAdding(true);
+                    }}
+                  >
+                    {t.add.open}
+                  </Button>
+                </div>
+              )}
+              <MeaningChoice state={state} onChange={(id) => void change(() => api().invoke("tagging_tagger_meaning", { id }))} />
+              {onDisk.length > 0 && (
+                <section className="ow-tagging-settings__part" aria-labelledby="ow-tagging-models-title">
+                  <h4 id="ow-tagging-models-title" className="ow-settings__subheading">
+                    {t.models.title}
+                  </h4>
+                  <ul className="ow-tagging-settings__list" aria-labelledby="ow-tagging-models-title">
+                    {onDisk.map((m) => {
+                      const users = taggers.filter((x) => x.model_id === m.id);
+                      return (
+                        <li key={m.id} className="ow-tagging-settings__row">
+                          <span className="ow-check__text">
+                            <span className="ow-check__label">
+                              <strong>{m.label}</strong>
+                            </span>
+                            <span className="ow-check__description">
+                              {t.jobs.size(modelSize(m.bytes))}
+                              {" · "}
+                              <LicenceNote licence={m.licence} repo={m.repo} />
+                              {" · "}
+                              <span>{users.length > 0 ? t.models.usedBy(users.map((x) => x.name).join(", ")) : t.models.unused}</span>
+                            </span>
+                          </span>
+                          <div className="ow-tagging-settings__actions">
+                            <ModelActions
+                              model={m}
+                              state={state}
+                              notWorking={users.some((x) => state.not_working.includes(x.id))}
+                              removable
+                              onAsk={() => setConfirming({ model: m, tag: false })}
+                              onCancel={cancelRunning}
+                              onRemove={() => setRemoving(m)}
+                            />
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              )}
+              {strip(false)}
+              {removing !== null && (
+                <ConfirmStrip
+                  question={t.models.confirm(
+                    removing.label,
+                    taggers
+                      .filter((x) => x.model_id === removing.id)
+                      .map((x) => x.name)
+                      .join(", "),
+                  )}
+                  confirm={t.remove}
+                  danger
+                  onCancel={() => {
+                    focusRemove.current = removing.label;
+                    setRemoving(null);
                   }}
-                >
-                  {t.add.open}
-                </Button>
-              </div>
-            )}
-            <MeaningChoice state={state} onChange={(id) => void change(() => api().invoke("tagging_tagger_meaning", { id }))} />
-            {onDisk.length > 0 && (
-              <section className="ow-tagging-settings__part" aria-labelledby="ow-tagging-models-title">
-                <h4 id="ow-tagging-models-title" className="ow-settings__subheading">
-                  {t.models.title}
-                </h4>
-                <ul className="ow-tagging-settings__list" aria-labelledby="ow-tagging-models-title">
-                  {onDisk.map((m) => {
-                    const users = taggers.filter((x) => x.model_id === m.id);
-                    return (
-                      <li key={m.id} className="ow-tagging-settings__row">
-                        <span className="ow-check__text">
-                          <span className="ow-check__label">
-                            <strong>{m.label}</strong>
-                          </span>
-                          <span className="ow-check__description">
-                            {t.jobs.size(modelSize(m.bytes))}
-                            {" · "}
-                            <LicenceNote licence={m.licence} repo={m.repo} />
-                            {" · "}
-                            <span>{users.length > 0 ? t.models.usedBy(users.map((x) => x.name).join(", ")) : t.models.unused}</span>
-                          </span>
-                        </span>
-                        <div className="ow-tagging-settings__actions">
-                          <ModelActions
-                            model={m}
-                            state={state}
-                            notWorking={users.some((x) => state.not_working.includes(x.id))}
-                            removable
-                            onAsk={() => setConfirming({ model: m, tag: false })}
-                            onCancel={cancelRunning}
-                            onRemove={() => setRemoving(m)}
-                          />
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            )}
-            {strip(false)}
-            {removing !== null && (
-              <ConfirmStrip
-                question={t.models.confirm(
-                  removing.label,
-                  taggers
-                    .filter((x) => x.model_id === removing.id)
-                    .map((x) => x.name)
-                    .join(", "),
-                )}
-                confirm={t.remove}
-                danger
-                onCancel={() => {
-                  focusRemove.current = removing.label;
-                  setRemoving(null);
-                }}
-                onConfirm={() => {
-                  const m = removing;
-                  setRemoving(null);
-                  unqueue(m.id);
-                  void act(() => api().invoke("tagging_remove", { model: m.id }));
-                }}
-              />
-            )}
-          </div>
+                  onConfirm={() => {
+                    const m = removing;
+                    setRemoving(null);
+                    unqueue(m.id);
+                    void act(() => api().invoke("tagging_remove", { model: m.id }));
+                  }}
+                />
+              )}
+            </div>
+          </Dialog>
         )}
       </section>
     </div>

@@ -187,7 +187,7 @@ As built (#225): the page keeps the step (`ui/src/features/viewer/fullScreen.ts`
 
 ## Settings dialog
 
-The gear button in the top bar opens Settings. It is a modal dialog, extra wide (`--size-dialog-xl`, 860 px, and no wider than the window) and of one height (620 px, or the window's height less 48 px), so it does not jump as the tabs change. Esc, the close button or a click on the backdrop closes it. Every change is saved at once through `app_settings_set`; there is no Save button. The Photo info tab is the one that writes to the open album instead (`album_fields_set`).
+The gear button in the top bar opens Settings. It is a modal dialog, responsive (90% of the window up to 1440 × 1000 px, retaining the usual outer gutters) and of one height while switching tabs, so it does not jump as the tabs change. Esc, the close button or a click on the backdrop closes it. Every change is saved at once through `app_settings_set`; there is no Save button. The Photo info tab is the one that writes to the open album instead (`album_fields_set`).
 
 The settings are grouped in seven tabs, listed down the left (owner's feedback on 0.2.2, #268; Photo info came with #311): **General**, **Editing**, **Appearance**, **Maps**, **Photo info**, **Photo tagging** and **Updates**. Only the chosen tab's settings show, and they scroll on their own when they do not fit. The tabs follow the WAI-ARIA tabs pattern (see [Visual design](09-visual-design.md#tabs)). Settings opens at General the first time, then at the tab last used for as long as Owlbum runs; the tagging notes' **Settings** link opens it at Photo tagging. In a window narrower than 720 px the tabs become a row above the settings.
 

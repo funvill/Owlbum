@@ -206,7 +206,7 @@ export const taggingSettingsText = {
     },
     queued: "Waits for the other download",
     queuedCancel: (model: string) => `Cancel the download of ${model}`,
-    advanced: "Advanced: your own words, models and programs, search by meaning, files on this computer",
+    advanced: "Advanced",
   },
   /** A model's licence, shown when it is downloaded and when it is chosen (issue 329). */
   licence: {

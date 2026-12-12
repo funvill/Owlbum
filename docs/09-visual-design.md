@@ -266,7 +266,8 @@ The sizes above are tokens as well, so that no component writes a pixel size of 
 | `--size-splitter` | 6 px | Splitters. |
 | `--size-dialog` | 440 px | Small dialog. |
 | `--size-dialog-wide` | 620 px | Wide dialog; also the height of the extra-wide one. |
-| `--size-dialog-xl` | 860 px | Extra-wide dialog: Settings, with its tabs (#268). |
+| `--size-dialog-xl` | 860 px | Extra-wide dialog. |
+| `--size-settings-width`, `--size-settings-height` | 1440 px, 1000 px | Settings uses 90% of the viewport up to these limits, with outer gutters and scrolling content. |
 | `--size-tooltip-max` | 280 px | The widest tooltip. |
 | `--size-focus` | 2 px | The focus ring, and the gap inside it. |
 | `--size-mark` | 64 px | The owl mark in empty states. |
@@ -516,6 +517,8 @@ The score toast is a different thing. It is a large rounded label over the previ
 ### Dialogs
 
 A dialog is `--panel`, 1 px `--line` border, `--radius-xl`, `--shadow`, centred over `--backdrop`. It has a title in `--text-lg`, an `x` icon button at the top right, a body, and a row of buttons at the bottom right with the primary one last. Escape and the `x` close it. Clicking the backdrop closes it, unless the dialog holds unsaved input. A dialog that asks a question names its buttons with verbs ("Move to Recycle Bin", "Keep"), never "OK".
+
+A child dialog keeps its parent visible but inert. Only the top dialog accepts keyboard input or Escape; closing it restores focus to its opener. Closing the parent removes its children.
 
 ### Tabs
 

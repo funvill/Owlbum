@@ -274,7 +274,7 @@ describe("Settings → Photo tagging: Change model (issue 329)", () => {
     await user.click(await screen.findByRole("button", { name: w.changeLabel("Descriptions", "Florence-2 base") }));
     const large = screen.getByRole("radio", { name: "Florence-2 large" });
     expect(large).toHaveAccessibleDescription(/832 MB, already downloaded .* MIT licence/);
-    await user.click(screen.getAllByRole("button", { name: /^MIT licence/ })[1]!);
+    await user.click(within(screen.getByRole("dialog", { name: w.choose.title("Descriptions") })).getAllByRole("button", { name: /^MIT licence/ })[1]!);
     expect(calls(fake, "tagging_licence_open")).toEqual([{ licence: "MIT", repo: "owlbum-test/florence2-large-q8" }]);
   });
 

@@ -195,7 +195,7 @@ fn refresh_changes_only_the_colour_word() {
             let id = tx.last_insert_rowid();
             // A stale colour word and a model's keyword.
             tx.execute_batch(&format!(
-                "INSERT INTO photo_labels VALUES ('keyword', 'red', {id}, 'colour'), ('keyword', 'sky', {id}, 'keywords');"
+                "INSERT INTO photo_labels (kind, label, photo_id, tagger) VALUES ('keyword', 'red', {id}, 'colour'), ('keyword', 'sky', {id}, 'keywords');"
             ))
             .unwrap();
             refresh(tx, id)?;

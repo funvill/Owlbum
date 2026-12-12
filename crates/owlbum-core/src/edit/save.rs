@@ -29,6 +29,7 @@ use crate::appdata::settings::EditTarget;
 use crate::error::{AppError, AppResult, ErrorCode};
 use crate::files::FileFailure;
 use crate::media::{MediaFormat, SaveFormat, format_by_id};
+use crate::regions;
 use crate::scan::{keys, walk};
 use crate::text;
 
@@ -538,6 +539,9 @@ fn finish(
         let now = read_stored(id, edit.as_deref());
         let later = now.is_some_and(|e| !same_edit(&e, &saved));
         let size_i64 = i64::try_from(sample.size).unwrap_or(i64::MAX);
+        // The boxes move with the pixels, before the row takes the new size.
+        let before = regions::picture_size(tx, id)?;
+        regions::follow_edit(tx, id, &saved, before)?;
         tx.execute(
             "UPDATE photos SET size = ?2, mtime_ms = ?3, file_key = ?4, thumb_key = ?5,
                     analysis = NULL, scan_error = NULL, missing = 0,

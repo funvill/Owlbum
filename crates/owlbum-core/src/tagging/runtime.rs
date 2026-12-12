@@ -1413,6 +1413,11 @@ struct Turn<'a> {
     first_of_focus: bool,
 }
 
+/// The photo's file key now; None when it cannot be read.
+fn file_key(album: &Album, id: i64) -> Option<String> {
+    album.db().read(|c| store::file_key(c, id)).ok().flatten()
+}
+
 /// Tags one photo with the active taggers.
 fn tag(
     shared: &Shared,
@@ -1476,6 +1481,7 @@ fn tag(
     let all = shared.lock().active.clone();
     let before = states(album, &touched_before, &keys(&all), &scope);
     let mut rows = Vec::new();
+    let seen = file_key(album, id);
     if !todo.is_empty() {
         let picture = work.pictures.picture(id);
         let (rgb, name) = match picture {
@@ -1620,7 +1626,16 @@ fn tag(
     }
     if !rows.is_empty() {
         stamp(&mut rows, taggers);
-        let written = album.db().write(move |tx| store::write(tx, id, &rows));
+        let written = album.db().write(move |tx| {
+            // An edit saved into the file while the models ran moved the
+            // pixels, so the boxes are of a picture that is gone.
+            if store::file_key(tx, id)? != seen {
+                for row in &mut rows {
+                    row.found.clear();
+                }
+            }
+            store::write(tx, id, &rows)
+        });
         if let Ok(ids) = &written {
             album.sidecars().mark(ids.iter().copied());
             album.vectors().stale(ids.iter().copied());
@@ -1850,6 +1865,7 @@ fn run_tagger(
             let d = b.describe(m.id, image, deadline)?;
             row.description = d.description;
             row.objects = d.objects;
+            row.found = d.found;
         }
         Work::MatchWords(list, scoring) => {
             let k = b.match_words(m.id, &list.words(), scoring, image, deadline)?;

@@ -82,6 +82,7 @@ The checks run in this order, and a view-only open writes nothing in the album f
 | 7 | `0007_fields.sql` | Issue 311: [photo info fields](#photo-info-fields). `photos` gains `title`; the new tables `fields` (seeded with Title, Notes and Place name, all on) and `field_values`; and the `search` table, which cannot gain a column, is made again with `title` and `fields` and filled from the rows. Nothing typed changes. An older Owlbum opens a version 7 album view-only. |
 | 6 | `0006_tag_options_hash.sql` | Issue 289: `tags` gains `options_hash`, the hash of the tagger's options a row was made with, so a photo is tagged again when its tagger's options change ([Tagging](07-tagging.md), "Taggers"). Every existing row gets NULL, which is never current (#305): those photos count as not tagged yet and are tagged again at the next Start tagging, keeping their results shown until then. An older Owlbum opens a version 6 album view-only ("This album was last used by a newer Owlbum."). |
 | 8 | `0008_travel.sql` | Issue 312: [info that travels with the files](#info-that-travels-with-the-files). `photos` gains `xmp_key`, `xmp_hash`, `sidecar_stamp` and `sidecar_hash`, all NULL at first: what Owlbum last saw of a photo's own XMP packet and of its `.xmp` file, so it can tell a change another program made from its own writes. Nothing else changes; the first scan after it reads every picture's packet once. An older Owlbum opens a version 8 album view-only. |
+| 9 | `0009_regions.sql` | Issue 330: the new table `regions`, where things are in a photo ([Boxes](07-tagging.md#boxes)), and `photo_labels.count`, how many of an object a tagger counted, filled from the counts already in `tags`. No photo is tagged again; the table starts empty, as the boxes of earlier runs were never kept. An older Owlbum opens a version 9 album view-only. |
 
 ```sql
 CREATE TABLE meta (
@@ -186,9 +187,31 @@ CREATE TABLE photo_labels (             -- one row per keyword or object, for ex
   label    TEXT NOT NULL,               -- lower case
   photo_id INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
   tagger   TEXT NOT NULL,               -- the tagger the label came from; 'colour' for the colour keyword
+  count    INTEGER NOT NULL DEFAULT 1,  -- how many of an object the tagger counted (version 9, issue 330); 1 for a keyword
   PRIMARY KEY (kind, label, photo_id, tagger)
 ) WITHOUT ROWID;
 CREATE INDEX photo_labels_tagger ON photo_labels(tagger, label);   -- one tagger's labels (version 5, issue 285)
+
+-- where things are in a photo (version 9, issue 330)
+CREATE TABLE regions (
+  id        INTEGER PRIMARY KEY,
+  photo_id  INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
+  kind      TEXT NOT NULL,                -- 'object' | 'face' | 'part'
+  origin    TEXT NOT NULL,                -- 'model' | 'file' | 'person'
+  tagger    TEXT,                         -- origin 'model': as in `tags`
+  model_id  TEXT,                         -- origin 'model': as in `tags`
+  label     TEXT,                         -- lower case
+  score     REAL,                         -- NULL when the model gives none
+  x         REAL NOT NULL,
+  y         REAL NOT NULL,
+  w         REAL NOT NULL,
+  h         REAL NOT NULL,
+  points    TEXT,                         -- JSON [[x, y], ...]: a face's five points
+  person_id INTEGER REFERENCES people(id) ON DELETE SET NULL,
+  state     TEXT NOT NULL DEFAULT 'found' -- 'found' | 'guessed' | 'confirmed' | 'removed'
+);
+CREATE INDEX regions_photo ON regions(photo_id);
+CREATE INDEX regions_person ON regions(person_id) WHERE person_id IS NOT NULL;
 
 CREATE TABLE photo_exif_overrides (     -- EXIF values typed in the details panel (version 3, #280)
   photo_id INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
@@ -238,7 +261,7 @@ Rules:
 - **Vectors** are checked on write: `length(vector) = dim * 4`, `dim` equals the model's `dim` in the catalogue, and every value is finite. Search by meaning ignores vectors whose `dim` differs from the query's.
 - **Tag rows.** An empty `objects` or `keywords` list is stored as NULL. A `done` keywords row and its `vectors` row are written in one transaction. A `done` describe row may have a NULL description.
 - **Duplicate pictures** (same bytes under two names) are two rows. Tagging copies results between rows that have the same `file_key` **and** the same `dHash`, instead of running the model twice. The `file_key` alone reads only 32 KiB of the file and is not enough to call two pictures the same.
-- **A file that changes in place.** When a scan finds a known path with a new `file_key`, the writer deletes that photo's `tags`, `vectors` and `photo_labels` rows and clears its analysis. Typed info is kept.
+- **A file that changes in place.** When a scan finds a known path with a new `file_key`, the writer deletes that photo's `tags`, `vectors` and `photo_labels` rows and the `regions` its models found, and clears its analysis. Typed info is kept.
 - **People.** A name no photo uses any more is deleted from `people`.
 - **Rows with `scan_error`** are left out of every result, like missing rows. They are counted and listed (see [Media and scanning](03-media-and-scanning.md)).
 - **Unsupported files** (HEIC and AVIF where the system has no codec for them, and other recognised but unsupported types) get no row. Each scan counts and lists them in memory. The one exception is a file with a supported extension whose content is an unsupported type (a HEIC named `.jpg`): it gets a row with `scan_error` code `unsupported`.

@@ -20,4 +20,10 @@ value: string,
  * be one of that tagger's labels (a keyword or an object), or words of
  * its description. Absent: any tagger.
  */
-tagger?: TaggerRef, };
+tagger?: TaggerRef, 
+/**
+ * `object:dog>=2`: the photo must hold at least this many of the
+ * object, as one tagger counted them. Absent: any number. Only for an
+ * object, with no `tagger`.
+ */
+at_least?: number, };

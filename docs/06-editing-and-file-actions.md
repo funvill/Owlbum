@@ -702,7 +702,7 @@ The format registry in [Media and scanning](03-media-and-scanning.md#formats-in-
 
 `<bin>` is "Recycle Bin" on Windows and "Trash" on Linux, everywhere in this document.
 
-The row keeps its id, its path and all its typed info and tags through the save. Its thumbnail key changes because the file changed, so new thumbnails are made.
+The row keeps its id, its path and all its typed info and tags through the save. The photo's boxes move with the pixels in the transaction of step 7, so the two change together or not at all ([Tagging](07-tagging.md#boxes), issue 330). Its thumbnail key changes because the file changed, so new thumbnails are made.
 
 If the photo's edit was changed while its save was running (rotate, undo), the save still clears only the edit it saved: step 7 leaves `photos.edit` alone when it no longer equals the saved edit, and a toast says "A later change to <name> was not saved".
 

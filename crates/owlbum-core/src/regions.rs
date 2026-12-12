@@ -1,0 +1,348 @@
+//! Boxes on photos (docs/07-tagging.md, "Boxes"; issue 330): where a model
+//! found something, in the album's `regions` table.
+//!
+//! A box is kept as fractions of the **upright picture before any edit**,
+//! from its top left corner: the picture the models see and the one
+//! `photos.width` and `photos.height` describe. An edit moves boxes only
+//! when they are drawn or when the edit is saved into the file
+//! ([`follow_edit`]).
+
+use rusqlite::{Connection, OptionalExtension, Transaction, params};
+
+use crate::album::{schema, sqlite_error};
+use crate::edit::{EditPlan, IDENTITY, PhotoEdit, edit_plan};
+use crate::error::AppResult;
+use crate::text;
+
+/// A box as fractions (0 to 1) of a picture, from its top left corner.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Rect {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+impl Rect {
+    /// The part of the box between two opposite corners that lies inside
+    /// the picture; None when nothing of it does, or a number is not finite.
+    pub fn between(a: (f64, f64), b: (f64, f64)) -> Option<Self> {
+        if ![a.0, a.1, b.0, b.1].iter().all(|v| v.is_finite()) {
+            return None;
+        }
+        let x = a.0.min(b.0).clamp(0.0, 1.0);
+        let y = a.1.min(b.1).clamp(0.0, 1.0);
+        let w = a.0.max(b.0).clamp(0.0, 1.0) - x;
+        let h = a.1.max(b.1).clamp(0.0, 1.0) - y;
+        (w > 0.0 && h > 0.0).then_some(Self { x, y, w, h })
+    }
+}
+
+/// One thing a model found in a photo.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Found {
+    /// Lower case.
+    pub label: String,
+    /// None when the model gives no score.
+    pub score: Option<f32>,
+    pub at: Rect,
+}
+
+fn failed(e: rusqlite::Error) -> crate::AppError {
+    sqlite_error(text::album::WRITING_DATABASE)(e)
+}
+
+/// Replaces the boxes one tagger and model gave a photo.
+pub fn replace_found(
+    tx: &Transaction<'_>,
+    photo: i64,
+    (tagger, model): (&str, &str),
+    found: &[Found],
+) -> AppResult<()> {
+    tx.execute(
+        "DELETE FROM regions WHERE photo_id = ?1 AND origin = 'model' AND tagger = ?2
+           AND model_id = ?3",
+        params![photo, tagger, model],
+    )
+    .map_err(failed)?;
+    let mut st = tx
+        .prepare_cached(
+            "INSERT INTO regions (photo_id, kind, origin, tagger, model_id, label, score, x, y, w, h)
+             VALUES (?1, 'object', 'model', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+        )
+        .map_err(failed)?;
+    for f in found {
+        let Rect { x, y, w, h } = f.at;
+        st.execute(params![photo, tagger, model, f.label, f.score, x, y, w, h])
+            .map_err(failed)?;
+    }
+    Ok(())
+}
+
+/// The boxes one tagger and model gave a photo, in the order found. None in
+/// an album from before version 9, read view-only.
+pub fn found(
+    conn: &Connection,
+    photo: i64,
+    (tagger, model): (&str, &str),
+) -> AppResult<Vec<Found>> {
+    if schema::version(conn)? < 9 {
+        return Ok(Vec::new());
+    }
+    let mut st = conn
+        .prepare_cached(
+            "SELECT label, score, x, y, w, h FROM regions
+              WHERE photo_id = ?1 AND origin = 'model' AND tagger = ?2 AND model_id = ?3
+              ORDER BY id",
+        )
+        .map_err(failed)?;
+    let rows = st
+        .query_map(params![photo, tagger, model], |r| {
+            Ok(Found {
+                label: r.get::<_, Option<String>>(0)?.unwrap_or_default(),
+                score: r.get(1)?,
+                at: Rect {
+                    x: r.get(2)?,
+                    y: r.get(3)?,
+                    w: r.get(4)?,
+                    h: r.get(5)?,
+                },
+            })
+        })
+        .map_err(failed)?
+        .collect::<Result<_, _>>()
+        .map_err(failed)?;
+    Ok(rows)
+}
+
+/// Deletes every box a model gave a photo: its file holds another picture.
+pub fn drop_found(tx: &Transaction<'_>, photo: i64) -> AppResult<()> {
+    tx.execute(
+        "DELETE FROM regions WHERE photo_id = ?1 AND origin = 'model'",
+        [photo],
+    )
+    .map_err(failed)?;
+    Ok(())
+}
+
+/// A point of the upright picture, as fractions, in the edited picture's
+/// fractions: flip, turn about the centre, frame, crop, as the edit is drawn.
+fn through_point(plan: &EditPlan, (x, y): (f64, f64)) -> (f64, f64) {
+    let (w, h) = (f64::from(plan.pic.w), f64::from(plan.pic.h));
+    let x = if plan.flip { 1.0 - x } else { x };
+    let (dx, dy) = ((x - 0.5) * w, (y - 0.5) * h);
+    let (sin, cos) = plan.angle.to_radians().sin_cos();
+    let px = dx * cos - dy * sin + f64::from(plan.frame.w) / 2.0 - f64::from(plan.crop.left);
+    let py = dx * sin + dy * cos + f64::from(plan.frame.h) / 2.0 - f64::from(plan.crop.top);
+    (px / f64::from(plan.out.w), py / f64::from(plan.out.h))
+}
+
+/// The upright box that holds `r` after the edit, cut to the edited picture;
+/// None when the crop left its centre out.
+pub fn through_edit(plan: &EditPlan, r: Rect) -> Option<Rect> {
+    let (cx, cy) = through_point(plan, (r.x + r.w / 2.0, r.y + r.h / 2.0));
+    if !(0.0..=1.0).contains(&cx) || !(0.0..=1.0).contains(&cy) {
+        return None;
+    }
+    let corners = [
+        (r.x, r.y),
+        (r.x + r.w, r.y),
+        (r.x, r.y + r.h),
+        (r.x + r.w, r.y + r.h),
+    ]
+    .map(|p| through_point(plan, p));
+    let min = |f: fn(&(f64, f64)) -> f64| corners.iter().map(f).fold(f64::INFINITY, f64::min);
+    let max = |f: fn(&(f64, f64)) -> f64| corners.iter().map(f).fold(f64::NEG_INFINITY, f64::max);
+    Rect::between((min(|p| p.0), min(|p| p.1)), (max(|p| p.0), max(|p| p.1)))
+}
+
+/// Moves a photo's boxes to where `saved` put them, in the transaction that
+/// records the saved file: from now on that file is the unedited picture. A
+/// box whose centre was cropped away goes. `size` is the picture's size
+/// before the save. When it is not known, or `saved` is not (recovery
+/// passes the identity then), no box can be placed and all go.
+pub fn follow_edit(
+    tx: &Transaction<'_>,
+    photo: i64,
+    saved: &PhotoEdit,
+    size: Option<(u32, u32)>,
+) -> AppResult<()> {
+    let plan = match size {
+        Some((w, h)) if w > 0 && h > 0 && *saved != IDENTITY => edit_plan(w, h, saved, false),
+        _ => {
+            tx.execute("DELETE FROM regions WHERE photo_id = ?1", [photo])
+                .map_err(failed)?;
+            return Ok(());
+        }
+    };
+    let boxes: Vec<(i64, Rect, Option<String>)> = tx
+        .prepare_cached("SELECT id, x, y, w, h, points FROM regions WHERE photo_id = ?1")
+        .map_err(failed)?
+        .query_map([photo], |r| {
+            let at = Rect {
+                x: r.get(1)?,
+                y: r.get(2)?,
+                w: r.get(3)?,
+                h: r.get(4)?,
+            };
+            Ok((r.get(0)?, at, r.get(5)?))
+        })
+        .map_err(failed)?
+        .collect::<Result<_, _>>()
+        .map_err(failed)?;
+    for (id, at, points) in boxes {
+        let Some(at) = through_edit(&plan, at) else {
+            tx.execute("DELETE FROM regions WHERE id = ?1", [id])
+                .map_err(failed)?;
+            continue;
+        };
+        let points = points
+            .and_then(|p| serde_json::from_str::<Vec<(f64, f64)>>(&p).ok())
+            .map(|p| {
+                let moved: Vec<_> = p.into_iter().map(|p| through_point(&plan, p)).collect();
+                serde_json::to_string(&moved).unwrap_or_default()
+            });
+        tx.execute(
+            "UPDATE regions SET x = ?2, y = ?3, w = ?4, h = ?5, points = ?6 WHERE id = ?1",
+            params![id, at.x, at.y, at.w, at.h, points],
+        )
+        .map_err(failed)?;
+    }
+    Ok(())
+}
+
+/// The upright size in a photo's row; None when it is not known.
+pub fn picture_size(tx: &Transaction<'_>, photo: i64) -> AppResult<Option<(u32, u32)>> {
+    let size: Option<(Option<u32>, Option<u32>)> = tx
+        .query_row(
+            "SELECT width, height FROM photos WHERE id = ?1",
+            [photo],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(failed)?;
+    Ok(size.and_then(|(w, h)| w.zip(h)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::edit::CropRect;
+    use crate::edit::render::render_rgba;
+
+    fn rect(x: f64, y: f64, w: f64, h: f64) -> Rect {
+        Rect { x, y, w, h }
+    }
+
+    fn close(a: Rect, b: Rect) -> bool {
+        [(a.x, b.x), (a.y, b.y), (a.w, b.w), (a.h, b.h)]
+            .iter()
+            .all(|(a, b)| (a - b).abs() < 1e-9)
+    }
+
+    #[test]
+    fn a_box_is_cut_to_the_picture() {
+        assert_eq!(
+            Rect::between((0.5, 0.75), (-1.0, 2.0)),
+            Some(rect(0.0, 0.75, 0.5, 0.25))
+        );
+        assert_eq!(Rect::between((0.2, 0.2), (0.2, 0.9)), None);
+        assert_eq!(Rect::between((1.1, 0.1), (1.4, 0.2)), None);
+        assert_eq!(Rect::between((f64::NAN, 0.1), (1.4, 0.2)), None);
+    }
+
+    #[test]
+    fn flip_turn_and_crop_by_hand() {
+        let r = rect(0.1, 0.2, 0.3, 0.4);
+        let through = |e: PhotoEdit| through_edit(&edit_plan(400, 200, &e, false), r);
+        let flip = PhotoEdit {
+            flip: true,
+            ..IDENTITY
+        };
+        assert!(close(through(flip).unwrap(), rect(0.6, 0.2, 0.3, 0.4)));
+        // A quarter turn clockwise: the left edge becomes the top.
+        let turn = PhotoEdit {
+            rotate: 90,
+            ..IDENTITY
+        };
+        assert!(close(through(turn).unwrap(), rect(0.4, 0.1, 0.4, 0.3)));
+        // The crop keeps the left half: the box is cut by nothing, doubled.
+        let crop = |x: f64, w: f64| PhotoEdit {
+            crop: CropRect {
+                x,
+                y: 0.0,
+                w,
+                h: 1.0,
+            },
+            ..IDENTITY
+        };
+        assert!(close(
+            through(crop(0.0, 0.5)).unwrap(),
+            rect(0.2, 0.2, 0.6, 0.4)
+        ));
+        // The centre (0.25) is inside from 0.2 on, and outside from 0.3 on.
+        assert!(close(
+            through(crop(0.2, 0.8)).unwrap(),
+            rect(0.0, 0.2, 0.25, 0.4)
+        ));
+        assert_eq!(through(crop(0.3, 0.7)), None);
+    }
+
+    /// The box lands where the program's own renderer puts the pixels.
+    #[test]
+    fn boxes_land_on_the_rendered_pixels() {
+        let (w, h) = (240u32, 160u32);
+        let r = rect(0.4, 0.3, 0.2, 0.25);
+        let inside = |x: u32, y: u32| {
+            let (fx, fy) = (f64::from(x) / 240.0, f64::from(y) / 160.0);
+            fx >= r.x && fx < r.x + r.w && fy >= r.y && fy < r.y + r.h
+        };
+        let src: Vec<u8> = (0..h)
+            .flat_map(|y| (0..w).map(move |x| (x, y)))
+            .flat_map(|(x, y)| {
+                let v = if inside(x, y) { 255 } else { 0 };
+                [v, v, v, 255]
+            })
+            .collect();
+        for rotate in [0u16, 90, 180, 270] {
+            for flip in [false, true] {
+                for straighten in [0.0, 7.0, -12.5] {
+                    let e = PhotoEdit {
+                        rotate,
+                        flip,
+                        straighten,
+                        crop: CropRect {
+                            x: 0.1,
+                            y: 0.05,
+                            w: 0.8,
+                            h: 0.9,
+                        },
+                        ..IDENTITY
+                    };
+                    let (plan, px) = render_rgba(w, h, &src, &e);
+                    let got = through_edit(&plan, r).unwrap();
+                    let (ow, oh) = (f64::from(plan.out.w), f64::from(plan.out.h));
+                    let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, 0f64, 0f64);
+                    for (i, p) in px.as_chunks::<4>().0.iter().enumerate() {
+                        if p[0] > 127 {
+                            let i = u32::try_from(i).unwrap();
+                            let (x, y) = (f64::from(i % plan.out.w), f64::from(i / plan.out.w));
+                            x0 = x0.min(x);
+                            y0 = y0.min(y);
+                            x1 = x1.max(x + 1.0);
+                            y1 = y1.max(y + 1.0);
+                        }
+                    }
+                    for (a, b) in [
+                        (got.x * ow, x0),
+                        (got.y * oh, y0),
+                        ((got.x + got.w) * ow, x1),
+                        ((got.y + got.h) * oh, y1),
+                    ] {
+                        assert!((a - b).abs() <= 1.5, "{e:?}: {a} against {b}");
+                    }
+                }
+            }
+        }
+    }
+}

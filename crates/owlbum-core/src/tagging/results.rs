@@ -5,6 +5,8 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::regions::{Found, Rect};
+
 /// The most keywords a photo keeps.
 pub const MAX_KEYWORDS: usize = 12;
 /// CLIP's logit scale, for the keyword softmax.
@@ -30,6 +32,8 @@ pub struct Described {
     /// The cleaned caption; None when it came out empty.
     pub description: Option<String>,
     pub objects: Vec<ObjectCount>,
+    /// Where the objects are, as far as the model said.
+    pub found: Vec<Found>,
 }
 
 /// What a keywords run gives for one picture.
@@ -65,17 +69,17 @@ pub fn clean_caption(raw: &str) -> Option<String> {
     (!text.is_empty()).then_some(text)
 }
 
-/// The labels of a Florence-2 `<OD>` answer, counted: a label before each
-/// run of four `<loc_N>` tokens (a run with no text repeats the previous
-/// label), lower case and trimmed, sorted by count descending then label.
-pub fn count_objects(raw: &str) -> Vec<ObjectCount> {
+/// The objects of a Florence-2 `<OD>` answer, in its order: a label before
+/// each run of four `<loc_N>` tokens (a run with no text repeats the
+/// previous label), lower case and trimmed, with the run's numbers.
+fn located(raw: &str) -> Vec<(String, [u32; 4])> {
     let text = raw
         .replace("<s>", "")
         .replace("</s>", "")
         .replace("<pad>", "");
-    let mut labels: Vec<String> = Vec::new();
+    let mut out: Vec<(String, [u32; 4])> = Vec::new();
     let mut pending = String::new();
-    let mut locs = 0;
+    let mut locs: Vec<u32> = Vec::new();
     let mut rest = text.as_str();
     while !rest.is_empty() {
         if let Some(after) = rest.strip_prefix("<loc_")
@@ -83,23 +87,23 @@ pub fn count_objects(raw: &str) -> Vec<ObjectCount> {
             && !after[..end].is_empty()
             && after[..end].bytes().all(|b| b.is_ascii_digit())
         {
-            locs += 1;
+            locs.push(after[..end].parse().unwrap_or(u32::MAX));
             rest = &after[end + 1..];
-            if locs == 4 {
+            if let Ok(at) = <[u32; 4]>::try_from(locs.as_slice()) {
                 let label = if pending.trim().is_empty() {
-                    labels.last().cloned().unwrap_or_default()
+                    out.last().map(|(l, _)| l.clone()).unwrap_or_default()
                 } else {
-                    pending.clone()
+                    pending.trim().to_lowercase()
                 };
-                labels.push(label);
+                out.push((label, at));
                 pending.clear();
-                locs = 0;
+                locs.clear();
             }
             continue;
         }
-        if locs > 0 {
+        if !locs.is_empty() {
             // An unfinished run of locations does not make a match.
-            locs = 0;
+            locs.clear();
             pending.clear();
         }
         let ch = rest.chars().next().unwrap_or(' ');
@@ -110,12 +114,33 @@ pub fn count_objects(raw: &str) -> Vec<ObjectCount> {
         }
         rest = &rest[ch.len_utf8()..];
     }
+    out.retain(|(l, _)| !l.is_empty());
+    out
+}
+
+/// Where the objects of a Florence-2 `<OD>` answer are. Its numbers are
+/// left, top, right and bottom in thousandths of the picture, each the
+/// middle of its step. A box with no size is left out.
+pub fn found_objects(raw: &str) -> Vec<Found> {
+    let at = |n: u32| (f64::from(n) + 0.5) / 1000.0;
+    located(raw)
+        .into_iter()
+        .filter_map(|(label, [left, top, right, bottom])| {
+            Some(Found {
+                label,
+                score: None,
+                at: Rect::between((at(left), at(top)), (at(right), at(bottom)))?,
+            })
+        })
+        .collect()
+}
+
+/// The labels of a Florence-2 `<OD>` answer, counted: sorted by count
+/// descending then label.
+pub fn count_objects(raw: &str) -> Vec<ObjectCount> {
     let mut counts: std::collections::BTreeMap<String, u32> = Default::default();
-    for l in labels {
-        let l = l.trim().to_lowercase();
-        if !l.is_empty() {
-            *counts.entry(l).or_default() += 1;
-        }
+    for (label, _) in located(raw) {
+        *counts.entry(label).or_default() += 1;
     }
     let mut out: Vec<ObjectCount> = counts
         .into_iter()
@@ -280,6 +305,21 @@ mod tests {
         );
         assert!(count_objects("<s>nothing here</s>").is_empty());
         assert!(count_objects("cat<loc_1><loc_2>").is_empty());
+    }
+
+    #[test]
+    fn objects_keep_their_places() {
+        let found = found_objects(
+            "</s><s>Dog<loc_0><loc_250><loc_499><loc_999><loc_9><loc_9><loc_9><loc_9>\
+             car<loc_600><loc_100><loc_700><loc_200></s>",
+        );
+        let labels: Vec<&str> = found.iter().map(|f| f.label.as_str()).collect();
+        assert_eq!(labels, ["dog", "car"], "the second dog has no size");
+        let r = found[0].at;
+        for (got, want) in [(r.x, 0.0005), (r.y, 0.2505), (r.w, 0.499), (r.h, 0.749)] {
+            assert!((got - want).abs() < 1e-9, "{got} {want}");
+        }
+        assert_eq!(found[0].score, None);
     }
 
     #[test]

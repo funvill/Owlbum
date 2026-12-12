@@ -85,7 +85,7 @@
           <tr><td><a href="#word-has"><code>has:</code></a></td><td><code>location</code>, <code>people</code>, <code>title</code></td><td>Photos with a location, with people named, or with a title.</td></tr>
           <tr><td><a href="#word-is"><code>is:</code></a></td><td><code>lowquality</code>, <code>duplicate</code></td><td>Low quality photos, or near-duplicates.</td></tr>
           <tr><td><a href="#word-tag"><code>tag:</code></a></td><td>any word</td><td>Photos with that keyword.</td></tr>
-          <tr><td><a href="#word-object"><code>object:</code></a></td><td>any word</td><td>Photos with that object found in them.</td></tr>
+          <tr><td><a href="#word-object"><code>object:</code></a></td><td>any word, then <code>&gt;=</code> and a number if you like</td><td>Photos with that object found in them.</td></tr>
           <tr><td><a href="#word-tagger"><code>&lt;tagger name&gt;:</code></a></td><td>any word</td><td>Photos where that one tagger found it: <code>species:heron</code>, <code>"bird id":owl</code>.</td></tr>
           <tr><td><a href="#word-person"><code>person:</code></a></td><td>a person's name</td><td>Photos of that person.</td></tr>
           <tr><td><a href="#word-kind"><code>kind:</code></a></td><td><code>still</code>, <code>animated</code>, <code>raw</code>, <code>video</code></td><td>Only that kind of file.</td></tr>
@@ -119,7 +119,7 @@
       <p>Shows photos with that keyword: <code>tag:lake</code>, or <code>tag:"human face"</code>. Keywords come from <a href="manual.html#photo-tagging">photo tagging</a>. Capitals do not matter. Several <code>tag:</code> words add up: a photo must have every one.</p>
 
       <h3 id="word-object"><code>object:</code></h3>
-      <p>Shows photos with that object found in them: <code>object:boat</code>. Objects also come from photo tagging. <code>tag:lake object:boat</code> needs both.</p>
+      <p>Shows photos with that object found in them: <code>object:boat</code>. Objects also come from photo tagging. <code>tag:lake object:boat</code> needs both. <code>object:dog&gt;=2</code> shows the photos with two dogs or more.</p>
 
       <h3 id="word-tagger"><code>&lt;tagger name&gt;:</code></h3>
       <p>Searches what one tagger found. Each tagger you set up under Settings → Photo tagging has a name, such as Description, Keywords or Species, and that name works as a filter word: <code>species:heron</code> shows the photos where the Species tagger named a heron, <code>keywords:beach</code> those where the Keywords tagger chose "beach", and <code>description:dog</code> those whose description has the word "dog". Put a name with a space in quotes: <code>"bird id":owl</code>. Put a value with a space in quotes too: <code>species:"great blue heron"</code>. Capitals do not matter. The chip shows the tagger's name and the word, such as "Species: heron".</p>

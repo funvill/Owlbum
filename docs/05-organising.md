@@ -586,7 +586,7 @@ value  := '"' chars [ '"' ]  |  chars      a leading '"' is removed, and a trail
 | `has` | `location`, `people`, `title` | `has_location`, `has_people`, or `title: "yes"` (the photo has a typed title, #311) | `try has:location, has:people or has:title` |
 | `is` | `lowquality`, `duplicate` | `low_quality` or `near_duplicates` | `try is:lowquality or is:duplicate` |
 | `tag` | any text that is not blank | adds a keyword tag | `try tag:<word>` |
-| `object` | any text that is not blank | adds an object tag | `try object:<word>` |
+| `object` | any text that is not blank; `>=` and a whole number above 0 may follow it | adds an object tag, with `at_least` when a number is given (issue 330) | `try object:<word>`, or `try object:dog>=2` for a bad number |
 | `person` | a name that is in the album | adds a person | `no person named {value}` |
 | `kind` | `still`, `animated`, `raw`, `video` (also `stills`, `videos`) | `kinds`: only that kind; several `kind:` words in one box add up | `try kind:still, animated, raw or video` |
 | `no` | `title`, or the same values as `kind` | `no:title` sets `title: "no"`: photos with no typed title (#311); its chip reads "No title" and `has:title`'s "Has a title". Otherwise `kinds`: every kind shown so far but that one, so `no:video` is "No videos". Leaving out the last kind is a bad value. | `try kind:still, animated, raw or video` |
@@ -602,6 +602,7 @@ Rules for values:
 - `from:2024-02-30` is not a real day and is a bad value.
 - `folder:` is matched without regard to case against each folder's full path in the open scope, and, in a scoped open, also against its path from the scope's folder; the filter gets the folder's exact path. `folder:top` means the top folder, and is valid only when the top folder holds a photo. A name that matches no folder is a bad value: the filter is never set to a folder that would show nothing.
 - `tag:` and `object:` values are trimmed. The chip shows them as typed; they are compared in lower case against the lower-case labels in `photo_labels`.
+- `object:dog>=2` (or `object:"stop sign">=2`) shows the photos in which **one** tagger counted at least two dogs: the counts of two taggers are never added up. Its chip reads "dog: 2 or more". `tag:` has no counts, so `tag:a>=2` is the keyword `a>=2`.
 - `person:` is matched without regard to case against the album's people, and the filter gets the stored spelling.
 - Setting `from` later than an existing `to` (or `to` earlier than `from`) is a bad value with the hint `from must not be after to`.
 
@@ -661,6 +662,7 @@ The query is re-run 200 ms after the last change to the search text, and at once
 | `HAS:People ` | Chip "Has people"; the box is empty. |
 | `folder:"day 2" ` | Chip "Day 2" (the folder's own spelling). |
 | `tag:Lake object:boat ` | Chips "Lake" and "boat"; photos need the keyword and the object. |
+| `object:dog>=2 ` | Chip "dog: 2 or more". |
 | `person:ann ` | Chip "Ann". |
 | `from:2024-06-01 to:2024-06-30 ` | One chip "2024-06-01 → 2024-06-30". |
 | `star:maybe lake` then Enter | No chip. The hint line reads `"star:maybe" isn't a filter: try star:yes or star:no`. Search text `star:maybe lake`. |

@@ -1400,6 +1400,7 @@ impl TagBackend for OnnxBackend {
         Ok(Described {
             description: results::clean_caption(&caption),
             objects: results::count_objects(&od),
+            found: results::found_objects(&od),
         })
     }
 

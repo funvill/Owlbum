@@ -274,11 +274,13 @@ fn check(root: &Path, data: &Path, expect: Option<usize>) {
                     kind: TagKind::Keyword,
                     value: "lake".to_owned(),
                     tagger: None,
+                    at_least: None,
                 },
                 TagFilter {
                     kind: TagKind::Object,
                     value: "tree".to_owned(),
                     tagger: None,
+                    at_least: None,
                 },
             ]),
             ..Filter::default()

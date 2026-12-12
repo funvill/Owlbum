@@ -492,7 +492,7 @@ for l in labels:
 objects = the pairs {label, count}, sorted by count descending, then by label ascending (code-point order)
 ```
 
-The boxes are not kept. There is no threshold and no limit. Labels are always lower case.
+There is no threshold and no limit. Labels are always lower case. Where each object is, is kept too: see Boxes.
 
 `describe` for one photo is the greedy caption followed by object detection. Both must succeed for the row to be `done`.
 
@@ -530,6 +530,17 @@ unit(x) = x / sqrt(Σ x²); a zero length is treated as 1
 
 The search text is given to the CLIP text model as typed, with no "a photo of" in front, truncated to the model's token limit. The result is made unit length. The last 32 text vectors for each model are kept in memory, so repeating a search costs nothing.
 
+### Boxes
+
+Issue 330. The album's table `regions` ([Data](02-data.md#schema)) says where things are in a photo. One table serves every kind of box: what a model found, and later boxes read from a file, drawn by a person, and faces. Today only Florence-2's objects are written there, and nothing shows them yet.
+
+- **Coordinates.** `x`, `y`, `w` and `h` are fractions (0 to 1) of the **upright picture before any edit**, from its top left corner. That is the picture the models are given, and the one `photos.width` and `height` describe.
+- **Florence-2.** The four numbers after a label are left, top, right and bottom, from 0 to 999. Each is the middle of its step: `(N + 0.5) / 1000`. A box with no width or height is left out, though its object still counts. Florence-2 gives no score.
+- **With the row.** The boxes a tagger and model found are replaced, copied to copies of the picture, and dropped with their `tags` row, in the same transaction.
+- **Saving an edit into the file** makes the edited picture the photo. The transaction that stores the new file moves every box through the edit (flip, turn, straighten, crop) and cuts it to the new picture. A box that a straighten tilted becomes the upright box around it, so it grows a little. A box whose centre was cropped away is deleted. When the edit or the old size is not known, which only a damaged save record can cause, all the photo's boxes are deleted.
+- **A save while the photo is being tagged.** When the file key is no longer the one the run began with, the results are stored without boxes.
+- **Photos tagged before version 9** have no boxes until they are tagged again. Their counts were already stored, so `object:dog>=2` ([Organising](05-organising.md#query-words-in-the-search-box)) finds them.
+
 ### What is stored
 
 For each photo and each active tagger, one row of `tags`, keyed by (photo, tagger id, model id), with the tagger's name of the moment in `tagger_name` and the hash of its options in `options_hash` (see Taggers):
@@ -549,7 +560,7 @@ Rows for models and taggers that are no longer chosen are kept. Switching back t
 
 **The search index and the label table.** The columns `tag_description`, `keywords` and `objects` of the `search` table, and the rows of `photo_labels` that the keyword and object filters read (one row per keyword or object, lower case), do not depend on this computer's settings, because the album can move. For each tagger id they use its **newest `done` row** (largest `made_at`) of any model, as [Data](02-data.md#schema) says; each `photo_labels` row names the tagger it came from (`colour` for the colour keyword). The writer thread updates both in the transaction that writes a `tags` row.
 
-**When the picture changes.** When the scanner finds that a photo's bytes changed (a new `file_key`, for example after an edit was saved into its file), the writer deletes that photo's `tags`, `vectors` and `photo_labels` rows in the transaction that stores the new scan facts. The ids arrive in `rekeyed` on `album_changed`. The photo is tagged again. A rename or a move keeps the `file_key`, so it keeps the rows.
+**When the picture changes.** When the scanner finds that a photo's bytes changed (a new `file_key`, because another program changed the file), the writer deletes that photo's `tags`, `vectors` and `photo_labels` rows and the boxes its models found, in the transaction that stores the new scan facts. The ids arrive in `rekeyed` on `album_changed`. The photo is tagged again. A rename or a move keeps the `file_key`, so it keeps the rows. **Save into the file** keeps them too: it stores the new `file_key` itself, so the scan after it sees no change ([Editing](06-editing-and-file-actions.md)).
 
 ### Copies of the same picture
 
@@ -557,7 +568,7 @@ Two rows are **copies** when they have the same `file_key` and the same perceptu
 
 | Situation | Rule |
 |---|---|
-| A result is written for a photo | The same `tags` row, and the same vector, are written for every copy in the album that has no current row for that tagger and model (a copy's row made with other options is replaced). `failed` rows are copied too: the same bytes fail the same way. |
+| A result is written for a photo | The same `tags` row, the same boxes and the same vector are written for every copy in the album that has no current row for that tagger and model (a copy's row made with other options is replaced). `failed` rows are copied too: the same bytes fail the same way. |
 | A new photo appears and a copy of it already has a row | The row is copied to the new photo at once, when it is current. No model runs. |
 | Regenerate | The new sentence is written to every copy's row for that model. |
 | Try failed photos again | Clearing one copy's failed row clears the others'. |

@@ -100,7 +100,40 @@ fn tag(kind: TagKind, value: &str) -> TagFilter {
         kind,
         value: value.to_owned(),
         tagger: None,
+        at_least: None,
     }
+}
+
+#[test]
+fn an_object_can_be_asked_for_by_count() {
+    let tmp = tempfile::tempdir().unwrap();
+    let album = album(tmp.path());
+    let [a, b, c, ..] = filterable(&album);
+    // Two taggers that counted 1 and 2 dogs do not make 3.
+    change(
+        &album,
+        &format!(
+            "INSERT INTO photo_labels (kind, label, photo_id, tagger, count) VALUES
+               ('object', 'dog', {a}, 'describe', 3), ('object', 'dog', {b}, 'describe', 1),
+               ('object', 'dog', {b}, 't-1', 2), ('keyword', 'dog', {c}, 'keywords', 1);"
+        ),
+        &[a, b, c],
+    );
+    let engine = QueryEngine::new();
+    let dogs = |n: u32| {
+        let filter = Filter {
+            tags: Some(vec![TagFilter {
+                at_least: Some(n),
+                ..tag(TagKind::Object, "Dog")
+            }]),
+            ..Filter::default()
+        };
+        passing(&engine, &album, filter)
+    };
+    assert_eq!(dogs(1), [a, b]);
+    assert_eq!(dogs(2), [a, b]);
+    assert_eq!(dogs(3), [a]);
+    assert!(dogs(4).is_empty());
 }
 
 #[test]
@@ -434,6 +467,7 @@ fn a_tagger_filter_matches_that_taggers_labels_and_description_words() {
                 id: id.into(),
                 name: name.into(),
             }),
+            at_least: None,
         }]),
         ..Filter::default()
     };

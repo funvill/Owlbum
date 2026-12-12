@@ -9,6 +9,19 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Added
+
+- Search by how many of an object a photo has: `object:dog>=2` shows the
+  photos with two dogs or more. It works at once for photos that are
+  already tagged (#330).
+
+### Changed
+
+- Photo tagging now remembers where in the photo each object is, not only
+  how many there are. Nothing shows these places yet. Photos tagged before
+  have none until they are tagged again. An older Owlbum opens an album
+  used by this version view-only (#330).
+
 ### Fixed
 
 - On Linux, when the `.deb` update could not ask for the administrator

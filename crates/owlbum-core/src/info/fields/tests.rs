@@ -376,7 +376,7 @@ fn an_album_from_before_fields_gains_them_and_keeps_its_search_text() {
                  'sunny day', 'Nice');
          INSERT INTO people (id, name) VALUES (1, 'Ann');
          INSERT INTO photo_people VALUES (1, 1);
-         INSERT INTO photo_labels VALUES ('keyword', 'dog', 1, 'keywords');
+         INSERT INTO photo_labels (kind, label, photo_id, tagger) VALUES ('keyword', 'dog', 1, 'keywords');
          INSERT INTO search (rowid, file_name, notes) VALUES (1, 'beach.jpg', 'sunny day');",
     )
     .unwrap();

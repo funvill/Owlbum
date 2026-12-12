@@ -126,6 +126,13 @@ describe("the fake query commands", () => {
       add_tags: [{ kind: "keyword", value: "Boat" }],
       rest: "",
     });
+    expect((await parse(`object:Dog>=2 object:"stop sign">=3 `, false)).add_tags).toEqual([
+      { kind: "object", value: "Dog", at_least: 2 },
+      { kind: "object", value: "stop sign", at_least: 3 },
+    ]);
+    expect((await parse("object:dog>=0 ", false)).error).toBe(
+      `"object:dog>=0" isn't a filter: try object:dog>=2`,
+    );
     expect((await parse("star:maybe lake", true)).error).toBe(`"star:maybe" isn't a filter: try star:yes or star:no`);
     expect(await parse("star:yes shape:por", false)).toMatchObject({ rest: "shape:por", search: null });
   });

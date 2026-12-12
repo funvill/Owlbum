@@ -146,6 +146,7 @@ pub(super) fn content(album: &Album, filter: &Filter) -> AppResult<Content> {
             kind,
             value,
             tagger,
+            at_least,
         } in tags
         {
             let value = value.trim().to_lowercase();
@@ -160,6 +161,10 @@ pub(super) fn content(album: &Album, filter: &Filter) -> AppResult<Content> {
                 );
                 continue;
             }
+            if let (TagKind::Object, Some(n)) = (kind, at_least) {
+                keep(counted_ids(conn, &value, *n).map_err(&failed)?);
+                continue;
+            }
             let kind = match kind {
                 TagKind::Keyword => "keyword",
                 TagKind::Object => "object",
@@ -168,6 +173,26 @@ pub(super) fn content(album: &Album, filter: &Filter) -> AppResult<Content> {
         }
         Ok(all)
     })
+}
+
+/// The photos in which one tagger counted at least `n` of the object
+/// `label` (lower case; issue 330).
+fn counted_ids(conn: &rusqlite::Connection, label: &str, n: u32) -> rusqlite::Result<HashSet<u32>> {
+    // Before version 9 (an older album read view-only) labels had no count;
+    // the taggers' rows do.
+    let old = conn.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))? < 9;
+    ids(
+        &mut conn.prepare_cached(if old {
+            "SELECT DISTINCT t.photo_id FROM tags t,
+                    json_each(CASE WHEN json_valid(t.objects) THEN t.objects ELSE '[]' END) j
+              WHERE t.status = 'done' AND lower(json_extract(j.value, '$.label')) = ?1
+                AND json_extract(j.value, '$.count') >= ?2"
+        } else {
+            "SELECT DISTINCT photo_id FROM photo_labels
+              WHERE kind = 'object' AND label = ?1 AND count >= ?2"
+        })?,
+        (label, n),
+    )
 }
 
 /// The photos one tagger gave `value` (lower case): one of its labels in
@@ -733,7 +758,13 @@ pub(super) fn chips(filter: &Filter, top: &str) -> Vec<Chip> {
                 format!("tag:tagger:{}:{}", t.id, tag.value),
                 t::tagger(&t.name, &tag.value),
             ),
-            None => (format!("tag:{kind}:{}", tag.value), tag.value.clone()),
+            None => match tag.at_least {
+                Some(n) => (
+                    format!("tag:{kind}:{}>={n}", tag.value),
+                    t::at_least(&tag.value, n),
+                ),
+                None => (format!("tag:{kind}:{}", tag.value), tag.value.clone()),
+            },
         };
         chip(id, text, &|f| {
             if let Some(t) = f.tags.as_mut() {

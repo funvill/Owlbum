@@ -216,14 +216,28 @@ export function parseBox(
         return;
       case "tag":
       case "object": {
-        const v = value.trim();
+        let v = value.trim();
+        let least: number | undefined;
+        const count = key === "object" ? /^(.*?)"?>=([^>]*)$/.exec(v) : null;
+        if (count !== null) {
+          v = (count[1] ?? "").trim();
+          least = Number(count[2]);
+          if (!Number.isInteger(least) || least < 1)
+            throw new Bad("try object:dog>=2");
+        }
         if (v === "") throw new Bad(`try ${key}:<word>`);
         const kind: TagFilter["kind"] = key === "tag" ? "keyword" : "object";
         const had = [...(filter.tags ?? []), ...out.add_tags].some(
           (t) =>
-            t.kind === kind && t.value.trim().toLowerCase() === v.toLowerCase(),
+            t.kind === kind &&
+            t.at_least === least &&
+            t.value.trim().toLowerCase() === v.toLowerCase(),
         );
-        if (!had) out.add_tags.push({ kind, value: v });
+        if (!had) out.add_tags.push({
+            kind,
+            value: v,
+            ...(least !== undefined && { at_least: least }),
+          });
         return;
       }
       default: {

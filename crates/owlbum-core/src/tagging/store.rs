@@ -13,6 +13,7 @@ use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use super::results::{self, KeywordScore, ObjectCount};
 use crate::album::{search, sqlite_error};
 use crate::error::AppResult;
+use crate::regions::{self, Found};
 use crate::text;
 
 /// `tags.status`.
@@ -44,6 +45,9 @@ pub struct TagRow {
     pub status: Status,
     pub description: Option<String>,
     pub objects: Vec<ObjectCount>,
+    /// Where the model found its objects (the `regions` table). Not read
+    /// back with the row: see [`regions::found`].
+    pub found: Vec<Found>,
     pub keywords: Vec<KeywordScore>,
     pub error: Option<String>,
     pub made_at: i64,
@@ -67,6 +71,7 @@ impl TagRow {
             status: Status::Done,
             description: None,
             objects: Vec::new(),
+            found: Vec::new(),
             keywords: Vec::new(),
             error: None,
             made_at,
@@ -141,6 +146,15 @@ pub fn copies(conn: &Connection, id: i64) -> AppResult<Vec<i64>> {
     Ok(ids)
 }
 
+/// The photo's file key: it names the picture a result is about.
+pub fn file_key(conn: &Connection, id: i64) -> AppResult<Option<String>> {
+    conn.query_row("SELECT file_key FROM photos WHERE id = ?1", [id], |r| {
+        r.get(0)
+    })
+    .optional()
+    .map_err(failed)
+}
+
 /// Whether a photo has a current row for the tagger and model: one made
 /// with options of hash `hash`, or before the hash. With no `hash`, any row.
 pub fn has_current(
@@ -185,6 +199,7 @@ fn insert(tx: &Transaction<'_>, id: i64, row: &TagRow) -> AppResult<()> {
         ],
     )
     .map_err(failed)?;
+    regions::replace_found(tx, id, (&row.tagger, &row.model_id), &row.found)?;
     match &row.vector {
         Some(v) if row.status == Status::Done => {
             tx.execute(
@@ -233,17 +248,20 @@ pub fn relabel(tx: &Transaction<'_>, id: i64) -> AppResult<()> {
     };
     for (tagger, keywords, objects) in newest {
         for (kind, json) in [("keyword", keywords), ("object", objects)] {
-            let labels: Vec<String> = json
+            let labels: Vec<(String, i64)> = json
                 .and_then(|j| serde_json::from_str::<Vec<serde_json::Value>>(&j).ok())
                 .unwrap_or_default()
                 .iter()
-                .filter_map(|v| v["label"].as_str().map(str::to_lowercase))
+                .filter_map(|v| {
+                    let count = v["count"].as_i64().unwrap_or(1).max(1);
+                    Some((v["label"].as_str()?.to_lowercase(), count))
+                })
                 .collect();
-            for label in labels {
+            for (label, count) in labels {
                 tx.execute(
-                    "INSERT OR IGNORE INTO photo_labels (kind, label, photo_id, tagger)
-                     VALUES (?1, ?2, ?3, ?4)",
-                    params![kind, label, id, tagger],
+                    "INSERT OR IGNORE INTO photo_labels (kind, label, photo_id, tagger, count)
+                     VALUES (?1, ?2, ?3, ?4, ?5)",
+                    params![kind, label, id, tagger, count],
                 )
                 .map_err(failed)?;
             }
@@ -332,6 +350,9 @@ pub fn take_from_copies(
                 params![id, c, tagger, model],
             )
             .map_err(failed)?;
+            // A copy holds the same picture, so its boxes fit as they are.
+            let found = regions::found(tx, c, (&tagger, &model))?;
+            regions::replace_found(tx, id, (&tagger, &model), &found)?;
             tx.execute(
                 "INSERT OR REPLACE INTO vectors (photo_id, model_id, dim, vector)
                  SELECT ?1, model_id, dim, vector FROM vectors WHERE photo_id = ?2 AND model_id = ?3",
@@ -523,6 +544,7 @@ fn read_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<TagRow> {
         objects: objects
             .and_then(|j| serde_json::from_str(&j).ok())
             .unwrap_or_default(),
+        found: Vec::new(),
         keywords: keywords
             .and_then(|j| serde_json::from_str(&j).ok())
             .unwrap_or_default(),
@@ -663,6 +685,66 @@ mod tests {
         );
         assert_eq!(counts(&conn, &[], "").unwrap(), (0, 0, 0));
         assert_eq!(rows(&conn, 1).unwrap()[0].tagger_name, "Keywords");
+    }
+
+    #[test]
+    fn boxes_and_counts_follow_the_rows() {
+        let dogs = |n: u32, xs: &[f64]| TagRow {
+            objects: vec![ObjectCount {
+                label: "dog".into(),
+                count: n,
+            }],
+            found: xs
+                .iter()
+                .map(|&x| Found {
+                    label: "dog".into(),
+                    score: Some(0.5),
+                    at: crate::regions::Rect {
+                        x,
+                        y: 0.25,
+                        w: 0.25,
+                        h: 0.5,
+                    },
+                })
+                .collect(),
+            options_hash: Some("h".into()),
+            ..TagRow::done("describe", "Description", "m", 10)
+        };
+        let key = ("describe", "m");
+        let mut conn = db();
+        let tx = conn.transaction().unwrap();
+        tx.execute("UPDATE photos SET file_key = 'k9' WHERE id = 2", [])
+            .unwrap();
+        write(&tx, 1, &[dogs(3, &[0.125, 0.5, 0.75])]).unwrap();
+        tx.execute("UPDATE photos SET file_key = 'k1' WHERE id = 2", [])
+            .unwrap();
+        // A copy takes the boxes with the row.
+        take_from_copies(&tx, 2, &[]).unwrap();
+        let count = |tx: &Transaction<'_>, id: i64| -> i64 {
+            tx.query_row(
+                "SELECT count FROM photo_labels WHERE photo_id = ?1 AND label = 'dog'",
+                [id],
+                |r| r.get(0),
+            )
+            .unwrap()
+        };
+        for id in [1, 2] {
+            let found = regions::found(&tx, id, key).unwrap();
+            assert_eq!(found, dogs(3, &[0.125, 0.5, 0.75]).found);
+            assert_eq!(count(&tx, id), 3);
+        }
+        // Tagged again: the new boxes take the old ones' place.
+        write(&tx, 1, &[dogs(1, &[0.25])]).unwrap();
+        assert_eq!(regions::found(&tx, 1, key).unwrap().len(), 1);
+        assert_eq!(count(&tx, 1), 1);
+        // A failed run has none.
+        write(
+            &tx,
+            1,
+            &[TagRow::failed("describe", "Description", "m", "bad", 11)],
+        )
+        .unwrap();
+        assert!(regions::found(&tx, 1, key).unwrap().is_empty());
     }
 
     #[test]

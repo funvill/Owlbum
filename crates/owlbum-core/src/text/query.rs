@@ -86,6 +86,11 @@ pub mod chip {
         format!("{name}: {value}")
     }
 
+    /// An `object:dog>=2` tag, "dog: 2 or more" (issue 330).
+    pub fn at_least(value: &str, n: u32) -> String {
+        format!("{value}: {n} or more")
+    }
+
     /// The search text's chip (owner's feedback, issue 196).
     pub fn search(text: &str) -> String {
         format!("Photos with '{text}'")
@@ -131,6 +136,8 @@ pub mod words {
     pub const TAG: &str = "try tag:<word>";
     /// `object:`.
     pub const OBJECT: &str = "try object:<word>";
+    /// `object:` with `>=` and no whole number above 0 after it.
+    pub const OBJECT_COUNT: &str = "try object:dog>=2";
     /// `kind:` and `no:`.
     pub const KIND: &str = "try kind:still, animated, raw or video";
 

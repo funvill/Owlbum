@@ -11,6 +11,7 @@ use std::time::Duration;
 use super::backend::{BackendError, Deadline, TagBackend, TagImage, TextEmbedder, Words};
 use super::catalogue::{Catalogue, Family, Licence, Method, ModelChoice, ModelFile, Size};
 use super::results::{self, Described, KeywordScore, Keyworded, ObjectCount, Scoring};
+use crate::regions::{Found, Rect};
 
 /// The length of a fake vector.
 pub const FAKE_DIM: u32 = 8;
@@ -177,7 +178,8 @@ impl FakeControl {
         self.state().lost_left = times;
     }
 
-    /// Every run waits this long first.
+    /// Every run waits this long first. A change applies to a run that is
+    /// waiting too.
     pub fn set_delay(&self, delay: Duration) {
         self.state().delay = delay;
     }
@@ -233,13 +235,12 @@ impl FakeBackend {
         image: &TagImage,
         deadline: &Deadline,
     ) -> Result<&'static ModelChoice, BackendError> {
-        let delay = {
-            let mut s = self.control.state();
-            s.runs.push((method, image.name.to_owned()));
-            s.delay
-        };
+        self.control
+            .state()
+            .runs
+            .push((method, image.name.to_owned()));
         let start = std::time::Instant::now();
-        while start.elapsed() < delay {
+        while start.elapsed() < self.control.state().delay {
             if deadline.stopped() {
                 return Err(BackendError::Timeout);
             }
@@ -389,6 +390,23 @@ impl TagBackend for FakeBackend {
                         label: f.clone(),
                         count: 2,
                     }]
+                })
+                .unwrap_or_default(),
+            found: w
+                .first()
+                .map(|f| {
+                    [0.1, 0.5]
+                        .map(|x| Found {
+                            label: f.clone(),
+                            score: None,
+                            at: Rect {
+                                x,
+                                y: 0.25,
+                                w: 0.25,
+                                h: 0.5,
+                            },
+                        })
+                        .to_vec()
                 })
                 .unwrap_or_default(),
         })

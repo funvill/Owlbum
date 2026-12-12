@@ -291,6 +291,7 @@ pub fn apply(tx: &Transaction<'_>, op: &Op) -> AppResult<Applied> {
                     tx.execute(&format!("DELETE FROM {table} WHERE photo_id = ?1"), [id])
                         .map_err(&failed)?;
                 }
+                crate::regions::drop_found(tx, id)?;
                 applied.rekeyed = Some(id);
             }
             // The colour keyword follows the analysis (owner's feedback on

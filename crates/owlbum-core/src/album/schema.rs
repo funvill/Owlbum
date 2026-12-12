@@ -58,6 +58,10 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 8,
         sql: include_str!("migrations/0008_travel.sql"),
     },
+    Migration {
+        version: 9,
+        sql: include_str!("migrations/0009_regions.sql"),
+    },
 ];
 
 /// The newest schema version this program knows.
@@ -226,7 +230,7 @@ mod tests {
         for (i, m) in MIGRATIONS.iter().enumerate() {
             assert_eq!(m.version as usize, i + 1);
         }
-        assert_eq!(CURRENT_VERSION, 8);
+        assert_eq!(CURRENT_VERSION, 9);
     }
 
     #[test]
@@ -236,11 +240,11 @@ mod tests {
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 8,
+                version: 9,
                 from: 0
             }
         );
-        assert_eq!(version(&conn).unwrap(), 8);
+        assert_eq!(version(&conn).unwrap(), 9);
         assert_eq!(
             table_names(&conn),
             [
@@ -258,6 +262,9 @@ mod tests {
                 "photos_dir",
                 "photos_file_key",
                 "photos_thumb_key",
+                "regions",
+                "regions_person",
+                "regions_photo",
                 "search",
                 "tags",
                 "vectors",
@@ -294,8 +301,8 @@ mod tests {
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 8,
-                from: 8
+                version: 9,
+                from: 9
             }
         );
     }
@@ -311,8 +318,9 @@ mod tests {
             MIGRATIONS[5],
             MIGRATIONS[6],
             MIGRATIONS[7],
+            MIGRATIONS[8],
             Migration {
-                version: 9,
+                version: 10,
                 sql: "ALTER TABLE photos ADD COLUMN extra TEXT;",
             },
         ];
@@ -322,8 +330,8 @@ mod tests {
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 9,
-                from: 8
+                version: 10,
+                from: 9
             }
         );
         conn.prepare("SELECT extra FROM photos").unwrap();
@@ -353,10 +361,10 @@ mod tests {
     fn a_newer_database_is_reported_and_not_written() {
         let mut conn = Connection::open_in_memory().unwrap();
         migrate_with(&mut conn, MIGRATIONS, fixed_meta).unwrap();
-        conn.pragma_update(None, "user_version", 9).unwrap();
+        conn.pragma_update(None, "user_version", 10).unwrap();
         let state = migrate_with(&mut conn, MIGRATIONS, || panic!("not asked")).unwrap();
-        assert_eq!(state, SchemaState::Newer { version: 9 });
-        assert_eq!(version(&conn).unwrap(), 9);
+        assert_eq!(state, SchemaState::Newer { version: 10 });
+        assert_eq!(version(&conn).unwrap(), 10);
     }
 
     #[test]
@@ -470,7 +478,7 @@ Windy day"
              INSERT INTO tags (photo_id, tagger, tagger_name, model_id, status, made_at)
                VALUES (1, 'describe', 'Description', 'm', 'done', 1);
              INSERT INTO vectors VALUES (1, 'm', 1, x'0000803f');
-             INSERT INTO photo_labels VALUES ('keyword', 'sea', 1, 'keywords');
+             INSERT INTO photo_labels (kind, label, photo_id, tagger) VALUES ('keyword', 'sea', 1, 'keywords');
              DELETE FROM photos WHERE id = 1;",
         )
         .unwrap();
@@ -486,6 +494,47 @@ Windy day"
         assert_eq!(
             people, 1,
             "an unused name is removed by the writer, not by a cascade"
+        );
+    }
+
+    #[test]
+    fn version_9_counts_objects_from_the_rows_already_there() {
+        // Issue 330: no photo is tagged again for its counts.
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate_with(&mut conn, &MIGRATIONS[..8], fixed_meta).unwrap();
+        conn.execute_batch(
+            r#"INSERT INTO photos (id, rel_path, rel_dir, file_name, size, mtime_ms, file_key, thumb_key,
+                                   kind, format, width, height, scan_version)
+               VALUES (1, 'a.jpg', '', 'a.jpg', 1, 1, 'k', 't', 'image', 'jpeg', 4, 3, 1),
+                      (2, 'b.jpg', '', 'b.jpg', 1, 1, 'l', 't', 'image', 'jpeg', 4, 3, 1);
+               INSERT INTO tags (photo_id, tagger, tagger_name, model_id, status, objects, made_at) VALUES
+                 (1, 'describe', 'D', 'old', 'done', '[{"label":"dog","count":9}]', 1),
+                 (1, 'describe', 'D', 'new', 'done', '[{"label":"dog","count":3},{"label":"cat","count":1}]', 2),
+                 (2, 'describe', 'D', 'new', 'done', 'not json', 2);
+               INSERT INTO photo_labels (kind, label, photo_id, tagger) VALUES
+                 ('object', 'dog', 1, 'describe'), ('object', 'cat', 1, 'describe'),
+                 ('keyword', 'dog', 1, 'keywords'), ('object', 'dog', 2, 'describe');"#,
+        )
+        .unwrap();
+        migrate_with(&mut conn, &MIGRATIONS[..9], || panic!("not asked")).unwrap();
+        let got: Vec<String> = conn
+            .prepare(
+                "SELECT photo_id || ' ' || kind || ' ' || label || ' ' || count FROM photo_labels
+                  ORDER BY photo_id, kind DESC, count DESC",
+            )
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert_eq!(
+            got,
+            [
+                "1 object dog 3",
+                "1 object cat 1",
+                "1 keyword dog 1",
+                "2 object dog 1"
+            ]
         );
     }
 
@@ -517,7 +566,7 @@ Windy day"
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 8,
+                version: 9,
                 from: 2
             }
         );
@@ -596,7 +645,7 @@ Windy day"
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 8,
+                version: 9,
                 from: 5
             }
         );

@@ -151,6 +151,60 @@ fn save_into_the_file_replaces_it_and_clears_the_edit() {
 }
 
 #[test]
+fn boxes_move_with_the_pixels_that_are_saved() {
+    let f = Fixture::new();
+    let id = f.photo("a.png");
+    f.album
+        .db()
+        .write(move |tx| {
+            tx.execute_batch(&format!(
+                "INSERT INTO regions (photo_id, kind, origin, tagger, model_id, label, x, y, w, h)
+                   VALUES ({id}, 'object', 'model', 'describe', 'm', 'dog', 0, 0.5, 0.25, 0.5);
+                 INSERT INTO regions (photo_id, kind, origin, x, y, w, h, points)
+                   VALUES ({id}, 'face', 'person', 0.5, 0, 0.25, 0.5, '[[0.5,0.25]]');"
+            ))
+            .unwrap();
+            Ok(())
+        })
+        .unwrap();
+    f.flip(id);
+    let boxes = || -> Vec<(f64, f64, f64, f64, Option<String>)> {
+        f.album
+            .db()
+            .read(|c| {
+                let mut st = c
+                    .prepare("SELECT x, y, w, h, points FROM regions ORDER BY id")
+                    .unwrap();
+                let rows = st
+                    .query_map([], |r| {
+                        Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+                    })
+                    .unwrap();
+                Ok(rows.map(Result::unwrap).collect())
+            })
+            .unwrap()
+    };
+    assert_eq!(
+        boxes()[0],
+        (0.0, 0.5, 0.25, 0.5, None),
+        "an edit moves none"
+    );
+    // A save that fails leaves them too.
+    let refuse = |_: &Path| Err("no bin here".to_owned());
+    save_one(&f.album, &env(&f, &refuse), id).unwrap_err();
+    assert_eq!(boxes()[0], (0.0, 0.5, 0.25, 0.5, None));
+    let bin = bin_into(f.bin_dir());
+    save_one(&f.album, &env(&f, &bin), id).unwrap();
+    assert_eq!(
+        boxes(),
+        [
+            (0.75, 0.5, 0.25, 0.5, None),
+            (0.25, 0.0, 0.25, 0.5, Some("[[0.5,0.25]]".to_owned())),
+        ]
+    );
+}
+
+#[test]
 fn save_keeps_other_photos_in_an_edit_step() {
     let f = Fixture::new();
     let a = f.photo("a.png");

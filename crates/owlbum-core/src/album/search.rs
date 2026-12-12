@@ -76,7 +76,7 @@ mod tests {
              INSERT INTO photo_people VALUES (1, 1), (1, 2);
              INSERT INTO tags (photo_id, tagger, tagger_name, model_id, status, description, made_at)
                VALUES (1, 'describe', 'Description', 'm', 'done', 'a dog on sand', 5);
-             INSERT INTO photo_labels VALUES ('keyword', 'dog', 1, 'keywords'), ('object', 'ball', 1, 'describe');",
+             INSERT INTO photo_labels (kind, label, photo_id, tagger) VALUES ('keyword', 'dog', 1, 'keywords'), ('object', 'ball', 1, 'describe');",
         )
         .unwrap();
         conn

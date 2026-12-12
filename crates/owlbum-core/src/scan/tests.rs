@@ -1077,7 +1077,7 @@ fn only_a_changed_file_is_read_again_and_keeps_its_id_and_typed_info() {
         "INSERT INTO tags (photo_id, tagger, tagger_name, model_id, status, made_at)
          VALUES (1, 'describe', 'Description', 'm', 'done', 1);
          INSERT INTO vectors (photo_id, model_id, dim, vector) VALUES (1, 'm', 1, x'0000803f');
-         INSERT INTO photo_labels VALUES ('keyword', 'sky', 1, 'keywords');",
+         INSERT INTO photo_labels (kind, label, photo_id, tagger) VALUES ('keyword', 'sky', 1, 'keywords');",
     );
     assert_eq!(a.id, 1);
     fx.reads.take();
@@ -1125,7 +1125,7 @@ fn a_new_modified_time_alone_reads_the_file_again_but_keeps_its_tags() {
     let fx = Fx::empty();
     picture(&fx.path("a.png"), 1);
     fx.scan();
-    fx.sql("INSERT INTO photo_labels VALUES ('keyword', 'sky', 1, 'keywords');");
+    fx.sql("INSERT INTO photo_labels (kind, label, photo_id, tagger) VALUES ('keyword', 'sky', 1, 'keywords');");
     fx.reads.take();
     touch_later(&fx.path("a.png"));
     let summary = fx.scan();

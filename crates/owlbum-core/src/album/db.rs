@@ -481,7 +481,7 @@ mod tests {
             .write(|tx| {
                 let id = insert_photo(tx, "a.jpg")?;
                 tx.execute(
-                    "INSERT INTO photo_labels VALUES ('keyword', 'sea', ?1, 'keywords')",
+                    "INSERT INTO photo_labels (kind, label, photo_id, tagger) VALUES ('keyword', 'sea', ?1, 'keywords')",
                     [id],
                 )
                 .unwrap();

@@ -86,6 +86,9 @@ fn main() {
             println!("  describe in {:.2} s", t.elapsed().as_secs_f32());
             println!("    {:?}", d.description);
             println!("    {:?}", d.objects);
+            for f in &d.found {
+                println!("    {} at {:.3?}", f.label, f.at);
+            }
             for _ in 0..3 {
                 let t = Instant::now();
                 let c = b

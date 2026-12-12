@@ -173,6 +173,12 @@ pub struct TagFilter {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub tagger: Option<TaggerRef>,
+    /// `object:dog>=2`: the photo must hold at least this many of the
+    /// object, as one tagger counted them. Absent: any number. Only for an
+    /// object, with no `tagger`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub at_least: Option<u32>,
 }
 
 /// A tagger as a tag filter names it: its id, which the album's rows carry,

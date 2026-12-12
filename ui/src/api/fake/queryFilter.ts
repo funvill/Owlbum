@@ -115,15 +115,14 @@ function fails(p: FakePhoto, filter: Filter, text: Set<number> | null): number {
   const people = (filter.people ?? []).every((n) => names.includes(n.trim().toLowerCase()));
   // A fake photo's labels carry no tagger, so a <tagger name>:value tag
   // matches a keyword or an object.
+  // An object found twice is listed twice.
   const tags = (filter.tags ?? []).every((t) =>
     (t.tagger !== undefined
       ? [...(p.keywords ?? []), ...(p.objects ?? [])]
       : t.kind === "keyword"
         ? (p.keywords ?? [])
         : (p.objects ?? [])
-    )
-      .map((l) => l.toLowerCase())
-      .includes(t.value.trim().toLowerCase()),
+    ).filter((l) => l.toLowerCase() === t.value.trim().toLowerCase()).length >= (t.at_least ?? 1),
   );
   if (filter.people !== undefined || filter.tags !== undefined) fail(CONTENT, people && tags);
   if (filter.low_quality) fail(LOW_QUALITY, p.low_quality ?? false);
@@ -224,6 +223,8 @@ export function chips(filter: Filter, scope: string): Chip[] {
   (filter.tags ?? []).forEach((t, i) =>
     t.tagger !== undefined
       ? chip(`tag:tagger:${t.tagger.id}:${t.value}`, `${t.tagger.name}: ${t.value}`, (f) => f.tags?.splice(i, 1))
+      : t.at_least !== undefined
+        ? chip(`tag:${t.kind}:${t.value}>=${t.at_least}`, `${t.value}: ${t.at_least} or more`, (f) => f.tags?.splice(i, 1))
       : chip(`tag:${t.kind}:${t.value}`, t.value, (f) => f.tags?.splice(i, 1)),
   );
   if (filter.low_quality) chip("low_quality", "Low quality", (f) => delete f.low_quality);

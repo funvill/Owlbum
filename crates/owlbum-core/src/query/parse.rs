@@ -107,6 +107,18 @@ fn split(word: &str) -> Option<(&str, &str)> {
     Some((key, value))
 }
 
+/// An `object:` value's label and, after `>=`, the least number of them:
+/// `dog>=2`, `"stop sign">=2` (issue 330).
+fn split_count(value: &str) -> Result<(&str, Option<u32>), String> {
+    let Some((label, n)) = value.rsplit_once(">=") else {
+        return Ok((value, None));
+    };
+    match n.trim().parse() {
+        Ok(n) if n > 0 => Ok((label.strip_suffix('"').unwrap_or(label), Some(n))),
+        _ => Err(hint::OBJECT_COUNT.to_owned()),
+    }
+}
+
 /// The built-in key `key` names, in any case.
 fn known(key: &str) -> Option<&'static str> {
     if !key.bytes().all(|b| b.is_ascii_alphabetic()) {
@@ -220,6 +232,7 @@ impl Parse<'_> {
                 kind: TagKind::Keyword,
                 value: value.to_owned(),
                 tagger: Some(tagger),
+                at_least: None,
             });
         }
         Ok(())
@@ -337,6 +350,11 @@ impl Parse<'_> {
                 } else {
                     (TagKind::Object, hint::OBJECT)
                 };
+                let (value, at_least) = if key == "object" {
+                    split_count(value)?
+                } else {
+                    (value, None)
+                };
                 let value = value.trim();
                 if value.is_empty() {
                     return Err(bad.to_owned());
@@ -351,6 +369,7 @@ impl Parse<'_> {
                     .any(|t| {
                         t.tagger.is_none()
                             && t.kind == kind
+                            && t.at_least == at_least
                             && t.value.trim().to_lowercase() == lower
                     });
                 if !had {
@@ -358,6 +377,7 @@ impl Parse<'_> {
                         kind,
                         value: value.to_owned(),
                         tagger: None,
+                        at_least,
                     });
                 }
             }
@@ -676,6 +696,7 @@ mod tests {
             kind,
             value: value.to_owned(),
             tagger: None,
+            at_least: None,
         }
     }
 
@@ -684,6 +705,7 @@ mod tests {
             kind: TagKind::Keyword,
             value: value.to_owned(),
             tagger: Some(tagger(id, name)),
+            at_least: None,
         }
     }
 
@@ -768,6 +790,23 @@ mod tests {
             [tag(TagKind::Keyword, "Lake"), tag(TagKind::Object, "boat")]
         );
 
+        let some = |value: &str, n: u32| TagFilter {
+            at_least: Some(n),
+            ..tag(TagKind::Object, value)
+        };
+        let r = run(r#"object:Dog>=2 object:"stop sign">=3 object:dog "#, false);
+        assert_eq!(
+            r.add_tags,
+            [
+                some("Dog", 2),
+                some("stop sign", 3),
+                tag(TagKind::Object, "dog")
+            ]
+        );
+        // A keyword has no count, so its words are taken as they are.
+        let r = run("tag:a>=2 ", false);
+        assert_eq!(r.add_tags, [tag(TagKind::Keyword, "a>=2")]);
+
         let r = run("person:ann ", false);
         assert_eq!(r.add_people, ["Ann"]);
 
@@ -844,6 +883,10 @@ mod tests {
             ("hidden:no", "try hidden:show or hidden:only"),
             (r#"tag:"  ""#, "try tag:<word>"),
             ("object:", "try object:<word>"),
+            ("object:>=2", "try object:<word>"),
+            ("object:dog>=", "try object:dog>=2"),
+            ("object:dog>=0", "try object:dog>=2"),
+            ("object:dog>=two", "try object:dog>=2"),
             ("person:zed", "no person named zed"),
             ("from:2024-07-01 to:2024-06-01", "from must not be after to"),
         ] {

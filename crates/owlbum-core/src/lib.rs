@@ -44,6 +44,7 @@ pub mod query;
 /// The scanner, walker rules, metadata reading, folder watching (#8 to #10,
 /// #14).
 pub mod readback;
+pub mod regions;
 pub mod scan;
 pub mod sidecar;
 /// Tagging: models, downloads, the queue, search by meaning (#52 to #57).

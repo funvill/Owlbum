@@ -298,6 +298,44 @@ impl Drop for Fx {
 const D: &str = "fake-describe-small";
 const K: &str = "fake-keywords-small";
 
+// -------------------------------------------------------------- boxes --
+
+#[test]
+fn boxes_are_kept_unless_the_file_changed_while_the_model_ran() {
+    // Issue 330: an edit saved into the file meanwhile moved the pixels.
+    let mut fx = Fx::new(&["a dog.jpg"]);
+    fx.choose(Some(D), None);
+    fx.open();
+    fx.finished();
+    let key = (tagger::DESCRIBE_ID, D);
+    let id = fx.id("a dog.jpg");
+    let boxes = |fx: &Fx| {
+        fx.album()
+            .db()
+            .read(|c| crate::regions::found(c, id, key))
+            .unwrap()
+            .len()
+    };
+    assert_eq!(boxes(&fx), 2);
+
+    let mut fx = Fx::new(&["a dog.jpg"]);
+    fx.choose(Some(D), None);
+    fx.control.set_delay(Duration::from_secs(60));
+    fx.open();
+    fx.until("the run to begin", |_| !fx.control.runs().is_empty());
+    fx.album()
+        .db()
+        .write(|tx| {
+            tx.execute("UPDATE photos SET file_key = 'saved'", [])
+                .map_err(AppError::internal)
+        })
+        .unwrap();
+    fx.control.set_delay(Duration::ZERO);
+    fx.finished();
+    assert_eq!(boxes(&fx), 0);
+    assert_eq!(fx.row("a dog.jpg", D).unwrap().objects[0].count, 2);
+}
+
 // ------------------------------------------------------------- models --
 
 #[test]
@@ -2006,7 +2044,7 @@ fn the_old_part_settings_become_the_default_taggers_once() {
 
 /// Puts an album back the way version 2 kept it: `tags.part`, and
 /// `photo_labels` with no tagger, no EXIF overrides table (version 3) and
-/// no photo info fields (version 7).
+/// no photo info fields (version 7) and no boxes (version 9).
 const TO_VERSION_2: &str = "
 CREATE TABLE tags_v2 (
   photo_id    INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
@@ -2033,6 +2071,7 @@ CREATE TABLE photo_labels_v2 (
 INSERT OR IGNORE INTO photo_labels_v2 SELECT kind, label, photo_id FROM photo_labels;
 DROP TABLE photo_labels;
 ALTER TABLE photo_labels_v2 RENAME TO photo_labels;
+DROP TABLE regions;
 DROP TABLE photo_exif_overrides;
 DROP TABLE field_values;
 DROP TABLE fields;
@@ -2079,7 +2118,7 @@ fn an_album_and_settings_of_version_2_keep_their_results_until_tagged_again() {
                 .unwrap())
         })
         .unwrap();
-    assert_eq!(version, 8, "version 2 runs through every later one to 8");
+    assert_eq!(version, 9, "version 2 runs through every later one to 9");
     let id = fx.id("lake dog.jpg");
     let t = fx.tagging.photo_tags(fx.album(), id).unwrap();
     let d = section(&t, tagger::DESCRIBE_ID);

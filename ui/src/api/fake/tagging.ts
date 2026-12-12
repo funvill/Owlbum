@@ -321,6 +321,9 @@ export function createTaggingFake(): AreaHandlers<TaggingCommands> {
   tagging_focus: () => null,
   tagging_runtime_download: () => null,
   tagging_runtime_download_cancel: () => null,
+  tagging_rerun: () => {
+    throw { code: "model_load_failed", message: "This output is not ready. Download or resume it in Settings." };
+  },
   tagging_regenerate: () => {
     const e: AppError = {
       code: "no_describe_model",

@@ -143,6 +143,7 @@ pub struct FakeControl {
 #[derive(Debug, Default)]
 struct ControlState {
     fail_next_load: bool,
+    load_hang: Duration,
     fail_next_prepare: bool,
     /// The next word list pauses this many times before it is ready.
     prepare_pauses: usize,
@@ -165,6 +166,11 @@ impl FakeControl {
     /// The next load fails.
     pub fn fail_next_load(&self) {
         self.state().fail_next_load = true;
+    }
+
+    /// The next load ignores its deadline for a watchdog test.
+    pub fn hang_next_load(&self, duration: Duration) {
+        self.state().load_hang = duration;
     }
 
     /// The next species list pauses `times` times before it is ready, as the
@@ -335,6 +341,8 @@ impl TagBackend for FakeBackend {
             )));
         }
         self.unload(model.id);
+        let hang = std::mem::take(&mut self.control.state().load_hang);
+        std::thread::sleep(hang);
         {
             let mut s = self.control.state();
             if std::mem::take(&mut s.fail_next_load) {

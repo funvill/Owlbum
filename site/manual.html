@@ -472,6 +472,9 @@
       <p>The <strong>x</strong> on the line hides it for that folder until you start Owlbum again, and pauses tagging if it was running. Other folders still show theirs. <strong>Regenerate</strong> and <strong>Test on this photo</strong> work whether or not tagging was started.</p>
       <p>The models need ONNX Runtime, a library from Microsoft that the installer includes. If it is missing, the bar offers to download it (about 6.4 MB on Windows, 11 MB on Linux, from Microsoft's NuGet site). Nothing is downloaded until you choose <strong>Download</strong>.</p>
 
+      <p>The <strong>(i)</strong> button beside generated results names the model that made them, even if Settings now chooses a different model. <strong>Regenerate</strong> beneath labels or objects runs that whole tagger again for this photo. It uses the current model and may give the same answer. A successful run also updates identical copies; a failed run keeps the previous result.</p>
+      <p>Each model job in Settings has <strong>Test on this photo</strong>. Select a photo in the grid first. The test saves that job's result to the photo and its identical copies, without starting tagging for the rest of the album. The Local program test described below shows a preview without saving.</p>
+
       <h3 id="photo-tagging-custom">Species and other models</h3>
       <p>Use <strong>Advanced &gt; Add Model</strong> to add a compatible classifier or CLIP model. Paste its model link or <code>owner/model</code> and press <strong>Check model</strong>; unsupported formats get a reason and suggested alternatives. Model files are not downloaded until you confirm. Species names appear as keyword buttons under the output name you chose. A CLIP output can also serve search by meaning.</p>
 

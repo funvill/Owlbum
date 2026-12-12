@@ -1066,9 +1066,10 @@ fn a_species_list_that_is_not_ready_holds_up_no_other_job() {
     let n = fx.control.prepares().len();
     std::thread::sleep(Duration::from_millis(60));
     assert_eq!(fx.control.prepares().len(), n);
-    fx.tagging.runtime().pause(false);
     // Once it is ready, its photos are tagged.
+    fx.control.set_prepare_slice(Duration::ZERO);
     fx.control.pause_prepare(0);
+    fx.tagging.runtime().pause(false);
     let s = fx.finished();
     assert_eq!((s.total, s.done, s.step), (3, 3, None));
     let birds = fx.tagger_row("robin.jpg", tagger::SPECIES_ID, K).unwrap();
@@ -1262,7 +1263,7 @@ fn photo_tags_follow_the_states_table() {
     let k = section(&t, tagger::KEYWORDS_ID);
     assert_eq!(k.name, "Keywords");
     assert_eq!(k.labels, ["lake", "dog"]);
-    assert!(!k.can_regenerate);
+    assert!(k.can_regenerate);
     let failed = tags(&fx, fx.id("fail-cat.jpg"));
     assert_eq!(failed.state, TagsState::Failed);
     assert_eq!(
@@ -1282,7 +1283,10 @@ fn photo_tags_follow_the_states_table() {
     let d = section(&t, tagger::DESCRIBE_ID);
     assert_eq!(d.waiting_for.as_deref(), Some("Fake describer large"));
     assert_eq!(d.description.as_deref(), Some("A picture of lake dog."));
-    assert!(!d.can_regenerate, "the shown row is not the active model's");
+    assert!(
+        d.can_regenerate,
+        "the active model can replace an older result"
+    );
 
     // Off, with rows from before: done, each tagger's results still shown.
     set_parts(&fx.tagging, None, None).unwrap();
@@ -1401,6 +1405,11 @@ fn regenerate_in_a_view_only_album_is_refused() {
     };
     let album = Album::open(&fx.root, &options).unwrap();
     let e = fx.tagging.regenerate(&album, id, None).unwrap_err();
+    assert_eq!(e.code, ErrorCode::ViewOnly);
+    let e = fx
+        .tagging
+        .rerun(&album, id, tagger::DESCRIBE_ID)
+        .unwrap_err();
     assert_eq!(e.code, ErrorCode::ViewOnly);
     let t = fx.tagging.photo_tags(&album, id).unwrap();
     assert!(t.taggers.iter().all(|s| !s.can_regenerate));
@@ -2623,4 +2632,157 @@ fn model_preview_does_not_register_or_download_a_model() {
     assert!(t.models().downloading.is_none());
     t.shutdown();
     drop(t);
+}
+
+#[test]
+fn explicit_keyword_regeneration_forces_a_run_and_replaces_every_copy() {
+    let mut fx = Fx::new(&["lake.jpg", "other.jpg"]);
+    std::fs::create_dir_all(fx.root.join("b")).unwrap();
+    std::fs::copy(fx.root.join("lake.jpg"), fx.root.join("b/copy.jpg")).unwrap();
+    fx.choose(Some(D), Some(K));
+    fx.open();
+    fx.finished();
+    fx.tagging.runtime().pause(true);
+    let id = fx.id("lake.jpg");
+    let copy = fx.id("copy.jpg");
+    let description = fx.row("lake.jpg", D).unwrap();
+    let other = fx.row("other.jpg", K).unwrap();
+    fx.album().db().write(move |tx| {
+        tx.execute("UPDATE tags SET keywords = '[{\"label\":\"old\",\"score\":1.0}]' WHERE photo_id IN (?1, ?2) AND model_id = ?3", rusqlite::params![id, copy, K]).unwrap();
+        Ok(())
+    }).unwrap();
+    let runs = fx.control.runs().len();
+    let reply = fx
+        .tagging
+        .regenerate(fx.album(), id, Some(tagger::KEYWORDS_ID))
+        .unwrap();
+    assert_eq!(fx.control.runs().len(), runs + 1);
+    let keywords = section(&reply, tagger::KEYWORDS_ID);
+    assert_eq!(keywords.labels, ["lake"]);
+    assert_eq!(keywords.written_by.as_deref(), Some("Fake keywords small"));
+    assert!(keywords.can_regenerate);
+    assert_eq!(
+        fx.row("copy.jpg", K).unwrap().keywords,
+        fx.row("lake.jpg", K).unwrap().keywords
+    );
+    assert_eq!(fx.row("lake.jpg", D).unwrap(), description);
+    assert_eq!(fx.row("other.jpg", K).unwrap(), other);
+}
+
+#[test]
+fn testing_a_model_before_start_runs_only_the_selected_photo() {
+    let mut fx = Fx::new(&["lake.jpg", "other.jpg"]);
+    fx.choose(None, Some(K));
+    fx.open_idle();
+    fx.tagging.runtime().pause(true);
+    let reply = fx
+        .tagging
+        .rerun(fx.album(), fx.id("lake.jpg"), tagger::KEYWORDS_ID)
+        .unwrap();
+    assert_eq!(section(&reply, tagger::KEYWORDS_ID).labels, ["lake"]);
+    assert!(fx.row("other.jpg", K).is_none());
+    assert!(!fx.status().started);
+}
+
+#[test]
+fn a_failed_forced_run_preserves_the_previous_result() {
+    let mut fx = Fx::new(&["lost-lake.jpg"]);
+    fx.choose(None, Some(K));
+    fx.open();
+    fx.finished();
+    fx.tagging.runtime().pause(true);
+    let old = fx.row("lost-lake.jpg", K).unwrap();
+    fx.control.set_lost(2);
+    assert!(
+        fx.tagging
+            .rerun(fx.album(), fx.id("lost-lake.jpg"), tagger::KEYWORDS_ID)
+            .is_err()
+    );
+    assert_eq!(fx.row("lost-lake.jpg", K).unwrap(), old);
+}
+
+#[test]
+fn a_forced_description_run_keeps_its_objects_and_boxes() {
+    let mut fx = Fx::new(&["lake.jpg"]);
+    fx.choose(Some(D), None);
+    fx.open_idle();
+    let id = fx.id("lake.jpg");
+    let reply = fx
+        .tagging
+        .rerun(fx.album(), id, tagger::DESCRIBE_ID)
+        .unwrap();
+    assert_eq!(section(&reply, tagger::DESCRIBE_ID).objects[0].count, 2);
+    let boxes = fx
+        .album()
+        .db()
+        .read(|c| crate::regions::found(c, id, (tagger::DESCRIBE_ID, D)))
+        .unwrap();
+    assert_eq!(boxes.len(), 2);
+    assert!(!fx.status().started);
+}
+
+#[test]
+fn a_classifier_can_be_tested_before_start_and_keeps_its_provenance() {
+    let e = fake_entry();
+    let mut fx = Fx::with_custom(&["robin-owl.jpg", "lake.jpg"], std::slice::from_ref(&e));
+    fx.install(&e.id);
+    fx.tagging.add_tagger(&species(&e.id)).unwrap();
+    fx.open_idle();
+    let reply = fx
+        .tagging
+        .rerun(fx.album(), fx.id("robin-owl.jpg"), tagger::SPECIES_ID)
+        .unwrap();
+    let shown = section(&reply, tagger::SPECIES_ID);
+    assert_eq!(shown.labels, ["robin", "owl"]);
+    assert_eq!(shown.written_by.as_deref(), Some(BIRDS_REPO));
+    assert!(fx.row("lake.jpg", &e.id).is_none());
+    assert!(!fx.status().started);
+}
+
+#[test]
+fn a_local_program_can_be_forced_without_starting_the_model_runtime() {
+    let server = local::test_server::Server::start(local::test_server::ok(
+        r#"{"text":"A new result.","labels":["fixture"]}"#,
+    ));
+    let mut fx = Fx::new(&["a.jpg", "b.jpg"]);
+    let list = fx
+        .tagging
+        .add_tagger(&program_draft("Mine", &server.url))
+        .unwrap();
+    let tagger = &list.taggers[0].id;
+    fx.open_idle();
+    let reply = fx
+        .tagging
+        .rerun(fx.album(), fx.id("a.jpg"), tagger)
+        .unwrap();
+    assert_eq!(
+        section(&reply, tagger).description.as_deref(),
+        Some("A new result.")
+    );
+    assert_eq!(server.hits(), 1);
+    assert_eq!(fx.factory_calls.load(Ordering::Relaxed), 0);
+    assert!(!fx.status().started);
+}
+
+#[test]
+fn a_forced_run_answers_when_loading_the_model_gets_stuck() {
+    let mut fx = Fx::with_limits(
+        &["lake.jpg"],
+        Limits {
+            load: Duration::from_millis(20),
+            stuck: Duration::from_millis(20),
+            ..Limits::default()
+        },
+    );
+    fx.choose(None, Some(K));
+    fx.control.hang_next_load(Duration::from_millis(400));
+    fx.open_idle();
+    let error = fx
+        .tagging
+        .rerun(fx.album(), fx.id("lake.jpg"), tagger::KEYWORDS_ID)
+        .unwrap_err();
+    assert_eq!(error.code, ErrorCode::TaggingTimeout);
+    // Let the abandoned worker finish before its album's folder is removed.
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(fx.row("lake.jpg", K).is_none());
 }

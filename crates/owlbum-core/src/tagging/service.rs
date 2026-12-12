@@ -1221,11 +1221,10 @@ impl Tagging {
         let cx = TagsContext {
             catalogue: self.catalogue(),
             taggers: &list,
-            active_describe: self
+            active_taggers: self
                 .runtime
                 .active()
                 .into_iter()
-                .filter(|a| a.work == Work::Describe)
                 .map(|a| (a.id, a.model.id.to_owned()))
                 .collect(),
             view_only: album.is_view_only(),
@@ -1233,14 +1232,13 @@ impl Tagging {
         album.db().read(|c| tags::photo_tags(c, id, &cx))
     }
 
-    /// The active describe tagger Regenerate uses: the one named, else the
-    /// first of the list.
-    fn describe_tagger(&self, id: Option<&str>) -> Option<Active> {
+    /// The named active tagger, or the first Describe tagger for the
+    /// original description-only command.
+    fn regenerate_tagger(&self, id: Option<&str>) -> Option<Active> {
         self.runtime
             .active()
             .into_iter()
-            .filter(|a| a.work == Work::Describe)
-            .find(|a| id.is_none_or(|id| a.id == id))
+            .find(|a| id.map_or(a.work == Work::Describe, |id| a.id == id))
     }
 
     /// `tagging_regenerate` (docs/07-tagging.md, "Regenerate"): a new
@@ -1248,12 +1246,31 @@ impl Tagging {
     /// first active one). Answers the photo's new tags; on every error the
     /// old sentence stays.
     pub fn regenerate(&self, album: &Album, id: i64, tagger: Option<&str>) -> AppResult<PhotoTags> {
+        self.regenerate_request(album, id, tagger, false)
+    }
+
+    /// Explicitly run one tagger on one photo, even before Start tagging.
+    pub fn rerun(&self, album: &Album, id: i64, tagger: &str) -> AppResult<PhotoTags> {
+        self.regenerate_request(album, id, Some(tagger), true)
+    }
+
+    fn regenerate_request(
+        &self,
+        album: &Album,
+        id: i64,
+        tagger: Option<&str>,
+        full: bool,
+    ) -> AppResult<PhotoTags> {
         if let Some(m) = album.db().view_only_message() {
             return Err(AppError::new(ErrorCode::ViewOnly, m));
         }
-        let t = self
-            .describe_tagger(tagger)
-            .ok_or_else(|| AppError::new(ErrorCode::NoDescribeModel, words::NO_DESCRIBE_MODEL))?;
+        let t = self.regenerate_tagger(tagger).ok_or_else(|| {
+            if tagger.is_some() {
+                AppError::new(ErrorCode::ModelLoadFailed, words::TAGGER_NOT_READY)
+            } else {
+                AppError::new(ErrorCode::NoDescribeModel, words::NO_DESCRIBE_MODEL)
+            }
+        })?;
         let m = t.model;
         let (exists, row) = album.db().read(|c| {
             let exists = c
@@ -1271,13 +1288,17 @@ impl Tagging {
                 crate::text::photo::NOT_FOUND,
             ));
         }
-        if row.is_none_or(|r| r.status != store::Status::Done) {
+        let done = row
+            .as_ref()
+            .is_some_and(|r| r.status == store::Status::Done);
+        if !done && tagger.is_none() {
             return Err(AppError::new(
                 ErrorCode::NotDescribedYet,
                 words::not_described_yet(m.label),
             ));
         }
-        self.runtime.regenerate(id, &t)?;
+        self.runtime
+            .regenerate_with(id, &t, full || t.work != Work::Describe || !done)?;
         self.photo_tags(album, id)
     }
 

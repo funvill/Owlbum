@@ -48,6 +48,7 @@ area! {
         tagging_retry_failed,
         tagging_focus,
         tagging_regenerate,
+        tagging_rerun,
         tagging_runtime_download,
         tagging_runtime_download_cancel,
         tagging_hf_search,
@@ -320,6 +321,16 @@ command! {
             t.regenerate(scanner.album(), id, tagger.as_deref())
         })
         .await
+    }
+}
+
+command! {
+    /// Run the named tagger on one photo, replacing its complete result.
+    pub async fn tagging_rerun<R: Runtime>(id: i64, tagger: String; app: AppHandle<R>, session: State<'_, Session>) -> PhotoTags {
+        writable(&session)?;
+        let (scanner, _) = session.queries()?;
+        let t = need(&app)?;
+        off_main(text::album::WRITING_DATABASE, move || t.rerun(scanner.album(), id, &tagger)).await
     }
 }
 

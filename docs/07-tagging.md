@@ -728,9 +728,13 @@ Results reach the page through `album_changed` with `reason: "tags"`. A keywords
 
 ## Regenerate
 
-Regenerate writes a new description for one photo. It replaces only the sentence. Objects, keywords and the vector are untouched, and no other photo is looked at.
+The Regenerate button under a description replaces only its sentence. Objects, keywords and the vector are untouched. The Regenerate button under labels or objects runs the whole tagger again, including its description and boxes when it produces them (owner's feedback, #335).
 
-A plain second run would return the same sentence, because tagging is greedy. Regenerate therefore samples (temperature 0.7, `top_k` 50), so each press can give different words.
+A plain second description run would return the same sentence, because tagging is greedy. The description-only button therefore samples (temperature 0.7, `top_k` 50), so each press can give different words. A whole-tagger run uses its normal settings and can give the same result.
+
+`tagging_rerun(id, tagger)` queues a whole-tagger run for the selected photo, bypassing the stored-result shortcut. It can make the first result before Start tagging, and works while the queue is paused. It uses the tagger's current model and options; a paused tagger or unavailable model is refused. Success replaces only that tagger's result, including its already-current identical copies. Other taggers and other photos are untouched. Failure keeps the previous result. A changed photo file is refused rather than saving a result for old pixels. Loading and word-list preparation use the same watchdog reply as the picture run, so an abandoned worker answers the request with a timeout.
+
+Settings gives each model job **Test on this photo**, using this same command. Its result is saved to the selected photo and identical copies, as the UI says; it never starts tagging the rest of the album. A species list may need several preparation slices; the error explains that another test or Start tagging can continue preparing it. The Local program test remains a preview without saving.
 
 ```text
 tagging_regenerate(photo_id, tagger):
@@ -751,7 +755,7 @@ tagging_regenerate(photo_id, tagger):
       return the photo's new tags (the PhotoTags shape under The page)
 ```
 
-Regenerate works while tagging is paused, before Start tagging, and when the queue is idle. It loads the model if needed.
+Regenerate works while tagging is paused, before Start tagging, and when the queue is idle. It loads the model if needed. The description-only command below retains the null-tagger fallback to the first Describe tagger. A named tagger with no current result gets a whole run first; a named non-Describe tagger also gets a whole run.
 
 | Code | Message |
 |---|---|
@@ -861,7 +865,7 @@ interface TaggerTags {
   name: string;                                 // this computer's name, or the stored name for a tagger it does not have
   state: 'waiting' | 'done' | 'failed';
   description: string | null;
-  written_by: string | null;                    // label of the model that wrote the description
+  written_by: string | null;                    // label of the model that made the shown result
   labels: string[];                             // keywords, species or classes: best first, lower case, each once
   objects: { label: string; count: number }[];
   error: string | null;                         // the failed row's message, when state is 'failed'
@@ -879,7 +883,8 @@ How Rust fills it:
 | `state` (a tagger's) | `waiting` when a tagger that runs has no row of its model yet; `failed` when that row is failed; else `done`. |
 | `state` (the photo's) | `off` when no tagger runs **and** the photo has no `done` row. Else `waiting` when a section waits, `failed` when one failed, else `done`. With no tagger running but existing rows (an album tagged elsewhere), `done`. |
 | `description`, `objects`, `labels` | From the shown row. `labels` are its `keywords`, best score first. |
-| `can_regenerate` | True when the shown row is done with a description, belongs to an active Describe tagger and that tagger's model, and the album is not view-only. |
+| `written_by` | The model label from the shown stored row, for every kind of output. Never the label of a newly selected model that has not made this result yet. |
+| `can_regenerate` | True when a done row is shown, its tagger is active with an available model or program, and the album is not view-only. It may rerun an old result with the tagger's current model. |
 | `waiting_for` | When the tagger's state is `waiting`: the label of its model, for "Waiting for {label}". Else null. |
 
 Vectors are never sent to the page.
@@ -903,7 +908,8 @@ Vectors are never sent to the page.
 | `state` is `waiting` with results from another model | Those results, and under them the muted note "Waiting for {model label}". |
 | `state` is `failed` | The error note "Couldn't look at this photo", with the reason (`error`) as its tooltip, and a **Try again** link that calls `tagging_retry_failed`. Results from an earlier model still show. |
 | A description | The sentence. Its tooltip is "Written by {written_by}". A small copy button after it, "Copy Description", copies the sentence (owner's feedback on 0.2.2, #263; see [Browsing](04-browsing.md#the-details-panel)). |
-| `can_regenerate` | The **Regenerate** button under the sentence. |
+| Generated content | A small **(i)** button opens a dialog naming the stored generating model, or explaining when its name is unavailable. It explains that Settings may now choose a different model. |
+| `can_regenerate` | Enables the **Regenerate** controls under the sentence and under labels/objects. Unavailable controls remain visible with a Settings explanation. |
 | Labels and objects | One row of chips: one for each label, then one for each object, "label" or "label ×count". |
 
 With tagging off and no results, the photo has no tagger section; Settings → Photo tagging is where tagging is turned on. (The "Tagging is off." note of "What's in it" went with it.)
@@ -914,9 +920,9 @@ With tagging off and no results, the photo has no tagger section; Settings → P
 
 | Aspect | Behaviour |
 |---|---|
-| Label | "Regenerate". While it runs: "Writing a new description…", disabled, with `aria-busy`. |
-| Tooltip | "Ask {label} to describe this photo again". `aria-label`: "Regenerate the description". |
-| Press | Calls `tagging_regenerate(id, tagger)` with the section's tagger. The reply replaces the photo's tags in the panel. |
+| Label | "Regenerate". While it runs: "Generating again…", disabled, with `aria-busy`. |
+| Tooltip | Description: "Ask the current model to describe this photo again". Labels/objects explain that the whole tagger runs again. Each control has a distinct accessible label. |
+| Press | The sentence calls `tagging_regenerate(id, tagger)`; labels/objects call `tagging_rerun(id, tagger)`. The reply replaces the photo's tags in the panel. |
 | Busy state | Kept in the store as a set of (photo, tagger) pairs. It lasts while the section is folded, another photo is shown or the panel is closed, and a second request for the same photo and tagger is not sent. |
 | Failure | A toast shows the error's message. The old sentence stays. If another album was opened meanwhile, the reply is dropped and no toast shows. |
 | View-only | The button is disabled; the tooltip is the first sentence of the view-only banner in force. `can_regenerate` is false in a view-only album, so the page shows the disabled button whenever the section has a description. |
@@ -1357,7 +1363,7 @@ pub enum Program {
 
 - A model told the answer may repeat it without looking. Compare a few photos with and without the title (a large bird, a small one, a landscape) before tagging a whole album this way.
 - A photo with no title gets an empty one, so the prompt should still read sensibly without it (`titled ""`, or `Title: {title}`).
-- The title is read when the photo is tagged. A title typed afterwards changes nothing until the tagger runs on the photo again. Regenerate is for the built-in Describe models only, so for a Local program that means a change to the tagger's options, which tags all its photos again: type the titles first, then add the tagger.
+- The title is read when the photo is tagged. A title typed afterwards changes nothing until the tagger runs on the photo again. Regenerate can rerun that Local program on one photo using its current title; changing the tagger's options instead queues all its photos again.
 
 The built-in Describe models take no prompt, so this is only for a Local program.
 
@@ -1486,6 +1492,7 @@ Photos are named by id. Every error is an `AppError` with a stable code.
 | `tagging_retry_failed` | | `{ cleared }` | `view_only` |
 | `tagging_focus` | `ids` | nothing; unknown ids are ignored | |
 | `tagging_regenerate` | `id`, `tagger` (a Describe tagger's id, or null for the first) | `PhotoTags` | see Regenerate |
+| `tagging_rerun` | `id`, `tagger` | `PhotoTags` | Force a whole-tagger run on this photo and identical copies; see Regenerate. |
 | `tagging_runtime_download` | | nothing; the runtime download runs in the background | `download_busy` |
 | `tagging_runtime_download_cancel` | | nothing; returns when it has stopped | |
 | `search_meaning` | `token` | `{ state, count?, photos?, meaning_start }`; `state` is `ok`, `too_short`, `off` or `unavailable`; `count` and `photos` only with `ok`; `meaning_start` is null when nothing was added | `query_expired` |

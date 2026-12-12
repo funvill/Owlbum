@@ -128,6 +128,7 @@
     "allow-tagging-program-test",
     "allow-tagging-regenerate",
     "allow-tagging-remove",
+    "allow-tagging-rerun",
     "allow-tagging-restart",
     "allow-tagging-retry-failed",
     "allow-tagging-runtime-download",

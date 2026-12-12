@@ -275,6 +275,15 @@ pub fn relabel(tx: &Transaction<'_>, id: i64) -> AppResult<()> {
 /// options is replaced too); keeps labels and search in step. Answers every
 /// photo written to.
 pub fn write(tx: &Transaction<'_>, id: i64, rows: &[TagRow]) -> AppResult<Vec<i64>> {
+    write_inner(tx, id, rows, false)
+}
+
+/// A user-forced run replaces this tagger's result on existing exact copies too.
+pub fn write_forced(tx: &Transaction<'_>, id: i64, rows: &[TagRow]) -> AppResult<Vec<i64>> {
+    write_inner(tx, id, rows, true)
+}
+
+fn write_inner(tx: &Transaction<'_>, id: i64, rows: &[TagRow], force: bool) -> AppResult<Vec<i64>> {
     let exists: bool = tx
         .query_row("SELECT 1 FROM photos WHERE id = ?1", [id], |_| Ok(()))
         .optional()
@@ -288,13 +297,15 @@ pub fn write(tx: &Transaction<'_>, id: i64, rows: &[TagRow]) -> AppResult<Vec<i6
     for row in rows {
         insert(tx, id, row)?;
         for &c in &twins {
-            if !has_current(
-                tx,
-                c,
-                &row.tagger,
-                &row.model_id,
-                row.options_hash.as_deref(),
-            )? {
+            if force
+                || !has_current(
+                    tx,
+                    c,
+                    &row.tagger,
+                    &row.model_id,
+                    row.options_hash.as_deref(),
+                )?
+            {
                 insert(tx, c, row)?;
                 if !touched.contains(&c) {
                     touched.push(c);

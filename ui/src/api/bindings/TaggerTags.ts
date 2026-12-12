@@ -21,7 +21,7 @@ name: string,
  */
 state: TagsState, description: string | null, 
 /**
- * The label of the model that wrote the description.
+ * The label of the model that produced the displayed result.
  */
 written_by: string | null, 
 /**
@@ -33,9 +33,8 @@ labels: Array<string>, objects: Array<ObjectCount>,
  */
 error: string | null, 
 /**
- * The description can be written again: the tagger is an active
- * Describe tagger, the row shown is its model's and done, and the
- * album is not view-only.
+ * The displayed output can be generated again by its active tagger;
+ * false when the tagger is unavailable or the album is view-only.
  */
 can_regenerate: boolean, 
 /**

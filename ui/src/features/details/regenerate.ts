@@ -32,17 +32,19 @@ const albumKey = () => {
  * photo and tagger. `revision` is that of the detail shown, which the reply
  * replaces until a newer detail arrives.
  */
-export async function regenerate(id: number, revision: number, tagger: string): Promise<void> {
+export async function regenerate(id: number, revision: number, tagger: string, full = false): Promise<PhotoTags | null> {
   const key = busyKey(id, tagger);
-  if (useRegenerateStore.getState().busy.includes(key)) return;
+  if (useRegenerateStore.getState().busy.includes(key)) return null;
   useRegenerateStore.setState((s) => ({ busy: [...s.busy, key] }));
   const album = albumKey();
   try {
-    const tags = await api().invoke("tagging_regenerate", { id, tagger });
-    if (albumKey() !== album) return;
+    const tags = await api().invoke(full ? "tagging_rerun" : "tagging_regenerate", { id, tagger });
+    if (albumKey() !== album) return null;
     useRegenerateStore.setState((s) => ({ replies: { ...s.replies, [id]: { tags, revision } } }));
+    return tags;
   } catch (e) {
     if (albumKey() === album) showToast({ kind: "error", message: toAppError(e).message });
+    return null;
   } finally {
     useRegenerateStore.setState((s) => ({ busy: s.busy.filter((b) => b !== key) }));
   }

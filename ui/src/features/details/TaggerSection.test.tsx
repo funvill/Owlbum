@@ -236,3 +236,24 @@ describe("A tagger's section", () => {
     }
   });
 });
+
+
+it("explains the model recorded on a generated label result", async () => {
+  const user = userEvent.setup();
+  show(detail({ description: null, objects: [], written_by: "CLIP base" }));
+  const info = screen.getByRole("button", { name: t.infoLabel("Description") });
+  await user.click(info);
+  expect(screen.getByRole("dialog", { name: t.infoTitle })).toHaveTextContent("CLIP base");
+  expect(fake.calls).toEqual([]);
+  await user.keyboard("{Escape}");
+  expect(info).toHaveFocus();
+});
+
+it("forces regeneration of labels and objects through the full-run command", async () => {
+  const user = userEvent.setup();
+  show(detail({ description: null, objects: [], written_by: "CLIP base" }));
+  fake.handle("tagging_rerun", () => tags({ description: null, objects: [], labels: ["sea"], written_by: "CLIP base" }));
+  await user.click(screen.getByRole("button", { name: t.regenerateTagsLabel }));
+  expect(await screen.findByRole("button", { name: "sea" })).toBeInTheDocument();
+  expect(fake.calls.filter((c) => c.command === "tagging_rerun")).toEqual([{ command: "tagging_rerun", args: { id: 7, tagger: "describe" } }]);
+});

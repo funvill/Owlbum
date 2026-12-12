@@ -1,9 +1,10 @@
+import { useState } from "react";
 import { api } from "../../api";
 import type { Filter } from "../../api/bindings/Filter";
 import type { PhotoDetail } from "../../api/bindings/PhotoDetail";
 import type { PhotoTags } from "../../api/bindings/PhotoTags";
 import type { TagKind } from "../../api/bindings/TagKind";
-import { Button, Tooltip } from "../../controls";
+import { Button, Dialog, Tooltip } from "../../controls";
 import { taggerSectionText as t } from "../../text/details";
 import { taggingAction, useTaggingStore } from "../album/tagging";
 import { useGridStore } from "../grid";
@@ -72,6 +73,7 @@ interface TaggerSectionProps {
  * and its labels and objects as chips that filter the grid.
  */
 export function TaggerSection({ detail, tagger, disabledReason }: TaggerSectionProps) {
+  const [info, setInfo] = useState(false);
   const notWorking = useTaggingStore((s) => s.progress?.not_working.includes(tagger) ?? false);
   const busy = useRegenerateStore((s) => s.busy.includes(busyKey(detail.id, tagger)));
   const tags = useShownTags(detail);
@@ -80,8 +82,14 @@ export function TaggerSection({ detail, tagger, disabledReason }: TaggerSectionP
 
   const nothing = s.description === null && s.labels.length === 0 && s.objects.length === 0;
   const writer = s.written_by;
+  const unavailable = disabledReason ?? (s.can_regenerate ? null : t.regenerateUnavailable);
   return (
     <div className="ow-tagger">
+      {!nothing && <Button size="sm" aria-label={t.infoLabel(s.name)} aria-haspopup="dialog" onClick={() => setInfo(true)}>{t.info}</Button>}
+      <Dialog open={info} title={t.infoTitle} onClose={() => setInfo(false)}>
+        <p>{writer === null ? t.modelUnknown : t.generatedBy(writer)}</p>
+        <p className="ow-details__muted">{t.storedModel}</p>
+      </Dialog>
       {notWorking && <p className="ow-tagger__error">{t.notWorking}</p>}
       {s.state === "failed" && (
         <p className="ow-tagger__error">
@@ -107,14 +115,14 @@ export function TaggerSection({ detail, tagger, disabledReason }: TaggerSectionP
           </Tooltip>
         </Copyable>
       )}
-      {(s.can_regenerate || (disabledReason !== null && s.description !== null)) && (
+      {s.description !== null && (
         <div>
-          {disabledReason !== null ? (
-            <Button size="sm" icon="rescan" aria-label={t.regenerateLabel} disabledReason={disabledReason}>
+          {unavailable !== null ? (
+            <Button size="sm" icon="rescan" aria-label={t.regenerateLabel} disabledReason={unavailable}>
               {t.regenerate}
             </Button>
           ) : (
-            <Tooltip text={t.regenerateTooltip(writer ?? "")}>
+            <Tooltip text={t.regenerateTooltip}>
               <Button
                 size="sm"
                 icon="rescan"
@@ -138,6 +146,15 @@ export function TaggerSection({ detail, tagger, disabledReason }: TaggerSectionP
             <TagChip key={`o:${o.label}`} kind="object" label={o.label} text={t.count(o.label, o.count)} />
           ))}
         </div>
+      )}
+      {s.labels.length + s.objects.length > 0 && (
+        <Tooltip text={unavailable ?? t.regenerateTagsTooltip}>
+          <Button size="sm" icon="rescan" aria-label={t.regenerateTagsLabel} busy={busy}
+            {...(unavailable === null ? {} : { disabledReason: unavailable })}
+            onClick={() => void regenerate(detail.id, detail.revision, tagger, true)}>
+            {busy ? t.regenerating : t.regenerate}
+          </Button>
+        </Tooltip>
       )}
       {s.state === "waiting" && !nothing && s.waiting_for !== null && (
         <p className="ow-details__muted">{t.waitingFor(s.waiting_for)}</p>

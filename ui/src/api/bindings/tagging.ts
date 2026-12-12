@@ -30,6 +30,7 @@ export type TaggingCommands = {
   tagging_program_test: { args: { id: number; tagger: TaggerDraft }; result: ProgramReply };
   tagging_regenerate: { args: { id: number; tagger: string | null }; result: PhotoTags };
   tagging_remove: { args: { model: string }; result: null };
+  tagging_rerun: { args: { id: number; tagger: string }; result: PhotoTags };
   tagging_restart: { args: Record<string, never>; result: null };
   tagging_retry_failed: { args: Record<string, never>; result: RetryCleared };
   tagging_runtime_download: { args: Record<string, never>; result: null };

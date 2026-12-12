@@ -59,16 +59,15 @@ pub struct TaggerTags {
     /// failed) or done.
     pub state: TagsState,
     pub description: Option<String>,
-    /// The label of the model that wrote the description.
+    /// The label of the model that produced the displayed result.
     pub written_by: Option<String>,
     /// Its labels (keywords, species, classes), best first, lower case.
     pub labels: Vec<String>,
     pub objects: Vec<ObjectCount>,
     /// The failed row's message, when the state is failed.
     pub error: Option<String>,
-    /// The description can be written again: the tagger is an active
-    /// Describe tagger, the row shown is its model's and done, and the
-    /// album is not view-only.
+    /// The displayed output can be generated again by its active tagger;
+    /// false when the tagger is unavailable or the album is view-only.
     pub can_regenerate: bool,
     /// The label of the tagger's model while it has no row yet ("Waiting
     /// for {label}").
@@ -81,9 +80,9 @@ pub struct TagsContext<'a> {
     pub catalogue: Catalogue,
     /// The tagger list, in order (the settings).
     pub taggers: &'a [Tagger],
-    /// The active Describe taggers and their models: chosen, installed and
+    /// The active taggers and their models: chosen, installed and
     /// working.
-    pub active_describe: Vec<(String, String)>,
+    pub active_taggers: Vec<(String, String)>,
     pub view_only: bool,
 }
 
@@ -147,20 +146,12 @@ pub fn photo_tags(conn: &Connection, id: i64, cx: &TagsContext<'_>) -> AppResult
             name: name.to_owned(),
             state,
             description: shown.and_then(|r| r.description.clone()),
-            written_by: shown
-                .filter(|r| r.description.is_some())
-                .map(|r| label(&r.model_id)),
+            written_by: shown.map(|r| label(&r.model_id)),
             labels: shown.map(|r| labels(&r.keywords)).unwrap_or_default(),
             objects: shown.map(|r| r.objects.clone()).unwrap_or_default(),
             error: None,
             can_regenerate: !cx.view_only
-                && shown.is_some_and(|r| {
-                    r.description.is_some()
-                        && cx
-                            .active_describe
-                            .iter()
-                            .any(|(t, m)| *t == r.tagger && *m == r.model_id)
-                }),
+                && shown.is_some_and(|r| cx.active_taggers.iter().any(|(t, _)| *t == r.tagger)),
             waiting_for: None,
         }
     };

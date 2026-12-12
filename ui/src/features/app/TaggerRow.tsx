@@ -10,6 +10,7 @@ import { taggingSettingsText as t } from "../../text/app";
 import { AddTagger } from "./AddTagger";
 import { measuredSeconds } from "./jobs";
 import { LicenceNote } from "./LicenceNote";
+import { ModelTest } from "./ModelTest";
 import { ProgramTest } from "./ProgramTest";
 import { ConfirmStrip, ModelActions } from "./TaggingModels";
 import { modelSize, modelSpeed, programLine, renamed } from "./taggers";
@@ -231,6 +232,8 @@ export function TaggerRow({
           <MenuButton label={t.menu(tagger.name)} icon="more" entries={entries} />
         </div>
       </div>
+      {!local && !changing && <ModelTest tagger={tagger.id} name={tagger.name}
+        unavailable={tagger.paused || model?.state !== "ok" || state.not_working.includes(tagger.id) ? t.modelTest.unavailable : null} />}
       {local && !changing && <ProgramTest draft={() => renamed(tagger, tagger.name)} label={t.program.testLabel(tagger.name)} />}
       {changing && (
         <Dialog open title={t.editTitle(tagger.name)} size="wide" dirty onClose={() => setChanging(false)}>

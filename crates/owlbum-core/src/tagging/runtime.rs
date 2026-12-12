@@ -352,6 +352,8 @@ fn stopped() -> AppError {
 /// A Regenerate waiting for the tagging thread.
 struct Job {
     id: i64,
+    active: Option<Active>,
+    full: bool,
     /// The describe tagger (id, name); none for a load only.
     tagger: Option<(String, String)>,
     model: &'static ModelChoice,
@@ -750,11 +752,17 @@ impl Runtime {
     /// thread after the photo in hand and before the next one, even while
     /// paused. Returns when the new sentence is written, or with the error.
     pub fn regenerate(&self, id: i64, tagger: &Active) -> AppResult<()> {
+        self.regenerate_with(id, tagger, false)
+    }
+
+    pub fn regenerate_with(&self, id: i64, tagger: &Active, full: bool) -> AppResult<()> {
         let (tx, rx) = mpsc::channel();
         let reply: Reply = Arc::new(Mutex::new(Some(tx)));
         self.change(|s| {
             s.jobs.push_back(Job {
                 id,
+                active: Some(tagger.clone()),
+                full,
                 tagger: Some((tagger.id.clone(), tagger.name.clone())),
                 model: tagger.model,
                 reply: Arc::clone(&reply),
@@ -785,6 +793,8 @@ impl Runtime {
         self.change(|s| {
             s.jobs.push_back(Job {
                 id: 0,
+                active: None,
+                full: false,
                 tagger: None,
                 model,
                 reply: Arc::clone(&reply),
@@ -1159,7 +1169,8 @@ fn run(shared: &Arc<Shared>, epoch: u64) {
         // Local programs runs without it.
         let needs_models = match &next {
             Next::Tag { taggers, .. } => taggers.iter().any(|t| !t.is_program()),
-            Next::Regenerate { .. } | Next::Prepare { .. } => true,
+            Next::Regenerate { job, .. } => job.active.as_ref().is_none_or(|t| !t.is_program()),
+            Next::Prepare { .. } => true,
             _ => false,
         };
         if needs_models && backend.is_none() {
@@ -1245,11 +1256,21 @@ fn run(shared: &Arc<Shared>, epoch: u64) {
                 stop,
             } => {
                 last_work = Instant::now();
-                let Some(b) = backend.as_mut() else { continue };
-                let result = if job.load_only {
-                    load_text(shared, &mut **b, job.model, (epoch, generation, 0))
+                let result = if job.full
+                    || job
+                        .active
+                        .as_ref()
+                        .is_some_and(|t| t.work != Work::Describe)
+                {
+                    rerun_output(shared, &mut backend, &work, &job, generation, &stop, epoch)
+                } else if let Some(b) = backend.as_mut() {
+                    if job.load_only {
+                        load_text(shared, &mut **b, job.model, (epoch, generation, 0))
+                    } else {
+                        regenerate(shared, &mut **b, &work, &job, generation, &stop, epoch)
+                    }
                 } else {
-                    regenerate(shared, &mut **b, &work, &job, generation, &stop, epoch)
+                    Err(stopped())
                 };
                 if shared.lock().epoch != epoch {
                     return;
@@ -1505,6 +1526,16 @@ fn ensure_loaded(
     model: &'static ModelChoice,
     turn: (u64, u64, i64),
 ) -> bool {
+    ensure_loaded_reply(shared, b, model, turn, None)
+}
+
+fn ensure_loaded_reply(
+    shared: &Shared,
+    b: &mut dyn TagBackend,
+    model: &'static ModelChoice,
+    turn: (u64, u64, i64),
+    reply: Option<&Reply>,
+) -> bool {
     if b.is_loaded(model.id) {
         return true;
     }
@@ -1523,7 +1554,7 @@ fn ensure_loaded(
         None,
         model,
         limit,
-        None,
+        reply,
     );
     let loaded = match install::quick_state(&dir, model) {
         install::InstallState::Ok => {
@@ -1579,6 +1610,16 @@ fn ensure_prepared(
     t: &Active,
     turn: (u64, u64, i64),
 ) -> bool {
+    ensure_prepared_reply(shared, b, t, turn, None)
+}
+
+fn ensure_prepared_reply(
+    shared: &Shared,
+    b: &mut dyn TagBackend,
+    t: &Active,
+    turn: (u64, u64, i64),
+    reply: Option<&Reply>,
+) -> bool {
     let Work::MatchWords(list, _) = &t.work else {
         return true;
     };
@@ -1603,7 +1644,7 @@ fn ensure_prepared(
         None,
         t.model,
         limit,
-        None,
+        reply,
     );
     let prepared = catch_unwind(AssertUnwindSafe(|| {
         b.prepare(t.model.id, &words, &deadline)
@@ -1910,6 +1951,179 @@ fn tag(
     shared.flush_tags(first_of_focus);
 }
 
+/// A full, explicit run bypasses the stored-result shortcut. Failures leave
+/// the previous row untouched; success replaces only this tagger's output.
+fn rerun_output(
+    shared: &Shared,
+    backend: &mut Option<Box<dyn TagBackend>>,
+    work: &AlbumWork,
+    job: &Job,
+    generation: u64,
+    stop: &Arc<AtomicBool>,
+    epoch: u64,
+) -> AppResult<()> {
+    let t = job.active.as_ref().ok_or_else(stopped)?;
+    let id = job.id;
+    let m = t.model;
+    let current = || {
+        let s = shared.lock();
+        s.generation == generation && s.epoch == epoch && !stop.load(Ordering::Relaxed)
+    };
+    let seen = file_key(&work.album, id);
+    let (rgb, name) = match work.pictures.picture(id) {
+        Picture::Ready(rgb, name) => (rgb, name),
+        Picture::Gone => {
+            return Err(AppError::new(
+                ErrorCode::PhotoNotFound,
+                crate::text::photo::NOT_FOUND,
+            ));
+        }
+        Picture::Unreadable(_) => return Err(AppError::internal(words::COULD_NOT_READ_PHOTO)),
+    };
+    let made_at = store::now_ms();
+    let mut row = if let Work::Program(program, limit, scoring) = &t.work {
+        let path = work.pictures.path(id);
+        let title = crate::info::travel::title_of(&work.album, id).unwrap_or_default();
+        let input = local::Input {
+            rgb: &rgb,
+            path: path.as_deref(),
+            name: &name,
+            title: &title,
+        };
+        let deadline = Deadline::new(*limit, Arc::clone(stop));
+        running(
+            shared,
+            epoch,
+            generation,
+            RunKind::Regenerate,
+            id,
+            Some(t),
+            m,
+            *limit,
+            Some(&job.reply),
+        );
+        let result = local::run(program, &input, &deadline, scoring);
+        if !returned(shared, epoch) || !current() {
+            return Err(stopped());
+        }
+        let reply = result.map_err(|e| match e {
+            local::Failure::Stopped => stopped(),
+            local::Failure::Timeout => {
+                AppError::new(ErrorCode::TaggingTimeout, words::PROGRAM_TIMEOUT)
+            }
+            local::Failure::Failed(message) => AppError::new(ErrorCode::TaggingLost, message),
+        })?;
+        program_row(t, reply, made_at)
+    } else {
+        let b = backend.as_deref_mut().ok_or_else(stopped)?;
+        let image = TagImage {
+            rgb: &rgb,
+            name: &name,
+        };
+        let limit = match t.work {
+            Work::Describe => shared.limits.describe,
+            Work::MatchWords(..) => shared.limits.keywords,
+            Work::Classify(s) if s.closer => shared.limits.species * CLOSER_RUNS,
+            Work::Classify(_) => shared.limits.species,
+            Work::Program(_, limit, _) => limit,
+        };
+        let mut result = Err(AppError::new(
+            ErrorCode::TaggingLost,
+            words::tagging_lost(m.label),
+        ));
+        for _ in 0..2 {
+            if !ensure_loaded_reply(shared, b, m, (epoch, generation, id), Some(&job.reply)) {
+                return Err(if current() {
+                    AppError::new(
+                        ErrorCode::ModelLoadFailed,
+                        words::model_load_failed(m.label),
+                    )
+                } else {
+                    stopped()
+                });
+            }
+            if !ensure_prepared_reply(shared, b, t, (epoch, generation, id), Some(&job.reply)) {
+                return Err(if current() {
+                    AppError::new(ErrorCode::ModelLoadFailed, words::LIST_NOT_READY)
+                } else {
+                    stopped()
+                });
+            }
+            let deadline = Deadline::new(limit, Arc::clone(stop));
+            running(
+                shared,
+                epoch,
+                generation,
+                RunKind::Regenerate,
+                id,
+                Some(t),
+                m,
+                limit,
+                Some(&job.reply),
+            );
+            let outcome = catch_unwind(AssertUnwindSafe(|| {
+                run_tagger(b, t, &image, &deadline, made_at)
+            }));
+            if !returned(shared, epoch) || !current() {
+                return Err(stopped());
+            }
+            match outcome {
+                Ok(Ok(row)) => {
+                    result = Ok(row);
+                    break;
+                }
+                Ok(Err(BackendError::Photo(message))) => {
+                    return Err(AppError::new(ErrorCode::TaggingLost, message));
+                }
+                Ok(Err(BackendError::Timeout)) => {
+                    b.unload(m.id);
+                    shared.set_text(b);
+                    return Err(AppError::new(
+                        ErrorCode::TaggingTimeout,
+                        words::tagging_timeout(m.label),
+                    ));
+                }
+                Ok(Err(
+                    BackendError::Lost(_) | BackendError::Load(_) | BackendError::NotYet { .. },
+                ))
+                | Err(_) => {
+                    b.unload(m.id);
+                    shared.set_text(b);
+                }
+            }
+        }
+        result?
+    };
+    if row.status != store::Status::Done {
+        return Err(AppError::new(
+            ErrorCode::TaggingLost,
+            row.error.as_deref().unwrap_or(words::TAGGER_NOT_READY),
+        ));
+    }
+    if !current() {
+        return Err(stopped());
+    }
+    row.options_hash = Some(t.options_hash.clone());
+    let written = work.album.db().write(move |tx| {
+        if store::file_key(tx, id)? != seen {
+            return Err(AppError::new(ErrorCode::TaggingLost, words::PHOTO_CHANGED));
+        }
+        store::write_forced(tx, id, &[row])
+    })?;
+    work.album.vectors().stale(written.clone());
+    work.album.sidecars().mark(written);
+    {
+        let mut s = shared.lock();
+        s.losses.remove(&t.id);
+        s.tags_pending = true;
+        s.last_tags_at = None;
+        s.rebuild();
+    }
+    shared.flush_tags(true);
+    shared.publish(true);
+    Ok(())
+}
+
 /// Regenerate on the tagging thread: up to two attempts, the second only
 /// after a lost model; the new sentence goes to the row and every copy's.
 fn regenerate(
@@ -1945,7 +2159,7 @@ fn regenerate(
         name: &name,
     };
     for attempt in 1..=2 {
-        if !ensure_loaded(shared, b, m, (epoch, generation, id)) {
+        if !ensure_loaded_reply(shared, b, m, (epoch, generation, id), Some(&job.reply)) {
             if !current() {
                 return Err(stopped());
             }

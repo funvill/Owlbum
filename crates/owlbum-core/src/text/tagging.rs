@@ -281,3 +281,9 @@ pub const TAGGER_THRESHOLD: &str = "The threshold must be above 0 and at most 1.
 pub const TAGGER_MAX_LABELS: &str = "The most labels to keep must be from 1 to 100.";
 pub const TAGGER_MEANING_WRONG: &str =
     "Search by meaning can only use a Match words tagger whose model makes vectors.";
+
+/// A forced run needs its chosen output to be available on this computer.
+pub const TAGGER_NOT_READY: &str = "This output is not ready. Download or resume it in Settings.";
+pub const LIST_NOT_READY: &str =
+    "Its word list is not ready. Test again to continue preparing it, or use Start tagging.";
+pub const PHOTO_CHANGED: &str = "The photo changed while it was being tagged. Try again.";

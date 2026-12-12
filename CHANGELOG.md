@@ -11,6 +11,8 @@ the window's title shows the version that is running.
 
 ### Added
 
+- Generated results have an information button showing the model that made them. Labels and objects can be regenerated for one photo, and model jobs in Settings have Test on this photo. Successful tests save the result to that photo and its identical copies without starting the rest of the album (#335).
+
 - The first album you open has one line saying that Owlbum can tag photos,
   with a button to Settings, Photo tagging. It downloads nothing, and it
   does not come back once you follow it or close it (#329).

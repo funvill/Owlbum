@@ -134,6 +134,7 @@ pub const LOCAL_MANY_ONNX: &str =
     "That folder has more than one ONNX file. Keep only the model's, then try again.";
 pub const LOCAL_NO_CONFIG: &str = "That folder has no config.json, which names the model's labels.";
 pub const LICENCE_NOT_STATED: &str = "Not stated";
+pub const LICENCE_NO_TEXT: &str = "Owlbum does not know where this licence can be read. The model's own folder or web page may say.";
 pub const LOCAL_ADD_AGAIN: &str =
     "This model was added from this computer. Remove it, then add its folder again.";
 

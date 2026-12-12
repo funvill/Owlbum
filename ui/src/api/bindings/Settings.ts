@@ -104,6 +104,11 @@ reopen_last: boolean,
  */
 "updates.notice_seen": boolean, 
 /**
+ * The line above the album saying that Owlbum can tag photos was
+ * closed or followed (issue 329).
+ */
+"tagging.notice_seen": boolean, 
+/**
  * The thumbnail cache's size limit in whole gigabytes, 1 to 1000.
  */
 "cache.limit_gb": number, 

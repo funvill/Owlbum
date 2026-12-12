@@ -54,6 +54,19 @@ export function fakeCustomModel(repo: string, bytes = 33_774_613, licence = "mit
   };
 }
 
+const BIOCLIP = "jsteinshouer/trail-bingo-bioclip-onnx";
+
+/** BioCLIP as Add answers it: a CLIP species model, not downloaded (issue 329). */
+export function fakeBioclip(): ModelInfo {
+  return {
+    ...fakeCustomModel(BIOCLIP, 302_697_006),
+    id: "hf-jsteinshouer-trail-bingo-bioclip-onnx-25d50dd4",
+    method: "match_words",
+    words: "species",
+    makes_vectors: true,
+  };
+}
+
 /** A model added from a folder on this computer (issue 310): copied in, so ready at once. */
 export function fakeLocalModel(name = "owlbum-birds-model"): ModelInfo {
   return {
@@ -202,6 +215,12 @@ export function createTaggingFake(): AreaHandlers<TaggingCommands> {
   let taggers: Tagger[] = [];
   let meaning: string | null = null;
   let next = 0;
+  /** The models added from Hugging Face or a folder. */
+  let added: ModelInfo[] = [];
+  const add = (m: ModelInfo): ModelInfo => {
+    added = [...added.filter((x) => x.id !== m.id), m];
+    return { ...m };
+  };
   const list = (): TaggerList => ({
     taggers: taggers.map((t) => ({ ...t })),
     meaning: meaning ?? taggers.find((t) => t.method === "match_words" && !t.paused)?.id ?? null,
@@ -223,11 +242,15 @@ export function createTaggingFake(): AreaHandlers<TaggingCommands> {
     options: { ...d.options },
   });
   return {
-    tagging_models: () => ({ ...fakeModelsState(), taggers: list() }),
+    tagging_models: () => {
+      const state = fakeModelsState();
+      return { ...state, models: [...state.models, ...added.map((m) => ({ ...m }))], taggers: list() };
+    },
     tagging_download: () => null,
     tagging_download_cancel: () => null,
     tagging_remove: ({ model }) => {
       taggers = taggers.filter((t) => t.model_id !== model);
+      added = added.filter((m) => m.id !== model);
       return null;
     },
     tagging_taggers: () => list(),
@@ -280,8 +303,9 @@ export function createTaggingFake(): AreaHandlers<TaggingCommands> {
       return { text: "A fake photo.", labels: [{ label: "fake", score: 1 }, { label: "test", score: 0.5 }] };
     },
   tagging_hf_search: () => fakeHfSearch(),
-  tagging_custom_add: ({ repo }) => fakeCustomModel(repo),
-  tagging_custom_add_folder: () => fakeLocalModel(),
+  tagging_custom_add: ({ repo }) => add(repo === BIOCLIP ? fakeBioclip() : fakeCustomModel(repo)),
+  tagging_custom_add_folder: () => add(fakeLocalModel()),
+  tagging_licence_open: () => null,
   tagging_status: () => ({ ...idleProgress }),
   tagging_pause: () => null,
   tagging_start: () => null,

@@ -145,6 +145,13 @@ export const albumText = {
 };
 
 /** The tagging bar (docs/07-tagging.md, "The tagging bar"). */
+/** The line above an album saying that Owlbum can tag photos (docs/07-tagging.md, "The first-album line"; issue 329). */
+export const taggingHintText = {
+  text: "Owlbum can tag your photos, describe them and name birds and insects, so you can search for what is in them. It all runs on this computer, and nothing is downloaded until you choose.",
+  open: "See photo tagging",
+  dismiss: "Don't show this again",
+};
+
 export const taggingBarText = {
   label: "Tagging photos",
   progress: (seen: number, total: number) => `Tagging ${count(seen)} of ${count(total)}`,
@@ -208,8 +215,8 @@ export const taggingBarText = {
   },
 };
 
-/** "15 min", "1 h 40 min", "under 1 min": the tagging bar's estimate. */
-function shortTime(seconds: number): string {
+/** "15 min", "1 h 40 min", "under 1 min": the tagging bar's estimate, and the one in Settings. */
+export function shortTime(seconds: number): string {
   const minutes = Math.round(seconds / 60);
   if (minutes < 1) return "under 1 min";
   if (minutes < 60) return `${minutes} min`;

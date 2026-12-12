@@ -10,7 +10,9 @@ import { Dialog } from "../../controls";
 import { createTaggingFake, fakeCustomModel, fakeModelsState } from "../../api/fake/tagging";
 import { seriousFindings } from "../../test/axe";
 import { taggingSettingsText as t } from "../../text/app";
+import { useAlbumStore } from "../album/session";
 import { useGridStore } from "../grid/store";
+import { resetModelQueue } from "./modelQueue";
 import { TaggingSettings, modelSize, modelSpeed } from "./TaggingSettings";
 import { formFor, freeName, listsFor } from "./taggers";
 
@@ -59,7 +61,7 @@ function show(
 const calls = (fake: FakeApi, command: string) => fake.calls.filter((c) => c.command === command).map((c) => c.args);
 
 /** The list of taggers, once it has been read. */
-const taggerList = () => screen.findByRole("list", { name: t.taggers });
+const taggerList = () => screen.findByRole("list", { name: t.jobs.yours });
 
 /** One tagger's row, by its name. */
 const row = (name: string) => within(screen.getByRole("listitem", { name: new RegExp(`^${name}( ·|$)`) }));
@@ -75,7 +77,7 @@ const modelRow = (label: string) => {
 };
 
 const names = () =>
-  within(screen.getByRole("list", { name: t.taggers }))
+  within(screen.getByRole("list", { name: t.jobs.yours }))
     .getAllByRole("listitem")
     .map((li) => li.querySelector("strong")?.textContent);
 
@@ -87,8 +89,16 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>, name: string) 
   return screen.getByRole("menu");
 }
 
+/** Opens Advanced: the form for any tagger, search by meaning and the models on this computer. */
+async function openAdvanced(user: ReturnType<typeof userEvent.setup>) {
+  const button = await screen.findByRole("button", { name: t.jobs.advanced });
+  if (button.getAttribute("aria-expanded") === "false") await user.click(button);
+}
+
 beforeEach(() => {
   document.body.innerHTML = "";
+  resetModelQueue();
+  act(() => useAlbumStore.setState({ status: null }));
 });
 
 describe("the size and speed text", () => {
@@ -119,10 +129,13 @@ describe("the size and speed text", () => {
 });
 
 describe("Settings → Photo tagging: the list of taggers", () => {
-  it("shows loading, then says there are no taggers yet", async () => {
+  it("shows loading, then the question, with everything else under Advanced", async () => {
+    const user = userEvent.setup();
     show();
     expect(screen.getByText(t.loading)).toBeInTheDocument();
-    expect(await screen.findByText(t.noTaggers)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: t.jobs.title })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: t.add.open })).toBeNull();
+    await openAdvanced(user);
     expect(screen.getByRole("button", { name: t.add.open })).toBeInTheDocument();
     expect(screen.getByText(t.meaning.none)).toBeInTheDocument();
   });
@@ -139,13 +152,13 @@ describe("Settings → Photo tagging: the list of taggers", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't read the settings.");
   });
 
-  it("shows each tagger with its method, model, size and speed, in order", async () => {
+  it("shows each tagger with its model, size, speed and licence, in order", async () => {
     show({}, [DESCRIPTION, KEYWORDS]);
     await taggerList();
     expect(names()).toEqual(["Description", "Keywords"]);
-    expect(row("Description").getByText("Describe · Florence-2 base")).toBeInTheDocument();
-    expect(row("Description").getByText("277 MB · about 6 s a photo · MIT")).toBeInTheDocument();
-    expect(row("Keywords").getByText("Match words · CLIP base")).toBeInTheDocument();
+    expect(row("Description").getByText("Florence-2 base")).toBeInTheDocument();
+    expect(row("Description").getByText("277 MB").parentElement).toHaveTextContent("277 MB · about 6 s a photo · MIT licence (opens in your browser)");
+    expect(row("Keywords").getByText("CLIP base")).toBeInTheDocument();
     expect(row("Keywords").getByText(t.waiting)).toBeInTheDocument();
     expect(await seriousFindings(document.body)).toEqual([]);
   });
@@ -292,7 +305,7 @@ describe("Settings → Photo tagging: the list of taggers", () => {
     expect(close).not.toHaveBeenCalled();
   });
 
-  it("asks before removing a tagger, with Cancel focused, then gives Add tagger the focus", async () => {
+  it("asks before removing a tagger, with Cancel focused, then gives the list the focus", async () => {
     const user = userEvent.setup();
     const fake = show({}, [DESCRIPTION, KEYWORDS]);
     await taggerList();
@@ -308,7 +321,7 @@ describe("Settings → Photo tagging: the list of taggers", () => {
     );
     expect(calls(fake, "tagging_tagger_remove")).toEqual([{ id: "keywords" }]);
     await waitFor(() => expect(names()).toEqual(["Description"]));
-    await waitFor(() => expect(screen.getByRole("button", { name: t.add.open })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole("heading", { name: t.jobs.yours })).toHaveFocus());
   });
 
   it("chooses which tagger search by meaning uses", async () => {
@@ -319,6 +332,7 @@ describe("Settings → Photo tagging: the list of taggers", () => {
       draft("Big words", "match_words", "clip-large-q8"),
     ]);
     await taggerList();
+    await openAdvanced(user);
     const select = screen.getByRole("combobox", { name: t.meaning.label });
     expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual([
       t.meaning.firstNamed("Keywords"),
@@ -336,6 +350,7 @@ describe("Settings → Photo tagging: the list of taggers", () => {
     const user = userEvent.setup();
     const fake = show({ "clip-base-q8": { state: "ok" }, "florence2-large-q8": { state: "ok" } }, [KEYWORDS]);
     await taggerList();
+    await openAdvanced(user);
     expect(modelRow("CLIP base").getByText(/Used by Keywords/)).toBeInTheDocument();
     expect(modelRow("Florence-2 large").getByText(new RegExp(t.models.unused))).toBeInTheDocument();
     const remove = modelRow("CLIP base").getByRole("button", { name: t.models.removeLabel("CLIP base") });
@@ -349,7 +364,7 @@ describe("Settings → Photo tagging: the list of taggers", () => {
     await waitFor(() => expect(within(strip).getByRole("button", { name: t.cancel })).toHaveFocus());
     await user.click(within(strip).getByRole("button", { name: t.remove }));
     expect(calls(fake, "tagging_remove")).toEqual([{ model: "clip-base-q8" }]);
-    await waitFor(() => expect(screen.queryByRole("list", { name: t.taggers })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("list", { name: t.jobs.yours })).toBeNull());
   });
 });
 
@@ -357,6 +372,7 @@ describe("Settings → Photo tagging: Add tagger…", () => {
   const w = t.add;
 
   async function start(user: ReturnType<typeof userEvent.setup>, template: string) {
+    await openAdvanced(user);
     await user.click(await screen.findByRole("button", { name: w.open }));
     await user.click(screen.getByRole("radio", { name: template }));
     await user.click(screen.getByRole("button", { name: w.next }));
@@ -365,6 +381,7 @@ describe("Settings → Photo tagging: Add tagger…", () => {
   it("offers the eight templates, then fills in the Keywords tagger and adds it", async () => {
     const user = userEvent.setup();
     const fake = show();
+    await openAdvanced(user);
     await user.click(await screen.findByRole("button", { name: w.open }));
     const templates = screen.getByRole("radiogroup", { name: w.templates });
     expect(within(templates).getAllByRole("radio").map((r) => r.closest("label")?.querySelector(".ow-check__label")?.textContent)).toEqual([
@@ -579,6 +596,7 @@ describe("Settings → Photo tagging: Species from Hugging Face (issue 239)", ()
   const w = t.search;
 
   async function species(user: ReturnType<typeof userEvent.setup>) {
+    await openAdvanced(user);
     await user.click(await screen.findByRole("button", { name: t.add.open }));
     await user.click(screen.getByRole("radio", { name: "Species" }));
     await user.click(screen.getByRole("button", { name: t.add.next }));
@@ -661,6 +679,7 @@ describe("Settings → Photo tagging: Local program (issue 286)", () => {
   const p = t.program;
 
   async function start(user: ReturnType<typeof userEvent.setup>) {
+    await openAdvanced(user);
     await user.click(await screen.findByRole("button", { name: w.open }));
     await user.click(screen.getByRole("radio", { name: "Local program" }));
     await user.click(screen.getByRole("button", { name: w.next }));
@@ -714,6 +733,7 @@ describe("Settings → Photo tagging: Local program (issue 286)", () => {
   it("tests an address on this photo and shows the reply, or asks for a photo first", async () => {
     const user = userEvent.setup();
     const fake = show();
+    const reply = () => within(document.querySelector<HTMLElement>(".ow-tagging-settings__add")!).getByRole("status");
     await start(user);
     await user.selectOptions(screen.getByRole("combobox", { name: p.form }), p.forms.endpoint);
     const url = screen.getByRole("textbox", { name: p.url });
@@ -722,11 +742,11 @@ describe("Settings → Photo tagging: Local program (issue 286)", () => {
     expect(calls(fake, "tagging_program_test")).toEqual([]);
     await user.type(url, "localhost:11434/api/generate");
     await user.click(screen.getByRole("button", { name: p.test }));
-    expect(screen.getByRole("status")).toHaveTextContent(p.noPhoto);
+    expect(reply()).toHaveTextContent(p.noPhoto);
     act(() => useGridStore.setState({ current: photo }));
     await user.click(screen.getByRole("button", { name: p.test }));
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("A fake photo."));
-    expect(screen.getByRole("status")).toHaveTextContent("fake, test (0.50)");
+    await waitFor(() => expect(reply()).toHaveTextContent("A fake photo."));
+    expect(reply()).toHaveTextContent("fake, test (0.50)");
     expect(calls(fake, "tagging_program_test")).toEqual([
       {
         id: 7,

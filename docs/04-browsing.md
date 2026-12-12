@@ -41,6 +41,7 @@ The window is one column. Parts appear top to bottom in this order:
 | 2 | Album banners | An album is open and has something to say (view-only with its reason, a damaged database, a sync-conflict copy). |
 | 3 | Reading bar | A scan is running. |
 | 4 | Tagging bar | Photos are not tagged yet (with Start tagging), or tagging is running, paused part-way, or stopped with a problem, unless dismissed for this folder. |
+| | Photo tagging line | The first album with photos, until it is followed or closed, while there is no tagger ([Tagging](07-tagging.md#settings--photo-tagging)). |
 | 5 | Notices | The scan left files out ("not supported yet", "could not be read"). |
 | 6 | Filter bar and filtered row | An album is open and holds at least one photo. Defined in [Organising](05-organising.md). |
 | 7 | Body | Always. One of the states in the table below. |

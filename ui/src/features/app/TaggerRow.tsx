@@ -8,6 +8,8 @@ import { Button, MenuButton, TextField, type MenuEntry } from "../../controls";
 import { Icon } from "../../icons";
 import { taggingSettingsText as t } from "../../text/app";
 import { AddTagger } from "./AddTagger";
+import { measuredSeconds } from "./jobs";
+import { LicenceNote } from "./LicenceNote";
 import { ProgramTest } from "./ProgramTest";
 import { ConfirmStrip, ModelActions } from "./TaggingModels";
 import { modelSize, modelSpeed, programLine, renamed } from "./taggers";
@@ -18,6 +20,10 @@ interface TaggerRowProps {
   state: ModelsState;
   onAsk: (m: ModelInfo) => void;
   onCancelDownload: () => void;
+  /** Its model waits for another download; how to take it out of the queue. */
+  onUnqueue: (() => void) | undefined;
+  /** Change model…: the models that do this tagger's job; none for a Local program. */
+  onChangeModel: (() => void) | undefined;
   onPause: (paused: boolean) => void;
   /** Saves a new name; resolves to the refusal's message, or null when saved. */
   onRename: (name: string) => Promise<string | null>;
@@ -30,9 +36,10 @@ interface TaggerRowProps {
 }
 
 /**
- * One tagger of the list: its name, method and model, the model's size and
- * speed, its install state with Download and progress, a Pause switch and a
- * menu with Rename, Edit…, Move up, Move down and Remove (issue 284, issue 294).
+ * One job that is set up, a tagger of the list: its name and model, the
+ * model's size, speed and licence, its install state with Download and
+ * progress, a Pause switch and a menu with Rename, Change model…, Edit…, Move
+ * up, Move down and Remove (issue 284, issue 294, issue 329).
  */
 export function TaggerRow({
   tagger,
@@ -40,6 +47,8 @@ export function TaggerRow({
   state,
   onAsk,
   onCancelDownload,
+  onUnqueue,
+  onChangeModel,
   onPause,
   onRename,
   onMove,
@@ -73,6 +82,7 @@ export function TaggerRow({
     setRenaming(null);
   };
   const model = state.models.find((m) => m.id === tagger.model_id);
+  const seconds = model === undefined ? null : measuredSeconds(model);
   const local = tagger.method === "local_program";
   const count = state.taggers.taggers.length;
   const notWorking = state.not_working.includes(tagger.id);
@@ -100,6 +110,7 @@ export function TaggerRow({
         setRenaming(tagger.name);
       },
     },
+    ...(onChangeModel === undefined ? [] : [{ id: "model", label: t.jobs.changeMenu, onSelect: onChangeModel }]),
     {
       id: "edit",
       label: t.edit,
@@ -138,7 +149,7 @@ export function TaggerRow({
   ].filter((s): s is string => s !== null);
 
   return (
-    <li ref={item} className="ow-tagger" aria-labelledby={`${id}-name`}>
+    <li ref={item} data-tagger={tagger.id} className="ow-tagger ow-jobs__card" aria-labelledby={`${id}-name`}>
       <div className="ow-tagging-settings__row">
         <div className="ow-check__text ow-tagger__text">
           {renaming === null ? (
@@ -180,23 +191,33 @@ export function TaggerRow({
             </form>
           )}
           <span className="ow-check__description">
-            {t.taggerLine(
-              t.methods[tagger.method],
-              local ? programLine(tagger.options.program) : model === undefined ? (tagger.model_id ?? t.noModel) : model.label,
-            )}
+            {local
+              ? t.taggerLine(t.methods[tagger.method], programLine(tagger.options.program))
+              : model === undefined
+                ? (tagger.model_id ?? t.noModel)
+                : model.label}
           </span>
           {model !== undefined && (
             <span className="ow-check__description">
-              {t.details(modelSize(model.bytes), modelSpeed(model.seconds_per_photo), model.licence)}
+              <span>{t.jobs.size(modelSize(model.bytes))}</span>
+              {" · "}
+              <span>{seconds === null ? t.jobs.notMeasured : modelSpeed(seconds)}</span>
+              {" · "}
+              <LicenceNote licence={model.licence} repo={model.repo} />
             </span>
           )}
           {model === undefined && tagger.model_id !== null && <span className="ow-check__description">{t.modelGone}</span>}
           {model !== undefined && model.state !== "ok" && state.downloading?.model !== model.id && (
-            <span className="ow-check__description">{t.waiting}</span>
+            <span className="ow-check__description">{onUnqueue === undefined ? t.waiting : t.jobs.queued}</span>
           )}
         </div>
         <div className="ow-tagging-settings__actions">
-          {model !== undefined && (
+          {model !== undefined && onUnqueue !== undefined && state.downloading?.model !== model.id && (
+            <Button size="sm" aria-label={t.jobs.queuedCancel(model.label)} onClick={onUnqueue}>
+              {t.cancel}
+            </Button>
+          )}
+          {model !== undefined && (onUnqueue === undefined || state.downloading?.model === model.id) && (
             <ModelActions
               model={model}
               state={state}

@@ -351,9 +351,9 @@ pub fn open_fixed<R: Runtime>(app: &AppHandle<R>, url: &'static str) -> Result<(
     open_address(app, url)
 }
 
-/// Opens an address the program made itself: a fixed address, or the
-/// release notes of the version Rust holds.
-fn open_address<R: Runtime>(app: &AppHandle<R>, url: &str) -> Result<(), AppError> {
+/// Opens an address the program made itself: a fixed address, the release
+/// notes of the version Rust holds, or a model's licence.
+pub(crate) fn open_address<R: Runtime>(app: &AppHandle<R>, url: &str) -> Result<(), AppError> {
     let browser = app
         .try_state::<Browser>()
         .ok_or_else(|| AppError::internal(text::appdata::OPENING_ADDRESS))?;

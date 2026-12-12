@@ -53,6 +53,7 @@ area! {
         tagging_hf_search,
         tagging_custom_add,
         tagging_custom_add_folder,
+        tagging_licence_open,
     ],
     events: [TaggingProgress, DownloadProgress, RuntimeDownloadProgress],
 }
@@ -376,5 +377,17 @@ command! {
             t.add_folder(&folder).map(Some)
         })
         .await
+    }
+}
+
+command! {
+    /// Opens a licence's text in the user's browser (docs/07-tagging.md,
+    /// "Licences"; issue 329): the page gives the licence's name and the
+    /// model's repository, never an address. Errors: `model_not_usable`
+    /// when neither says where the text is.
+    pub fn tagging_licence_open<R: Runtime>(licence: String, repo: String; app: AppHandle<R>) -> () {
+        let url = owlbum_core::tagging::licence::address(&licence, &repo)
+            .ok_or_else(|| AppError::new(ErrorCode::ModelNotUsable, text::tagging::LICENCE_NO_TEXT))?;
+        crate::commands::app::open_address(&app, &url)
     }
 }

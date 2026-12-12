@@ -9,6 +9,7 @@
 //! - [`hf`], [`custom`], [`classify`], [`zeroshot`]: custom models from Hugging Face
 //!   (search, the pinned entries the user added, and the classifier's
 //!   labels and picture settings).
+//! - [`licence`]: where a model's licence can be read.
 //! - [`ort_fetch`]: downloading ONNX Runtime itself when it is missing.
 //! - [`backend`]: the trait every model runner sits behind; [`onnx`] runs
 //!   the real models, [`fake`] stands in for them in tests.
@@ -29,6 +30,7 @@ pub mod fake;
 pub mod hf;
 pub mod hosts;
 pub mod install;
+pub mod licence;
 pub mod local;
 pub mod meaning;
 pub mod onnx;

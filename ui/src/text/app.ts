@@ -1,5 +1,8 @@
 // Text shown by the app feature (src/features/app).
 
+import { shortTime } from "./album";
+import { formatNumber } from "./i18n/locale";
+
 export const appText = {
   name: "Owlbum",
   version: (version: string) => `Version ${version}`,
@@ -108,11 +111,110 @@ export const aboutText = {
 /** Settings → Photo tagging (docs/07-tagging.md, "Settings → Photo tagging"). */
 export const taggingSettingsText = {
   intro:
-    "Runs on this computer. The models are downloaded from Hugging Face only when you ask, and nothing else leaves the computer.",
+    "Pick a job. Owlbum gets the model it needs from Hugging Face, then tags the open album. Everything runs on this computer; your photos are never sent anywhere.",
   loading: "Loading photo tagging…",
-  /** The list of taggers (docs/07-tagging.md, "Settings → Photo tagging"; issue 284). */
-  taggers: "Taggers",
-  noTaggers: "No taggers yet, so photo tagging is off. Add one to start.",
+  /** The page of jobs (docs/07-tagging.md, "Settings → Photo tagging"; issue 329). */
+  jobs: {
+    title: "What would you like to know about your photos?",
+    yours: "Your jobs",
+    list: "Jobs",
+    another: "Add another",
+    recommended: "Recommended",
+    examples: "For example",
+    job: {
+      tags: {
+        label: "Tags",
+        note: "Short words for what is in each photo. Also lets you search by describing a photo.",
+        examples: ["beach", "sunset", "dog"],
+      },
+      descriptions: {
+        label: "Descriptions",
+        note: "A sentence or two about each photo, for search and captions. Also counts the objects in it.",
+        examples: ["A dog runs along a sandy beach.", "dog ×2"],
+      },
+      birds: {
+        label: "Birds and animals",
+        note: "The name of the bird or insect in a photo.",
+        examples: ["great blue heron", "blue jay", "red admiral"],
+      },
+    },
+    /** Under Birds and animals with the models Owlbum offers: what they cannot do yet. */
+    birdsOnly: "It cannot name mammals, reptiles or other animals yet.",
+    /** Under the Birds and animals card while its model is BioCLIP (docs/07, "The list's vectors are made once and cached"). */
+    slowStart:
+      "The first start is slow: it reads a list of 31,000 species once, which takes from a few minutes to an hour. Other jobs wait while it does.",
+    get: "Get",
+    getLabel: (job: string, model: string) => `Get ${job} with ${model}`,
+    start: "Start",
+    startLabel: (job: string, model: string) => `Start ${job} with ${model}`,
+    change: "Change model",
+    changeLabel: (job: string, model: string) => `Change the model for ${job}, now ${model}`,
+    changeMenu: "Change model…",
+    setUp: {
+      title: "Not sure? Start with the two recommended jobs.",
+      note: (jobs: string, size: string) => `${jobs} for your photos. ${size} to download.`,
+      noteReady: (jobs: string) => `${jobs} for your photos. The models are already on this computer.`,
+      and: (a: string, b: string) => `${a} and ${b}`,
+      model: (job: string, model: string) => `${job}: ${model}`,
+      button: "Set up recommended",
+    },
+    /** A model's size, such as "156 MB". */
+    size: (bytes: string) => bytes,
+    downloaded: (bytes: string) => `${bytes}, already downloaded`,
+    estimate: (seconds: number, photos: number) =>
+      `estimate: ${shortTime(seconds)} for this album's ${formatNumber(photos)} ${photos === 1 ? "photo" : "photos"}`,
+    notMeasured: "time per photo not measured",
+    estimateNote:
+      "Times are estimates, worked out from a desktop computer with a six-core processor. This computer may be faster or slower.",
+    getNote: "Get downloads the model, then starts tagging the open album.",
+    getNoteNoAlbum: "Get downloads the model. No album is open, so tagging waits until you open one and press Start tagging.",
+    getNoteViewOnly: "Get downloads the model. The open album is view-only, so its photos are not tagged.",
+    /** Said after Get, Set up recommended or Change model. */
+    added: (names: string) => `${names} added.`,
+    changed: (name: string, model: string) => `${name} now uses ${model}.`,
+    thenDownload: "Tagging starts when the model is downloaded.",
+    thenTag: "The open album's photos are tagged from now on.",
+    thenViewOnly: "The open album is view-only, so its photos are not tagged.",
+    thenOpen: "Open an album and press Start tagging to use it.",
+    /** Change model (one job's models). */
+    choose: {
+      title: (job: string) => `${job}: choose a model`,
+      note: (name: string) => `The name stays "${name}" whichever model you pick.`,
+      models: "Models",
+      use: (model: string) => `Use ${model}`,
+      again: "Changing the model tags your photos again. The old results stay until the new ones are ready.",
+      inUse: "In use",
+      program: "To use a program of your own, such as a vision model in Ollama, add a Local program under Advanced.",
+      own: "Make your own: EVA02",
+      ownNote:
+        "EVA02, trained on iNaturalist, knows 10,000 species of birds, mammals, insects, plants and other wildlife. Nobody offers it ready to download, so you make it once with a script that comes with Owlbum, then add its folder. The manual shows how.",
+    },
+    models: {
+      "clip-base-q8": "The smaller and quicker one.",
+      "clip-large-q8": "The larger one. Takes about five times as long for each photo.",
+      "florence2-base-q8": "The smaller and quicker one.",
+      "florence2-large-q8": "The larger one. Good to leave running overnight.",
+      bioclip: "Names 11,000 birds and 20,000 insects. Its first start reads the whole list once, from a few minutes to an hour.",
+      birdClassifier: "Knows 525 kinds of birds and nothing else. No slow first start.",
+      added: "A model you added.",
+    },
+    /** A model's name where its repository's would say little. */
+    bioclip: "BioCLIP",
+    status: {
+      finished: (photos: number) => `${formatNumber(photos)} ${photos === 1 ? "photo" : "photos"} done.`,
+      start: "Start tagging",
+    },
+    queued: "Waits for the other download",
+    queuedCancel: (model: string) => `Cancel the download of ${model}`,
+    advanced: "Advanced: your own words, models and programs, search by meaning, files on this computer",
+  },
+  /** A model's licence, shown when it is downloaded and when it is chosen (issue 329). */
+  licence: {
+    named: (name: string) => `${name} licence`,
+    opens: "opens in your browser",
+    notStated: "Licence not stated",
+    nonCommercial: "not for commercial use",
+  },
   methods: {
     describe: "Describe",
     match_words: "Match words",
@@ -176,13 +278,13 @@ export const taggingSettingsText = {
   renameLabel: (name: string) => `New name for ${name}`,
   save: "Save",
   confirmRemoveTagger: (name: string) =>
-    `Remove the tagger ${name}? The results it already wrote stay in your albums.`,
+    `Remove ${name}? The results it already wrote stay in your albums.`,
   /** Search by meaning (docs/07-tagging.md, "Search by meaning"). */
   meaning: {
     label: "Search by meaning uses",
     first: "The first tagger that can",
     firstNamed: (name: string) => `The first tagger that can (now ${name})`,
-    none: "Search by meaning needs a Match words tagger with a CLIP model, such as one made from the Keywords template.",
+    none: "Search by meaning needs the Tags job, or another Match words tagger with a CLIP model.",
   },
   /** Models on this computer, with Remove. */
   models: {
@@ -248,7 +350,6 @@ export const taggingSettingsText = {
     downloadAfter: "The tagger waits until its model is downloaded; download it from the tagger's row.",
   },
   sizes: { smaller: "smaller", larger: "larger" },
-  details: (bytes: string, speed: string, licence: string) => `${bytes} · ${speed} · ${licence}`,
   lessThanASecond: "less than a second a photo",
   aboutSeconds: (n: number) => `about ${n} s a photo`,
   download: "Download",

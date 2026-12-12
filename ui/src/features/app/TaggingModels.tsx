@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, toAppError } from "../../api";
 import type { HfModel } from "../../api/bindings/HfModel";
 import type { ModelInfo } from "../../api/bindings/ModelInfo";
 import type { ModelsState } from "../../api/bindings/ModelsState";
 import { Button, ProgressBar, SearchBox } from "../../controls";
 import { taggingSettingsText as t } from "../../text/app";
+import { LicenceNote } from "./LicenceNote";
 import { modelSize } from "./taggers";
 
 interface ModelActionsProps {
@@ -101,6 +102,8 @@ interface ConfirmProps {
   /** The question, also the group's name. */
   question: string;
   confirm: string;
+  /** The model's licence, shown before its download (issue 329). */
+  licence?: ReactNode;
   /** Deletes something: the button is red and Cancel has the focus. */
   danger?: boolean;
   onCancel: () => void;
@@ -112,14 +115,16 @@ interface ConfirmProps {
  * Hugging Face?" with Cancel and Download, which has the focus; a removal
  * focuses Cancel.
  */
-export function ConfirmStrip({ question, confirm, danger = false, onCancel, onConfirm }: ConfirmProps) {
+export function ConfirmStrip({ question, confirm, licence, danger = false, onCancel, onConfirm }: ConfirmProps) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     box.current?.querySelector<HTMLButtonElement>("[data-confirm]")?.focus();
   }, [question]);
   return (
     <div ref={box} className="ow-settings__confirm" role="group" aria-label={question}>
-      <span>{question}</span>
+      <span>
+        {question} {licence}
+      </span>
       <Button data-confirm={danger ? "" : undefined} onClick={onCancel}>
         {t.cancel}
       </Button>
@@ -253,6 +258,7 @@ export function ModelSearch({ onAdd }: ModelSearchProps) {
         <ConfirmStrip
           question={w.confirm(asking.repo, asking.bytes !== null ? modelSize(asking.bytes) : w.sizeUnknown, asking.licence ?? w.noLicence)}
           confirm={w.confirmAdd}
+          licence={<LicenceNote licence={asking.licence} repo={asking.repo} />}
           onCancel={() => setAsking(null)}
           onConfirm={() => confirm(asking)}
         />

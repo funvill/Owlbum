@@ -166,3 +166,38 @@ fn tagging_status_is_idle_with_no_model_and_pause_is_not_saved() {
         json!({ "cleared": 0 })
     );
 }
+
+#[test]
+fn a_licence_opens_at_an_address_rust_makes() {
+    use std::sync::{Arc, Mutex};
+    use tauri::Manager;
+    let f = fixture();
+    let opened = Arc::new(Mutex::new(Vec::<String>::new()));
+    let seen = Arc::clone(&opened);
+    f.window
+        .app_handle()
+        .manage(owlbum_lib::commands::app::Browser(Arc::new(move |url| {
+            seen.lock().unwrap().push(url.to_owned());
+            Ok(())
+        })));
+    let open = |licence: &str, repo: &str| {
+        invoke(
+            &f.window,
+            "tagging_licence_open",
+            json!({ "licence": licence, "repo": repo }),
+        )
+    };
+    open("MIT", "onnx-community/Florence-2-base-ft").expect("a known licence opens");
+    open("other", "owner/name").expect("another one opens the model's page");
+    assert_eq!(
+        open("Not stated", "my folder").unwrap_err()["code"],
+        "model_not_usable"
+    );
+    assert_eq!(
+        *opened.lock().unwrap(),
+        [
+            "https://spdx.org/licenses/MIT.html",
+            "https://huggingface.co/owner/name"
+        ]
+    );
+}

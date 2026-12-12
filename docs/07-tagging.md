@@ -306,7 +306,7 @@ A cancelled or failed download leaves its `.part` files. The next download of th
 
 ### Progress
 
-`download_progress { model, received, total, error, finished }` is emitted at most 10 times a second while bytes arrive, and once when the download ends, with `finished: true`. `received` can go down when a server ignores a range. On the last event, `received == total` with `error` null means installed, and a non-null `error` means failed. After a cancel the page learns the state from the reply to `tagging_download_cancel` and re-reads `tagging_models`.
+`download_progress { model, received, total, error, finished }` is emitted at most 10 times a second while bytes arrive, and once when the download ends, with `finished: true`. `received` can go down when a server ignores a range. The last event is sent once Owlbum has room for the next download, so the page may start one from it. On it, `received == total` with `error` null means installed, and a non-null `error` means failed. After a cancel the page learns the state from the reply to `tagging_download_cancel` and re-reads `tagging_models`.
 
 ### Error wording
 
@@ -647,7 +647,7 @@ After a loss the model is loaded again for the next photo. Three losses in a row
 
 ### Start tagging
 
-Opening an album tags nothing (owner's feedback on 0.2.4, #299). `tagging_start()` sets a flag in memory, `started`, and clears the pause; from then on the queue tags the album as it does with no flag, until the album closes. It is never saved, and it is cleared when an album is opened or closed, so every album, every time it opens, waits for the user. While it is set, photos the watcher adds and taggers added or changed in Settings are tagged in the same run without asking again. **Try again** (`tagging_restart`) and **Try failed photos again** (`tagging_retry_failed`) count as asking, and set it too; nothing else does (a finished download, a removed model or a changed tagger list never starts tagging by itself). Regenerate, search by meaning and Test on this photo work before it, as they do while paused.
+Opening an album tags nothing (owner's feedback on 0.2.4, #299). `tagging_start()` sets a flag in memory, `started`, and clears the pause; from then on the queue tags the album as it does with no flag, until the album closes. It is never saved, and it is cleared when an album is opened or closed, so every album, every time it opens, waits for the user. While it is set, photos the watcher adds and taggers added or changed in Settings are tagged in the same run without asking again. **Try again** (`tagging_restart`) and **Try failed photos again** (`tagging_retry_failed`) count as asking, and set it too; so do Get, Set up recommended, Change model and Download in a job's row (Settings → Photo tagging, issue 329), which call `tagging_start`. Nothing else does (a finished download, a removed model or a changed tagger list never starts tagging by itself). Regenerate, search by meaning and Test on this photo work before it, as they do while paused.
 
 ### Pause and resume
 
@@ -939,56 +939,81 @@ The bar is a `role=progressbar` with the label "Tagging photos". **Pause** and *
 
 ### Settings → Photo tagging
 
-The Photo tagging tab of the Settings dialog (the dialog and its tabs are in [Desktop, release and tests](08-desktop-and-release.md#settings-dialog)). The tagging notes' **Settings** link opens Settings at this tab. It shows the list of taggers (issue 284), the tagger search by meaning uses, and the models on this computer.
+The Photo tagging tab of the Settings dialog (the dialog and its tabs are in [Desktop, release and tests](08-desktop-and-release.md#settings-dialog)). The tagging notes' **Settings** link and the first-album line (below) open Settings at this tab.
+
+Issue 329 turned the tab from a list of taggers and their options into a list of **jobs**: things a user may want to know about their photos. A job is a name on the page only. What it makes is an ordinary tagger, so taggers, their ids, names, options and results are as they were, and a tagger made before is shown with the rest. The form with the method, threshold and word list is under **Advanced**. The mockups are in `docs/assets/mockups/model-picker/`.
 
 ```text
-| Photo tagging                                                    |
-| Runs on this computer. The models are downloaded from Hugging    |
-| Face only when you ask, and nothing else leaves the computer.    |
-|                                                                  |
-| Taggers                                                          |
-| Description                                    [ ] Pause  [...]  |
-| Describe · Florence-2 base                                       |
-| 277 MB · about 6 s a photo · MIT                                 |
-| Keywords · Paused   [=====     ] 41% [Cancel]  [x] Pause  [...]  |
-| Match words · CLIP base                                          |
-| 156 MB · less than a second a photo · MIT                        |
-| Birds                              [Download]  [ ] Pause  [...]  |
-| Classify · chriamue/bird-species-classifier                      |
-| 34 MB · less than a second a photo · mit                         |
-| Waits until its model is downloaded.                             |
-| [Add tagger…]                                                    |
-|                                                                  |
-| Search by meaning uses                                           |
-| [The first tagger that can (now Keywords)                    v]  |
-|                                                                  |
-| Models on this computer                                          |
-| Florence-2 base                                        [Remove]  |
-| 277 MB · MIT · Used by Description                               |
-| Florence-2 large                                       [Remove]  |
-| 832 MB · MIT · Not used by any tagger                            |
-| Couldn't download CLIP large: The download stalled. Try again.   |
+| What would you like to know about your photos?                   |
+| Pick a job. Owlbum gets the model it needs from Hugging Face,    |
+| then tags the open album. Everything runs on this computer; ...  |
+| +--------------------------------------------------------------+ |
+| | Not sure? Start with the two recommended jobs.               | |
+| | Tags and Descriptions for your photos. 433 MB to download.   | |
+| | Tags: CLIP base · 156 MB · estimate: 4 min for this album's  | |
+| | 2,140 photos · MIT licence                                   | |
+| | Descriptions: Florence-2 base · ...     [Set up recommended] | |
+| +--------------------------------------------------------------+ |
+| Jobs                                                             |
+| +--------------------------------------------------------------+ |
+| | Tags  (Recommended)                                          | |
+| | Short words for what is in each photo. Also lets you search  | |
+| | by describing a photo.                                       | |
+| | For example (beach) (sunset) (dog)                           | |
+| | CLIP base · 156 MB · estimate: ... · MIT licence ·           | |
+| | Change model                                           [Get] | |
+| +--------------------------------------------------------------+ |
+| ... Descriptions, Birds and animals ...                          |
+| > Advanced: your own words, models and programs, ...             |
 ```
 
-- **Loading.** The section calls `tagging_models()` when it opens and shows "Loading photo tagging…" until the reply arrives. A failure shows the error's message in its place.
-- **No taggers.** An empty list reads "No taggers yet, so photo tagging is off. Add one to start."
+**The jobs** (`ui/src/features/app/jobs.ts`):
 
-**A tagger's row**, in the list's order (a list named "Taggers"; each item is named by the tagger's name):
+| Job | Recommended model | The tagger it makes | Other models under Change model |
+|---|---|---|---|
+| Tags | CLIP base | Match words, Owlbum's 564 keywords | CLIP large |
+| Descriptions (also counts objects) | Florence-2 base | Describe | Florence-2 large |
+| Birds and animals | BioCLIP (`jsteinshouer/trail-bingo-bioclip-onnx`) | Match words, the species list | `chriamue/bird-species-classifier` (Classify), and every classifier or species model the user added |
+
+- Objects is not a job of its own: one model writes the sentence and the objects together (a detector that only finds objects is planned in issue 330), so the Descriptions card says that it also counts objects.
+- Birds and animals is not one of the two recommended jobs. Its card says that the first start is slow, and that BioCLIP names birds and insects only, because the species list has no other animals. With another model chosen, the card shows that model's own line instead of the examples.
+- The two Hugging Face models are offered at the commit they were tried at ("Verified model"); Get adds them with `tagging_custom_add`, as the search does, so they need the network at that moment and go through every check of Custom models.
+- The tagger has the job's name ("Tags 2" when it is taken) and the defaults of its method. With a model from this computer it looks closer and keeps 3 labels, as the Birds template does.
+
+**What a card shows.** The model's size (", already downloaded" when it is), a time, and its licence. There are no scores and no bars for accuracy or speed: nobody has measured the models side by side. The time is `seconds_per_photo` times the photos of the open album, labelled as an estimate ("estimate: 4 min for this album's 2,140 photos"), or the speed for one photo when no album is open. `seconds_per_photo` of a model that was added is a placeholder, so it says "time per photo not measured" instead.
+
+**Licences** (the owner's decision on issue 329). A model's licence is shown wherever the model is downloaded and wherever it is chosen, downloaded already or not: on the cards, in Set up recommended, in Change model, in a job's row, in the confirm strips, under the model field of Add tagger…, and in Models on this computer. It is the licence's name as a link ("MIT licence") that opens its text in the browser; a non-commercial licence has ", not for commercial use" after it in bold; a model that states none shows "Licence not stated". The page passes the licence and the repository to `tagging_licence_open`, and Rust makes the address: the text at spdx.org or creativecommons.org for a licence it knows, else the model's page on Hugging Face (`tagging/licence.rs`).
+
+**Get** (**Start** when the model is here already) does it all from one press: it adds the tagger, downloads the model, clears the pause and calls `tagging_start()`. The flag stays set while the album is open, so tagging begins as soon as the model is ready. The tagging bar is shown again if it was hidden for this folder. With no album open, or a view-only one, only the model is downloaded, and the page says so. A status line then says what was added and what happens next, and the heading **Your jobs** has the focus.
+
+**Set up recommended** is shown while neither Tags nor Descriptions is set up. It adds both, with their recommended models, and gives the size still to download. Owlbum downloads one model at a time, so the page keeps the others (`modelQueue.ts`) and asks for the next when one ends, fails or is cancelled; the waiting job shows "Waits for the other download" and **Cancel**. The queue goes on after Settings closes, and ends with Owlbum: the job then waits, with Download in its row.
+
+**Your jobs** lists every tagger, above the jobs that can be added (then headed "Add another"). Under the heading is how far the album is, in the words of the tagging bar's description (which the dialog covers), with **Start tagging** when it has not started; Owlbum counts photos for the album, not for each tagger. A job is offered again only when no tagger does it: a Match words tagger for own words does not count as Tags, and a classifier found on Hugging Face does not count as Birds and animals, since it may name anything.
+
+**Change model** (on a card, and **Change model…** in a job's menu, except a Local program's) takes the tab's place. It shows only the models that can do that job, as a radio group with the recommended one marked, each with its size, time and licence. On a card, **Use {model}** only changes the card; Get then downloads it. On a job that is set up it saves the tagger with the new model, keeping its id, name and options (the threshold is cleared when the method changes, since its scale differs), downloads the model if needed and starts tagging, which tags the photos again; the old results stay until the new ones are ready. **Cancel** and Esc go back without closing Settings, and the focus returns to the button that opened it. Under Birds and animals it also tells how to make the EVA02 model ("A model from this computer"), with its licence, **Open the manual** and **Add from this computer…**.
+
+**Advanced** is a button with `aria-expanded`, closed at first. It holds Add tagger…, Search by meaning uses and Models on this computer, all below.
+
+**The first-album line** (`ui/src/features/album/TaggingHint.tsx`) is an info banner under the tagging bar: "Owlbum can tag your photos, describe them and name birds and insects, so you can search for what is in them. It all runs on this computer, and nothing is downloaded until you choose." It shows while an album with photos is open and not view-only, there is no tagger, and the setting `tagging.notice_seen` is false. **See photo tagging** opens this tab; that and the x ("Don't show this again") set `tagging.notice_seen`, so it never shows again. It downloads nothing.
+
+**Loading.** The section calls `tagging_models()` when it opens and shows "Loading photo tagging…" until the reply arrives. A failure shows the error's message in its place.
+
+**A tagger's row**, in the list's order (the list named "Your jobs"; each item is named by the tagger's name):
 
 | Piece | Rule |
 |---|---|
 | Name | In bold, then " · Paused" and " · Not working" when they apply (not working: its id is in `not_working`). |
-| Second line | "{method} · {model label}": Describe, Match words or Classify. A Local program shows "Local program · {program and arguments, or the address}" and has no third line, no install state and no waiting line; under the row is its own **Test on this photo** (named "Test on this photo: {name}"). A model missing from `models` shows its id and the line "Its model is not on this computer. Remove this tagger, or add its model again." |
-| Third line | "{bytes} · {speed} · {licence}" of its model. |
-| Waiting | "Waits until its model is downloaded." while the model is not `ok` and not downloading. |
+| Second line | The model's label. A Local program shows "Local program · {program and arguments, or the address}" and has no third line, no install state and no waiting line; under the row is its own **Test on this photo** (named "Test on this photo: {name}"). A model missing from `models` shows its id and the line "Its model is not on this computer. Remove this tagger, or add its model again." |
+| Third line | "{bytes} · {speed} · {licence}" of its model; the speed is "time per photo not measured" for an added model. |
+| Waiting | "Waits until its model is downloaded." while the model is not `ok` and not downloading; "Waits for the other download" while it is in the page's queue. |
 | Install state | At the right, as the model-actions table below, without Remove (Remove is in Models on this computer, so a row never deletes files by surprise). |
 | Pause | A switch (`role=switch`) named "Pause {name}"; on means paused. It calls `tagging_tagger_pause`. |
-| Menu | A button named "More for {name}" with **Rename**, **Edit…**, **Move up**, **Move down** and **Remove**. Move up is disabled on the first row ("It is already first.") and Move down on the last. |
+| Menu | A button named "More for {name}" with **Rename**, **Change model…**, **Edit…**, **Move up**, **Move down** and **Remove**. Move up is disabled on the first row ("It is already first.") and Move down on the last. |
 
 - **Rename** puts a text field (60 characters at most) in place of the name, focused with its text selected, with **Save** and **Cancel**. Enter saves through `tagging_tagger_update` (the same tagger with the new name); Esc cancels without closing Settings. A refusal (a name in use, a search word such as "tag", a colon or quotation mark) shows under the field, which stays open. When renaming ends, the row's menu button has the focus.
 - **Edit…** (issue 294) opens, under the row, the second step of Add tagger… (below) titled "Edit {name}", filled with the tagger's name, method, model, word list, own words (joined with ", "), threshold, most labels and program; an option the tagger leaves to its default is empty. There is no Back. **Save** makes the same page checks as Add tagger (the name may be the tagger's own) and calls `tagging_tagger_update`, so the tagger keeps its id and its pause; a refusal shows under its field as for Add tagger. **Cancel** closes it. Either way the row's menu button has the focus afterwards. Saved options that differ tag the tagger's photos again (Taggers, "Options changed").
 - **Move up / Move down** call `tagging_tagger_move` with the index above or below.
-- **Remove** opens a strip "Remove the tagger {name}? The results it already wrote stay in your albums." with **Cancel** (focused) and **Remove**, which calls `tagging_tagger_remove`. Add tagger… then has the focus; after Cancel the row's menu button has it.
+- **Remove** opens a strip "Remove {name}? The results it already wrote stay in your albums." with **Cancel** (focused) and **Remove**, which calls `tagging_tagger_remove`. The heading Your jobs then has the focus, or the first job's button when none is left; after Cancel the row's menu button has it.
 - Every change takes the reply (the whole `TaggerList`) as the truth, and reads `tagging_models()` again, since a change clears the not-working set. An error shows in the error line.
 
 **Add tagger…** opens a panel in place of the button, in two steps:
@@ -1026,7 +1051,7 @@ A template's name that is taken gets " 2", " 3"… ("Keywords 2"). The fields:
 
 **Add tagger** checks what the page can (a name, not one in the list ignoring case, a model, the numbers), then calls `tagging_tagger_add`; Owlbum makes every check of Taggers again, including the search words. A refusal that names a field in `details.field` shows under it, and the first field with a problem gets the focus; any other error shows in the panel. On success the panel closes, the new tagger is last in the list, and Add tagger… has the focus. **Back** returns to the templates.
 
-**Search by meaning uses** is a drop-down of the taggers that can serve it (Match words on a model with `makes_vectors`), after "The first tagger that can" (with "(now {name})" when that is the one in use). Choosing calls `tagging_tagger_meaning` (null for the first). With no such tagger, a line reads "Search by meaning needs a Match words tagger with a CLIP model, such as one made from the Keywords template."
+**Search by meaning uses** is a drop-down of the taggers that can serve it (Match words on a model with `makes_vectors`), after "The first tagger that can" (with "(now {name})" when that is the one in use). Choosing calls `tagging_tagger_meaning` (null for the first). With no such tagger, a line reads "Search by meaning needs the Tags job, or another Match words tagger with a CLIP model."
 
 **Models on this computer** lists every model whose state is not `absent`, and the model downloading (so a download no tagger uses yet, such as one started from the Hugging Face search, can be followed and cancelled): the label in bold, "{bytes} · {licence} · Used by {names}" or "Not used by any tagger", and the model actions with **Remove** (named "Remove the model {label}"). Remove opens a strip "Remove {label}? Its files are deleted, and the taggers that use it ({names}) are removed. Results already in albums stay." (without the taggers part when none uses it) with **Cancel** focused, then calls `tagging_remove`; after Cancel the model's Remove has the focus again.
 
@@ -1034,7 +1059,7 @@ A template's name that is taken gets " 2", " 3"… ("Keywords 2"). The fields:
 |---|---|
 | `{bytes}` | The model's total. At 1,000,000,000 bytes or more: "X.X GB". Otherwise megabytes of 1,000,000 bytes: a whole number at 10 MB or more ("277 MB"), one decimal below that. |
 | `{speed}` | `seconds_per_photo` below 1: "less than a second a photo". Otherwise "about {N} s a photo", N rounded to a whole number. |
-| `{licence}` | "MIT", "Apache-2.0" or "BSD-3-Clause"; a custom model's as its repository states it. |
+| `{licence}` | "MIT licence", "Apache-2.0 licence" and so on, as a link ("Licences" above); a custom model's as its repository states it. |
 
 The model actions:
 
@@ -1048,7 +1073,7 @@ The model actions:
 | `ok`, a tagger of it in the not-working set | **Not working · Download again**, and Remove in Models on this computer. |
 | `damaged` | **Not working · Download again**, and Remove in Models on this computer. |
 
-- **Confirming.** Download, Continue download and Download again open a confirm strip: "Download {label}, {size}, from Hugging Face?" with **Cancel** and **Download**. Download has the focus. `{size}` is the model's full size. Confirming calls `tagging_download(id)`.
+- **Confirming.** Download, Continue download and Download again open a confirm strip: "Download {label}, {size}, from Hugging Face?" and the licence, with **Cancel** and **Download**. Download has the focus. `{size}` is the model's full size. Confirming calls `tagging_download(id)`, and in a job's row it starts tagging too, as Get does.
 - **Download again.** For a `damaged` model only the missing files are fetched. For an `ok` model that would not load, every file is hashed first, and whatever fails is fetched.
 - **Progress.** The bar follows `download_progress`. When a download ends, the section calls `tagging_models()` again.
 - **Errors.** An error from an action, or the last download error, shows in `--error` with `role=alert`.
@@ -1214,7 +1239,7 @@ Remove (`tagging_remove`) deletes the files and the entry, and removes the tagge
 
 ### Settings
 
-The search sits in Add tagger… (see Settings → Photo tagging), under **Find a model on Hugging Face** for Match words and Classify; the Species template opens it at once when no species model is installed.
+The search sits in Add tagger…, under Advanced (see Settings → Photo tagging), under **Find a model on Hugging Face** for Match words and Classify; the Species template opens it at once when no species model is installed.
 
 ```text
 | [ (search) bird, insect, butterfly…          ] [Search]          |
@@ -1359,7 +1384,7 @@ Every failed run (a program that will not start or ends with an error, a time li
 - **Models never use the network.** A model is a folder of local files given to the runtime. Neither `ort` nor any wrapper around it is allowed to fetch anything at run time. Owlbum drives `ort` directly and does not use `usls` (#52).
 - **Downloads happen only on request.** Files are fetched only after the user confirms Download in Settings (models) or on the tagging bar (ONNX Runtime itself, see "Downloading the runtime"). Nothing is fetched in the background. There is no check for newer models: the built-in catalogue is fixed in each version of Owlbum, and newer models come in through the user's own search (Custom models).
 - **Search and Add happen only on request.** The search for custom models and Add ask the Hugging Face API, by Rust, only when the user presses Search or confirms Add (see Custom models).
-- **Who makes the request.** Rust, never the webview. The page has no way to name a URL: `tagging_download` takes a model id, and the URL is built from the catalogue; `tagging_hf_search` takes search text, and `tagging_custom_add` a repository name and a commit, both checked before any URL is built from them.
+- **Who makes the request.** Rust, never the webview. The page has no way to name a URL: `tagging_download` takes a model id, and the URL is built from the catalogue; `tagging_hf_search` takes search text, and `tagging_custom_add` a repository name and a commit, both checked before any URL is built from them. `tagging_licence_open` takes a licence's name and a repository, and opens an address Rust makes from them in the browser.
 - **Where it may go.** Only to URLs that pass the allowed-hosts rule, on every redirect hop, over HTTPS.
 - **What is trusted.** Not the host. Every file is pinned to a commit and checked against the SHA-256 compiled into Owlbum (or, for a custom model, pinned at Add) before it is used.
 - **What is sent.** The request path (repository, commit, file name), a `Range` header when resuming, and a `User-Agent` of `Owlbum/{version}`. No account, no token, no cookie, and nothing about the user's photos.
@@ -1434,6 +1459,7 @@ Photos are named by id. Every error is an `AppError` with a stable code.
 | `tagging_program_test` | `id`, `tagger` (a Local program `TaggerDraft`) | `ProgramReply` (`{ text, labels: [{ label, score }] }`); writes nothing | `tagger_invalid`, `photo_not_found`, `program_failed` |
 | `tagging_hf_search` | `query` | `{ models: HfModel[] }` (Custom models, "Search") | `hf_search_failed` |
 | `tagging_custom_add` | `repo`, `revision` | the added model's `ModelInfo`, not yet downloaded | `model_not_usable` |
+| `tagging_licence_open` | `licence`, `repo` | nothing; opens the licence's text in the browser ("Licences") | `model_not_usable` |
 | `tagging_status` | | the `tagging_progress` payload | |
 | `tagging_pause` | `paused` | nothing | `view_only` |
 | `tagging_start` | | nothing; Start tagging (#299) | `view_only` |

@@ -26,6 +26,7 @@ export const defaultSettings: Settings = {
   "updates.auto": true,
   "updates.last_check": null,
   "updates.notice_seen": false,
+  "tagging.notice_seen": false,
   "cache.limit_gb": 20,
   "slideshow.interval": 5,
   window: { x: null, y: null, width: 1440, height: 900, maximised: false },

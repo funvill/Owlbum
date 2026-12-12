@@ -179,6 +179,10 @@ pub struct Settings {
     /// The first-start note about the update check has been shown.
     #[serde(rename = "updates.notice_seen")]
     pub updates_notice_seen: bool,
+    /// The line above the album saying that Owlbum can tag photos was
+    /// closed or followed (issue 329).
+    #[serde(rename = "tagging.notice_seen")]
+    pub tagging_notice_seen: bool,
     /// The thumbnail cache's size limit in whole gigabytes, 1 to 1000.
     #[serde(rename = "cache.limit_gb")]
     pub cache_limit_gb: u32,
@@ -236,6 +240,7 @@ impl Default for Settings {
             updates_auto: true,
             updates_last_check: None,
             updates_notice_seen: false,
+            tagging_notice_seen: false,
             cache_limit_gb: 20,
             slideshow_interval: 5,
             window: WindowSetting::default(),
@@ -287,6 +292,7 @@ pub const KEYS: &[(&str, Check)] = &[
         v.is_null() || int_in(v, 0, i64::MAX)
     }),
     ("updates.notice_seen", Value::is_boolean),
+    ("tagging.notice_seen", Value::is_boolean),
     // The tagger list and search by meaning's pick (docs/07-tagging.md,
     // "Taggers"). Read and written by the tagging service, not the page's
     // settings: they are not fields of [`Settings`].
@@ -600,6 +606,7 @@ mod tests {
                 "updates.auto": true,
                 "updates.last_check": null,
                 "updates.notice_seen": false,
+                "tagging.notice_seen": false,
                 "cache.limit_gb": 20,
                 "slideshow.interval": 5,
                 "window": { "x": null, "y": null, "width": 1440, "height": 900, "maximised": false },
@@ -780,6 +787,7 @@ mod tests {
             ("updates.auto", json!("true")),
             ("updates.last_check", json!(-1)),
             ("updates.notice_seen", json!(0)),
+            ("tagging.notice_seen", json!("no")),
             ("tagging.meaning", json!("")),
             ("tagging.meaning", json!(7)),
             ("tagging.taggers", json!({})),

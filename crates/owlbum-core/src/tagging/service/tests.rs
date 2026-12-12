@@ -17,11 +17,17 @@ use crate::tagging::fake::{self, FAKE_MODELS, FakeBackend, FakeControl};
 use crate::tagging::runtime::{AlbumWork, Limits, Picture, Pictures, TaggingProgress};
 use crate::tagging::store;
 
+/// What a test does while an event is being sent.
+type Hook = Box<dyn Fn(&'static str, &Value) + Send>;
+
 #[derive(Default)]
-struct Recorder(Mutex<Vec<(&'static str, Value)>>);
+struct Recorder(Mutex<Vec<(&'static str, Value)>>, Mutex<Option<Hook>>);
 
 impl Emitter for Recorder {
     fn emit_json(&self, name: &'static str, payload: Value) {
+        if let Some(hook) = self.1.lock().unwrap().as_ref() {
+            hook(name, &payload);
+        }
         self.0.lock().unwrap().push((name, payload));
     }
 }
@@ -556,6 +562,53 @@ fn a_download_installs_and_reports_progress() {
     );
     assert!(s.downloading.is_none());
     set_parts(&fx.tagging, None, Some(K)).unwrap();
+}
+
+#[test]
+fn a_finished_download_has_made_room_for_the_next_when_it_says_so() {
+    let fx = Fx::new(&[]);
+    let (tx, rx) = std::sync::mpsc::channel();
+    let tagging = fx.tagging.clone();
+    *fx.events.1.lock().unwrap() = Some(Box::new(move |name, v| {
+        if name == "download_progress" && v["finished"] == true {
+            let _ = tx.send(tagging.models().downloading.is_none());
+        }
+    }));
+    fx.tagging.download(K).unwrap();
+    let free = rx.recv_timeout(Duration::from_secs(10));
+    *fx.events.1.lock().unwrap() = None;
+    assert_eq!(free, Ok(true));
+}
+
+#[test]
+fn started_before_its_models_are_here_tagging_goes_on_as_each_arrives() {
+    // Issue 329: one button adds the taggers, downloads their models one
+    // after the other and starts; nothing else is asked for.
+    let mut fx = Fx::new(&["a dog.jpg", "lake.jpg"]);
+    set_parts(&fx.tagging, Some(D), Some(K)).unwrap();
+    fx.open_idle();
+    fx.tagging.download(K).unwrap();
+    fx.tagging.runtime().start();
+    let start = Instant::now();
+    while fx.row("lake.jpg", K).is_none() || fx.row("a dog.jpg", K).is_none() {
+        assert!(start.elapsed() < Duration::from_secs(10));
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(fx.row("lake.jpg", D).is_none());
+    let s = fx.status();
+    assert!(
+        s.started && s.problem.is_none() && s.not_working.is_empty(),
+        "{s:?}"
+    );
+    fx.tagging.download(D).unwrap();
+    let start = Instant::now();
+    while fx.row("lake.jpg", D).is_none() || fx.row("a dog.jpg", D).is_none() {
+        assert!(start.elapsed() < Duration::from_secs(10));
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let s = fx.finished();
+    assert!(s.problem.is_none() && s.not_working.is_empty(), "{s:?}");
+    assert_eq!((s.done, s.failed), (2, 0));
 }
 
 #[test]

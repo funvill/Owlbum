@@ -21,14 +21,15 @@ import { ReadingBar } from "./ReadingBar";
 import { useAlbumStore } from "./session";
 import { useAppKeys } from "./MoreMenu";
 import { TaggingBar } from "./TaggingBar";
+import { TaggingHint } from "./TaggingHint";
 import { CopiesBar } from "../files/SaveCopies";
 import { TopBar } from "./TopBar";
 import "./Shell.css";
 
 /**
  * The whole window, top to bottom (docs/04-browsing.md, "Whole window"):
- * the top bar, the album banners, the reading bar, the tagging bar, the
- * notices, the filter bar (while an album with photos is open) and the body,
+ * the top bar, the album banners, the reading bar, the tagging bar (or,
+ * until there is a tagger, the line that says tagging exists), the notices, the filter bar (while an album with photos is open) and the body,
  * with the questions opening asks over them.
  */
 export function Shell() {
@@ -71,6 +72,7 @@ export function Shell() {
       <AlbumBanners />
       <ReadingBar />
       <TaggingBar />
+      <TaggingHint />
       <CopiesBar />
       <Notices />
       {review && <FilterBar />}

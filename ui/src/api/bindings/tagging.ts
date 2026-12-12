@@ -20,6 +20,7 @@ export type TaggingCommands = {
   tagging_download_cancel: { args: Record<string, never>; result: null };
   tagging_focus: { args: { ids: Array<number> }; result: null };
   tagging_hf_search: { args: { query: string }; result: HfSearch };
+  tagging_licence_open: { args: { licence: string; repo: string }; result: null };
   tagging_models: { args: Record<string, never>; result: ModelsState };
   tagging_pause: { args: { paused: boolean }; result: null };
   tagging_program_test: { args: { id: number; tagger: TaggerDraft }; result: ProgramReply };

@@ -9,6 +9,7 @@ import type { TaggerList } from "../../api/bindings/TaggerList";
 import type { WordList } from "../../api/bindings/WordList";
 import { Button, Checkbox, RadioGroup, SelectField, TextArea, TextField } from "../../controls";
 import { taggingSettingsText as t } from "../../text/app";
+import { LicenceNote } from "./LicenceNote";
 import { ProgramTest } from "./ProgramTest";
 import { ModelSearch } from "./TaggingModels";
 import {
@@ -382,14 +383,23 @@ function ModelChoice({ form, models, onChange, error }: ModelChoiceProps) {
     value: m.id,
     label: w.modelOption(m.label, modelSize(m.bytes), m.state === "ok" ? "" : w.notDownloaded),
   }));
+  // The licence of the model chosen, downloaded or not (issue 329).
+  const chosen = models.find((m) => m.id === form.model);
   return (
-    <SelectField
-      label={w.model}
-      value={form.model}
-      options={form.model === "" ? [{ value: "", label: w.chooseModel }, ...options] : options}
-      onChange={onChange}
-      {...(error !== undefined ? { error } : {})}
-    />
+    <>
+      <SelectField
+        label={w.model}
+        value={form.model}
+        options={form.model === "" ? [{ value: "", label: w.chooseModel }, ...options] : options}
+        onChange={onChange}
+        {...(error !== undefined ? { error } : {})}
+      />
+      {chosen !== undefined && (
+        <p className="ow-settings__note">
+          <LicenceNote licence={chosen.licence} repo={chosen.repo} />
+        </p>
+      )}
+    </>
   );
 }
 

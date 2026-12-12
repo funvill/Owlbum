@@ -191,6 +191,11 @@ export async function dismissTaggingBar(folder: string): Promise<void> {
   }
 }
 
+/** Shows the tagging bar of `folder` again: tagging was started from Settings (issue 329). */
+export function showTaggingBar(folder: string): void {
+  useTaggingStore.setState((s) => ({ dismissed: s.dismissed.filter((f) => f !== folder) }));
+}
+
 /** Runs one of the bar's commands; an error raises a toast. The page waits for the next event. */
 export async function taggingAction(run: () => Promise<unknown>): Promise<void> {
   try {

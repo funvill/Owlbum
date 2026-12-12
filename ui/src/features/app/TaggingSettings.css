@@ -163,3 +163,131 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
 }
+
+/* The jobs (issue 329): cards with an even border on every side. */
+.ow-jobs {
+  color: var(--text);
+}
+
+.ow-tagging-settings__part.ow-jobs {
+  gap: var(--space-3);
+}
+
+.ow-jobs__title {
+  font: var(--text-lg);
+}
+
+/* Empty, it stays in the page for screen readers but takes no room. */
+.ow-jobs__done:empty {
+  margin-bottom: calc(-1 * var(--space-4));
+}
+
+.ow-jobs__cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ow-jobs__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.ow-jobs__card--recommended {
+  background: var(--ok-soft);
+}
+
+.ow-jobs__card--chosen {
+  background: var(--panel-2);
+  border-color: var(--line-strong);
+}
+
+.ow-jobs__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.ow-jobs__name {
+  margin: 0;
+  font: var(--text-lg);
+}
+
+.ow-jobs__badge {
+  padding: 0 var(--space-3);
+  font: var(--text-xs);
+  line-height: var(--size-badge);
+  color: var(--ok);
+  background: var(--ok-soft);
+  border-radius: var(--radius-full);
+}
+
+.ow-jobs__badge--quiet {
+  color: var(--text);
+  background: var(--panel-3);
+}
+
+.ow-jobs__examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ow-jobs__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.ow-jobs__foot > .ow-button {
+  flex: none;
+}
+
+/* Under the label's text, past the radio button. */
+.ow-jobs__facts {
+  padding-left: calc(var(--size-check) + var(--space-3));
+}
+
+.ow-jobs__progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.ow-jobs__link {
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.ow-jobs__advanced {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-2);
+  min-height: var(--size-target);
+  padding: 0;
+  font: var(--text-md);
+  color: var(--muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.ow-jobs__advanced:hover {
+  color: var(--text);
+}

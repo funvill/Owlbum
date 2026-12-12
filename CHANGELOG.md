@@ -11,12 +11,27 @@ the window's title shows the version that is running.
 
 ### Added
 
+- The first album you open has one line saying that Owlbum can tag photos,
+  with a button to Settings, Photo tagging. It downloads nothing, and it
+  does not come back once you follow it or close it (#329).
+- A model's licence is shown when you download it and when you choose it,
+  even when it is on your computer already. Its name opens the licence's
+  text in your browser, and a model that is not for commercial use says so
+  (#329).
 - Search by how many of an object a photo has: `object:dog>=2` shows the
   photos with two dogs or more. It works at once for photos that are
   already tagged (#330).
 
 ### Changed
 
+- Settings, Photo tagging now asks what you would like to know about your
+  photos: Tags, Descriptions, or Birds and animals. Each has a recommended
+  model with its size, licence and an estimate of the time for the open
+  album, and one button downloads the model and starts tagging. Set up
+  recommended does Tags and Descriptions together, and Change model shows
+  only the models that can do that job. Your taggers are listed as your
+  jobs with nothing changed, and the form with the method, word list and
+  threshold is under Advanced (#329).
 - Photo tagging now remembers where in the photo each object is, not only
   how many there are. Nothing shows these places yet. Photos tagged before
   have none until they are tagged again. An older Owlbum opens an album
@@ -24,6 +39,8 @@ the window's title shows the version that is running.
 
 ### Fixed
 
+- A model download started right after another one ended could be refused
+  with "Another model is downloading" (#329).
 - On Linux, when the `.deb` update could not ask for the administrator
   password, or the password prompt was closed, Owlbum started the old
   version again without a word. It now says that the update did not

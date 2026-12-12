@@ -860,6 +860,18 @@ impl Tagging {
             self.runtime.clear_not_working();
             self.apply_choice();
         }
+        // The thread's handle is taken by whoever waits; a finished
+        // download leaves no running entry. It goes before the event, so
+        // whoever hears `finished` can start the next one (issue 329).
+        {
+            let mut d = self.downloads();
+            if d.running
+                .as_ref()
+                .is_some_and(|r| r.model.id == m.id && !r.cancel.load(Ordering::Relaxed))
+            {
+                d.running = None;
+            }
+        }
         if outcome != Outcome::Cancelled {
             emit(
                 &*self.inner.emitter,
@@ -875,15 +887,6 @@ impl Tagging {
                     finished: true,
                 },
             );
-        }
-        // The thread's handle is taken by whoever waits; a finished
-        // download leaves no running entry.
-        let mut d = self.downloads();
-        if d.running
-            .as_ref()
-            .is_some_and(|r| r.model.id == m.id && !r.cancel.load(Ordering::Relaxed))
-        {
-            d.running = None;
         }
     }
 

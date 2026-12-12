@@ -74,15 +74,15 @@ pub fn hash_of(bytes: &[u8]) -> String {
         })
 }
 
-/// `<size>:<mtime_ms>` of the file at `path`; None when it is not there.
+/// Parser generation, size and mtime of `path`; None when it is not there.
 pub fn stamp_of(path: &Path) -> Option<String> {
     let meta = fs::metadata(path).ok()?;
     Some(stamp(meta.len(), crate::scan::walk::mtime_ms(&meta)))
 }
 
-/// `<size>:<mtime_ms>`.
+/// Parser generation, size and mtime.
 pub fn stamp(size: u64, mtime_ms: i64) -> String {
-    format!("{size}:{mtime_ms}")
+    format!("{}{size}:{mtime_ms}", xmp::READ_STAMP)
 }
 
 #[derive(Default)]

@@ -218,7 +218,7 @@ export function chips(filter: Filter, scope: string): Chip[] {
     chip("folder", filter.folder === scope ? "Top folder" : filter.folder, (f) => delete f.folder);
   }
   if (filter.has_location) chip("has_location", "Has location", (f) => delete f.has_location);
-  if (filter.has_people) chip("has_people", "Has people", (f) => delete f.has_people);
+  if (filter.has_people) chip("has_people", "Has named people", (f) => delete f.has_people);
   (filter.people ?? []).forEach((name, i) => chip(`person:${name}`, name, (f) => f.people?.splice(i, 1)));
   (filter.tags ?? []).forEach((t, i) =>
     t.tagger !== undefined

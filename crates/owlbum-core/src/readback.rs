@@ -297,6 +297,16 @@ pub fn apply(album: &Album, id: i64, info: &Info, replace: bool) -> bool {
     set_info_step(album, vec![id], patch).is_ok_and(|(changed, _)| !changed.changed.is_empty())
 }
 
+/// A parser upgrade may discover names in an otherwise unchanged packet;
+/// it must not replay old titles or places over the owner's later edits.
+fn apply_people(album: &Album, id: i64, info: &Info) -> bool {
+    let mut names = Info::default();
+    for name in info.list(Prop::People) {
+        names.add(Prop::People, name);
+    }
+    apply(album, id, &names, false)
+}
+
 /// The XMP packet in the first [`HEAD`] bytes of the picture at `path`.
 fn own_packet(path: &Path) -> Option<Vec<u8>> {
     let mut head = Vec::new();
@@ -317,6 +327,7 @@ struct Unread {
     /// The photo has a sidecar Owlbum has read, which wins over the
     /// picture's own packet.
     sided: bool,
+    old_parser: bool,
 }
 
 fn unread(album: &Album) -> AppResult<Vec<Unread>> {
@@ -326,13 +337,14 @@ fn unread(album: &Album) -> AppResult<Vec<Unread>> {
         let rows = conn
             .prepare(
                 "SELECT id, rel_path, file_key, xmp_key IS NOT NULL, xmp_hash,
-                        sidecar_hash IS NOT NULL
+                        sidecar_hash IS NOT NULL,
+                        substr(coalesce(xmp_key, ''), 1, length(?1)) != ?1
                    FROM photos
                   WHERE missing = 0 AND scan_error IS NULL AND kind = 'image'
-                    AND xmp_key IS NOT file_key",
+                    AND xmp_key IS NOT (?1 || file_key)",
             )
             .and_then(|mut st| {
-                st.query_map([], |r| {
+                st.query_map([xmp::READ_STAMP], |r| {
                     Ok(Unread {
                         id: r.get(0)?,
                         rel_path: r.get(1)?,
@@ -340,6 +352,7 @@ fn unread(album: &Album) -> AppResult<Vec<Unread>> {
                         seen: r.get(3)?,
                         hash: r.get(4)?,
                         sided: r.get(5)?,
+                        old_parser: r.get(6)?,
                     })
                 })?
                 .collect::<rusqlite::Result<Vec<Unread>>>()
@@ -400,13 +413,20 @@ fn embedded(
         }
         let packet = own_packet(&root.join(&row.rel_path));
         let hash = packet.as_deref().map(sidecar::hash_of);
-        if let Some(packet) = &packet
-            && (!row.seen || hash != row.hash)
-            && apply(album, row.id, &xmp::read(packet), row.seen && !row.sided)
-        {
-            changed += 1;
+        if let Some(packet) = &packet {
+            let info = xmp::read(packet);
+            let updated = if !row.seen || hash != row.hash {
+                apply(album, row.id, &info, row.seen && !row.sided)
+            } else {
+                row.old_parser && apply_people(album, row.id, &info)
+            };
+            changed += u32::from(updated);
         }
-        stamps.push((row.id, Some(row.file_key), hash));
+        stamps.push((
+            row.id,
+            Some(format!("{}{}", xmp::READ_STAMP, row.file_key)),
+            hash,
+        ));
         if stamps.len() >= BATCH {
             stamp(album, SQL, std::mem::take(&mut stamps));
         }
@@ -475,12 +495,21 @@ fn sidecars(album: &Album, found: &[Listed], cancel: &AtomicBool) -> u32 {
             continue;
         };
         let hash = sidecar::hash_of(&bytes);
-        if hash_seen.as_deref() != Some(&hash) {
-            if apply(album, *id, &xmp::read(&bytes), hash_seen.is_some()) {
-                changed += 1;
-            }
+        let updated = if hash_seen.as_deref() != Some(&hash) {
+            let updated = apply(album, *id, &xmp::read(&bytes), hash_seen.is_some());
             // What the album holds and the file does not is written next.
             album.sidecars().mark([*id]);
+            updated
+        } else if stamp_seen
+            .as_deref()
+            .is_some_and(|s| !s.starts_with(xmp::READ_STAMP))
+        {
+            apply_people(album, *id, &xmp::read(&bytes))
+        } else {
+            false
+        };
+        if updated {
+            changed += 1;
         }
         stamps.push((*id, Some(stamp_now), Some(hash)));
     }

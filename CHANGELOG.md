@@ -11,6 +11,10 @@ the window's title shows the version that is running.
 
 ### Added
 
+- Names stored in standard MWG face regions are read from photo metadata and sidecars. They join the photo's people without removing existing names; face boxes and recognition are separate work (#328).
+
+- The Sort control says which way it runs, such as "Oldest first", and a press turns it round: newest first, lowest score first, Z to A. Photos without a date or a score stay last either way (#326).
+
 - Generated results have an information button showing the model that made them. Labels and objects can be regenerated for one photo, and model jobs in Settings have Test on this photo. Successful tests save the result to that photo and its identical copies without starting the rest of the album (#335).
 
 - The first album you open has one line saying that Owlbum can tag photos,
@@ -25,6 +29,8 @@ the window's title shows the version that is running.
   already tagged (#330).
 
 ### Changed
+
+- The "Has people" filter is now "Has named people". While no photo has a name, a note explains where names come from and that Owlbum does not recognise faces (#328).
 
 - Add Model starts with suggested models, a checked Hugging Face link or a local folder, then asks for the output name and shows the inferred method. Downloads and local copies wait for confirmation; local programs have their own button.
 

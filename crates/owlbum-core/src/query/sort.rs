@@ -9,21 +9,22 @@
 use std::cmp::Reverse;
 
 use super::shape::QuerySort;
-use crate::index::{IndexView, Photo};
+use crate::index::{IndexView, NO_DATE, Photo};
 use crate::organise::facts;
 
 /// The ids of `shown` in the order of `sort`. `view` is the whole album
 /// index: "interesting" stretches quality over every analysed photo in
-/// it, not over the photos shown.
-pub fn order(view: &IndexView<'_>, shown: &[&Photo], sort: QuerySort) -> Vec<u32> {
+/// it, not over the photos shown. `reversed` turns the sort's own key
+/// round (issue 326): photos without a value stay last and ties keep the
+/// name order. Main colour has one order.
+pub fn order(view: &IndexView<'_>, shown: &[&Photo], sort: QuerySort, reversed: bool) -> Vec<u32> {
     match sort {
-        // Effective date, oldest first; undated last (`NO_DATE` is the
-        // largest date).
-        QuerySort::Date => by(shown, |p| p.date),
-        QuerySort::Name => by(shown, |_| ()),
+        // Effective date, oldest first; undated last.
+        QuerySort::Date => by(shown, reversed, |p| (p.date == NO_DATE, p.date)),
+        QuerySort::Name => by(shown, reversed, |p| (false, p.name_rank)),
         // Highest first; a photo with no score yet ("–") after every
         // scored one.
-        QuerySort::Score => by(shown, |p| match p.derived.score {
+        QuerySort::Score => by(shown, reversed, |p| match p.derived.score {
             Some(s) => (false, Reverse(s)),
             None => (true, Reverse(0)),
         }),
@@ -40,40 +41,63 @@ pub fn order(view: &IndexView<'_>, shown: &[&Photo], sort: QuerySort) -> Vec<u32
             let quality: Vec<Option<f64>> = par_map(photos, |p| facts::quality(p, sharpness));
             let range = facts::quality_range(quality.iter().flatten().copied());
             let base = photos.as_ptr() as usize;
-            by_par(shown, |p| {
+            by_par(shown, reversed, |p| {
                 let at = (std::ptr::from_ref(p) as usize).wrapping_sub(base) / size_of::<Photo>();
                 let q = match quality.get(at) {
                     Some(&q) if std::ptr::eq(&photos[at], p) => q,
                     _ => facts::quality(p, sharpness),
                 };
+                if p.analysis().is_none() {
+                    return (true, Reverse(0));
+                }
                 (
-                    p.analysis().is_none(),
+                    false,
                     Reverse(ordered(facts::interesting_of(p, q, range) as f32)),
                 )
             })
         }
         // With an average colour first, then bucket, then darkest first.
-        QuerySort::Colour => by(shown, |p| {
+        QuerySort::Colour => by(shown, false, |p| {
             let avg = p.analysis().and_then(|a| a.avg_colour());
             let (bucket, lightness) = facts::colour(avg);
-            (avg.is_none(), bucket, ordered(lightness))
+            (avg.is_none(), (bucket, ordered(lightness)))
         }),
     }
 }
 
-/// Sorts `shown` by `key`, then by the name order.
-fn by<K: Ord>(shown: &[&Photo], key: impl Fn(&Photo) -> K) -> Vec<u32> {
-    sorted(shown.iter().map(|p| (key(p), p.name_rank, p.id)).collect())
+/// Sorts `shown` by `key`, then by the name order. A key is whether the
+/// photo has no value, which puts it last, and the value.
+fn by<K: Ord>(shown: &[&Photo], reversed: bool, key: impl Fn(&Photo) -> (bool, K)) -> Vec<u32> {
+    sorted(
+        shown.iter().map(|p| (key(p), p.name_rank, p.id)).collect(),
+        reversed,
+    )
 }
 
 /// [`by`] with the keys worked out on several threads, for a key that
 /// costs more than a field read.
-fn by_par<K: Ord + Send>(shown: &[&Photo], key: impl Fn(&Photo) -> K + Sync) -> Vec<u32> {
-    sorted(par_map(shown, |p| (key(p), p.name_rank, p.id)))
+fn by_par<K: Ord + Send>(
+    shown: &[&Photo],
+    reversed: bool,
+    key: impl Fn(&Photo) -> (bool, K) + Sync,
+) -> Vec<u32> {
+    sorted(par_map(shown, |p| (key(p), p.name_rank, p.id)), reversed)
 }
 
-fn sorted<K: Ord>(mut keyed: Vec<(K, u32, u32)>) -> Vec<u32> {
-    keyed.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
+fn sorted<K: Ord>(mut keyed: Vec<((bool, K), u32, u32)>, reversed: bool) -> Vec<u32> {
+    let ties =
+        |a: &((bool, K), u32, u32), b: &((bool, K), u32, u32)| a.1.cmp(&b.1).then(a.2.cmp(&b.2));
+    if reversed {
+        keyed.sort_unstable_by(|a, b| {
+            let ((a_none, a_key), (b_none, b_key)) = (&a.0, &b.0);
+            a_none
+                .cmp(b_none)
+                .then_with(|| b_key.cmp(a_key))
+                .then_with(|| ties(a, b))
+        });
+    } else {
+        keyed.sort_unstable_by(|a, b| a.0.cmp(&b.0).then_with(|| ties(a, b)));
+    }
     keyed.into_iter().map(|(_, _, id)| id).collect()
 }
 
@@ -165,7 +189,7 @@ mod tests {
             let t = std::time::Instant::now();
             let n = index.read(|v| {
                 let shown: Vec<&Photo> = v.photos().iter().filter(|p| !p.hidden()).collect();
-                order(v, &shown, sort).len()
+                order(v, &shown, sort, true).len()
             });
             println!("{sort:?}: {n} photos in {:?}", t.elapsed());
         }

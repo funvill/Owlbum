@@ -1173,7 +1173,7 @@ Per recent folder, in `recent.session` in `app.sqlite` (see [Data](02-data.md)):
 | Field | Meaning |
 |---|---|
 | `view` | `grid`, `timeline` or `map`. |
-| `sort` | The chosen sort (see 05). |
+| `sort`, `reversed` | The chosen sort and its direction (see 05). |
 | `filter` | The filter (see 05). |
 | `search` | The search text (see 05). |
 | `selected` | The current photo, stored as its path relative to the album root. The page sends and receives an id; Rust converts. |

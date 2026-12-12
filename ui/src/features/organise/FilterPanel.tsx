@@ -188,6 +188,7 @@ export function FilterPanel({ filter, facets, onChange, stack, onStack }: Filter
           checked={filter.has_people ?? false}
           onChange={(on) => set({ has_people: on || undefined })}
         />
+        {facets?.has_people === 0 && <p className="ow-filter-panel__note">{t.noPeople}</p>}
         {people.length + tags.length === 0 ? (
           <p className="ow-filter-panel__note">{t.noContent}</p>
         ) : (

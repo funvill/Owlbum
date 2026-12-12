@@ -133,13 +133,14 @@ impl QueryEngine {
         } else {
             query.sort
         };
+        let reversed = query.reversed && !is_timeline;
         // The map gives every photo its own marker, so it never folds.
         let folding = query.stack && query.view != QueryView::Map;
         let (tiles, stacks, photos, album_photos, total, facets, chips, grouped) =
             album.index().read(|v| {
                 let matcher = Matcher::new(v, &filter, &content, &text);
                 let passed = filter::pass(v, &matcher, query.want_facets);
-                let sorted = sort::order(v, &passed.shown, order);
+                let sorted = sort::order(v, &passed.shown, order, reversed);
                 let photos = sorted.len();
                 let (tiles, stacks) = if folding {
                     stack::fold(&passed.shown, sorted, &query.open_stacks)

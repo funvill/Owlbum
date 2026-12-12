@@ -423,6 +423,50 @@ fn each_sort_gives_its_written_out_order() {
     assert_eq!(sorted(&engine, &album, QuerySort::Colour), [a, c, b, e, d]);
 }
 
+/// The other direction (issue 326): the sort's own key turns round; photos
+/// without a value stay last, and ties keep the name order.
+#[test]
+fn a_reversed_sort_turns_the_key_round_and_nothing_else() {
+    let tmp = tempfile::tempdir().unwrap();
+    let album = album(tmp.path());
+    let [a, b, c, d, e] = sortable(&album);
+    let engine = QueryEngine::new();
+    let reversed = |sort, view| {
+        let r = run(
+            &engine,
+            &album,
+            &Query {
+                sort,
+                reversed: true,
+                view,
+                ..default_query()
+            },
+        );
+        tile_ids(&engine, &album, &r.token)
+    };
+    let grid = QueryView::Grid;
+    assert_eq!(reversed(QuerySort::Name, grid), [b, c, a, d, e]);
+    // Newest first; a and e still tie by name; undated still last.
+    assert_eq!(reversed(QuerySort::Date, grid), [e, a, b, d, c]);
+    assert_eq!(reversed(QuerySort::Score, grid), [e, b, a, c, d]);
+    assert_eq!(reversed(QuerySort::Interesting, grid), [c, e, b, a, d]);
+    // Main colour has one order.
+    assert_eq!(reversed(QuerySort::Colour, grid), [a, c, b, e, d]);
+    // The timeline is always oldest first.
+    assert_eq!(
+        reversed(QuerySort::Date, QueryView::Timeline),
+        [d, b, e, a, c]
+    );
+}
+
+#[test]
+fn a_query_without_a_direction_runs_in_the_sorts_own() {
+    let mut q = serde_json::to_value(default_query()).unwrap();
+    q.as_object_mut().unwrap().remove("reversed");
+    let q: Query = serde_json::from_value(q).unwrap();
+    assert!(!q.reversed);
+}
+
 #[test]
 fn every_sort_is_total_and_leaves_out_hidden_photos() {
     let tmp = tempfile::tempdir().unwrap();

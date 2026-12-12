@@ -77,6 +77,11 @@ pub struct Query {
     pub timeline_unit: QueryTimelineUnit,
     /// The order.
     pub sort: QuerySort,
+    /// The sort's other direction, such as newest first (issue 326).
+    /// Photos without a value stay last. Ignored by Main colour and by the
+    /// timeline, which have one order.
+    #[serde(default)]
+    pub reversed: bool,
     /// Stack similar.
     pub stack: bool,
     /// Ids of the stacks shown unfolded.

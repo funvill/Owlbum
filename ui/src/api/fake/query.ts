@@ -243,6 +243,15 @@ const ORDERS: Record<Query["sort"], (a: FakePhoto, b: FakePhoto) => number> = {
   colour: keyOrder((p) => (p.colour === undefined || p.colour === null ? null : [p.colour.bucket, p.colour.lightness])),
 };
 
+/** The other direction of each sort: its own key turned round, absent keys still last, ties by the name order. */
+const REVERSED: typeof ORDERS = {
+  date: keyOrder((p) => (typeof p.date === "string" ? [-Date.parse(`${p.date}Z`)] : null)),
+  name: (a, b) => nameOrder(b, a),
+  score: keyOrder((p) => (p.score === undefined || p.score === null ? null : [p.score])),
+  interesting: keyOrder((p) => (p.interesting === undefined || p.interesting === null ? null : [p.interesting])),
+  colour: ORDERS.colour,
+};
+
 /** Days from 1970-01-01 of a `YYYY-MM-DD…` date, read as written. */
 function dayNumber(date: string): number {
   return Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / 86_400_000;
@@ -386,7 +395,7 @@ export function createQueryFake(photos: FakePhoto[] = []): QueryFake {
       const passed = pass(list, filter, "", query.want_facets, text);
       const shown = passed.shown;
       const timeline = query.view === "timeline";
-      shown.sort(ORDERS[timeline ? "date" : query.sort]);
+      shown.sort(timeline ? ORDERS.date : (query.reversed ? REVERSED : ORDERS)[query.sort]);
       // The map gives every photo its own marker, so it never folds.
       const { tiles, stacks } =
         query.stack && query.view !== "map"

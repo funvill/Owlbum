@@ -23,6 +23,7 @@ const XMP: &str = "http://ns.adobe.com/xap/1.0/";
 const PHOTOSHOP: &str = "http://ns.adobe.com/photoshop/1.0/";
 const IPTC_CORE: &str = "http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/";
 const IPTC_EXT: &str = "http://iptc.org/std/Iptc4xmpExt/2008-02-29/";
+const MWG_REGIONS: &str = "http://www.metadataworkinggroup.com/schemas/regions/";
 const EXIF: &str = "http://ns.adobe.com/exif/1.0/";
 const XML: &str = "http://www.w3.org/XML/1998/namespace";
 const XMLNS: &str = "http://www.w3.org/2000/xmlns/";
@@ -31,6 +32,9 @@ pub const OWLBUM: &str = "https://github.com/funvill/Owlbum/ns/1.0/";
 
 /// The largest packet read: anything larger is taken to be damaged.
 pub const MAX_PACKET: usize = 4 * 1024 * 1024;
+/// Read stamps include the parser generation so older albums see newly
+/// understood People names once, without replaying their other fields.
+pub(crate) const READ_STAMP: &str = "mwg1:";
 
 /// A property Owlbum reads and writes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -555,11 +559,39 @@ pub fn read(packet: &[u8]) -> Info {
                         info.add(p, &v);
                     }
                 }
+                None if k.is(MWG_REGIONS, "Regions") => mwg_people(k, src, &mut info),
                 None => {}
             }
         }
     }
     info
+}
+
+/// Only a Face region's Name identifies a person: other region types can
+/// name pets, focus areas or barcodes. Leave the region packet itself alone.
+fn mwg_people(regions: &Node, src: &str, info: &mut Info) {
+    fn resource(node: &Node) -> &Node {
+        node.kid(RDF, "Description").unwrap_or(node)
+    }
+    let Some(bag) = resource(regions)
+        .kid(MWG_REGIONS, "RegionList")
+        .and_then(|list| list.kid(RDF, "Bag"))
+    else {
+        return;
+    };
+    for item in bag.kids.iter().filter(|n| n.is(RDF, "li")) {
+        let item = resource(item);
+        let field = |name| {
+            item.attr(MWG_REGIONS, name)
+                .map(clean)
+                .or_else(|| item.kid(MWG_REGIONS, name).and_then(|n| n.text(src)))
+        };
+        if field("Type").as_deref() == Some("Face")
+            && let Some(name) = field("Name")
+        {
+            info.add(Prop::People, &name);
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------

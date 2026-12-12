@@ -42,7 +42,7 @@ pub mod chip {
     /// `has_location`.
     pub const HAS_LOCATION: &str = "Has location";
     /// `has_people`.
-    pub const HAS_PEOPLE: &str = "Has people";
+    pub const HAS_PEOPLE: &str = "Has named people";
     /// `title` (issue 311).
     pub const HAS_TITLE: &str = "Has a title";
     pub const NO_TITLE: &str = "No title";

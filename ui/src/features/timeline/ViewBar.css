@@ -11,9 +11,3 @@
   padding: var(--space-3) var(--space-4);
   background: var(--stage);
 }
-
-/* Sort's label sits beside its control here, not above it. */
-.ow-view-bar > .ow-field {
-  flex-direction: row;
-  align-items: center;
-}

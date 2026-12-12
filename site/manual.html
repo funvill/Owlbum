@@ -206,7 +206,7 @@
         <li><strong>Type</strong>: which kinds to show (<strong>Stills</strong>, <strong>Animated</strong>, <strong>RAW</strong>, <strong>Videos</strong>), and <strong>Only these formats</strong>, a box for each file format in the folder.</li>
         <li><strong>When</strong>: <strong>From</strong> and <strong>To</strong> dates.</li>
         <li><strong>Where</strong>: <strong>Folder</strong>, when the photos are in more than one folder, and <strong>Has location</strong>.</li>
-        <li><strong>Content</strong>: <strong>Has people</strong>, and the people, keywords and objects you are filtering by.</li>
+        <li><strong>Content</strong>: <strong>Has named people</strong>, and the people, keywords and objects you are filtering by. Names come from the details panel or the files, including standard MWG face-region names in embedded XMP or a sidecar. Incoming names are added; they never remove names already on the photo. Owlbum does not recognise faces; waiting for photo tagging will not fill this list.</li>
         <li><strong>Quality</strong>: <strong>Low quality</strong> and <strong>Near-duplicates</strong>.</li>
       </ul>
       <p>The number beside each option says how many photos you would see if you chose it, with your other filters kept. An option that would show nothing is greyed but can still be chosen. The panel stays open while you change several filters; press <kbd>Esc</kbd> or click outside it to close it. A photo is shown only when it passes every filter that is on.</p>
@@ -216,6 +216,7 @@
       <p>Right-click a photo and choose <strong>Filter</strong> to show only photos like it. The submenu offers what fits that photo: the same day, the same month, the same folder, <strong>Has a location</strong>, the same kind or file format, the same shape, starred or not, and, in their own submenus, each person on it and, under each photo tagger's name, the keywords and objects that tagger found. A choice is added to the filters you already have, and its chip takes it off again.</p>
       <h3 id="filters-sorting">Sorting</h3>
       <p>In the grid, the <strong>Sort</strong> list beside the view switch sets the order: <strong>Date taken</strong> (the default, oldest first), <strong>Photo score</strong>, <strong>Most interesting</strong>, <strong>Main colour</strong> or <strong>File name</strong>. Photos with the same value are in file name order, with numbers in names compared as numbers, so <code>IMG_9</code> comes before <code>IMG_10</code>. The timeline is always in date order.</p>
+      <p>The button beside Sort shows the direction, such as <strong>Oldest first</strong>. Press it to reverse the order: newest first, lowest score first, least interesting first or Z to A. Photos without a date or score stay last. Choosing another sort resets its direction, and Main colour has just one order. The album remembers your sort and direction.</p>
       <p>Your filters, search and sort are kept for each folder and come back when you open it again.</p>
     </div>
   </section>

@@ -7,6 +7,73 @@ use crate::info::travel::{AlbumInfo, info_of};
 use crate::sidecar::tests::Fx;
 use crate::xmp::Wrapper;
 
+#[test]
+fn mwg_names_from_a_sidecar_and_embedded_packet_only_add_people() {
+    let fx = Fx::new(&["a.jpg"]);
+    let mwg = include_bytes!("../xmp/fixtures/mwg-regions.xmp");
+    write_side(&fx, "a.jpg", mwg, 100);
+    assert_eq!(fx.scan().read_back, 1);
+    assert_eq!(
+        held(&fx, "a.jpg").list(Prop::People),
+        ["Ada", "Bo & Jo", "Chloë"]
+    );
+    // A later packet with fewer names must not erase existing names.
+    write_side(&fx, "a.jpg", &packet(&[(Prop::People, "Later")], None), 10);
+    assert_eq!(fx.scan().read_back, 1);
+    let names = held(&fx, "a.jpg");
+    for expected in ["Ada", "Bo & Jo", "Chloë", "Later"] {
+        assert!(names.list(Prop::People).iter().any(|n| n == expected));
+    }
+    let image = owlbum_fixtures::picture::quadrants(48, 36);
+    let jpeg = encode::jpeg(&image, 90, &Meta::default());
+    fs::write(
+        fx.root.join("embedded.jpg"),
+        metadata::replace_xmp(&jpeg, mwg).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(fx.scan().read_back, 1);
+    assert_eq!(
+        held(&fx, "embedded.jpg").list(Prop::People),
+        ["Ada", "Bo & Jo", "Chloë"]
+    );
+}
+
+#[test]
+fn an_old_read_stamp_imports_mwg_names_once_without_replaying_other_fields() {
+    let fx = Fx::new(&["a.jpg"]);
+    let mwg = include_str!("../xmp/fixtures/mwg-regions.xmp").replace(
+        "<r:Regions rdf:parseType=\"Resource\">",
+        "<dc:title xmlns:dc=\"http://purl.org/dc/elements/1.1/\">Old title</dc:title><r:Regions rdf:parseType=\"Resource\">",
+    );
+    write_side(&fx, "a.jpg", mwg.as_bytes(), 100);
+    let image = owlbum_fixtures::picture::quadrants(48, 36);
+    let jpeg = encode::jpeg(&image, 90, &Meta::default());
+    fs::write(
+        fx.root.join("embedded.jpg"),
+        metadata::replace_xmp(&jpeg, mwg.as_bytes()).unwrap(),
+    )
+    .unwrap();
+    fx.scan();
+    for name in ["a.jpg", "embedded.jpg"] {
+        fx.set(name, json!({ "people": ["Mine"], "title": "Typed later" }));
+    }
+    // Simulate the unversioned stamps written by the previous parser.
+    fx.album().db().write(|tx| {
+        tx.execute("UPDATE photos SET xmp_key = file_key, sidecar_stamp = replace(sidecar_stamp, 'mwg1:', '')", []).unwrap();
+        Ok(())
+    }).unwrap();
+    assert_eq!(fx.scan().read_back, 2);
+    for name in ["a.jpg", "embedded.jpg"] {
+        let info = held(&fx, name);
+        assert_eq!(info.text(Prop::Title), Some("Typed later"));
+        assert_eq!(info.list(Prop::People), ["Ada", "Bo & Jo", "Chloë", "Mine"]);
+    }
+    // Names removed after this parser saw them do not come back on a rescan.
+    fx.set("a.jpg", json!({ "people": ["Mine"] }));
+    assert_eq!(fx.scan().read_back, 0);
+    assert_eq!(held(&fx, "a.jpg").list(Prop::People), ["Mine"]);
+}
+
 fn packet(pairs: &[(Prop, &str)], gps: Option<(f64, f64)>) -> Vec<u8> {
     let mut info = Info::default();
     for (p, v) in pairs {

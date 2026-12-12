@@ -71,7 +71,7 @@ describe("FilterBar", () => {
     await grid().start();
     render(<Bars />);
     await userEvent.click(screen.getByRole("button", { name: "Filters" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: /Has people/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /Has named people/ }));
     const row = await screen.findByRole("region", { name: "Active filters" });
     await within(row).findByText("Showing 1 of 3");
     // Turning the first filter on did not close the panel.
@@ -135,6 +135,32 @@ describe("FilterBar", () => {
     expect(screen.getByRole("combobox", { name: "Sort" })).toHaveValue("score");
   });
 
+  it("says which way the sort runs, and turns it round (issue 326)", async () => {
+    await grid().start();
+    const { container } = render(<ViewBar />);
+    const sort = screen.getByRole("combobox", { name: "Sort" });
+    await userEvent.click(screen.getByRole("button", { name: "Oldest first" }));
+    expect(grid().query).toMatchObject({ sort: "date", reversed: true });
+    expect(screen.getByRole("button", { name: "Newest first" })).toBeInTheDocument();
+    expect(await seriousFindings(container)).toEqual([]);
+
+    // Another sort starts in its own direction.
+    const own = { score: "Highest first", interesting: "Most first", name: "A to Z" };
+    const other = { score: "Lowest first", interesting: "Least first", name: "Z to A" };
+    for (const key of ["score", "interesting", "name"] as const) {
+      await userEvent.selectOptions(sort, key);
+      expect(grid().query).toMatchObject({ sort: key, reversed: false });
+      await userEvent.click(screen.getByRole("button", { name: own[key] }));
+      expect(grid().query.reversed).toBe(true);
+      expect(screen.getByRole("button", { name: other[key] })).toBeInTheDocument();
+    }
+
+    // Main colour has one order, so no button.
+    await userEvent.selectOptions(sort, "colour");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(grid().query.reversed).toBe(false);
+  });
+
   it("shows Sort beside the view switch only in the grid view, keeping the chosen sort for its return", () => {
     for (const view of ["timeline", "map"] as const) {
       useGridStore.setState({ query: { ...defaultQuery(), view, sort: "name" } });
@@ -170,7 +196,8 @@ describe("FilterBar", () => {
       ]),
     );
     expect(within(panel).getByRole("combobox", { name: "Hidden" })).toHaveTextContent("Show (1)");
-    expect(within(panel).getByRole("checkbox", { name: "Has people (1)" })).not.toBeChecked();
+    expect(within(panel).getByRole("checkbox", { name: "Has named people (1)" })).not.toBeChecked();
+    expect(within(panel).queryByText(/does not recognise faces/)).not.toBeInTheDocument();
     // Two folders: the Folder select is shown, the top folder first.
     const folder = within(panel).getByRole("combobox", { name: "Folder" });
     expect(within(folder).getAllByRole("option").map((o) => o.textContent)).toEqual([
@@ -242,7 +269,7 @@ describe("FilterBar", () => {
 
     // The press on the chip was outside the panel, which closed it.
     await userEvent.click(screen.getByRole("button", { name: "Filters" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: /Has people/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /Has named people/ }));
     await screen.findByText("Showing 1 of 3");
     await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     await vi.waitFor(() => expect(grid().query).toMatchObject({ filter: {}, search: null }));
@@ -268,6 +295,18 @@ describe("FilterBar", () => {
     await userEvent.click(screen.getByText("outside"));
     expect(screen.queryByRole("group", { name: "Filters" })).not.toBeInTheDocument();
     expect(grid().facets).toBeNull();
+  });
+
+  it("says where names come from while no photo has one (issue 328)", async () => {
+    await grid().start();
+    render(<Bars />);
+    act(() => grid().setQuery({ ...grid().query, filter: { star: "yes" } }));
+    await userEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+    const panel = screen.getByRole("group", { name: "Filters" });
+    await vi.waitFor(() =>
+      expect(within(panel).getByRole("checkbox", { name: "Has named people (0)" })).toBeInTheDocument(),
+    );
+    expect(within(panel).getByText(/does not recognise faces/)).toBeInTheDocument();
   });
 
   it("has the search box with its hint line", async () => {

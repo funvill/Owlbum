@@ -1,5 +1,43 @@
 use super::*;
 
+#[test]
+fn mwg_face_names_join_people_in_both_rdf_structure_forms() {
+    let packet = include_str!("fixtures/mwg-regions.xmp");
+    let info = read(packet.as_bytes());
+    assert_eq!(info.list(Prop::People), ["Ada", "Bo & Jo", "Chloë"]);
+    let wrapped = packet
+        .replace(
+            "<r:Regions rdf:parseType=\"Resource\">",
+            "<r:Regions><rdf:Description>",
+        )
+        .replace("</r:Regions>", "</rdf:Description></r:Regions>");
+    assert_eq!(
+        read(wrapped.as_bytes()).list(Prop::People),
+        info.list(Prop::People)
+    );
+    // An unrelated property with the same local names is not a face schema.
+    let wrong = packet.replace(MWG_REGIONS, "https://example.com/not-mwg/");
+    assert_eq!(read(wrong.as_bytes()).list(Prop::People), ["Ada"]);
+}
+
+#[test]
+fn writing_people_preserves_the_original_mwg_region_bytes() {
+    let original = include_str!("fixtures/mwg-regions.xmp");
+    let info = info(&[(Prop::People, "Mine")]);
+    let written = build(
+        Some(original.as_bytes()),
+        &[Prop::People],
+        &info,
+        Wrapper::Sidecar,
+    )
+    .unwrap()
+    .unwrap();
+    let written = String::from_utf8(written).unwrap();
+    let start = original.find("  <r:Regions").unwrap();
+    let end = original.find("  </r:Regions>").unwrap() + "  </r:Regions>".len();
+    assert!(written.contains(&original[start..end]));
+}
+
 const LIGHTROOM: &str = r#"<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>
 <x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Adobe XMP Core 7.0">
  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">

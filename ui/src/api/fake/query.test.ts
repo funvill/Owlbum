@@ -55,6 +55,25 @@ describe("the fake query commands", () => {
     expect(await order("colour")).toEqual([4, 3, 1, 2]);
   });
 
+  it("reverse a sort's own key only: missing values stay last, ties by name, colour as it is", async () => {
+    const { fake } = setup([
+      { id: 1, rel_path: "b.jpg", score: 40, date: "2026-01-02T00:00:00", colour: { bucket: 5, lightness: 0.3 } },
+      { id: 2, rel_path: "a.jpg", score: 40, date: "2026-01-01T00:00:00", colour: null },
+      { id: 3, rel_path: "c.jpg", score: null, date: null, colour: { bucket: 0, lightness: 0.6 } },
+      { id: 4, rel_path: "d.jpg", score: 70, date: "2026-01-03T00:00:00", colour: { bucket: 0, lightness: 0.2 } },
+    ]);
+    const order = async (sort: Query["sort"], view: Query["view"] = "grid") =>
+      ids(
+        fake,
+        (await fake.invoke("query_run", { query: { ...defaultQuery(), view, sort, reversed: true }, keep: null })).token,
+      );
+    expect(await order("score")).toEqual([2, 1, 4, 3]);
+    expect(await order("date")).toEqual([4, 1, 2, 3]);
+    expect(await order("name")).toEqual([4, 3, 1, 2]);
+    expect(await order("colour")).toEqual([4, 3, 1, 2]);
+    expect(await order("date", "timeline")).toEqual([2, 1, 4, 3]);
+  });
+
   it("answer bad_query for a value not allowed, like Rust", async () => {
     const { fake } = setup();
     const refused: Query[] = [

@@ -73,7 +73,9 @@ export const organiseText = {
     folder: "Folder",
     allFolders: "All folders",
     hasLocation: "Has location",
-    hasPeople: "Has people",
+    hasPeople: "Has named people",
+    /** Under "Has named people (0)" (issue 328). */
+    noPeople: "Names are the ones you add in the details, or that were already in the files. Owlbum does not recognise faces.",
     lowQuality: "Low quality",
     nearDuplicates: "Near-duplicates",
     noContent: "Pick a keyword in a tagger's section of the details, or type tag:word in the search box.",
@@ -90,6 +92,16 @@ export const organiseText = {
     colour: "Main colour",
     name: "File name",
   },
+  /** Which way each sort runs: its own direction, then the other (issue 326). Main colour has one order. */
+  directions: {
+    date: ["Oldest first", "Newest first"],
+    score: ["Highest first", "Lowest first"],
+    interesting: ["Most first", "Least first"],
+    colour: null,
+    name: ["A to Z", "Z to A"],
+  } as Record<string, readonly [string, string] | null>,
+  /** The direction button's tooltip: what a press does. */
+  turnTo: (direction: string) => `Change to: ${direction}`,
   /** The mark that plays after a key changed a photo's star or hidden flag. */
   mark: {
     starred: "Starred",

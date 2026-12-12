@@ -414,7 +414,19 @@ Rust works out the name order once and stores each photo's position as `name_ran
 
 Rust works the keys of `interesting` and `colour` out from the album index each time it sorts (`quality`, the dark and bright flags, the burst keeper and the average colour), so they always match the index as it is; the range of `quality` is taken over every analysed photo in the index, never over the filtered list. Over 100,000 photos each sort takes under 16 ms on a release build.
 
-The sort is saved in the album's session and restored on reopening. Changing it keeps the selection and scrolls as [Browsing](04-browsing.md#when-the-result-changes) says for any change the user makes: to the current photo, or to the top when there is none. In the timeline view the order is always `date`. The Sort control is a select labelled "Sort" with the five options above. It sits beside the view switch at the top of the thumbnail column, at its right, the way the timeline's Day / Month switch does (owner's feedback, #182; see [Browsing](04-browsing.md#view-switch)). It is shown only in the grid view: the timeline is always in date order and the map shows no order, so there it is hidden, and the chosen sort is kept for the grid's return (owner's feedback, #166).
+**The other direction (#326).** A button beside the Sort list says which way the sort runs and turns it round:
+
+| Option | Its own direction | The other |
+|---|---|---|
+| Date taken | Oldest first | Newest first |
+| Photo score | Highest first | Lowest first |
+| Most interesting | Most first | Least first |
+| File name | A to Z | Z to A |
+| Main colour | One order, so no button | |
+
+Only the sort's own key turns round. Photos without a value (no date, no score yet, not analysed) stay last, and ties keep the name order, so equal photos do not move. Choosing another sort starts in that sort's own direction. The button shows an arrow (up where the order starts at the small end, else down) and the words, and its tooltip says what a press does. It is `reversed` in the `Query`, false when absent; the timeline ignores it and stays oldest first.
+
+The sort and its direction are saved in the album's session and restored on reopening. Changing either keeps the selection and scrolls as [Browsing](04-browsing.md#when-the-result-changes) says for any change the user makes: to the current photo, or to the top when there is none. In the timeline view the order is always `date`. The Sort control is a select labelled "Sort" with the five options above. It sits beside the view switch at the top of the thumbnail column, at its right, the way the timeline's Day / Month switch does (owner's feedback, #182; see [Browsing](04-browsing.md#view-switch)). It is shown only in the grid view: the timeline is always in date order and the map shows no order, so there it is hidden, and the chosen sort is kept for the grid's return (owner's feedback, #166).
 
 ## The filter bar
 
@@ -496,7 +508,7 @@ The panel is a popover that drops from the Filters button, its left edge on the 
                                 |   Only (40)                                                  |
                                 |                                                              |
                                 | CONTENT              QUALITY                                 |
-                                | [ ] Has people (220) [ ] Low quality (96)                    |
+                                | [ ] Has named people (220) [ ] Low quality (96)              |
                                 | (lake ×) (Ann ×)     [ ] Near-duplicates (431)               |
                                 +--------------------------------------------------------------+
         (select options are drawn open here only to show the counts; they are ordinary selects)
@@ -537,7 +549,7 @@ One table in `owlbum-core` drives the panel's contents, the chips, the "Filters 
 | `from`, `to` | When | date fields **From** and **To** | "{from} → {to}", "From {from}" or "Until {to}"; one chip, whose × clears both | The day is the first 10 characters of the effective date. It must satisfy `from ≤ day ≤ to`, both ends inclusive. A photo with no date fails. |
 | `folder` | Where | select **Folder**: "All folders", "Top folder", then each folder | "Top folder" or the folder's path | The photo's folder equals the value exactly. Photos in folders beneath it do not match. |
 | `has_location` | Where | checkbox **Has location** | "Has location" | The photo has an effective place: a typed place, else GPS. |
-| `has_people` | Content | checkbox **Has people** | "Has people" | At least one person is on the photo. |
+| `has_people` | Content | checkbox **Has named people** | "Has named people" | At least one person is on the photo: a name typed in the details panel, or read from the file or its `.xmp` (#312). The label was "Has people" until #328, when a user took "Has people (0)" for face recognition that had not finished. While the count is 0 a line under the checkbox says where names come from and that Owlbum does not recognise faces. |
 | `people` | Content | chips only | the person's name | Every listed person is on the photo. Names match ignoring case. |
 | `tags` | Content | chips only | the keyword or object label; "{tagger name}: {value}" for a tag of one tagger | Every listed tag is present: a keyword tag equals one of the photo's keywords, an object tag equals one of its object labels, from any tagger. The lookup is the `photo_labels` table, whose labels are lower case; the typed value is lower-cased and must equal a whole label. A tag of one tagger (`<tagger name>:value`, issue 285) equals one of that tagger's labels of either kind, or its words appear, whole and in order, in the description of one of that tagger's `done` rows (ignoring case). |
 | `low_quality` | Quality | checkbox **Low quality** | "Low quality" | At least one quality flag is set. |
@@ -659,7 +671,7 @@ The query is re-run 200 ms after the last change to the search text, and at once
 | Typed | Result |
 |---|---|
 | `star:yes lake shape:Portrait` then Enter | Chips "Starred" and "Portrait"; the box holds `lake`; search text `lake`. |
-| `HAS:People ` | Chip "Has people"; the box is empty. |
+| `HAS:People ` | Chip "Has named people"; the box is empty. |
 | `folder:"day 2" ` | Chip "Day 2" (the folder's own spelling). |
 | `tag:Lake object:boat ` | Chips "Lake" and "boat"; photos need the keyword and the object. |
 | `object:dog>=2 ` | Chip "dog: 2 or more". |
@@ -1118,7 +1130,7 @@ When the page re-runs its query after `album_changed` is decided by the reason, 
 ## Open questions
 
 1. **Should a folder filter include the folders beneath it?** It matches exactly, as the old program did. In a deep album (`2024/06/Day 1`), choosing `2024` shows only photos directly in `2024`. Including subfolders may be what people expect, but it changes the meaning of "Top folder".
-2. **Newest first.** Date taken sorts oldest first only. A direction toggle is easy for the engine; whether the bar has room for it is a design question.
+2. **Newest first.** Settled (#326): the direction button beside the Sort list. The timeline is still oldest first only.
 3. **A filter for kind.** Settled (#165): the `kinds` and `formats` filters, the Type group of the panel, and the `kind:`, `no:` and `format:` words. There is no `is:video` word; `kind:video` does that.
 4. **Languages without spaces.** The `unicode61` tokeniser treats a run of Chinese, Japanese or Thai text as one word, so only the start of the run can be found. Version 1 is English only; this is recorded so it is not a surprise.
 5. **The 2,000 limit on burst comparisons.** It bounds the worst case. It needs checking against a real album of one long event to confirm it never splits a burst a person would notice.

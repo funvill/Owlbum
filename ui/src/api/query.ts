@@ -23,6 +23,7 @@ export function defaultQuery(): Query {
     view: "grid",
     timeline_unit: "auto",
     sort: "date",
+    reversed: false,
     stack: true,
     open_stacks: [],
     filter: {},

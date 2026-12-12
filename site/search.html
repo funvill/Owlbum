@@ -110,7 +110,7 @@
       <p>Shows the photos in one folder of the folder you opened. Type the folder's path from the folder you opened, with <code>/</code> between folder names: <code>folder:2024/june</code>, or <code>folder:"day 2"</code> when the name has a space. Capitals do not matter. <code>folder:top</code> means the folder you opened itself. A name that matches no folder is not taken, so the filter never shows an empty grid.</p>
 
       <h3 id="word-has"><code>has:</code></h3>
-      <p><code>has:location</code> shows photos that have a location: a place you typed, or else the camera's GPS position. <code>has:people</code> shows photos with at least one person named in the details panel. <code>has:title</code> shows photos you have given a title.</p>
+      <p><code>has:location</code> shows photos that have a location: a place you typed, or else the camera's GPS position. <code>has:people</code> shows photos with at least one named person, added in the details panel or read from the files. It is called <strong>Has named people</strong> in the filter panel. Owlbum does not recognise faces; waiting for photo tagging will not add names. <code>has:title</code> shows photos you have given a title.</p>
 
       <h3 id="word-is"><code>is:</code></h3>
       <p><code>is:lowquality</code> shows photos Owlbum found blurred, too dark, too bright or small (under about 1.5 megapixels); its chip reads "Low quality". <code>is:duplicate</code> shows photos that look nearly the same as another photo in the folder; its chip reads "Near-duplicates".</p>
@@ -153,7 +153,7 @@
         <thead><tr><th scope="col">Typed</th><th scope="col">Result</th></tr></thead>
         <tbody>
           <tr><td><code>star:yes lake shape:Portrait</code> then <kbd>Enter</kbd></td><td>Chips "Starred" and "Portrait"; photos with words starting "lake".</td></tr>
-          <tr><td><code>has:people</code> and a space</td><td>Chip "Has people"; the box is empty.</td></tr>
+          <tr><td><code>has:people</code> and a space</td><td>Chip "Has named people"; the box is empty.</td></tr>
           <tr><td><code>from:2024-06-01 to:2024-06-30</code> and a space</td><td>One chip "2024-06-01 → 2024-06-30".</td></tr>
           <tr><td><code>no:video format:png</code> and a space</td><td>Chips "No videos" and "PNG".</td></tr>
           <tr><td><code>folder:nowhere</code> and a space</td><td>No chip; the line under the box says there is no folder named nowhere.</td></tr>

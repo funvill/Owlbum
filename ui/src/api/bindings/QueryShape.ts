@@ -24,6 +24,12 @@ timeline_unit: QueryTimelineUnit,
  */
 sort: QuerySort, 
 /**
+ * The sort's other direction, such as newest first (issue 326).
+ * Photos without a value stay last. Ignored by Main colour and by the
+ * timeline, which have one order.
+ */
+reversed: boolean, 
+/**
  * Stack similar.
  */
 stack: boolean, 

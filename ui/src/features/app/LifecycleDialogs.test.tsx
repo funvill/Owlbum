@@ -101,13 +101,21 @@ describe("update messages", () => {
   it("asks to restart when downloaded, and Later keeps it", async () => {
     const user = userEvent.setup();
     render(<UpdateMessageDialog />);
-    act(() => fake.emit("update_message", { kind: "downloaded", version: "0.3.0" }));
-    expect(screen.getByText(u.downloaded("0.3.0"))).toBeInTheDocument();
+    act(() => fake.emit("update_message", { kind: "downloaded", version: "0.3.0", on_close: false }));
+    expect(screen.getByText(u.downloaded("0.3.0", false))).toBeInTheDocument();
+    expect(screen.getByText(/has to be downloaded again/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: u.later }));
     expect(commands("app_update_install")).toEqual([]);
-    act(() => fake.emit("update_message", { kind: "downloaded", version: "0.3.0" }));
+    act(() => fake.emit("update_message", { kind: "downloaded", version: "0.3.0", on_close: false }));
     await user.click(screen.getByRole("button", { name: u.restartNow }));
     expect(commands("app_update_install")).toEqual(["app_update_install"]);
+  });
+
+  it("says that an AppImage update installs when Owlbum closes", () => {
+    render(<UpdateMessageDialog />);
+    act(() => fake.emit("update_message", { kind: "downloaded", version: "0.3.0", on_close: true }));
+    expect(screen.getByText(/installs it when you close it/)).toBeInTheDocument();
+    expect(screen.queryByText(/downloaded again/)).toBeNull();
   });
 
   it("asks before a Linux package install, and Continue goes on", async () => {

@@ -304,6 +304,54 @@ mod tests {
     }
 
     #[test]
+    fn only_an_appimage_installs_when_owlbum_closes() {
+        assert!(installs_on_close(&Package::AppImage("/a/O.AppImage".into())));
+        assert!(!installs_on_close(&Package::Deb));
+        assert!(!installs_on_close(&Package::Other));
+    }
+
+    #[test]
+    fn an_appimage_is_replaced_whole_or_not_at_all() {
+        let tmp = tempfile::tempdir().unwrap();
+        let app = tmp.path().join("Owlbum_0.2.16_amd64.AppImage");
+        std::fs::write(&app, b"old").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&app, std::fs::Permissions::from_mode(0o750)).unwrap();
+        }
+        assert!(replace_appimage(&app, b"not a program").is_err());
+        assert!(replace_appimage(&app, b"").is_err());
+        assert_eq!(std::fs::read(&app).unwrap(), b"old");
+
+        replace_appimage(&app, b"\x7fELFnew").unwrap();
+        assert_eq!(std::fs::read(&app).unwrap(), b"\x7fELFnew");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&app).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o750, "still a program");
+        }
+        assert_eq!(std::fs::read_dir(tmp.path()).unwrap().count(), 1, "nothing left over");
+
+        let gone = tmp.path().join("gone").join("O.AppImage");
+        assert!(replace_appimage(&gone, b"\x7fELFnew").is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_appimage_behind_a_link_is_replaced_and_the_link_stays() {
+        let tmp = tempfile::tempdir().unwrap();
+        let app = tmp.path().join("real.AppImage");
+        let link = tmp.path().join("owlbum");
+        std::fs::write(&app, b"old").unwrap();
+        std::os::unix::fs::symlink("real.AppImage", &link).unwrap();
+        replace_appimage(&link, b"\x7fELFnew").unwrap();
+        assert!(link.is_symlink());
+        assert_eq!(std::fs::read(&app).unwrap(), b"\x7fELFnew");
+    }
+
+    #[test]
     fn the_quiet_check_needs_every_condition() {
         let ok = settings(true, true, None);
         assert!(quiet_allowed(true, false, &ok, NOW));

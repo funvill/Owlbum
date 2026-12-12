@@ -8,6 +8,7 @@ mod common;
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -15,6 +16,8 @@ use common::invoke;
 use owlbum_core::app::update::{InstallCheck, UpdateMessage, UpdateState, UpdateStateKind};
 use owlbum_core::app::whats_new::WhatsNewEntry;
 use owlbum_core::appdata::{AppData, Settings};
+use owlbum_lib::closing::{Closing, Exit};
+use owlbum_lib::session::Session;
 use owlbum_lib::update::{UpdateSource, Updates};
 use serde_json::json;
 use tauri::test::{MockRuntime, mock_builder};
@@ -96,6 +99,11 @@ struct Fake {
     problem: Mutex<Option<String>>,
     /// Asks about the administrator password first (a Linux `.deb`).
     asks: Mutex<bool>,
+    /// Installs when Owlbum closes (a Linux AppImage).
+    on_close: Mutex<bool>,
+    /// What an install answers.
+    install: Mutex<Result<(), String>>,
+    installs: AtomicU32,
 }
 
 impl UpdateSource for Fake {
@@ -114,8 +122,12 @@ impl UpdateSource for Fake {
             None => InstallCheck::Go,
         }
     }
+    fn installs_on_close(&self) -> bool {
+        *self.on_close.lock().unwrap()
+    }
     fn install(&self) -> Result<(), String> {
-        Err("not in a test".into())
+        self.installs.fetch_add(1, Ordering::SeqCst);
+        self.install.lock().unwrap().clone()
     }
 }
 
@@ -125,6 +137,9 @@ fn with_fake(f: &Fixture) -> Arc<Fake> {
         download: Mutex::new(Ok(())),
         problem: Mutex::new(None),
         asks: Mutex::new(false),
+        on_close: Mutex::new(false),
+        install: Mutex::new(Ok(())),
+        installs: AtomicU32::new(0),
     });
     f.app
         .state::<Updates>()
@@ -169,7 +184,8 @@ fn a_manual_check_offers_a_newer_version_then_downloads_it() {
     invoke(&f.window, "app_update_download", json!({})).unwrap();
     f.wait_for(UpdateStateKind::Ready);
     assert!(messages(&seen).contains(&UpdateMessage::Downloaded {
-        version: "99.0.0".into()
+        version: "99.0.0".into(),
+        on_close: false,
     }));
     let percents: Vec<_> = states
         .lock()
@@ -301,6 +317,109 @@ fn a_deb_install_asks_about_the_password_before_closing_anything() {
     );
     assert_eq!(f.state().state, UpdateStateKind::Ready);
     assert!(closing.lock().unwrap().is_empty(), "nothing was closed");
+}
+
+/// Brings the updater to `ready` with 99.0.0 downloaded.
+fn download(f: &Fixture, fake: &Fake) {
+    *fake.found.lock().unwrap() = Ok(Some("99.0.0".into()));
+    invoke(&f.window, "app_check_updates", json!({})).unwrap();
+    f.wait_for(UpdateStateKind::Available);
+    invoke(&f.window, "app_update_download", json!({})).unwrap();
+    f.wait_for(UpdateStateKind::Ready);
+}
+
+/// Quits as the window's close button does, with the page answering, and
+/// answers how the process would have ended.
+fn quit(f: &Fixture) -> Exit {
+    let (tx, rx) = std::sync::mpsc::channel();
+    f.app
+        .state::<Closing>()
+        .set_exit_hook(Arc::new(move |how| drop(tx.send(how))));
+    invoke(&f.window, "app_quit", json!({})).unwrap();
+    invoke(&f.window, "app_close_ready", json!({})).unwrap();
+    rx.recv_timeout(Duration::from_secs(15)).expect("an exit")
+}
+
+/// The reason the next start would show.
+fn failed(f: &Fixture) -> Option<String> {
+    owlbum_core::app::update::take_install_failed(f.data.dir())
+}
+
+#[test]
+fn a_downloaded_appimage_update_installs_when_owlbum_closes() {
+    let f = fixture();
+    let fake = with_fake(&f);
+    *fake.on_close.lock().unwrap() = true;
+    let seen = f.collect("update_message");
+    download(&f, &fake);
+    let downloaded = UpdateMessage::Downloaded {
+        version: "99.0.0".into(),
+        on_close: true,
+    };
+    assert_eq!(messages(&seen).last().unwrap(), &downloaded);
+    // Asked again after Later, it says the same.
+    invoke(&f.window, "app_check_updates", json!({})).unwrap();
+    invoke(&f.window, "app_update_choose", json!({})).unwrap();
+    let said = messages(&seen);
+    assert_eq!(said[said.len() - 2..], [downloaded.clone(), downloaded]);
+    assert_eq!(fake.installs.load(Ordering::SeqCst), 0, "not before");
+    assert_eq!(quit(&f), Exit::Closed);
+    assert_eq!(fake.installs.load(Ordering::SeqCst), 1);
+    assert_eq!(failed(&f), None);
+}
+
+#[test]
+fn other_packages_and_updates_not_downloaded_do_not_install_at_close() {
+    // Windows and the `.deb`: only Restart now installs.
+    let f = fixture();
+    let fake = with_fake(&f);
+    download(&f, &fake);
+    assert_eq!(quit(&f), Exit::Closed);
+    assert_eq!(fake.installs.load(Ordering::SeqCst), 0);
+    // Found, but not downloaded.
+    let f = fixture();
+    let fake = with_fake(&f);
+    *fake.on_close.lock().unwrap() = true;
+    *fake.found.lock().unwrap() = Ok(Some("99.0.0".into()));
+    invoke(&f.window, "app_check_updates", json!({})).unwrap();
+    f.wait_for(UpdateStateKind::Available);
+    assert_eq!(quit(&f), Exit::Closed);
+    assert_eq!(fake.installs.load(Ordering::SeqCst), 0);
+    assert_eq!(failed(&f), None);
+}
+
+#[test]
+fn an_install_at_close_that_fails_is_kept_for_the_next_start() {
+    let f = fixture();
+    let fake = with_fake(&f);
+    *fake.on_close.lock().unwrap() = true;
+    *fake.install.lock().unwrap() = Err("No space left on device".into());
+    download(&f, &fake);
+    assert_eq!(quit(&f), Exit::Closed, "it still closes");
+    assert_eq!(failed(&f).as_deref(), Some("No space left on device"));
+    // A problem found first is kept too, and nothing is tried.
+    let f = fixture();
+    let fake = with_fake(&f);
+    *fake.on_close.lock().unwrap() = true;
+    download(&f, &fake);
+    *fake.problem.lock().unwrap() = Some("it cannot write to /opt.".into());
+    assert_eq!(quit(&f), Exit::Closed);
+    assert_eq!(fake.installs.load(Ordering::SeqCst), 0);
+    assert_eq!(failed(&f).as_deref(), Some("it cannot write to /opt."));
+}
+
+#[test]
+fn a_close_that_stalls_installs_nothing() {
+    let f = fixture();
+    let fake = with_fake(&f);
+    *fake.on_close.lock().unwrap() = true;
+    download(&f, &fake);
+    let session = f.app.state::<Session>();
+    let stall = session.one_at_a_time();
+    assert_eq!(quit(&f), Exit::Stalled);
+    drop(stall);
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(fake.installs.load(Ordering::SeqCst), 0);
 }
 
 #[test]

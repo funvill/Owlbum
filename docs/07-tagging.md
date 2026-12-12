@@ -614,7 +614,7 @@ Within this:
 
 One photo is tagged at a time. For that photo the step's taggers run one after the other, in list order.
 
-**The species list is made ready in slices** of 20 seconds (`list_slice`), and never less than one batch of names, so a slow computer gets further each time. The progress is kept in the cache's `.part` file. Between slices the queue looks round: Regenerate, a pause, new photos and a newly selected photo do not wait for the list.
+**The species list is made ready in slices** of 20 seconds (`list_slice`), and never less than one batch of names, so a slow computer gets further each time. The progress is kept in the cache's `.part` file. Between slices the queue looks round for photos that need another job. Regenerate, search by meaning (which gives up after 15 seconds), a pause, new photos and a change of the taggers end the slice at its next batch, half a second on a fast computer and about 6 s on a slow one, so they do not wait for the list.
 
 ### Tagging one photo
 

@@ -599,8 +599,7 @@ impl Lists {
                     SpeciesPrompt::Plain => {
                         let prompts: Vec<String> = list.iter().map(|s| s.clip_prompt()).collect();
                         let prompts: Vec<&str> = prompts.iter().map(String::as_str).collect();
-                        let stem = zeroshot::prompts_stem(&prompts);
-                        text.list(dir, &stem, &prompts, dim, deadline)?
+                        text.list(dir, zeroshot::plain_species_stem(), &prompts, dim, deadline)?
                     }
                 };
                 self.species = Some(vs);

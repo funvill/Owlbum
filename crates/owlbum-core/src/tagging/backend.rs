@@ -55,7 +55,7 @@ pub struct Deadline {
     end: Instant,
     stop: Arc<AtomicBool>,
     /// When a long job that keeps its progress should pause ([`Self::pausing`]).
-    pause: Option<Instant>,
+    pause: Option<(Instant, Arc<AtomicBool>)>,
 }
 
 impl Deadline {
@@ -69,17 +69,20 @@ impl Deadline {
     }
 
     /// The same deadline, for a job that can pause between its steps and go
-    /// on later: it is asked to after `slice` (a word list, issue 329).
-    pub fn pausing(self, slice: Duration) -> Self {
+    /// on later: it is asked to after `slice`, or as soon as `wanted` is set
+    /// because something else waits (a word list, issue 329).
+    pub fn pausing(self, slice: Duration, wanted: Arc<AtomicBool>) -> Self {
         Self {
-            pause: Some(Instant::now() + slice),
+            pause: Some((Instant::now() + slice, wanted)),
             ..self
         }
     }
 
     /// True once a job that can go on later should pause.
     pub fn pause_due(&self) -> bool {
-        self.pause.is_some_and(|t| Instant::now() >= t)
+        self.pause
+            .as_ref()
+            .is_some_and(|(t, wanted)| wanted.load(Ordering::Relaxed) || Instant::now() >= *t)
     }
 
     /// A deadline nothing else can stop.

@@ -419,6 +419,9 @@ struct State {
     stale: bool,
     /// Whether a tagger's word list is ready, by tagger id, once known.
     list_ready: HashMap<String, bool>,
+    /// How many names of a word list were read and how many it has, by
+    /// tagger id: kept while other work gets in between its slices.
+    names_read: HashMap<String, (u64, u64)>,
     /// What the page is told of the step at hand.
     step: Option<TaggingStep>,
     counts: Option<(u64, u64, u64)>,
@@ -454,6 +457,9 @@ struct Shared {
     limits: Limits,
     /// The text side of each loaded model that has one, by model id.
     text: Mutex<Vec<(&'static str, Arc<dyn TextEmbedder>)>>,
+    /// Something was asked for since the thread last looked: a slice of a
+    /// word list ends at its next batch. Set and cleared under the lock.
+    wanted: Arc<AtomicBool>,
     /// The tagging thread now.
     thread: Mutex<Option<JoinHandle<()>>>,
 }
@@ -493,6 +499,7 @@ impl Runtime {
                     steps: None,
                     stale: false,
                     list_ready: HashMap::new(),
+                    names_read: HashMap::new(),
                     step: None,
                     counts: None,
                     running: false,
@@ -512,6 +519,7 @@ impl Runtime {
                 threads,
                 limits,
                 text: Mutex::new(Vec::new()),
+                wanted: Arc::new(AtomicBool::new(false)),
                 thread: Mutex::new(None),
             }),
             watch: Mutex::new(None),
@@ -550,6 +558,7 @@ impl Runtime {
         {
             let mut s = self.state();
             f(&mut s);
+            self.shared.wanted.store(true, Ordering::Relaxed);
         }
         self.ensure_thread();
         self.shared.wake.notify_all();
@@ -603,6 +612,7 @@ impl Runtime {
             s.active = active;
             s.rebuild();
             s.list_ready.clear();
+            s.names_read.clear();
             s.step = None;
             s.counts = None;
         });
@@ -617,6 +627,7 @@ impl Runtime {
             s.losses.clear();
             // A model came or went, and its word lists with it.
             s.list_ready.clear();
+            s.names_read.clear();
             s.rebuild();
         });
     }
@@ -670,6 +681,7 @@ impl Runtime {
             let mut s = self.state();
             s.rebuild();
             s.counts = None;
+            self.shared.wanted.store(true, Ordering::Relaxed);
         }
         self.ensure_thread();
         self.shared.wake.notify_all();
@@ -871,7 +883,11 @@ impl Shared {
             // a list of Local programs needs no runtime.
             runtime_missing: s.runtime_missing
                 && (s.problem.is_some() || s.active.iter().any(|a| !a.is_program())),
-            step: s.step.clone().filter(|_| counted),
+            // Not while a scan or a problem holds the queue.
+            step: s
+                .step
+                .clone()
+                .filter(|_| counted && (s.running || s.paused)),
         }
     }
 
@@ -1302,6 +1318,7 @@ fn pick(shared: &Shared) -> Next {
 
 fn choose(shared: &Shared) -> Next {
     let mut s = shared.lock();
+    shared.wanted.store(false, Ordering::Relaxed);
     if s.shutdown {
         return Next::Exit;
     }
@@ -1460,21 +1477,16 @@ fn choose(shared: &Shared) -> Next {
                 return Next::Wait(None);
             };
             let names = vec![tagger.name.clone()];
-            // The counts so far are kept from one slice to the next.
-            if !s
-                .step
-                .as_ref()
-                .is_some_and(|p| p.preparing && p.taggers == names)
-            {
-                s.step = Some(TaggingStep {
-                    number: n as u32 + 1,
-                    of,
-                    taggers: names,
-                    preparing: true,
-                    done: 0,
-                    total: zeroshot::list().len() as u64,
-                });
-            }
+            let start = (0, zeroshot::list().len() as u64);
+            let (done, total) = s.names_read.get(&tagger.id).copied().unwrap_or(start);
+            s.step = Some(TaggingStep {
+                number: n as u32 + 1,
+                of,
+                taggers: names,
+                preparing: true,
+                done,
+                total,
+            });
             Next::Prepare {
                 tagger,
                 generation: s.generation,
@@ -1580,7 +1592,7 @@ fn ensure_prepared(
     let mut deadline = Deadline::new(limit, stop);
     // The other lists are short, and are read before the photo in hand.
     if matches!(list, List::Species) {
-        deadline = deadline.pausing(shared.limits.list_slice);
+        deadline = deadline.pausing(shared.limits.list_slice, Arc::clone(&shared.wanted));
     }
     running(
         shared,
@@ -1611,10 +1623,8 @@ fn ensure_prepared(
                 // Its cache turned out not to be usable.
                 s.rebuild();
             }
-            if let Some(step) = s.step.as_mut().filter(|p| p.preparing) {
-                step.done = done as u64;
-                step.total = total as u64;
-            }
+            s.names_read
+                .insert(t.id.clone(), (done as u64, total as u64));
             false
         }
         Err(e) => {

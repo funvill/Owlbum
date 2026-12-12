@@ -1040,10 +1040,19 @@ fn a_species_list_that_is_not_ready_holds_up_no_other_job() {
         assert!(fx.row(photo, D).is_some(), "{photo}");
         assert!(fx.tagger_row(photo, tagger::SPECIES_ID, K).is_none());
     }
-    // Regenerate and a new photo do not wait for it.
+    // Regenerate and a new photo do not wait for it, or for its slice.
+    fx.control.set_prepare_slice(Duration::from_secs(15));
+    // The slice in hand was a short one; the next is long.
+    std::thread::sleep(Duration::from_millis(100));
+    let asked = Instant::now();
     fx.tagging
         .regenerate(fx.album(), fx.id("owl.jpg"), None)
         .unwrap();
+    assert!(
+        asked.elapsed() < Duration::from_secs(5),
+        "{:?}",
+        asked.elapsed()
+    );
     write_jpeg(&fx.root.join("lake.jpg"), 200);
     fx.scanner
         .as_ref()

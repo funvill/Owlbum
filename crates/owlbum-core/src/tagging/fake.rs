@@ -146,6 +146,8 @@ struct ControlState {
     fail_next_prepare: bool,
     /// The next word list pauses this many times before it is ready.
     prepare_pauses: usize,
+    /// How long each of those slices runs, unless it is asked to pause.
+    prepare_slice: Duration,
     prepares: Vec<(&'static str, String)>,
     lost_left: usize,
     delay: Duration,
@@ -169,6 +171,12 @@ impl FakeControl {
     /// real one does when its slice is over.
     pub fn pause_prepare(&self, times: usize) {
         self.state().prepare_pauses = times;
+    }
+
+    /// Each slice of a species list runs this long, unless it is asked to
+    /// pause first.
+    pub fn set_prepare_slice(&self, slice: Duration) {
+        self.state().prepare_slice = slice;
     }
 
     /// The next word list made ready fails.
@@ -351,7 +359,7 @@ impl TagBackend for FakeBackend {
         &mut self,
         model: &str,
         words: &Words<'_>,
-        _deadline: &Deadline,
+        deadline: &Deadline,
     ) -> Result<(), BackendError> {
         let m = self
             .loaded
@@ -367,8 +375,15 @@ impl TagBackend for FakeBackend {
         }
         if *words == Words::Species && s.prepare_pauses > 0 {
             s.prepare_pauses -= 1;
+            let slice = s.prepare_slice;
             drop(s);
-            std::thread::sleep(Duration::from_millis(5));
+            let start = std::time::Instant::now();
+            loop {
+                std::thread::sleep(Duration::from_millis(5));
+                if start.elapsed() >= slice || deadline.pause_due() || deadline.stopped() {
+                    break;
+                }
+            }
             return Err(BackendError::NotYet {
                 done: 10,
                 total: 30,

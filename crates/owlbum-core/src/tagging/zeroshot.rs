@@ -289,17 +289,23 @@ pub fn cached(dir: &Path, stem: &str, count: usize) -> bool {
         .is_ok_and(|m| dim > 0 && m.len() == 16 + dim * 4 * count as u64)
 }
 
-/// Whether the species list is ready on disk for a model in `dir`: what
-/// [`super::onnx`] caches, by the prompts each kind of model is given.
-pub fn species_ready(family: Family, dir: &Path) -> bool {
-    static PLAIN: LazyLock<String> = LazyLock::new(|| {
+/// The name of the species list's cache for a model that is given the plain
+/// prompts ([`Species::clip_prompt`]).
+pub fn plain_species_stem() -> &'static str {
+    static STEM: LazyLock<String> = LazyLock::new(|| {
         let prompts: Vec<String> = list().iter().map(Species::clip_prompt).collect();
         let prompts: Vec<&str> = prompts.iter().map(String::as_str).collect();
         prompts_stem(&prompts)
     });
+    &STEM
+}
+
+/// Whether the species list is ready on disk for a model in `dir`: the
+/// cache [`super::onnx`] writes for each kind of model.
+pub fn species_ready(family: Family, dir: &Path) -> bool {
     let stem = match family {
         Family::ClipSpecies => species_stem(),
-        Family::Clip => PLAIN.clone(),
+        Family::Clip => plain_species_stem().to_owned(),
         _ => return false,
     };
     cached(dir, &stem, list().len())
@@ -530,6 +536,8 @@ mod tests {
         assert!(species_ready(Family::ClipSpecies, dir.path()));
         // A general CLIP model is given other prompts.
         assert!(!species_ready(Family::Clip, dir.path()));
+        write_rows(&cache_path(dir.path(), plain_species_stem()), &rows, 2, n).unwrap();
+        assert!(species_ready(Family::Clip, dir.path()));
     }
 
     #[test]

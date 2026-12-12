@@ -472,7 +472,21 @@ impl ClipText {
             }
             Ok(vs)
         };
-        let go_on = || deadline.check();
+        // At least one batch each time, however slow the computer is, so a
+        // list made in slices always gets further.
+        let first = std::cell::Cell::new(None);
+        let go_on = |done: usize| {
+            deadline.check()?;
+            let from = first.get().unwrap_or(done);
+            first.set(Some(from));
+            if done > from && deadline.pause_due() {
+                return Err(BackendError::NotYet {
+                    done,
+                    total: prompts.len(),
+                });
+            }
+            Ok(())
+        };
         if zeroshot::read_cache(dir, stem, prompts.len(), dim).is_none() {
             tracing::info!(target: "tagging", "{stem}: embedding {} prompts", prompts.len());
         }

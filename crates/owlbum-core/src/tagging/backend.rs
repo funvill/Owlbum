@@ -30,6 +30,9 @@ pub enum BackendError {
     Lost(String),
     /// The run passed its time limit.
     Timeout,
+    /// A word list made in slices paused, its progress kept: ask again
+    /// ([`Deadline::pausing`]).
+    NotYet { done: usize, total: usize },
 }
 
 impl std::fmt::Display for BackendError {
@@ -39,6 +42,7 @@ impl std::fmt::Display for BackendError {
             BackendError::Photo(m) => write!(f, "{m}"),
             BackendError::Lost(m) => write!(f, "lost: {m}"),
             BackendError::Timeout => write!(f, "timed out"),
+            BackendError::NotYet { done, total } => write!(f, "paused at {done} of {total}"),
         }
     }
 }
@@ -50,6 +54,8 @@ impl std::fmt::Display for BackendError {
 pub struct Deadline {
     end: Instant,
     stop: Arc<AtomicBool>,
+    /// When a long job that keeps its progress should pause ([`Self::pausing`]).
+    pause: Option<Instant>,
 }
 
 impl Deadline {
@@ -58,7 +64,22 @@ impl Deadline {
         Self {
             end: Instant::now() + limit,
             stop,
+            pause: None,
         }
+    }
+
+    /// The same deadline, for a job that can pause between its steps and go
+    /// on later: it is asked to after `slice` (a word list, issue 329).
+    pub fn pausing(self, slice: Duration) -> Self {
+        Self {
+            pause: Some(Instant::now() + slice),
+            ..self
+        }
+    }
+
+    /// True once a job that can go on later should pause.
+    pub fn pause_due(&self) -> bool {
+        self.pause.is_some_and(|t| Instant::now() >= t)
     }
 
     /// A deadline nothing else can stop.

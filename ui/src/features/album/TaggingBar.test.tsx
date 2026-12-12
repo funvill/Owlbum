@@ -201,6 +201,50 @@ describe("the tagging bar", () => {
     expect(screen.getByText("Tagging 12 of 220 · paused")).toBeInTheDocument();
   });
 
+  it("shows the step at hand when the work takes more than one (issue 329)", async () => {
+    let clock = 1_000_000;
+    setTaggingClock(() => clock);
+    const at = (number: number, done: number, over: Partial<NonNullable<TaggingProgress["step"]>> = {}) => ({
+      number,
+      of: 3,
+      taggers: ["Tags", "Water"],
+      preparing: false,
+      done,
+      total: 220,
+      ...over,
+    });
+    // No photo is done until the last step, and the bar moves all the same.
+    const fake = await show(p({ total: 220, running: true, started: true, step: at(1, 2) }));
+    const bar = () => screen.getByRole("progressbar", { name: t.label });
+    expect(screen.getByText("Tagging 2 of 220 · step 1 of 3")).toBeInTheDocument();
+    expect(bar()).toHaveAttribute("aria-valuenow", "2");
+    clock += 40_000;
+    act(() => fake.emit("tagging_progress", p({ total: 220, running: true, step: at(1, 12) })));
+    expect(screen.getByText("Tagging 12 of 220 · step 1 of 3 (estimate: 14 min)")).toBeInTheDocument();
+    expect(bar()).toHaveAccessibleDescription(
+      "Photo tagging, step 1 of 3: Tags and Water, 12 of 220 photos done, about 14 minutes left in this step",
+    );
+    // The pause keeps the step, also when every photo has failed at something.
+    act(() => fake.emit("tagging_progress", p({ total: 220, failed: 220, paused: true, step: at(1, 12) })));
+    expect(screen.getByText("Tagging 12 of 220 · step 1 of 3 · 220 failed · paused")).toBeInTheDocument();
+    // The next step has a pace of its own.
+    act(() => fake.emit("tagging_progress", p({ total: 220, running: true, step: at(2, 0, { taggers: ["Descriptions"] }) })));
+    expect(screen.getByText("Tagging 0 of 220 · step 2 of 3")).toBeInTheDocument();
+    // A species list counts names. What an earlier run read is not this run's pace.
+    const list = { taggers: ["Birds"], preparing: true, total: 31_344 };
+    act(() => fake.emit("tagging_progress", p({ total: 220, running: true, step: at(3, 0, list) })));
+    clock += 20_000;
+    act(() => fake.emit("tagging_progress", p({ total: 220, running: true, step: at(3, 20_000, list) })));
+    expect(screen.getByText("Reading the species list: 20,000 of 31,344 names · step 3 of 3")).toBeInTheDocument();
+    clock += 60_000;
+    act(() => fake.emit("tagging_progress", p({ total: 220, running: true, step: at(3, 20_672, list) })));
+    // 672 names a minute, 10,672 left.
+    expect(
+      screen.getByText("Reading the species list: 20,672 of 31,344 names · step 3 of 3 (estimate: 16 min)"),
+    ).toBeInTheDocument();
+    expect(bar()).toHaveAccessibleDescription(/reading the species list for Birds, 20,672 of 31,344 names\. This is done once/);
+  });
+
   it("says what it is and what it is doing, as its tooltip and description (issue 198)", async () => {
     let clock = 1_000_000;
     setTaggingClock(() => clock);

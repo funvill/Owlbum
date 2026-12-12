@@ -142,7 +142,7 @@ export const taggingSettingsText = {
     birdsOnly: "It cannot name mammals, reptiles or other animals yet.",
     /** Under the Birds and animals card while its model is BioCLIP (docs/07, "The list's vectors are made once and cached"). */
     slowStart:
-      "The first start is slow: it reads a list of 31,000 species once, which takes from a few minutes to an hour. Other jobs wait while it does.",
+      "The first start is slow: it reads a list of 31,000 species once, which takes from a few minutes to an hour. Your other jobs go first.",
     get: "Get",
     getLabel: (job: string, model: string) => `Get ${job} with ${model}`,
     start: "Start",

@@ -155,6 +155,10 @@ export const taggingHintText = {
 export const taggingBarText = {
   label: "Tagging photos",
   progress: (seen: number, total: number) => `Tagging ${count(seen)} of ${count(total)}`,
+  /** While a tagger's species list is read, before its first photo (issue 329). */
+  preparing: (read: number, total: number) => `Reading the species list: ${count(read)} of ${count(total)} names`,
+  /** After the count when the work takes more than one step: the fast jobs first, then the slow ones (issue 329). */
+  stepPart: (n: number, of: number) => ` · step ${n} of ${of}`,
   /** After the count while it runs (owner's feedback on 0.1.7, issue 228): " (estimate: 15 min)". */
   estimatePart: (seconds: number) => ` (estimate: ${shortTime(seconds)})`,
   failedPart: (failed: number) => ` · ${count(failed)} failed`,
@@ -196,6 +200,12 @@ export const taggingBarText = {
       parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : (parts[0] ?? ""),
     running: (doing: string, seen: number, total: number) =>
       `Photo tagging: ${doing}, ${count(seen)} of ${count(total)} done`,
+    /** One step of several (issue 329): "Photo tagging, step 1 of 2: Tags and Water, 120 of 2,000 photos done". */
+    step: (n: number, of: number) => (of > 1 ? `Photo tagging, step ${n} of ${of}: ` : "Photo tagging: "),
+    stepPhotos: (jobs: string, seen: number, total: number) => `${jobs}, ${count(seen)} of ${count(total)} photos done`,
+    preparing: (job: string, read: number, total: number) =>
+      `reading the species list for ${job}, ${count(read)} of ${count(total)} names. This is done once, after the other jobs`,
+    leftInStep: (seconds: number) => `, ${timeLeft(seconds)} left in this step`,
     tagging: "tagging photos on this computer",
     failed: (failed: number) => `, ${count(failed)} failed`,
     left: (seconds: number) => `, ${timeLeft(seconds)} left`,

@@ -6,11 +6,12 @@
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{LazyLock, OnceLock};
 
 use image::imageops::FilterType;
 use sha2::{Digest, Sha256};
 
+use super::catalogue::Family;
 use super::classify::{MAX_SPECIES, Resize, Spec};
 use super::results::{self, KeywordScore};
 
@@ -272,6 +273,38 @@ fn write_rows(path: &Path, rows: &[Vec<f32>], dim: usize, count: usize) -> std::
     std::fs::rename(&tmp, path)
 }
 
+/// Whether the finished cache named `stem` is there with `count` vectors,
+/// by its header and size: nothing else is read.
+pub fn cached(dir: &Path, stem: &str, count: usize) -> bool {
+    let path = cache_path(dir, stem);
+    let mut h = [0u8; 16];
+    let Ok(mut f) = std::fs::File::open(&path) else {
+        return false;
+    };
+    if f.read_exact(&mut h).is_err() || &h[..8] != MAGIC {
+        return false;
+    }
+    let dim = u64::from(u32::from_le_bytes([h[8], h[9], h[10], h[11]]));
+    f.metadata()
+        .is_ok_and(|m| dim > 0 && m.len() == 16 + dim * 4 * count as u64)
+}
+
+/// Whether the species list is ready on disk for a model in `dir`: what
+/// [`super::onnx`] caches, by the prompts each kind of model is given.
+pub fn species_ready(family: Family, dir: &Path) -> bool {
+    static PLAIN: LazyLock<String> = LazyLock::new(|| {
+        let prompts: Vec<String> = list().iter().map(Species::clip_prompt).collect();
+        let prompts: Vec<&str> = prompts.iter().map(String::as_str).collect();
+        prompts_stem(&prompts)
+    });
+    let stem = match family {
+        Family::ClipSpecies => species_stem(),
+        Family::Clip => PLAIN.clone(),
+        _ => return false,
+    };
+    cached(dir, &stem, list().len())
+}
+
 /// Embeds a batch of prompts into unit vectors.
 pub type Embed<'a, E> = dyn FnMut(&[&str]) -> Result<Vec<Vec<f32>>, E> + 'a;
 
@@ -284,15 +317,15 @@ pub fn read_cache(dir: &Path, stem: &str, count: usize, dim: usize) -> Option<Ve
 /// The list's vectors for a model whose folder is `dir`: from the finished
 /// cache, or embedded with `embed` (a batch of prompts to unit vectors of
 /// `dim`) starting after what a stopped earlier load left in the `.part`
-/// file. `go_on` is asked between batches; when it says no, the progress
-/// is saved and the error it gives is returned.
+/// file. `go_on` is asked between batches, with how many are done; when it
+/// says no, or a batch fails, the progress is saved and the error returned.
 pub fn vectors<E>(
     dir: &Path,
     stem: &str,
     prompts: &[&str],
     dim: usize,
     embed: &mut Embed<'_, E>,
-    go_on: &dyn Fn() -> Result<(), E>,
+    go_on: &dyn Fn(usize) -> Result<(), E>,
 ) -> Result<Vec<Vec<f32>>, E> {
     let count = prompts.len();
     if let Some(rows) = read_cache(dir, stem, count, dim) {
@@ -309,12 +342,18 @@ pub fn vectors<E>(
     };
     let mut batches = 0;
     while rows.len() < count {
-        if let Err(e) = go_on() {
+        if let Err(e) = go_on(rows.len()) {
             save(&rows);
             return Err(e);
         }
         let end = (rows.len() + BATCH).min(count);
-        rows.extend(embed(&prompts[rows.len()..end])?);
+        match embed(&prompts[rows.len()..end]) {
+            Ok(more) => rows.extend(more),
+            Err(e) => {
+                save(&rows);
+                return Err(e);
+            }
+        }
         batches += 1;
         if batches % SAVE_EVERY == 0 {
             save(&rows);
@@ -424,7 +463,7 @@ mod tests {
         };
         // Stopped after the first batch: nothing finished, progress kept.
         let asked = std::cell::Cell::new(0);
-        let stop_after_one = || {
+        let stop_after_one = |_: usize| {
             asked.set(asked.get() + 1);
             if asked.get() > 1 {
                 Err("stopped".to_owned())
@@ -438,14 +477,31 @@ mod tests {
         );
         assert_eq!(calls.get(), BATCH);
         assert!(read_cache(dir.path(), "t", 150, 2).is_none());
+        assert!(!cached(dir.path(), "t", 150));
+        // A batch that fails keeps what came before it.
+        let failed = vectors(
+            dir.path(),
+            "t",
+            &prompts,
+            2,
+            &mut |_| Err("broke".to_owned()),
+            &|_| Ok(()),
+        );
+        assert_eq!(failed.unwrap_err(), "broke");
+        assert_eq!(
+            read_rows(&part_path(dir.path(), "t"), 150).unwrap().1.len(),
+            BATCH
+        );
         // The next load goes on from there and finishes.
-        let rows = vectors(dir.path(), "t", &prompts, 2, &mut embed, &|| Ok(())).unwrap();
+        let rows = vectors(dir.path(), "t", &prompts, 2, &mut embed, &|_| Ok(())).unwrap();
         assert_eq!(calls.get(), 150);
         assert_eq!(rows.len(), 150);
         assert_eq!(rows[149], [149.0, 1.0]);
         assert!(!part_path(dir.path(), "t").exists());
+        assert!(cached(dir.path(), "t", 150));
+        assert!(!cached(dir.path(), "t", 151));
         // Then it is read, not embedded.
-        let again = vectors(dir.path(), "t", &prompts, 2, &mut embed, &|| Ok(())).unwrap();
+        let again = vectors(dir.path(), "t", &prompts, 2, &mut embed, &|_| Ok(())).unwrap();
         assert_eq!(calls.get(), 150);
         assert_eq!(again, rows);
         // A cache of another size or dimension is not used.
@@ -453,6 +509,27 @@ mod tests {
         assert!(read_cache(dir.path(), "t", 150, 3).is_none());
         // Another list in the same folder has a cache of its own.
         assert!(read_cache(dir.path(), "u", 150, 2).is_none());
+    }
+
+    #[test]
+    fn a_species_list_is_known_to_be_ready_from_its_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let n = list().len();
+        assert!(!species_ready(Family::ClipSpecies, dir.path()));
+        // A list half made is not ready.
+        let rows = vec![vec![0.5f32, 0.5]; n];
+        write_rows(
+            &part_path(dir.path(), &species_stem()),
+            &rows[..n / 2],
+            2,
+            n,
+        )
+        .unwrap();
+        assert!(!species_ready(Family::ClipSpecies, dir.path()));
+        write_rows(&cache_path(dir.path(), &species_stem()), &rows, 2, n).unwrap();
+        assert!(species_ready(Family::ClipSpecies, dir.path()));
+        // A general CLIP model is given other prompts.
+        assert!(!species_ready(Family::Clip, dir.path()));
     }
 
     #[test]

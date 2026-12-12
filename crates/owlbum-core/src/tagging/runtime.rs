@@ -30,6 +30,7 @@ use super::local::{self, Program};
 use super::results::{self, Scoring};
 use super::store::{self, TagRow};
 use super::tagger::{self, Tagger, WordList};
+use super::zeroshot;
 use crate::album::{Album, AlbumChanged, ChangeReason};
 use crate::error::{AppError, AppResult, ErrorCode};
 use crate::events::{Emitter, Event, emit};
@@ -47,6 +48,9 @@ pub struct Limits {
     /// A CLIP species model's first load, which embeds the species list
     /// ("Custom models"); it can be stopped and resumes.
     pub species_list: Duration,
+    /// How long a word list is made ready for before the queue looks for
+    /// something else to do first (Regenerate, new photos; issue 329).
+    pub list_slice: Duration,
     pub describe: Duration,
     pub keywords: Duration,
     /// One custom classifier run ("Custom models").
@@ -72,6 +76,7 @@ impl Default for Limits {
         Self {
             load: Duration::from_secs(180),
             species_list: Duration::from_secs(2 * 60 * 60),
+            list_slice: Duration::from_secs(20),
             // A caption and the object detection, 120 s each.
             describe: Duration::from_secs(240),
             keywords: Duration::from_secs(30),
@@ -110,6 +115,25 @@ pub struct TaggingProgress {
     /// it. Set with `problem` when every tagger needs a model; alone, while
     /// Local programs keep tagging, when some do not (#298).
     pub runtime_missing: bool,
+    /// The step the queue is at, when the work takes more than one
+    /// (issue 329); None when there is one step, which the counts tell.
+    pub step: Option<TaggingStep>,
+}
+
+/// One step of the work: the fast taggers go over the whole album first,
+/// then the slow ones, then those whose word list must be made ready.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct TaggingStep {
+    /// 1 for the first step, of `of`.
+    pub number: u32,
+    pub of: u32,
+    /// The names of its taggers.
+    pub taggers: Vec<String>,
+    /// Making a word list ready: `done` and `total` count its names, not
+    /// photos.
+    pub preparing: bool,
+    pub done: u64,
+    pub total: u64,
 }
 
 impl Event for TaggingProgress {
@@ -204,6 +228,66 @@ impl Active {
     fn key(&self) -> store::Key<'_> {
         (self.id.as_str(), self.model.id, self.options_hash.as_str())
     }
+}
+
+/// A tagger whose model takes this long a photo, or longer, is slow.
+const SLOW_SECONDS: f32 = 1.0;
+
+/// Which step of the work a tagger is in, in the order they run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Pass {
+    /// A moment a photo.
+    Fast,
+    /// Seconds a photo, or not known (a Local program).
+    Slow,
+    /// Its word list must be made ready first, which can take most of an
+    /// hour; then it is fast.
+    List,
+}
+
+impl Pass {
+    fn of(a: &Active, list_ready: bool) -> Self {
+        match &a.work {
+            Work::MatchWords(List::Species, _) if !list_ready => Pass::List,
+            Work::Describe | Work::Program(..) => Pass::Slow,
+            Work::Classify(s) if s.closer => Pass::Slow,
+            Work::MatchWords(..) | Work::Classify(_)
+                if a.model.seconds_per_photo >= SLOW_SECONDS =>
+            {
+                Pass::Slow
+            }
+            Work::MatchWords(..) | Work::Classify(_) => Pass::Fast,
+        }
+    }
+}
+
+/// One step of the queue: its taggers and the photos they still need.
+struct Step {
+    pass: Pass,
+    /// Tagger ids.
+    taggers: Vec<String>,
+    ids: BTreeSet<i64>,
+}
+
+/// The photo to tag next, and the index of its step: the selected photo
+/// (the first of the focus list) gets every job that can run now; then the
+/// steps in turn, each with the photos on screen first. None when only
+/// steps that wait for a word list are left.
+fn next_photo(steps: &[Step], focus: &VecDeque<i64>) -> Option<(usize, i64)> {
+    let runs = || {
+        steps
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| s.pass != Pass::List && !s.ids.is_empty())
+    };
+    if let Some(&f) = focus.front()
+        && let Some((n, _)) = runs().find(|(_, s)| s.ids.contains(&f))
+    {
+        return Some((n, f));
+    }
+    let (n, step) = runs().next()?;
+    let on_screen = focus.iter().find(|f| step.ids.contains(f));
+    Some((n, *on_screen.or(step.ids.first())?))
 }
 
 /// The keys of a list.
@@ -328,8 +412,15 @@ struct State {
     /// Losses in a row, by tagger id.
     losses: HashMap<String, u32>,
     focus: VecDeque<i64>,
-    /// The ids that need work; None until built.
-    list: Option<BTreeSet<i64>>,
+    /// The steps and the photos that need work in each; None until built.
+    steps: Option<Vec<Step>>,
+    /// Something changed since the steps were last started on: what is
+    /// being worked out without the lock is already old.
+    stale: bool,
+    /// Whether a tagger's word list is ready, by tagger id, once known.
+    list_ready: HashMap<String, bool>,
+    /// What the page is told of the step at hand.
+    step: Option<TaggingStep>,
     counts: Option<(u64, u64, u64)>,
     running: bool,
     /// Set to end the run in hand (album closed).
@@ -343,6 +434,14 @@ struct State {
     last_progress_at: Option<Instant>,
     tags_pending: bool,
     last_tags_at: Option<Instant>,
+}
+
+impl State {
+    /// The steps are worked out again before the next photo.
+    fn rebuild(&mut self) {
+        self.steps = None;
+        self.stale = true;
+    }
 }
 
 struct Shared {
@@ -391,7 +490,10 @@ impl Runtime {
                     not_working: BTreeSet::new(),
                     losses: HashMap::new(),
                     focus: VecDeque::new(),
-                    list: None,
+                    steps: None,
+                    stale: false,
+                    list_ready: HashMap::new(),
+                    step: None,
                     counts: None,
                     running: false,
                     stop: Arc::new(AtomicBool::new(false)),
@@ -476,7 +578,8 @@ impl Runtime {
             s.problem = None;
             s.runtime_missing = false;
             s.focus.clear();
-            s.list = None;
+            s.step = None;
+            s.rebuild();
             s.counts = None;
             s.tags_pending = false;
         });
@@ -498,7 +601,9 @@ impl Runtime {
             s.not_working
                 .retain(|id| active.iter().any(|a| &a.id == id));
             s.active = active;
-            s.list = None;
+            s.rebuild();
+            s.list_ready.clear();
+            s.step = None;
             s.counts = None;
         });
     }
@@ -510,7 +615,9 @@ impl Runtime {
         self.change(|s| {
             s.not_working.clear();
             s.losses.clear();
-            s.list = None;
+            // A model came or went, and its word lists with it.
+            s.list_ready.clear();
+            s.rebuild();
         });
     }
 
@@ -544,7 +651,7 @@ impl Runtime {
             s.runtime_missing = false;
             s.not_working.clear();
             s.losses.clear();
-            s.list = None;
+            s.rebuild();
         });
     }
 
@@ -561,7 +668,7 @@ impl Runtime {
     pub fn album_changed(&self) {
         {
             let mut s = self.state();
-            s.list = None;
+            s.rebuild();
             s.counts = None;
         }
         self.ensure_thread();
@@ -585,7 +692,7 @@ impl Runtime {
             .db()
             .write(move |tx| store::retry_failed(tx, &keys(&active), &scope))?;
         self.change(|s| {
-            s.list = None;
+            s.rebuild();
             s.counts = None;
             s.tags_pending = true;
             s.last_tags_at = None;
@@ -764,6 +871,7 @@ impl Shared {
             // a list of Local programs needs no runtime.
             runtime_missing: s.runtime_missing
                 && (s.problem.is_some() || s.active.iter().any(|a| !a.is_program())),
+            step: s.step.clone().filter(|_| counted),
         }
     }
 
@@ -782,6 +890,7 @@ impl Shared {
                 || l.not_working != now.not_working
                 || l.problem != now.problem
                 || l.runtime_missing != now.runtime_missing
+                || step_id(&l.step) != step_id(&now.step)
         });
         let due = s
             .last_progress_at
@@ -980,6 +1089,11 @@ fn returned(shared: &Shared, epoch: u64) -> bool {
     true
 }
 
+/// What tells one step from another, whatever its counts.
+fn step_id(s: &Option<TaggingStep>) -> Option<(u32, u32, bool)> {
+    s.as_ref().map(|s| (s.number, s.of, s.preparing))
+}
+
 /// What the thread does next.
 enum Next {
     Wait(Option<Duration>),
@@ -996,6 +1110,11 @@ enum Next {
         generation: u64,
         stop: Arc<AtomicBool>,
         first_of_focus: bool,
+    },
+    /// Make a tagger's word list ready, a slice at a time.
+    Prepare {
+        tagger: Active,
+        generation: u64,
     },
     Exit,
 }
@@ -1024,7 +1143,7 @@ fn run(shared: &Arc<Shared>, epoch: u64) {
         // Local programs runs without it.
         let needs_models = match &next {
             Next::Tag { taggers, .. } => taggers.iter().any(|t| !t.is_program()),
-            Next::Regenerate { .. } => true,
+            Next::Regenerate { .. } | Next::Prepare { .. } => true,
             _ => false,
         };
         if needs_models && backend.is_none() {
@@ -1051,7 +1170,7 @@ fn run(shared: &Arc<Shared>, epoch: u64) {
                     }
                     s.runtime_missing = e.missing;
                     // The photo picked goes back: the Local programs tag it.
-                    s.list = None;
+                    s.rebuild();
                     drop(s);
                     if let Next::Regenerate { job, .. } = &next {
                         answer(
@@ -1121,6 +1240,24 @@ fn run(shared: &Arc<Shared>, epoch: u64) {
                 }
                 answer(&job.reply, result);
             }
+            Next::Prepare { tagger, generation } => {
+                last_work = Instant::now();
+                let Some(b) = backend.as_mut() else { continue };
+                let turn = (epoch, generation, 0);
+                let ready = ensure_loaded(shared, &mut **b, tagger.model, turn)
+                    && ensure_prepared(shared, &mut **b, &tagger, turn);
+                let mut s = shared.lock();
+                if s.epoch != epoch {
+                    return;
+                }
+                if ready {
+                    // Its photos join the fast step.
+                    s.list_ready.insert(tagger.id.clone(), true);
+                    s.rebuild();
+                }
+                drop(s);
+                shared.publish(false);
+            }
             Next::Tag {
                 work,
                 id,
@@ -1154,8 +1291,16 @@ fn unload_all(b: &mut dyn TagBackend) {
     }
 }
 
-/// Chooses the next photo, or how long to wait.
+/// Chooses the next photo, or how long to wait, and tells the page.
 fn pick(shared: &Shared) -> Next {
+    let next = choose(shared);
+    if matches!(next, Next::Tag { .. } | Next::Prepare { .. }) {
+        shared.publish(false);
+    }
+    next
+}
+
+fn choose(shared: &Shared) -> Next {
     let mut s = shared.lock();
     if s.shutdown {
         return Next::Exit;
@@ -1188,7 +1333,7 @@ fn pick(shared: &Shared) -> Next {
     let scanning = (work.scanning)();
     if std::mem::replace(&mut s.was_scanning, scanning) && !scanning {
         // A scan finished: the list and the counts are read again.
-        s.list = None;
+        s.rebuild();
         s.counts = None;
     }
     if s.counts.is_none() && !work.album.is_view_only() {
@@ -1216,66 +1361,127 @@ fn pick(shared: &Shared) -> Next {
         s.running = false;
         return Next::Wait(Some(Duration::from_millis(500)));
     }
-    if s.list.is_none() {
+    if s.steps.is_none() {
         let scope = work.album.location().scope.clone();
+        let known = s.list_ready.clone();
+        s.stale = false;
         drop(s);
-        let mut set = BTreeSet::new();
-        for key in keys(&taggers) {
-            if let Ok(v) = work.album.db().read(|c| store::needs_work(c, key, &scope)) {
-                set.extend(v);
+        let mut steps: Vec<Step> = Vec::new();
+        let mut found = HashMap::new();
+        for t in &taggers {
+            let ready = known.get(&t.id).copied().unwrap_or_else(|| {
+                let dir = install::model_dir(&shared.models, t.model);
+                zeroshot::species_ready(t.model.family, &dir)
+            });
+            found.insert(t.id.clone(), ready);
+            let pass = Pass::of(t, ready);
+            let ids = work
+                .album
+                .db()
+                .read(|c| store::needs_work(c, t.key(), &scope))
+                .unwrap_or_default();
+            match steps.iter_mut().find(|s| s.pass == pass) {
+                Some(step) => {
+                    step.taggers.push(t.id.clone());
+                    step.ids.extend(ids);
+                }
+                None => steps.push(Step {
+                    pass,
+                    taggers: vec![t.id.clone()],
+                    ids: ids.into_iter().collect(),
+                }),
             }
         }
+        steps.sort_by_key(|s| s.pass);
         s = shared.lock();
-        if !s
-            .album
-            .as_ref()
-            .is_some_and(|a| Arc::ptr_eq(&a.album, &work.album))
-        {
+        // The album, its photos or the taggers changed meanwhile.
+        if s.stale {
             return Next::Wait(Some(Duration::ZERO));
         }
-        s.list = Some(set);
+        s.list_ready.extend(found);
+        s.steps = Some(steps);
     }
-    let list = s.list.clone().unwrap_or_default();
-    let mut first_of_focus = true;
-    let mut chosen = None;
-    while let Some(&f) = s.focus.front() {
-        if list.contains(&f) {
-            chosen = Some(f);
-            break;
+    let s = &mut *s;
+    let steps = s.steps.get_or_insert_default();
+    // A step whose taggers have all stopped working has nothing to run.
+    for step in steps.iter_mut() {
+        if !taggers.iter().any(|t| step.taggers.contains(&t.id)) {
+            step.ids.clear();
         }
-        s.focus.pop_front();
-        first_of_focus = false;
     }
-    let id = match chosen {
-        Some(id) => {
-            s.focus.pop_front();
-            id
+    let of_step = |step: &Step| -> Vec<Active> {
+        taggers
+            .iter()
+            .filter(|t| step.taggers.contains(&t.id))
+            .cloned()
+            .collect()
+    };
+    let total = s.counts.map_or(0, |c| c.0);
+    let of = steps.len() as u32;
+    let told = |n: usize, step: &Step| TaggingStep {
+        number: n as u32 + 1,
+        of,
+        taggers: of_step(step).into_iter().map(|t| t.name).collect(),
+        preparing: false,
+        done: total.saturating_sub(step.ids.len() as u64),
+        total,
+    };
+    let next = match next_photo(steps, &s.focus) {
+        Some((n, id)) => {
+            let first_of_focus = s.focus.front() == Some(&id);
+            let chosen = of_step(&steps[n]);
+            // The bar stays at the step the album is at while the selected
+            // photo is taken out of turn.
+            s.step = steps
+                .iter()
+                .enumerate()
+                .find(|(_, s)| s.pass != Pass::List && !s.ids.is_empty())
+                .filter(|_| of > 1)
+                .map(|(n, step)| told(n, step));
+            steps[n].ids.remove(&id);
+            Next::Tag {
+                work,
+                id,
+                taggers: chosen,
+                generation: s.generation,
+                stop: Arc::clone(&s.stop),
+                first_of_focus,
+            }
         }
         None => {
-            first_of_focus = false;
-            match list.first() {
-                Some(&id) => id,
-                None => {
-                    s.running = false;
-                    return Next::Wait(None);
-                }
+            let waiting = steps
+                .iter()
+                .enumerate()
+                .find(|(_, step)| !step.ids.is_empty())
+                .and_then(|(n, step)| Some((n, of_step(step).into_iter().next()?)));
+            let Some((n, tagger)) = waiting else {
+                s.running = false;
+                s.step = None;
+                return Next::Wait(None);
+            };
+            let names = vec![tagger.name.clone()];
+            // The counts so far are kept from one slice to the next.
+            if !s
+                .step
+                .as_ref()
+                .is_some_and(|p| p.preparing && p.taggers == names)
+            {
+                s.step = Some(TaggingStep {
+                    number: n as u32 + 1,
+                    of,
+                    taggers: names,
+                    preparing: true,
+                    done: 0,
+                    total: zeroshot::list().len() as u64,
+                });
+            }
+            Next::Prepare {
+                tagger,
+                generation: s.generation,
             }
         }
     };
-    if let Some(l) = s.list.as_mut() {
-        l.remove(&id);
-    }
     s.running = true;
-    let next = Next::Tag {
-        work,
-        id,
-        taggers,
-        generation: s.generation,
-        stop: Arc::clone(&s.stop),
-        first_of_focus,
-    };
-    drop(s);
-    shared.publish(false);
     next
 }
 
@@ -1371,7 +1577,11 @@ fn ensure_prepared(
     let (epoch, generation, id) = turn;
     let limit = shared.limits.species_list;
     let stop = Arc::clone(&shared.lock().stop);
-    let deadline = Deadline::new(limit, stop);
+    let mut deadline = Deadline::new(limit, stop);
+    // The other lists are short, and are read before the photo in hand.
+    if matches!(list, List::Species) {
+        deadline = deadline.pausing(shared.limits.list_slice);
+    }
     running(
         shared,
         epoch,
@@ -1394,6 +1604,19 @@ fn ensure_prepared(
         Ok(()) => true,
         // Stopped, not broken: the album closed or Owlbum is closing.
         Err(_) if deadline.stopped() => false,
+        // The slice is over: the queue looks round and comes back to it.
+        Err(BackendError::NotYet { done, total }) => {
+            let mut s = shared.lock();
+            if s.list_ready.insert(t.id.clone(), false) != Some(false) {
+                // Its cache turned out not to be usable.
+                s.rebuild();
+            }
+            if let Some(step) = s.step.as_mut().filter(|p| p.preparing) {
+                step.done = done as u64;
+                step.total = total as u64;
+            }
+            false
+        }
         Err(e) => {
             tracing::warn!(target: "tagging", "{}: its word list on {} could not be made ready: {e}", t.name, t.model.id);
             shared.lock().not_working.insert(t.id.clone());
@@ -1611,12 +1834,20 @@ fn tag(
                     ));
                     loss(shared, Some(b), t);
                 }
-                Ok(Err(BackendError::Lost(_) | BackendError::Load(_))) | Err(_) => {
+                Ok(Err(
+                    BackendError::Lost(_) | BackendError::Load(_) | BackendError::NotYet { .. },
+                ))
+                | Err(_) => {
                     loss(shared, Some(b), t);
                     // No row: the photo is tried again.
-                    if let Some(l) = shared.lock().list.as_mut() {
-                        l.insert(id);
+                    let mut s = shared.lock();
+                    for step in s.steps.iter_mut().flatten() {
+                        if step.taggers.contains(&t.id) {
+                            step.ids.insert(id);
+                        }
                     }
+                    // Not at once, when it was the selected photo.
+                    s.focus.retain(|f| *f != id);
                 }
             }
         }
@@ -1764,7 +1995,10 @@ fn regenerate(
             Ok(Err(BackendError::Photo(message))) => {
                 return Err(AppError::new(ErrorCode::TaggingLost, message));
             }
-            Ok(Err(BackendError::Lost(_) | BackendError::Load(_))) | Err(_) => {
+            Ok(Err(
+                BackendError::Lost(_) | BackendError::Load(_) | BackendError::NotYet { .. },
+            ))
+            | Err(_) => {
                 b.unload(m.id);
                 shared.set_text(b);
                 if attempt == 2 {

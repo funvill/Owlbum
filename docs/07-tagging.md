@@ -59,7 +59,7 @@ A model's own thresholds are for its own list (a built-in CLIP model's for the k
 
 The threshold is the softmax share among the list with CLIP's logit scale of 100 (or the classifier's score). An own word list is turned into vectors by the model's text encoder ("a photo of {word}") the first time a tagger uses it, and kept while the model is loaded.
 
-**Other lists** (issue 290). Every CLIP model, built in or a CLIP species model, takes every list. Before a Match words tagger's first photo the tagging thread makes its list **ready** on the loaded model (`TagBackend::prepare`): the keyword list on a built-in CLIP model is ready from the load; any other list is embedded by the model's text encoder, or read from its cache. The keyword list and the species list are cached in the model's folder (so per model, and removed with it), in the format of the species cache (Custom models, layout (b)): BioCLIP's species list keeps its name `species-<list hash>.f32`; any other list is `words-<first 16 hex of the SHA-256 of its prompts>.f32`, so a changed list or prompt is embedded again. Own words are kept in memory only. Making a list ready runs like a load: the tagging bar shows the tagger's model loading, the log counts the names every 8 batches, it has the `species_list` limit (2 hours), closing the album stops it without marking the tagger not working, and the next run goes on from the `.part` file. A list that cannot be made ready puts only that tagger in the not-working set. On a built-in CLIP model the species list is given as "a photo of a {name}, a type of {bird or insect}." (CLIP's own prompt for bird datasets) rather than BioCLIP's taxonomic text. A CLIP species model opens its text encoder only when it must embed something (a list not cached yet, own words, or a search), and keeps it while it is loaded.
+**Other lists** (issue 290). Every CLIP model, built in or a CLIP species model, takes every list. Before a Match words tagger's first photo the tagging thread makes its list **ready** on the loaded model (`TagBackend::prepare`): the keyword list on a built-in CLIP model is ready from the load; any other list is embedded by the model's text encoder, or read from its cache. The keyword list and the species list are cached in the model's folder (so per model, and removed with it), in the format of the species cache (Custom models, layout (b)): BioCLIP's species list keeps its name `species-<list hash>.f32`; any other list is `words-<first 16 hex of the SHA-256 of its prompts>.f32`, so a changed list or prompt is embedded again. Own words are kept in memory only. Making a list ready runs like a load: the tagging bar shows the step (a species list: how many names are read), the log counts the names every 8 batches, it has the `species_list` limit (2 hours), closing the album stops it without marking the tagger not working, and the next run goes on from the `.part` file. A list that cannot be made ready puts only that tagger in the not-working set. On a built-in CLIP model the species list is given as "a photo of a {name}, a type of {bird or insect}." (CLIP's own prompt for bird datasets) rather than BioCLIP's taxonomic text. A CLIP species model opens its text encoder only when it must embed something (a list not cached yet, own words, or a search), and keeps it while it is loaded.
 
 **Checks.** `tagging_tagger_add` and `tagging_tagger_update` refuse, with `tagger_invalid` and `details.field`, a bad name (`name`), a Local program with no command or address, or one that is not on this computer (`program`), a time limit outside 1 to 600 seconds (`time_limit`), a model that is not in the catalogue or not of the method (`model`), a list the model cannot use or an empty or too long own list (`words`), a threshold outside (0, 1] (`threshold`) and a most-labels outside 1 to 100 (`max_labels`). A model that is not downloaded may be chosen: the tagger waits until it is.
 
@@ -590,14 +590,31 @@ The queue does nothing when:
 - tagging is paused;
 - a full scan of the album is running. Tagging starts when the scan finishes, so the two do not fight over the processor.
 
-When work starts, one query per active model lists the ids that need work, in photo id order (the order the scanner found them). The list is kept in memory and maintained as rows are written and photos arrive. It is rebuilt when the active models change.
+When work starts, the active taggers are put into steps (see Ordering), and one query per tagger lists the ids that need it, in photo id order (the order the scanner found them). The lists are kept in memory and maintained as rows are written and photos arrive. They are rebuilt when the active taggers change, and when a word list becomes ready.
 
 ### Ordering
 
-1. **The focus list first**, in order. The page sends `tagging_focus(ids)`: the selected photo, then the photos in the rows on screen, at most 200. The rows on screen are the rows the grid draws, including the two rows of overscan above and below the view, and only those whose rows have arrived. It sends it 500 ms after the selection, the scroll position or the query last changed, and only when the list differs from the last one sent. The queue keeps the first 1,000 ids it is given. A focus list sent during a scan, or before Start tagging, is kept for when tagging starts: the focus list orders the work, it never starts it.
-2. Then **scan order**: the next id in the list.
+**Fast jobs go over the whole album first** (#329, agreed by the owner). The taggers are put into steps, and a step starts when the one before it has no photo left:
 
-One photo is tagged at a time. For that photo the active models run one after the other: `describe`, then `keywords`.
+| Step | Taggers |
+|---|---|
+| Fast | Match words, and Classify without Look closer, when the model's estimate is under 1 second a photo. A model the user added has no measured speed, and counts as fast. |
+| Slow | Describe, Look closer, models of 1 second a photo or more, and Local programs, whose time is not known. |
+| Waiting for its list | A Match words tagger whose species list is not ready (no finished cache in the model's folder). When no other step has work, the list is made ready; then the tagger joins the fast step and its photos are tagged. |
+
+So tags arrive in minutes, not at the pace of the descriptions, and the species list holds up no other job. A step with no tagger does not exist: one tagger, or several fast ones, make one step.
+
+Within this:
+
+1. **The selected photo first**, the first of the focus list: it gets every job of the fast and the slow step at once, so a description does not wait for the album's tags.
+2. **Then the rest of the focus list**, in order, in each step. They do not get their slow jobs before the album's fast ones: a screen of 200 photos would hold those up for 20 minutes.
+3. **Then scan order**: the next id in the step's list.
+
+**The focus list.** The page sends `tagging_focus(ids)`: the selected photo, then the photos in the rows on screen, at most 200. The rows on screen are the rows the grid draws, including the two rows of overscan above and below the view, and only those whose rows have arrived. It sends it 500 ms after the selection, the scroll position or the query last changed, and only when the list differs from the last one sent. The queue keeps the first 1,000 ids it is given. A focus list sent during a scan, or before Start tagging, is kept for when tagging starts: the focus list orders the work, it never starts it.
+
+One photo is tagged at a time. For that photo the step's taggers run one after the other, in list order.
+
+**The species list is made ready in slices** of 20 seconds (`list_slice`), and never less than one batch of names, so a slow computer gets further each time. The progress is kept in the cache's `.part` file. Between slices the queue looks round: Regenerate, a pause, new photos and a newly selected photo do not wait for the list.
 
 ### Tagging one photo
 
@@ -605,7 +622,7 @@ One photo is tagged at a time. For that photo the active models run one after th
 tag(photo):
   if the file is no longer there: skip it (the scanner will mark it missing)
   image = the medium thumbnail, or none
-  for m in active models, describe first:
+  for m in the step's models, in list order:
     if the photo has a current row for m: continue
     if a copy has a current row for m: copy it; continue
     if no image:                         row = failed, "Couldn't read the photo."
@@ -668,14 +685,22 @@ tagging_progress {
   not_working: string[],     // parts, in the order describe, keywords, species
   problem:     string | null // why tagging stopped by itself
   runtime_missing: boolean // ONNX Runtime was not found ("Downloading the runtime"): with `problem` when every tagger needs a model; alone while Local programs keep tagging (#298)
+  step: null | {              // the step at hand, when there is more than one, or while a species list is made ready (#329)
+    number, of: number,       // 1 for the first
+    taggers:   string[],      // the names of its taggers
+    preparing: boolean,       // making a species list ready: done and total count its names, not photos
+    done, total: number       // photos that need nothing more in this step, of the eligible ones
+  }
 }
 ```
+
+`done` at the top counts photos with every job done, so it hardly moves before the last step. The bar shows the step's own count instead.
 
 A photo with a failed row counts as failed, never as done. Photos are counted, not pictures: two copies count as two.
 
 The counts come from one query when an album opens, when a scan finishes, and when the active models change. After that they are kept up to date in memory as rows are written. Reading the status changes nothing: parts join or leave the not-working set only through the events listed under Failure states.
 
-The event is emitted on every change of `paused`, `started`, `running`, `not_working` or `problem`, and otherwise at most 4 times a second while the counts move. `tagging_status()` returns the same payload, for when the page loads. The page never polls.
+The event is emitted on every change of `paused`, `started`, `running`, `not_working`, `problem` or the step, and otherwise at most 4 times a second while the counts move. `tagging_status()` returns the same payload, for when the page loads. The page never polls.
 
 ### Telling the page that tags changed
 
@@ -917,7 +942,8 @@ The first row that matches wins:
 | `not_working` is not empty and not `running` | "Tagging is not working: a chosen model is damaged or would not load." in `--error`, with **Settings** and **Try again** (`tagging_restart`). |
 | Not `started`, not `running`, not `paused`, and `done + failed < total` | "{n} photos are not tagged yet." ("1 photo is not tagged yet."; n is `total - done - failed`), with **Start tagging** (`tagging_start`) and a dismiss (x) button (owner's feedback on 0.2.4, #299). |
 | `running`, or `started` with `done + failed < total` | A bar filled to `(done + failed) / total`, "Tagging {done + failed} of {total}", then " (estimate: {time})" once the tooltip's time left is known ("15 min", "1 h 40 min", "under 1 min"; owner's feedback on 0.1.7, #228), then " · {failed} failed" when `failed` is above 0, **Pause**, and the dismiss (x) button. Started while the folder is still being read, the bar shows at once and waits for the scan. |
-| `paused` and `done + failed < total` | The same bar and text with " · paused" at the end, **Resume**, and the dismiss (x) button. |
+| The same, with a `step` (#329) | The bar and the numbers are the step's: "Tagging 340 of 2,140 · step 1 of 2 (estimate: 3 min) · 3 failed". The estimate is for the step, from the pace since it started. While a species list is made ready: "Reading the species list: 4,100 of 31,344 names · step 3 of 3 (estimate: 35 min)". With one step only, "step 1 of 1" is left out. |
+| `paused` and `done + failed < total`, or with a `step` | The same bar and text with " · paused" at the end, **Resume**, and the dismiss (x) button. |
 | `done + failed == total` and `failed` is above 0 | "{failed} photos could not be tagged." ("1 photo could not be tagged."), with **Try failed photos again** (`tagging_retry_failed`) and a close button that hides the line until the counts next change. |
 | Otherwise (finished, nothing failed) | Nothing. |
 
@@ -926,6 +952,7 @@ The first row that matches wins:
 | Row | Tooltip |
 |---|---|
 | Running | "Photo tagging: describing photos with Florence-2 base and finding keywords with CLIP base, 120 of 2,000 done, 3 failed, about 15 minutes left". Each chosen part is named with its model (read with `tagging_models` when a run starts; "tagging photos on this computer" until it answers). The failed part shows only when above 0. The time left is the page's own: the photos still to tag at the pace since the run started, shown once 3 photos and 10 seconds have gone by ("less than a minute", "about N minutes", above 90 minutes "about N hours"). |
+| Running, with a `step` (#329) | "Photo tagging, step 1 of 2: Tags and Water, 340 of 2,140 photos done, 3 failed, about 3 minutes left in this step", with the step's taggers by name; or "Photo tagging, step 3 of 3: reading the species list for Birds and animals, 4,100 of 31,344 names. This is done once, after the other jobs". |
 | Not started | "Photo tagging has not started: 1,880 photos are not tagged yet. Start tagging to tag them." |
 | Started, waiting for the scan | "Photo tagging will start when the folder has been read: 120 of 2,000 done." |
 | Paused | "Photo tagging is paused: 120 of 2,000 done. Resume to go on." |
@@ -1140,7 +1167,7 @@ Designed and verified on #246. A CLIP model gives a vector for a picture and one
 | Prompt | BioCLIP's "taxonomic and common name" text: `a photo of Animalia Chordata Aves Passeriformes Corvidae Cyanocitta cristata with common name Blue Jay.` (without ` with common name ...` when there is none). Token ids are cut to L (keeping the end token) or padded with the end token. |
 | Label | The common name in lower case, spaces collapsed; `genus species` in lower case when there is no common name. |
 
-**The list's vectors are made once and cached.** Before the first photo of a tagger with the species list (a load before issue 290) the 31,344 prompts run through the text encoder in batches of 64, as unit vectors, into `<model folder>/species-<first 16 hex of the list's SHA-256>.f32` (the 8 bytes `OWLSPV1` and a zero byte, D and N as little-endian u32, then N x D float32; 64 MB for BioCLIP). Every 8 batches the progress is written to `species-<hash>.part`, so a load that is stopped resumes where it stopped. Later loads read the file (about a second). A changed list has another hash and is embedded again. The first load is slow (about 80 to 100 ms a name on the busy 4-thread development machine, so 40 to 50 minutes; less on a faster machine): it has its own limit, `species_list` = 2 hours, instead of the 180 s load limit, and closing the album or Owlbum stops it without marking the part not working. Removing the model deletes its folder with the cache. While it runs the tagging bar shows the part loading; the log says how far it got.
+**The list's vectors are made once and cached.** When no other job has work left (#329), and before the first photo of a tagger with the species list, the 31,344 prompts run through the text encoder in batches of 64, as unit vectors, into `<model folder>/species-<first 16 hex of the list's SHA-256>.f32` (the 8 bytes `OWLSPV1` and a zero byte, D and N as little-endian u32, then N x D float32; 64 MB for BioCLIP). Every 8 batches the progress is written to `species-<hash>.part`, so a load that is stopped resumes where it stopped. Later loads read the file (about a second). A changed list has another hash and is embedded again. The first load is slow (about 80 to 100 ms a name on the busy 4-thread development machine, so 40 to 50 minutes; less on a faster machine): it has its own limit, `species_list` = 2 hours, instead of the 180 s load limit, and closing the album or Owlbum stops it without marking the part not working. Removing the model deletes its folder with the cache. While it runs the tagging bar says how many names are read ("The tagging bar"), and so does the log.
 
 Verified model (2026-11-28): [`jsteinshouer/trail-bingo-bioclip-onnx`](https://huggingface.co/jsteinshouer/trail-bingo-bioclip-onnx) @ `25d50dd481d6a748ce78c8bc513a420bf7d3d279`, MIT, BioCLIP (ViT-B/16) exported by open_clip and `torch.onnx`: `image_encoder_fp16.onnx` 172,899,543 bytes (`pixel_values [batch, 3, 224, 224]` to `embeddings [batch, 512]`), `text_encoder_fp16.onnx` 127,573,460 bytes (`input_ids [batch, 77]` to `embeddings [batch, 512]`), weights stored as float16 and computed as float32, `tokenizer.json`; 302 MB in all. Results on Wikipedia photos are on #246; the opt-in test `a_clip_species_model_when_one_is_given` (`OWLBUM_TEST_CLIP`, `OWLBUM_TEST_CLIP_PHOTOS`) runs it through Owlbum's runner. BioCLIP 2 (ViT-L/14) is better, notably on insects, but its exports with both encoders were 858 MB and float16-only (half a second a name, 4 s a photo on the processor) on that date; one fits once a float32-math or int8 export appears (the limit was then 600 MB; it is 2 GB since issue 310). Exports with only an image encoder (most BioCLIP 2 ones) cannot embed the list and are refused ("it has no image and text encoder ONNX files").
 
@@ -1473,7 +1500,7 @@ Photos are named by id. Every error is an `AppError` with a stable code.
 
 | Event | Payload | Defined in |
 |---|---|---|
-| `tagging_progress` | `{ total, done, failed, paused, started, running, not_working, problem, runtime_missing }` | Status |
+| `tagging_progress` | `{ total, done, failed, paused, started, running, not_working, problem, runtime_missing, step }` | Status |
 | `runtime_download_progress` | `{ received, total, error, finished }` | Downloading the runtime |
 | `download_progress` | `{ model, received, total, error, finished }` | Model download |
 | `album_changed` | `{ revision, reason: "tags" }` | Telling the page that tags changed |

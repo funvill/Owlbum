@@ -144,6 +144,8 @@ pub struct FakeControl {
 struct ControlState {
     fail_next_load: bool,
     fail_next_prepare: bool,
+    /// The next word list pauses this many times before it is ready.
+    prepare_pauses: usize,
     prepares: Vec<(&'static str, String)>,
     lost_left: usize,
     delay: Duration,
@@ -161,6 +163,12 @@ impl FakeControl {
     /// The next load fails.
     pub fn fail_next_load(&self) {
         self.state().fail_next_load = true;
+    }
+
+    /// The next species list pauses `times` times before it is ready, as the
+    /// real one does when its slice is over.
+    pub fn pause_prepare(&self, times: usize) {
+        self.state().prepare_pauses = times;
     }
 
     /// The next word list made ready fails.
@@ -356,6 +364,15 @@ impl TagBackend for FakeBackend {
         s.prepares.push((m.id, name.clone()));
         if std::mem::take(&mut s.fail_next_prepare) {
             return Err(BackendError::Load("the fake was told to fail".into()));
+        }
+        if *words == Words::Species && s.prepare_pauses > 0 {
+            s.prepare_pauses -= 1;
+            drop(s);
+            std::thread::sleep(Duration::from_millis(5));
+            return Err(BackendError::NotYet {
+                done: 10,
+                total: 30,
+            });
         }
         self.ready.push((m.id, name));
         Ok(())

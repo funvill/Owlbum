@@ -15,6 +15,7 @@ import {
   startTagging,
   taggingAction,
   useTaggingStore,
+  workDone,
   type TaggingState,
 } from "./tagging";
 
@@ -37,10 +38,26 @@ export function taggingAbout(p: TaggingProgress, models: TaggingState["models"],
   if (p.problem === null && p.runtime_missing) return a.runtimeMissingSome;
   if (p.problem !== null && !p.running) return a.stopped(p.problem);
   if (p.not_working.length > 0 && !p.running) return a.notWorking;
-  if (!p.running && p.paused && seen < p.total) return a.paused(seen, p.total);
+  if (!p.running && p.paused && (seen < p.total || p.step !== null)) {
+    const work = p.step?.preparing ? { seen, total: p.total } : workDone(p);
+    return a.paused(work.seen, work.total);
+  }
   if (!p.running && !p.started && seen < p.total) return a.notStarted(p.total - seen);
   if (!p.running && seen < p.total) return a.waiting(seen, p.total);
   if (!p.running) return a.finished(p.failed);
+  const step = p.step;
+  if (step !== null) {
+    const still = secondsLeft(p, since);
+    const doing = step.preparing
+      ? a.preparing(a.list(step.taggers), step.done, step.total)
+      : a.stepPhotos(a.list(step.taggers), step.done, step.total);
+    return (
+      a.step(step.number, step.of) +
+      doing +
+      (p.failed > 0 ? a.failed(p.failed) : "") +
+      (still === null ? "" : step.of > 1 ? a.leftInStep(still) : a.left(still))
+    );
+  }
   const parts = [
     ...(models?.describe != null ? [a.describing(models.describe)] : []),
     ...(models?.keywords != null ? [a.keywords(models.keywords)] : []),
@@ -172,7 +189,7 @@ export function TaggingBar() {
       </Line>
     );
   }
-  const paused = !p.running && p.paused && seen < p.total;
+  const paused = !p.running && p.paused && (seen < p.total || p.step !== null);
   // Nothing is tagged until the user asks (owner's feedback on 0.2.4, issue 299).
   if (!p.running && !p.started && !p.paused && seen < p.total) {
     return (
@@ -190,8 +207,10 @@ export function TaggingBar() {
   // Started while the folder is still being read: the bar waits with it.
   if (p.running || paused || (p.started && seen < p.total)) {
     const left = secondsLeft(p, since);
+    const work = workDone(p);
     const label =
-      t.progress(seen, p.total) +
+      (p.step?.preparing ? t.preparing(work.seen, work.total) : t.progress(work.seen, work.total)) +
+      (p.step !== null && p.step.of > 1 ? t.stepPart(p.step.number, p.step.of) : "") +
       (left === null ? "" : t.estimatePart(left)) +
       (p.failed > 0 ? t.failedPart(p.failed) : "") +
       (paused ? t.pausedPart : "");
@@ -199,7 +218,7 @@ export function TaggingBar() {
       <Line about={about} status={false}>
         <>
           <div className="ow-tagging-bar__progress">
-            <ProgressBar label={label} name={t.label} value={seen} max={p.total} description={about} />
+            <ProgressBar label={label} name={t.label} value={work.seen} max={work.total} description={about} />
           </div>
           <Button size="sm" onClick={pause(!paused)}>
             {paused ? t.resume : t.pause}

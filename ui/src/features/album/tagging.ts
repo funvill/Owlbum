@@ -20,7 +20,7 @@ export interface TaggingState {
    * with `tagging_models` when a run starts; for the bar's tooltip.
    */
   models: { describe: string | null; keywords: string | null; species?: string | null } | null;
-  /** When this run was first seen running, and how many photos were seen then: the time left is worked out from it. */
+  /** When this run, or its step, was first seen running, and how many were seen then: the time left is worked out from it. */
   since: { at: number; seen: number } | null;
   /**
    * Downloading ONNX Runtime after the user asked (docs/07-tagging.md,
@@ -85,29 +85,46 @@ async function readModels(): Promise<void> {
   }
 }
 
-/** A new status: a run that starts is timed from here, and its models are read. */
+/**
+ * How far the work at hand is: the step's own count when there is more than
+ * one step (issue 329), since no photo is done until the last one; else the
+ * photos done and failed.
+ */
+export function workDone(p: TaggingProgress): { seen: number; total: number } {
+  return p.step === null ? { seen: p.done + p.failed, total: p.total } : { seen: p.step.done, total: p.step.total };
+}
+
+/** True when `p` is timed apart from `before`: another step, or a word list whose first count says how much an earlier run had read. */
+function anotherStep(p: TaggingProgress, before: TaggingProgress | null): boolean {
+  const a = before?.step ?? null;
+  const b = p.step;
+  if (a === null || b === null) return a !== b;
+  return a.number !== b.number || a.preparing !== b.preparing || (b.preparing && a.done === 0 && b.done > 0);
+}
+
+/** A new status: a run or a step that starts is timed from here; a run's models are read. */
 function arrived(p: TaggingProgress): void {
   const before = useTaggingStore.getState();
-  const seen = p.done + p.failed;
   const starts = p.running && (before.since === null || !(before.progress?.running ?? false));
+  const timed = starts || anotherStep(p, before.progress);
   useTaggingStore.setState({
     progress: p,
-    since: !p.running ? null : starts ? { at: now(), seen } : before.since,
+    since: !p.running ? null : timed ? { at: now(), seen: workDone(p).seen } : before.since,
   });
   if (starts) void readModels();
 }
 
 /**
- * The seconds tagging still needs, from the pace since the run started:
+ * The seconds the run, or its step, still needs, from the pace since it started:
  * none until 3 photos and 10 seconds have gone by.
  */
 export function secondsLeft(p: TaggingProgress, since: TaggingState["since"], at = now()): number | null {
   if (since === null || !p.running) return null;
-  const seen = p.done + p.failed;
+  const { seen, total } = workDone(p);
   const did = seen - since.seen;
   const took = (at - since.at) / 1000;
   if (did < 3 || took < 10) return null;
-  return Math.max(0, ((p.total - seen) * took) / did);
+  return Math.max(0, ((total - seen) * took) / did);
 }
 
 /** The counts as one string: closing the line hides it until this changes. */

@@ -150,6 +150,7 @@ export const idleProgress: TaggingProgress = {
   not_working: [],
   problem: null,
   runtime_missing: false,
+  step: null,
 };
 
 /** A tagger list holding `taggers`. */

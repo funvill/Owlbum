@@ -24,6 +24,14 @@ the window's title shows the version that is running.
 
 ### Changed
 
+- Photo tagging does the fast jobs, such as Tags, for the whole album
+  first, and then the slow ones, such as Descriptions, so you can search by
+  tags in minutes. The photo you select still gets every job at once. The
+  tagging bar says which step it is at (#329).
+- The species list for birds and insects no longer holds up the other jobs
+  while it is read for the first time. It is read after them, the tagging
+  bar counts the names, and Regenerate, Pause and new photos do not wait
+  for it (#329).
 - Settings, Photo tagging now asks what you would like to know about your
   photos: Tags, Descriptions, or Birds and animals. Each has a recommended
   model with its size, licence and an estimate of the time for the open

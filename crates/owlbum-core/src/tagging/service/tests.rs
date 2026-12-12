@@ -663,7 +663,7 @@ fn remove_deletes_the_files_and_drops_its_taggers() {
 // -------------------------------------------------------------- queue --
 
 #[test]
-fn the_queue_tags_describe_then_keywords_and_counts() {
+fn the_queue_runs_every_job_and_counts() {
     let mut fx = Fx::new(&["lake.jpg", "harbour boats.jpg", "sub/dog park.jpg"]);
     fx.choose(Some(D), Some(K));
     fx.open();
@@ -674,13 +674,7 @@ fn the_queue_tags_describe_then_keywords_and_counts() {
     assert_eq!(d.objects[0].label, "lake");
     let k = fx.row("harbour boats.jpg", K).unwrap();
     assert_eq!(k.keywords[0].label, "harbour");
-    let runs = fx.control.runs();
-    assert_eq!(runs[0].0, Method::Describe);
-    assert_eq!(runs[1].0, Method::MatchWords);
-    assert_eq!(
-        runs[0].1, runs[1].1,
-        "both models run on one photo before the next"
-    );
+    assert_eq!(fx.control.runs().len(), 6);
     // The labels and search follow.
     let id = fx.id("lake.jpg");
     let labels: Vec<String> = fx
@@ -939,10 +933,11 @@ fn a_word_list_is_made_ready_once_before_the_first_photo() {
         .unwrap();
     fx.open();
     assert_eq!(fx.finished().done, 2);
-    // Each list once, however many photos: the keyword list needs none.
+    // Each list once, however many photos: the keyword list needs none, and
+    // the species list waits for the other tagger's photos.
     assert_eq!(
         fx.control.prepares(),
-        [(K, "species".to_owned()), (K, "own:lake".to_owned())]
+        [(K, "own:lake".to_owned()), (K, "species".to_owned())]
     );
     let birds = fx
         .tagger_row("robin lake.jpg", tagger::SPECIES_ID, K)
@@ -950,6 +945,125 @@ fn a_word_list_is_made_ready_once_before_the_first_photo() {
     assert_eq!(birds.keywords[0].label, "robin");
     let owl = fx.tagger_row("owl.jpg", tagger::SPECIES_ID, K).unwrap();
     assert_eq!(owl.keywords[0].label, "owl");
+}
+
+/// The runs so far, as "method name".
+fn ran(fx: &Fx) -> Vec<String> {
+    fx.control
+        .runs()
+        .into_iter()
+        .map(|(m, n)| {
+            let m = if m == Method::Describe { "D" } else { "K" };
+            format!("{m} {}", n.trim_end_matches(".jpg"))
+        })
+        .collect()
+}
+
+#[test]
+fn the_fast_jobs_go_over_the_album_first_then_the_slow_ones() {
+    let mut fx = Fx::new(&["a.jpg", "b.jpg", "c.jpg"]);
+    fx.choose(Some(D), Some(K));
+    fx.open();
+    let s = fx.finished();
+    assert_eq!((s.done, s.step), (3, None));
+    assert_eq!(ran(&fx), ["K a", "K b", "K c", "D a", "D b", "D c"]);
+    // The page was told of each step, in order.
+    let steps: Vec<(u64, u64, String)> = fx
+        .events
+        .0
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(n, v)| *n == "tagging_progress" && !v["step"].is_null())
+        .map(|(_, v)| {
+            let s = &v["step"];
+            assert_eq!((&s["total"], &s["preparing"]), (&3.into(), &false.into()));
+            (
+                s["number"].as_u64().unwrap(),
+                s["of"].as_u64().unwrap(),
+                s["taggers"][0].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect();
+    assert!(steps.is_sorted(), "{steps:?}");
+    assert_eq!(steps.first().unwrap().0, 1, "{steps:?}");
+    assert_eq!(steps.last().unwrap().0, 2, "{steps:?}");
+    assert_eq!(steps[0].1, 2);
+    assert_ne!(steps[0].2, steps.last().unwrap().2);
+}
+
+#[test]
+fn the_selected_photo_gets_every_job_and_the_screen_comes_first_in_each_step() {
+    let mut fx = Fx::new(&["a.jpg", "b.jpg", "c.jpg", "d.jpg"]);
+    fx.choose(Some(D), Some(K));
+    // Held by a scan until the focus is set.
+    fx.scanning.store(true, Ordering::Relaxed);
+    fx.open();
+    let (d, c) = (fx.id("d.jpg"), fx.id("c.jpg"));
+    fx.tagging.runtime().focus(&[d, c]);
+    fx.scanning.store(false, Ordering::Relaxed);
+    fx.finished();
+    assert_eq!(
+        ran(&fx),
+        ["K d", "D d", "K c", "K a", "K b", "D c", "D a", "D b"]
+    );
+}
+
+#[test]
+fn a_species_list_that_is_not_ready_holds_up_no_other_job() {
+    let mut fx = Fx::new(&["robin.jpg", "owl.jpg"]);
+    fx.install(D);
+    fx.install(K);
+    set_parts(&fx.tagging, Some(D), None).unwrap();
+    // First in the list, and it still waits.
+    fx.tagging
+        .add_tagger(&with_list("Birds", K, tagger::WordList::Species))
+        .unwrap();
+    fx.tagging
+        .add_tagger(&own_words("Water", K, &["owl"]))
+        .unwrap();
+    // The list never gets done until the test says so.
+    fx.control.pause_prepare(usize::MAX);
+    fx.open();
+    let s = fx.until("the list being made ready", |s| {
+        s.step.as_ref().is_some_and(|p| p.preparing && p.done > 0)
+    });
+    let step = s.step.unwrap();
+    assert_eq!((step.number, step.of), (3, 3));
+    assert_eq!((step.done, step.total), (10, 30));
+    assert_eq!(step.taggers, ["Birds"]);
+    assert!(s.running);
+    assert_eq!(s.done, 0, "no photo has every job yet");
+    // Every other job is finished and stored.
+    assert_eq!(ran(&fx).len(), 4);
+    for photo in ["robin.jpg", "owl.jpg"] {
+        assert!(fx.row(photo, D).is_some(), "{photo}");
+        assert!(fx.tagger_row(photo, tagger::SPECIES_ID, K).is_none());
+    }
+    // Regenerate and a new photo do not wait for it.
+    fx.tagging
+        .regenerate(fx.album(), fx.id("owl.jpg"), None)
+        .unwrap();
+    write_jpeg(&fx.root.join("lake.jpg"), 200);
+    fx.scanner
+        .as_ref()
+        .unwrap()
+        .scan_and_wait(Request::default());
+    fx.tagging.runtime().album_changed();
+    fx.until("the new photo", |_| fx.row("lake.jpg", D).is_some());
+    // Pause stops it between slices.
+    fx.tagging.runtime().pause(true);
+    fx.until("the pause", |s| !s.running);
+    let n = fx.control.prepares().len();
+    std::thread::sleep(Duration::from_millis(60));
+    assert_eq!(fx.control.prepares().len(), n);
+    fx.tagging.runtime().pause(false);
+    // Once it is ready, its photos are tagged.
+    fx.control.pause_prepare(0);
+    let s = fx.finished();
+    assert_eq!((s.total, s.done, s.step), (3, 3, None));
+    let birds = fx.tagger_row("robin.jpg", tagger::SPECIES_ID, K).unwrap();
+    assert_eq!(birds.keywords[0].label, "robin");
 }
 
 #[test]

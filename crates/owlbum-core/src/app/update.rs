@@ -262,9 +262,31 @@ pub fn on_path(program: &str, path: Option<&std::ffi::OsStr>) -> bool {
     path.is_some_and(|p| std::env::split_paths(p).any(|dir| dir.join(program).is_file()))
 }
 
-/// `pkexec`'s exit code when the user dismissed the password prompt (or
-/// was not allowed): the install is called off without a message.
-pub const PKEXEC_DISMISSED: [i32; 2] = [126, 127];
+/// How `pkexec dpkg -i` ended, by its exit code: installed, or why not
+/// (docs/08, "Install"). `pkexec` ends with 126 when the user closed the
+/// password prompt, and with 127 when permission was not given or could not
+/// be asked for at all, as when no password agent runs (issue 324).
+pub fn deb_ended(code: Option<i32>, version: &str) -> Result<(), String> {
+    let why = match code {
+        Some(0) => return Ok(()),
+        Some(126) => "the password prompt was closed.".to_owned(),
+        Some(127) => {
+            "your system did not give permission, or could not ask for the administrator password."
+                .to_owned()
+        }
+        Some(code) => format!("dpkg ended with code {code}."),
+        None => "dpkg was stopped.".to_owned(),
+    };
+    Err(deb_by_hand(&why, version))
+}
+
+/// A `.deb` that did not install: why, and how to install it by hand.
+pub fn deb_by_hand(why: &str, version: &str) -> String {
+    format!(
+        "{why} To install it yourself, download the .deb from the release page and run: \
+         sudo apt install ./Owlbum_{version}_amd64.deb"
+    )
+}
 
 #[cfg(test)]
 mod tests {
@@ -376,6 +398,26 @@ mod tests {
         );
         assert!(feed_status(403).is_err());
         assert!(feed_status(503).is_err());
+    }
+
+    #[test]
+    fn a_deb_install_that_did_not_happen_says_why_and_how_to_do_it_by_hand() {
+        assert_eq!(deb_ended(Some(0), "0.2.20"), Ok(()));
+
+        let closed = deb_ended(Some(126), "0.2.20").unwrap_err();
+        assert!(closed.starts_with("the password prompt was closed."));
+        // No password agent: nothing was ever asked (issue 324).
+        let unasked = deb_ended(Some(127), "0.2.20").unwrap_err();
+        assert!(unasked.starts_with("your system did not give permission"));
+        let dpkg = deb_ended(Some(2), "0.2.20").unwrap_err();
+        assert!(dpkg.starts_with("dpkg ended with code 2."));
+        let stopped = deb_ended(None, "0.2.20").unwrap_err();
+        assert!(stopped.starts_with("dpkg was stopped."));
+
+        for said in [closed, unasked, dpkg, stopped] {
+            assert!(said.ends_with("sudo apt install ./Owlbum_0.2.20_amd64.deb"));
+            assert_eq!(reason(&said), said, "shown whole, on one line");
+        }
     }
 
     #[test]

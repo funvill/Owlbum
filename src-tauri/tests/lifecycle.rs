@@ -15,7 +15,7 @@ use common::invoke;
 use owlbum_core::app::update::{InstallCheck, UpdateMessage, UpdateState, UpdateStateKind};
 use owlbum_core::app::whats_new::WhatsNewEntry;
 use owlbum_core::appdata::{AppData, Settings};
-use owlbum_lib::update::{Installed, UpdateSource, Updates};
+use owlbum_lib::update::{UpdateSource, Updates};
 use serde_json::json;
 use tauri::test::{MockRuntime, mock_builder};
 use tauri::{Listener, Manager};
@@ -114,7 +114,7 @@ impl UpdateSource for Fake {
             None => InstallCheck::Go,
         }
     }
-    fn install(&self) -> Result<Installed, String> {
+    fn install(&self) -> Result<(), String> {
         Err("not in a test".into())
     }
 }

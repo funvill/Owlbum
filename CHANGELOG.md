@@ -9,6 +9,13 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Fixed
+
+- On Linux, when the `.deb` update could not ask for the administrator
+  password, or the password prompt was closed, Owlbum started the old
+  version again without a word. It now says that the update did not
+  install, why, and how to install it by hand (#324).
+
 ## [0.2.21] - 2026-12-10
 
 ### Fixed

@@ -28,17 +28,7 @@ pub trait UpdateSource: Send + Sync {
     fn install_check(&self) -> rules::InstallCheck;
     /// Installs the new version. On Windows the installer takes over and
     /// this process ends.
-    fn install(&self) -> Result<Installed, String>;
-}
-
-/// How an install ended without failing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Installed {
-    /// The new version is in place: it starts now.
-    Done,
-    /// The user dismissed the system's password prompt: the current
-    /// version starts again, with no message.
-    CalledOff,
+    fn install(&self) -> Result<(), String>;
 }
 
 struct Inner {
@@ -389,13 +379,9 @@ pub fn after_close<R: Runtime>(app: &AppHandle<R>) {
     };
     match source.install() {
         // On Windows the installer starts the new version itself.
-        Ok(Installed::Done) if cfg!(windows) => app.exit(0),
+        Ok(()) if cfg!(windows) => app.exit(0),
         // Linux: the new AppImage or package is in place; start it.
-        Ok(Installed::Done) => app.restart(),
-        Ok(Installed::CalledOff) => {
-            tracing::info!(target: "update", "the password prompt was dismissed; starting this version again");
-            app.restart();
-        }
+        Ok(()) => app.restart(),
         Err(e) => {
             tracing::error!(target: "update", "the install failed: {e}; starting this version again");
             if let Some(data) = app.try_state::<AppData>() {
@@ -564,7 +550,7 @@ impl<R: Runtime> UpdateSource for PluginSource<R> {
         )
     }
 
-    fn install(&self) -> Result<Installed, String> {
+    fn install(&self) -> Result<(), String> {
         let update = self
             .offered
             .lock()
@@ -578,12 +564,9 @@ impl<R: Runtime> UpdateSource for PluginSource<R> {
             .take()
             .ok_or("the downloaded update is gone.")?;
         if package() == rules::Package::Deb {
-            return install_deb(&bytes);
+            return install_deb(&bytes, &update.version);
         }
-        update
-            .install(bytes)
-            .map(|()| Installed::Done)
-            .map_err(|e| e.to_string())
+        update.install(bytes).map_err(|e| e.to_string())
     }
 }
 
@@ -601,9 +584,9 @@ fn package() -> rules::Package {
 }
 
 /// A `.deb` through `pkexec dpkg -i` (docs/08, "Install"). Done here, not
-/// by the plugin, so a dismissed password prompt calls the install off
-/// instead of falling back to other password programs.
-fn install_deb(bytes: &[u8]) -> Result<Installed, String> {
+/// by the plugin, so a closed password prompt ends the install instead of
+/// falling back to other password programs.
+fn install_deb(bytes: &[u8], version: &str) -> Result<(), String> {
     let folder = std::env::temp_dir().join(format!("owlbum-update-{}", std::process::id()));
     std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
     let file = folder.join("owlbum.deb");
@@ -614,17 +597,17 @@ fn install_deb(bytes: &[u8]) -> Result<Installed, String> {
                 .arg("dpkg")
                 .arg("-i")
                 .arg(&file)
-                .status()
-                .map_err(|e| format!("pkexec could not start: {e}"))
+                .output()
+                .map_err(|e| format!("pkexec could not start: {e}."))
         });
     let _ = std::fs::remove_dir_all(&folder);
-    let status = ran?;
-    match status.code() {
-        Some(0) => Ok(Installed::Done),
-        Some(code) if rules::PKEXEC_DISMISSED.contains(&code) => Ok(Installed::CalledOff),
-        Some(code) => Err(format!("dpkg ended with code {code}.")),
-        None => Err("dpkg was stopped.".to_owned()),
+    let ran = ran.map_err(|e| rules::deb_by_hand(&e, version))?;
+    let ended = rules::deb_ended(ran.status.code(), version);
+    if ended.is_err() {
+        let said = String::from_utf8_lossy(&ran.stderr);
+        tracing::warn!(target: "update", "pkexec dpkg {}: {}", ran.status, said.trim());
     }
+    ended
 }
 
 /// What the feed answers now, by its status alone (a GET, redirects

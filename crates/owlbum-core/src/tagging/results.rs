@@ -138,13 +138,22 @@ pub fn found_objects(raw: &str) -> Vec<Found> {
 /// The labels of a Florence-2 `<OD>` answer, counted: sorted by count
 /// descending then label.
 pub fn count_objects(raw: &str) -> Vec<ObjectCount> {
-    let mut counts: std::collections::BTreeMap<String, u32> = Default::default();
-    for (label, _) in located(raw) {
+    let found = located(raw);
+    object_counts(found.iter().map(|(label, _)| label.as_str()))
+}
+
+/// Count located labels, with the most frequent first.
+pub(crate) fn object_counts<'a>(labels: impl IntoIterator<Item = &'a str>) -> Vec<ObjectCount> {
+    let mut counts: std::collections::BTreeMap<&str, u32> = Default::default();
+    for label in labels {
         *counts.entry(label).or_default() += 1;
     }
     let mut out: Vec<ObjectCount> = counts
         .into_iter()
-        .map(|(label, count)| ObjectCount { label, count })
+        .map(|(label, count)| ObjectCount {
+            label: label.to_owned(),
+            count,
+        })
         .collect();
     out.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.label.cmp(&b.label)));
     out

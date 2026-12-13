@@ -39,6 +39,7 @@ use super::backend::Deadline;
 use super::catalogue::{Family, Licence, Method, ModelChoice, Size};
 use super::results::Scoring;
 use super::tagger::clean_word;
+use crate::regions::Rect;
 use crate::text::tagging as words;
 
 mod tree;
@@ -115,6 +116,14 @@ pub struct ProgramLabel {
     pub score: f32,
 }
 
+/// A located label on the upright picture the program received.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct ProgramRegion {
+    pub label: String,
+    pub score: Option<f32>,
+    pub rect: Rect,
+}
+
 /// A reply, checked and cleaned: what is stored, and what "Test on this
 /// photo" shows.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
@@ -122,6 +131,9 @@ pub struct ProgramReply {
     pub text: Option<String>,
     /// Best first, lower case, those under the threshold left out.
     pub labels: Vec<ProgramLabel>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub regions: Option<Vec<ProgramRegion>>,
 }
 
 /// Why a run gave no reply.
@@ -701,6 +713,7 @@ pub fn parse_reply(raw: &str, scoring: &Scoring) -> Result<ProgramReply, String>
         return Err(words::REPLY_TOO_MANY.to_owned());
     }
     let mut labels: Vec<ProgramLabel> = Vec::new();
+    let mut regions = Vec::new();
     for (i, item) in list.iter().enumerate() {
         let (label, score) = match item {
             Value::String(s) => (s.as_str(), 1.0),
@@ -721,6 +734,15 @@ pub fn parse_reply(raw: &str, scoring: &Scoring) -> Result<ProgramReply, String>
         if label.is_empty() {
             continue;
         }
+        if score >= scoring.threshold
+            && let Some(rect) = reply_box(item)
+        {
+            regions.push(ProgramRegion {
+                label: label.clone(),
+                score: item.get("score").and_then(Value::as_f64).map(|_| score),
+                rect,
+            });
+        }
         match labels.iter_mut().find(|l| l.label == label) {
             Some(l) => l.score = l.score.max(score),
             None => labels.push(ProgramLabel { label, score }),
@@ -732,7 +754,24 @@ pub fn parse_reply(raw: &str, scoring: &Scoring) -> Result<ProgramReply, String>
     labels.retain(|l| l.score >= scoring.threshold);
     labels.sort_by(|a, b| b.score.total_cmp(&a.score));
     labels.truncate(scoring.max);
-    Ok(ProgramReply { text, labels })
+    regions.retain(|r| labels.iter().any(|label| label.label == r.label));
+    Ok(ProgramReply {
+        text,
+        labels,
+        regions: (!regions.is_empty()).then_some(regions),
+    })
+}
+
+fn reply_box(item: &Value) -> Option<Rect> {
+    let at = item.get("box")?;
+    let x = at.get("x")?.as_f64()?;
+    let y = at.get("y")?.as_f64()?;
+    let w = at.get("w")?.as_f64()?;
+    let h = at.get("h")?.as_f64()?;
+    if w <= 0.0 || h <= 0.0 {
+        return None;
+    }
+    Rect::between((x, y), (x + w, y + h))
 }
 
 /// How a Local program tagger keeps labels: its own threshold (none by

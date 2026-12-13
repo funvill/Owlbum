@@ -8,6 +8,8 @@
 //! ([`follow_edit`]).
 
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::album::{schema, sqlite_error};
 use crate::edit::{EditPlan, IDENTITY, PhotoEdit, edit_plan};
@@ -17,7 +19,7 @@ use crate::text;
 pub mod corrections;
 
 /// A box as fractions (0 to 1) of a picture, from its top left corner.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
 pub struct Rect {
     pub x: f64,
     pub y: f64,

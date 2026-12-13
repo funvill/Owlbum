@@ -59,6 +59,10 @@ export function ProgramTest({ draft, label }: ProgramTestProps) {
             <dd>{reply.text ?? w.noText}</dd>
             <dt>{w.replyLabels}</dt>
             <dd>{reply.labels.length === 0 ? w.noLabels : reply.labels.map((l) => w.label(l.label, l.score)).join(", ")}</dd>
+            {reply.regions?.length ? <>
+              <dt>{w.replyBoxes}</dt>
+              <dd>{reply.regions.length}</dd>
+            </> : null}
           </dl>
         )}
         {error !== null && <p className="ow-tagging-settings__error">{error}</p>}

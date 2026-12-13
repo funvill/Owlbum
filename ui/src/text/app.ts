@@ -288,6 +288,7 @@ export const taggingSettingsText = {
     noPhoto: "Select a photo first, then test.",
     replyText: "Text",
     replyLabels: "Labels",
+    replyBoxes: "Object boxes",
     noText: "(no text)",
     noLabels: "(no labels)",
     label: (label: string, score: number) => (score >= 1 ? label : `${label} (${score.toFixed(2)})`),

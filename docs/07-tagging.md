@@ -1086,7 +1086,7 @@ Then name the output. The method is inferred from the checked model and shown wi
 | Program, Arguments | A program: the executable (refused when empty) and a text area of arguments, one per line (empty lines dropped), with a line on `{path}` and `{image}`. |
 | Address, Request body | An address: the URL (placeholder `localhost:11434/api/generate`, with the line "Only localhost, 127.0.0.1 and [::1] are allowed…") and an optional JSON body template. |
 | Time limit | Local program: whole seconds from 1 to 600; empty is 60. A line gives the reply format. |
-| Test on this photo | Local program: a button that calls `tagging_program_test` with the form as it is and the grid's current photo, and shows the reply's text and labels ("label (0.50)" below a score of 1), or the error, in a status line. With no current photo it says "Select a photo first, then test." The program's fields are checked first, as for Add tagger. |
+| Test on this photo | Local program: a button that calls `tagging_program_test` with the form as it is and the grid's current photo, and shows the reply's text, labels ("label (0.50)" below a score of 1) and number of boxes when present, or the error, in a status line. With no current photo it says "Select a photo first, then test." The program's fields are checked first, as for Add tagger. |
 
 **Adding or saving an output** checks its name and numeric options before asking Rust, which checks every Taggers rule again. A refused save keeps the form and explains the problem. A successful new output is last in the list; closing its dialog returns focus to its opener. Edit uses `tagging_tagger_update`; Add Model uses `tagging_tagger_add` after the model has been confirmed.
 
@@ -1368,11 +1368,12 @@ pub enum Program {
 
 - `text`: a string or null. Trimmed; at most 2,000 characters are kept.
 - `labels`: a list of strings (score 1) or objects with `label` and an optional `score` from 0 to 1. Labels are made lower case with spaces collapsed, cut to 100 characters, and a repeated label keeps its best score. Those under the tagger's threshold are dropped, then the best `max_labels` are kept, best first. At most 1,000 labels.
+- A label object may also give `"box": {"x": 0.1, "y": 0.2, "w": 0.3, "h": 0.4}`. The values are fractions of the upright photo (left, top, width and height). Owlbum clips rectangles to the photo and ignores invalid or empty rectangles while keeping their labels. Each rectangle for a retained label and above the score threshold is kept, including multiple finds with that label. The rectangles appear in Boxes and count as objects.
 - At least one of the two must be there. Other fields are ignored.
 - **A server's wrapping.** When the object has neither `text` nor `labels` but has a string `response` (Ollama's `/api/generate`) or `message.content` (Ollama's `/api/chat`), that string is read as the reply when it is a JSON object, and as the text otherwise.
 - **Errors** say what is wrong: "The reply is not JSON. Expected {"text": "…", "labels": ["…"]}.", "In the reply, "labels" must be a list.", "Label 2 of the reply must be a string or {"label": "…", "score": 0.9} with a score from 0 to 1.", "The reply has no text and no labels.", "The reply is larger than 1 MB."
 
-**Stored** like any tagger's results: the text in the row's `description`, the labels in its `keywords` with their scores, under the model id `local-program`. The photo info panel shows them in the tagger's own section (written by "Local program"), and they are in the text search, `tag:` and `<tagger name>:value`.
+**Stored** like any tagger's results: the text in the row's `description`, the labels in its `keywords` with their scores, and the rectangles and object counts through the usual object storage, under the model id `local-program`. The photo info panel shows them in the tagger's own section (written by "Local program"), and they are in the text search, `tag:` and `<tagger name>:value`.
 
 ### Telling a describer the title
 
@@ -1418,7 +1419,7 @@ Every failed run (a program that will not start or ends with an error, a time li
 
 ### Test on this photo
 
-`tagging_program_test(id, tagger)` runs a Local program draft, as given and not yet saved, on the photo `id` of the open album, by the same rules, and answers the checked reply (`{ text, labels: [{ label, score }] }`). It writes nothing. Errors: `tagger_invalid` with `details.field` `program` or `time_limit`; `photo_not_found` (no album open, or no such photo); `program_failed` with the sentence a failed row would hold.
+`tagging_program_test(id, tagger)` runs a Local program draft, as given and not yet saved, on the photo `id` of the open album, by the same rules, and answers the checked text and labels, plus regions when supplied. It writes nothing. Errors: `tagger_invalid` with `details.field` `program` or `time_limit`; `photo_not_found` (no album open, or no such photo); `program_failed` with the sentence a failed row would hold.
 
 ## Network rules
 
@@ -1498,7 +1499,7 @@ Photos are named by id. Every error is an `AppError` with a stable code.
 | `tagging_tagger_move` | `id`, `to` (0 is first) | `TaggerList` | `no_such_tagger` |
 | `tagging_tagger_pause` | `id`, `paused` | `TaggerList` | `no_such_tagger` |
 | `tagging_tagger_meaning` | `id` (null: the first that can) | `TaggerList` | `no_such_tagger`, `tagger_invalid` |
-| `tagging_program_test` | `id`, `tagger` (a Local program `TaggerDraft`) | `ProgramReply` (`{ text, labels: [{ label, score }] }`); writes nothing | `tagger_invalid`, `photo_not_found`, `program_failed` |
+| `tagging_program_test` | `id`, `tagger` (a Local program `TaggerDraft`) | `ProgramReply` (text, labels, and optional regions); writes nothing | `tagger_invalid`, `photo_not_found`, `program_failed` |
 | `tagging_hf_search` | `query` | `{ models: HfModel[] }` (Custom models, "Search") | `hf_search_failed` |
 | `tagging_custom_add` | `repo`, `revision` | the added model's `ModelInfo`, not yet downloaded | `model_not_usable` |
 | `tagging_licence_open` | `licence`, `repo` | nothing; opens the licence's text in the browser ("Licences") | `model_not_usable` |

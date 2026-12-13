@@ -2361,10 +2361,20 @@ fn run_tagger(
 }
 
 /// A Local program's reply as a row: the text as a description, the labels
-/// as keywords.
+/// as keywords, and any rectangles as found objects.
 fn program_row(t: &Active, reply: local::ProgramReply, made_at: i64) -> TagRow {
     let mut row = TagRow::done(&t.id, &t.name, t.model.id, made_at);
     row.description = reply.text;
+    let regions = reply.regions.unwrap_or_default();
+    row.objects = results::object_counts(regions.iter().map(|region| region.label.as_str()));
+    row.found = regions
+        .into_iter()
+        .map(|region| crate::regions::Found {
+            label: region.label,
+            score: region.score,
+            at: region.rect,
+        })
+        .collect();
     row.keywords = reply
         .labels
         .into_iter()

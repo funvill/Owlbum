@@ -2411,7 +2411,10 @@ fn program_draft(name: &str, url: &str) -> TaggerDraft {
 #[test]
 fn a_local_program_tags_every_photo_without_the_model_runtime() {
     let server = local::test_server::Server::start(local::test_server::ok(
-        r#"{"text": "A test photo.", "labels": ["Fixture", {"label": "low", "score": 0.1}]}"#,
+        r#"{"text": "A test photo.", "labels": ["Fixture", {"label": "fixture", "score": 0.9, "box": {"x": 0.1, "y": 0.2, "w": 0.3, "h": 0.4}},
+            {"label": "fixture", "box": {"x": 0.8, "y": 0.5, "w": 0.3, "h": 0.4}},
+            {"label": "fixture", "box": {"x": 0.8, "y": 0.5, "w": -0.3, "h": 0.4}},
+            {"label": "low", "score": 0.1, "box": {"x": 0.1, "y": 0.2, "w": 0.3, "h": 0.4}}]}"#,
     ));
     let mut fx = Fx::new(&["a.jpg", "b.jpg"]);
     let mut d = program_draft("Mine", &server.url);
@@ -2439,6 +2442,12 @@ fn a_local_program_tags_every_photo_without_the_model_runtime() {
     assert_eq!(section.description.as_deref(), Some("A test photo."));
     assert_eq!(section.written_by.as_deref(), Some("Local program"));
     assert_eq!(section.labels, ["fixture"]);
+    assert_eq!(section.objects[0].count, 2);
+    let regions = section.regions.as_ref().unwrap();
+    assert_eq!(regions.len(), 2);
+    assert_eq!(regions[0].score, Some(0.9));
+    assert_eq!(regions[1].score, None);
+    assert!((regions[1].w - 0.2).abs() < 1e-6);
     assert_eq!(server.hits(), 2);
     assert_eq!(
         fx.factory_calls.load(Ordering::Relaxed),

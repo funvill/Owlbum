@@ -87,6 +87,7 @@ describe("Settings → Photo tagging: the jobs (issue 329)", () => {
     // An added model's speed is not a measurement, so no time is promised.
     expect(facts("birds")).toHaveTextContent(new RegExp(`^BioCLIP · 303 MB · ${w.notMeasured} · MIT licence`));
     expect(facts("objects")).toHaveTextContent(new RegExp(`^D-FINE small · 42 MB · ${w.notMeasured} · Apache-2.0 licence`));
+    expect(card("objects").getByText(w.models.dfine)).toBeInTheDocument();
     expect(card("birds").getByText(w.slowStart)).toBeInTheDocument();
     expect(card("birds").getByText(new RegExp(w.birdsOnly))).toBeInTheDocument();
     expect(card("birds").queryByText(w.recommended)).toBeNull();

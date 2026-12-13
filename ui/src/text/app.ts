@@ -227,7 +227,7 @@ export const taggingSettingsText = {
       "florence2-large-q8": "The larger one. Good to leave running overnight.",
       bioclip: "Names 11,000 birds and 20,000 insects. Its first start reads the whole list once, from a few minutes to an hour.",
       birdClassifier: "Knows 525 kinds of birds and nothing else. No slow first start.",
-      dfine: "Finds 80 kinds of everyday objects and keeps their places. Apache-2.0 is stated by the original D-FINE model linked by the ONNX conversion.",
+      dfine: "Counts 80 kinds of everyday objects. It can mislabel unfamiliar wildlife and is not a species identifier. Apache-2.0 is stated by the original D-FINE model linked by the ONNX conversion.",
       added: "A model you added.",
     },
     /** A model's name where its repository's would say little. */

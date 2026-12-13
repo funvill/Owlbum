@@ -30,6 +30,7 @@ pub enum Step {
     Score(NudgeStep),
     /// An `edit_set`, `edit_turn` or `edit_revert` call.
     Edit(EditStep),
+    ObjectBox(crate::regions::corrections::BoxStep),
     /// An `album_fields_set` that deleted fields of the owner's own (issue 311).
     Fields(FieldStep),
 }
@@ -41,6 +42,7 @@ impl Step {
             Step::Info(s) => s.label,
             Step::Score(s) => s.label,
             Step::Edit(s) => s.label,
+            Step::ObjectBox(_) => "object box",
             Step::Fields(s) => s.label,
         }
     }
@@ -51,6 +53,7 @@ impl Step {
             Step::Info(s) => s.before.iter().map(|p| p.id).collect(),
             Step::Score(s) => s.before.iter().map(|(id, _)| *id).collect(),
             Step::Edit(s) => s.before.iter().map(|(id, _)| *id).collect(),
+            Step::ObjectBox(s) => vec![s.photo],
             Step::Fields(s) => s.ids(),
         }
     }
@@ -163,6 +166,7 @@ pub fn undo(album: &Album) -> AppResult<Undone> {
         Step::Info(s) => typed::restore_info(album, s),
         Step::Score(s) => nudge::restore(album, s),
         Step::Edit(s) => edits::restore(album, s),
+        Step::ObjectBox(s) => crate::regions::corrections::restore(album, s),
         Step::Fields(s) => fields::restore_fields(album, s),
     };
     let ids = match written {

@@ -34,7 +34,7 @@ import {
   type ZoomHandle,
 } from "../preview";
 import { closeViewer, toggleDetails, useViewerStore } from "./store";
-import { ObjectBoxList, useShownTags } from "../details/TaggerSection";
+import { ManualBoxList, ObjectBoxList, useShownTags } from "../details/TaggerSection";
 import { toggleBoxes } from "../preview/boxState";
 import "./Viewer.css";
 
@@ -272,6 +272,7 @@ function DetailsBox({ detail }: { detail: PhotoDetail }) {
           </div>
         ))}
       </dl>
+      <ManualBoxList detail={detail} />
       {tags?.taggers.map((tagger) => <ObjectBoxList key={tagger.id} detail={detail} tagger={tagger} />)}
     </section>
   );

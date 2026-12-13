@@ -59,7 +59,7 @@ import { fieldsIn, useAlbumFields } from "./albumFields";
 import { CameraDateLink, DateEditor, LocationField, NotesFields, PeopleField, PlaceOwnFields, useInfoSaver } from "./typed";
 import type { InfoSaver } from "./typed/save";
 import { useDetail, type DetailState } from "./useDetail";
-import { TagChip, TaggerSection, useShownTags } from "./TaggerSection";
+import { ManualBoxList, TagChip, TaggerSection, useShownTags } from "./TaggerSection";
 import "./DetailsPanel.css";
 
 /** The current photo, as the panel is given it. */
@@ -595,6 +595,7 @@ function Body({ detail, sections }: { detail: PhotoDetail; sections: Sections })
       <SectionList detail={detail} sections={sections}>
         {(id) => <SectionBody id={id} detail={detail} disabledReason={disabledReason} saver={saver} />}
       </SectionList>
+      <ManualBoxList detail={detail} />
     </div>
   );
 }

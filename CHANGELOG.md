@@ -11,6 +11,8 @@ the window's title shows the version that is running.
 
 ### Added
 
+- Draw, move, rename and remove object boxes in the preview and viewer. Corrections survive tagging again and can be reversed with album Undo (#330).
+
 - Show stored object boxes over the preview and viewer with Boxes or B. Object chips and the details list can highlight individual finds (#345).
 
 - Objects is a separate photo-tagging job, with D-FINE small recommended. It finds and counts everyday objects without writing descriptions, and stores their scored boxes for the coming overlay. Compatible D-FINE models can also be added from Hugging Face or a local folder. The model's size and original-model Apache-2.0 licence are shown before downloading; album speed and accuracy are not yet measured (#342).

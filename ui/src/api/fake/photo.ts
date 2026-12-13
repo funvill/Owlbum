@@ -119,6 +119,7 @@ export const photoHandlers: AreaHandlers<PhotoCommands> = {
   // A picture handed over by its path is not in the fake album.
   photo_find: () => null,
   photo_histogram: () => fakeHistogram(),
+  photo_object_box: () => 2,
   photo_set_exif: ({ id }) => ({ changed: [id], revision: 2 }),
   photo_set_info: ({ ids }) => ({ changed: ids, revision: 2 }),
   photo_nudge: ({ ids }) => ({ changed: ids, total: 55, revision: 2 }),

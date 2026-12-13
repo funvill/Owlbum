@@ -101,6 +101,7 @@
     "allow-photo-find",
     "allow-photo-histogram",
     "allow-photo-nudge",
+    "allow-photo-object-box",
     "allow-photo-score",
     "allow-photo-set-exif",
     "allow-photo-set-info",

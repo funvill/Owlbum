@@ -178,13 +178,13 @@ export function TaggerSection({ detail, tagger, disabledReason }: TaggerSectionP
 }
 
 /** The keyboard equivalent of selecting a box on the photo. */
-export function ObjectBoxList({ detail, tagger }: { detail: PhotoDetail; tagger: TaggerTags }) {
+export function ObjectBoxList({ detail, tagger }: { detail: PhotoDetail; tagger: Pick<TaggerTags, "id" | "regions"> }) {
   const photo = detail.id;
   const selected = useBoxOverlay((s) => s.selected);
   if (!tagger.regions?.length) return null;
   return (
     <details>
-      <summary>{t.boxes}</summary>
+      <summary>{tagger.id === "person" ? t.yourBoxes : t.boxes}</summary>
       <ul className="ow-region-list">
         {tagger.regions.map((region, index) => {
           const target = { photo, tagger: tagger.id, label: region.label, region: region.id };
@@ -210,4 +210,10 @@ export function ObjectBoxList({ detail, tagger }: { detail: PhotoDetail; tagger:
       </ul>
     </details>
   );
+}
+
+export function ManualBoxList({ detail }: { detail: PhotoDetail }) {
+  const tags = useShownTags(detail);
+  if (!tags?.manual_regions?.length) return null;
+  return <ObjectBoxList detail={detail} tagger={{ id: "person", regions: tags.manual_regions }} />;
 }

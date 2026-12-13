@@ -30,11 +30,26 @@
   z-index: var(--z-raised);
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-2);
+  right: var(--space-2);
+  pointer-events: none;
+}
+
+.ow-box-control > * {
+  pointer-events: auto;
 }
 
 .ow-box-control > span {
   padding: var(--space-2);
   background: var(--panel);
   color: var(--text);
+}
+
+.ow-box-drawing {
+  position: absolute;
+  overflow: hidden;
+  fill: none;
+  cursor: crosshair;
+  touch-action: none;
 }

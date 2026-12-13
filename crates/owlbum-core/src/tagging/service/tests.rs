@@ -2856,3 +2856,89 @@ fn a_forced_run_answers_when_loading_the_model_gets_stuck() {
     std::thread::sleep(Duration::from_millis(500));
     assert!(fx.row("lake.jpg", K).is_none());
 }
+
+#[test]
+fn object_box_corrections_survive_retagging_and_undo_restores_the_model_box() {
+    use crate::album::undo::{UndoOutcome, undo};
+    use crate::regions::{
+        self,
+        corrections::{self, BoxChange},
+    };
+
+    let mut fx = Fx::new(&["lake.jpg"]);
+    fx.choose(Some(D), None);
+    fx.open_idle();
+    let album = fx.album();
+    let id = fx.id("lake.jpg");
+    let rerun = || fx.tagging.rerun(album, id, tagger::DESCRIBE_ID).unwrap();
+    let found = || {
+        album
+            .db()
+            .read(|c| regions::found_with_ids(c, id, (tagger::DESCRIBE_ID, D)))
+            .unwrap()
+    };
+    let manual = || album.db().read(|c| corrections::visible(c, id)).unwrap();
+
+    rerun();
+    let original = found();
+    let (model_box, model) = &original[0];
+    let expected = crate::tagging::tags::ObjectRegion {
+        id: *model_box,
+        label: model.label.clone(),
+        score: model.score,
+        x: model.at.x,
+        y: model.at.y,
+        w: model.at.w,
+        h: model.at.h,
+    };
+    let mut stale = expected.clone();
+    stale.label.push_str(" old");
+    assert!(corrections::change(album, id, Some(stale), BoxChange::Remove).is_err());
+    corrections::change(
+        album,
+        id,
+        Some(expected),
+        BoxChange::Update {
+            label: " Water bird ".into(),
+            x: 0.12,
+            y: 0.23,
+            w: 0.34,
+            h: 0.45,
+        },
+    )
+    .unwrap();
+    rerun();
+    let remaining = found();
+    assert_eq!(remaining.len(), 1);
+    assert_ne!(remaining[0].1, *model);
+    let corrected = &manual().unwrap()[0];
+    assert_eq!(corrected.label, "water bird");
+    assert_eq!(corrected.x, 0.12);
+
+    corrections::change(album, id, Some(corrected.clone()), BoxChange::Remove).unwrap();
+    assert!(manual().is_none());
+    assert_eq!(undo(album).unwrap().outcome, UndoOutcome::Done);
+    assert_eq!(manual().unwrap()[0].id, corrected.id);
+    assert_eq!(undo(album).unwrap().outcome, UndoOutcome::Done);
+    assert!(manual().is_none());
+    assert!(found().contains(&original[0]));
+    rerun();
+    assert_eq!(found().len(), 2);
+
+    corrections::change(
+        album,
+        id,
+        None,
+        BoxChange::Draw {
+            label: "duck".into(),
+            x: 0.2,
+            y: 0.3,
+            w: 0.1,
+            h: 0.1,
+        },
+    )
+    .unwrap();
+    assert_eq!(manual().unwrap()[0].label, "duck");
+    assert_eq!(undo(album).unwrap().outcome, UndoOutcome::Done);
+    assert!(manual().is_none());
+}

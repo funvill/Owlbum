@@ -45,6 +45,9 @@ pub struct PhotoTags {
     /// then the taggers whose results the album holds but this computer
     /// does not have.
     pub taggers: Vec<TaggerTags>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub manual_regions: Option<Vec<ObjectRegion>>,
 }
 
 /// An object box in upright photo fractions.
@@ -258,5 +261,6 @@ pub fn photo_tags(conn: &Connection, id: i64, cx: &TagsContext<'_>) -> AppResult
         state,
         colour: colour.map(str::to_owned),
         taggers: sections,
+        manual_regions: crate::regions::corrections::visible(conn, photo)?,
     })
 }

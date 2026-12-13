@@ -1,8 +1,20 @@
 import { expect, it } from "vitest";
 import { fakePlan } from "../../api/fake/edit";
-import { regionPolygon } from "./regionGeometry";
+import { regionPolygon, uprightPoint } from "./regionGeometry";
 
 const region = { x: 0.125, y: 0.25, w: 0.25, h: 0.25 };
+
+it("recovers a drawn point after mirroring, rotation and a crop", () => {
+  const plan = fakePlan(400, 200, 90, {
+    angle: 94, flip: true,
+    crop: { left: 20, top: 60, width: 160, height: 280 },
+    out: { w: 160, h: 280 },
+  });
+  const corner = regionPolygon(region, plan)[0]!;
+  const point = uprightPoint(corner, plan);
+  expect(point.x).toBeCloseTo(region.x);
+  expect(point.y).toBeCloseTo(region.y);
+});
 
 it("projects the same four corners through flip, turn and crop", () => {
   const plan = fakePlan(400, 200, 90, {

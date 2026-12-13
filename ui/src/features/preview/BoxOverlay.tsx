@@ -3,6 +3,8 @@ import type { EditPlan } from "../../api/bindings/EditPlan";
 import type { PhotoDetail } from "../../api/bindings/PhotoDetail";
 import { Button } from "../../controls";
 import { previewText as t } from "../../text/preview";
+import { useAlbumStore, viewOnlyReason } from "../album";
+import { BoxCorrections } from "./BoxCorrections";
 import { useShownTags } from "../details/TaggerSection";
 import { toggleBoxes, useBoxOverlay } from "./boxState";
 import { regionPolygon } from "./regionGeometry";
@@ -15,6 +17,7 @@ export function BoxOverlay({ detail, plan, view, fitted }: {
   view: View;
   fitted: Box;
 }) {
+  const editable = useAlbumStore((s) => s.status !== null && viewOnlyReason(s.status) === null);
   const tags = useShownTags(detail);
   const visible = useBoxOverlay((s) => s.visible);
   const hover = useBoxOverlay((s) => s.hover?.photo === detail.id ? s.hover : null);
@@ -22,9 +25,11 @@ export function BoxOverlay({ detail, plan, view, fitted }: {
   const selected = useBoxOverlay((s) => s.selected?.photo === detail.id ? s.selected : null);
   const highlight = hover ?? focus;
   const svg = useRef<SVGSVGElement>(null);
-  const boxes = (tags?.taggers.flatMap((tagger) =>
-    (tagger.regions ?? []).map((box) => ({ ...box, tagger: tagger.id }))) ?? [])
-    .sort((a, b) => b.w * b.h - a.w * a.h);
+  const boxes = [
+    ...(tags?.taggers.flatMap((tagger) =>
+      (tagger.regions ?? []).map((box) => ({ ...box, tagger: tagger.id }))) ?? []),
+    ...(tags?.manual_regions ?? []).map((box) => ({ ...box, tagger: "person" })),
+  ].sort((a, b) => b.w * b.h - a.w * a.h);
   const select = (event: MouseEvent<SVGSVGElement>) => {
     event.stopPropagation();
     const hits = document.elementsFromPoint(event.clientX, event.clientY)
@@ -38,10 +43,6 @@ export function BoxOverlay({ detail, plan, view, fitted }: {
   };
 
   return <>
-    <div className="ow-box-control" onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
-      <Button size="sm" aria-pressed={visible} onClick={toggleBoxes}>{t.boxes}</Button>
-      {visible && boxes.length === 0 && <span role="status">{t.noBoxes}</span>}
-    </div>
     {(visible || highlight !== null) && boxes.length > 0 && (
       <svg ref={svg} className="ow-box-overlay" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"
         style={{ left: view.x, top: view.y, width: fitted.width * view.zoom, height: fitted.height * view.zoom }}
@@ -60,5 +61,11 @@ export function BoxOverlay({ detail, plan, view, fitted }: {
         })}
       </svg>
     )}
+    <BoxCorrections key={detail.id} photo={detail.id} editable={editable} plan={plan} view={view} fitted={fitted}
+      selected={visible ? boxes.find((box) => box.id === selected?.region) : undefined}
+      clear={() => useBoxOverlay.setState({ selected: null, visible: true })}>
+      <Button size="sm" aria-pressed={visible} onClick={toggleBoxes}>{t.boxes}</Button>
+      {visible && boxes.length === 0 && <span role="status">{t.noBoxes}</span>}
+    </BoxCorrections>
   </>;
 }

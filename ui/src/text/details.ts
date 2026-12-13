@@ -146,6 +146,7 @@ export type SectionId = FixedSectionId | `tagger:${string}`;
 /** A tagger's section (docs/07-tagging.md, "A section for each tagger"). */
 export const taggerSectionText = {
   boxes: "Object boxes",
+  yourBoxes: "Your object boxes",
   boxLabel: (label: string, index: number, score: number | null) =>
     score === null ? `${label}, box ${index}` : `${label}, box ${index}, model score ${Math.round(score * 100)}%`,
   notWorking: "Not working: its model is damaged or would not load. See Settings.",

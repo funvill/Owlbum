@@ -14,6 +14,8 @@ use crate::edit::{EditPlan, IDENTITY, PhotoEdit, edit_plan};
 use crate::error::AppResult;
 use crate::text;
 
+pub mod corrections;
+
 /// A box as fractions (0 to 1) of a picture, from its top left corner.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Rect {
@@ -35,6 +37,14 @@ impl Rect {
         let w = a.0.max(b.0).clamp(0.0, 1.0) - x;
         let h = a.1.max(b.1).clamp(0.0, 1.0) - y;
         (w > 0.0 && h > 0.0).then_some(Self { x, y, w, h })
+    }
+
+    /// Whether the two detections cover mostly the same area.
+    fn matches(self, other: Self) -> bool {
+        let width = (self.x + self.w).min(other.x + other.w) - self.x.max(other.x);
+        let height = (self.y + self.h).min(other.y + other.h) - self.y.max(other.y);
+        let shared = width.max(0.0) * height.max(0.0);
+        shared > 0.0 && 3.0 * shared >= self.w * self.h + other.w * other.h
     }
 }
 
@@ -59,6 +69,30 @@ pub fn replace_found(
     (tagger, model): (&str, &str),
     found: &[Found],
 ) -> AppResult<()> {
+    // A correction keeps the original label and footprint as a hidden
+    // person-origin row. Match the original location even if the visible
+    // box was moved or renamed.
+    let suppressed: Vec<(String, Rect)> = tx
+        .prepare_cached(
+            "SELECT label, x, y, w, h FROM regions
+             WHERE photo_id = ?1 AND kind = 'object' AND origin = 'person'
+               AND state = 'removed' AND tagger = ?2 AND model_id = ?3",
+        )
+        .map_err(failed)?
+        .query_map(params![photo, tagger, model], |r| {
+            Ok((
+                r.get(0)?,
+                Rect {
+                    x: r.get(1)?,
+                    y: r.get(2)?,
+                    w: r.get(3)?,
+                    h: r.get(4)?,
+                },
+            ))
+        })
+        .map_err(failed)?
+        .collect::<Result<_, _>>()
+        .map_err(failed)?;
     tx.execute(
         "DELETE FROM regions WHERE photo_id = ?1 AND origin = 'model' AND tagger = ?2
            AND model_id = ?3",
@@ -72,6 +106,12 @@ pub fn replace_found(
         )
         .map_err(failed)?;
     for f in found {
+        if suppressed
+            .iter()
+            .any(|(label, at)| label == &f.label && at.matches(f.at))
+        {
+            continue;
+        }
         let Rect { x, y, w, h } = f.at;
         st.execute(params![photo, tagger, model, f.label, f.score, x, y, w, h])
             .map_err(failed)?;
@@ -130,11 +170,16 @@ pub(crate) fn found_with_ids(
     Ok(rows)
 }
 
-/// Deletes every box a model gave a photo: its file holds another picture.
-pub fn drop_found(tx: &Transaction<'_>, photo: i64) -> AppResult<()> {
+/// Drops boxes for a replacement image before its dimensions are written.
+pub fn drop_found(tx: &Transaction<'_>, photo: i64, width: u32, height: u32) -> AppResult<()> {
     tx.execute(
-        "DELETE FROM regions WHERE photo_id = ?1 AND origin = 'model'",
-        [photo],
+        "DELETE FROM regions WHERE photo_id = ?1 AND (
+            origin = 'model' OR state = 'removed' OR NOT EXISTS (
+                SELECT 1 FROM photos WHERE id = ?1 AND width > 0 AND height > 0
+                  AND ?2 > 0 AND ?3 > 0 AND width * ?3 = height * ?2
+            )
+        )",
+        params![photo, width, height],
     )
     .map_err(failed)?;
     Ok(())

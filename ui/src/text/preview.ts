@@ -3,6 +3,16 @@
 
 export const previewText = {
   boxes: "Boxes",
+  drawBox: "Draw box",
+  moveBox: "Move box",
+  renameBox: "Rename box",
+  removeBox: "Remove box",
+  cancelBox: "Cancel",
+  drawBoxHint: "Drag over the object to draw a box.",
+  moveBoxHint: "Drag to move the selected box.",
+  saveBox: "Save box",
+  boxNameRequired: "Enter an object name.",
+  boxName: "Object name",
   noBoxes: "No boxes for this photo. Regenerate older object results to get boxes.",
   region: "Preview",
   hint: "Select a photo to see it here.",

@@ -10,14 +10,30 @@ use owlbum_core::info::histogram::{self, Histogram};
 use owlbum_core::info::typed::{self, InfoChanged, InfoPatch};
 use owlbum_core::organise::nudge::{self, Nudged};
 use owlbum_core::organise::score::{self, ScoreBreakdown};
+use owlbum_core::regions::corrections::{self, BoxChange};
+use owlbum_core::tagging::tags::ObjectRegion;
 use owlbum_core::thumbs::{Thumbs, lookup};
 use owlbum_core::{AppError, ErrorCode, text};
 use tauri::{AppHandle, Manager, Runtime, State};
 
 area! {
     prefix: "photo",
-    commands: [photo_detail, photo_exif, photo_find, photo_histogram, photo_set_exif, photo_set_info, photo_nudge, photo_score],
+    commands: [photo_detail, photo_exif, photo_find, photo_histogram, photo_set_exif, photo_set_info, photo_nudge, photo_score, photo_object_box],
     events: [],
+}
+
+command! {
+    /// Draws, updates or removes an object box and records one album Undo step.
+    pub async fn photo_object_box<R: Runtime>(id: i64, region: Option<ObjectRegion>, change: BoxChange; app: AppHandle<R>) -> u64 {
+        let (scanner, _) = app.state::<Session>().queries()?;
+        let revision = off_main(text::album::WRITING_DATABASE, move || {
+            corrections::change(scanner.album(), id, region, change)
+        }).await?;
+        let _ = crate::events::emit(&app, &AlbumChanged {
+            revision, reason: ChangeReason::Info, rekeyed: Vec::new(),
+        });
+        Ok(revision)
+    }
 }
 
 command! {

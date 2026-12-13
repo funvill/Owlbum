@@ -15,8 +15,12 @@ export const useBoxOverlay = create<{
   selected: BoxTarget | null;
 }>(() => ({ visible: false, hover: null, focus: null, selected: null }));
 
+export function clearBoxSelection() {
+  useBoxOverlay.setState({ hover: null, focus: null, selected: null });
+}
+
 export function toggleBoxes() {
   useBoxOverlay.setState((s) => ({ visible: !s.visible, selected: null }));
 }
 
-onLeaveAlbum(async () => useBoxOverlay.setState({ hover: null, focus: null, selected: null }));
+onLeaveAlbum(async () => clearBoxSelection());

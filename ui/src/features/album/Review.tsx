@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { clearBoxSelection } from "../preview/boxState";
 import type { Point } from "../../controls/place";
 import type { PhotoAt } from "../../api/bindings/PhotoAt";
 import { albumText } from "../../text/album";
@@ -257,6 +258,9 @@ export function Review({ busy, onOpen }: { busy: () => boolean; onOpen?: (at: Ph
   useRotateKeys();
   // E opens edit mode, \ holds Before; leaving the album ends edit mode as Done.
   useReviewEdit();
+  useEffect(() => useGridStore.subscribe((state, previous) => {
+    if (state.current?.id !== previous.current?.id) clearBoxSelection();
+  }), []);
   const writable = useAlbumStore((s) => s.status === null || viewOnlyReason(s.status) === null);
   const folder = useAlbumStore((s) => s.status?.folder ?? "");
   const view = useGridStore((s) => s.query.view);

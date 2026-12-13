@@ -23,6 +23,8 @@ import { editedStyles } from "../edit/EditedImage";
 import { planFilter } from "../edit/drawing";
 import { useColourFilter } from "../edit/filters";
 import { MiniMap } from "./MiniMap";
+import { BoxOverlay } from "./BoxOverlay";
+import type { PhotoDetail } from "../../api/bindings/PhotoDetail";
 import {
   FIT_ZOOM,
   WHEEL_STEP,
@@ -65,6 +67,7 @@ export interface StagePictures {
 
 export interface ZoomStageProps {
   pictures: StagePictures;
+  detail?: PhotoDetail | null;
   /** The picture's shape (upright width / height); the layout never follows a loaded picture's own size. */
   aspect: number;
   /**
@@ -129,6 +132,7 @@ function dpr(): number {
 
 export function ZoomStage({
   pictures,
+  detail,
   ready = true,
   aspect: photoAspect,
   plan: storedPlan = null,
@@ -237,7 +241,7 @@ export function ZoomStage({
     zoomable && animated === null && original !== null && needsFull(fitted.width, shown.zoom, dpr(), original);
   if (wantFull && !fullWanted) setFullWanted(true);
 
-  const drag = useRef<{ id: number; x: number; y: number; from: View } | null>(null);
+  const drag = useRef<{ id: number; x: number; y: number; from: View; box: boolean } | null>(null);
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     // At fit or below it there is nothing to pan.
@@ -245,13 +249,21 @@ export function ZoomStage({
       onPressAtFit?.(e);
       return;
     }
-    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: shown };
+    const box = e.target instanceof Element && e.target.hasAttribute("data-region");
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: shown, box };
+    if (box) return;
     e.currentTarget.setPointerCapture?.(e.pointerId);
     setGrabbing(true);
   };
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (d === null || d.id !== e.pointerId) return;
+    if (d.box) {
+      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return;
+      d.box = false;
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      setGrabbing(true);
+    }
     setView(clampPan({ zoom: d.from.zoom, x: d.from.x + e.clientX - d.x, y: d.from.y + e.clientY - d.y }, stage, fitted));
   };
   const endDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -343,6 +355,7 @@ export function ZoomStage({
           />
         )}
       </div>
+      {known && detail != null && <BoxOverlay detail={detail} plan={plan} view={shown} fitted={fitted} />}
       {/* Hidden at fit and below it (issue 228). */}
       {zoomable && known && shown.zoom > FIT_ZOOM && (
         <MiniMap

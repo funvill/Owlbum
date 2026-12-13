@@ -47,6 +47,19 @@ pub struct PhotoTags {
     pub taggers: Vec<TaggerTags>,
 }
 
+/// An object box in upright photo fractions.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct ObjectRegion {
+    #[ts(type = "number")]
+    pub id: i64,
+    pub label: String,
+    pub score: Option<f32>,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
 /// One tagger's section of the details panel.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct TaggerTags {
@@ -64,6 +77,10 @@ pub struct TaggerTags {
     /// Its labels (keywords, species, classes), best first, lower case.
     pub labels: Vec<String>,
     pub objects: Vec<ObjectCount>,
+    /// Regions from the same stored result as the displayed counts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub regions: Option<Vec<ObjectRegion>>,
     /// The failed row's message, when the state is failed.
     pub error: Option<String>,
     /// The displayed output can be generated again by its active tagger;
@@ -139,22 +156,46 @@ pub fn photo_tags(conn: &Connection, id: i64, cx: &TagsContext<'_>) -> AppResult
         rows.iter()
             .find(|r| r.tagger == tagger && r.status == Status::Done)
     };
-    let section = |id: &str, name: &str, state: TagsState, shown: Option<&TagRow>| {
-        let shown = shown.filter(|r| r.status == Status::Done);
-        TaggerTags {
-            id: id.to_owned(),
-            name: name.to_owned(),
-            state,
-            description: shown.and_then(|r| r.description.clone()),
-            written_by: shown.map(|r| label(&r.model_id)),
-            labels: shown.map(|r| labels(&r.keywords)).unwrap_or_default(),
-            objects: shown.map(|r| r.objects.clone()).unwrap_or_default(),
-            error: None,
-            can_regenerate: !cx.view_only
-                && shown.is_some_and(|r| cx.active_taggers.iter().any(|(t, _)| *t == r.tagger)),
-            waiting_for: None,
-        }
-    };
+    let photo = id;
+    let section =
+        |id: &str, name: &str, state: TagsState, shown: Option<&TagRow>| -> AppResult<TaggerTags> {
+            let shown = shown.filter(|r| r.status == Status::Done);
+            let regions = match shown {
+                Some(row) if !row.objects.is_empty() => {
+                    let boxes =
+                        crate::regions::found_with_ids(conn, photo, (&row.tagger, &row.model_id))?;
+                    Some(
+                        boxes
+                            .into_iter()
+                            .map(|(id, found)| ObjectRegion {
+                                id,
+                                label: found.label,
+                                score: found.score,
+                                x: found.at.x,
+                                y: found.at.y,
+                                w: found.at.w,
+                                h: found.at.h,
+                            })
+                            .collect(),
+                    )
+                }
+                _ => None,
+            };
+            Ok(TaggerTags {
+                id: id.to_owned(),
+                name: name.to_owned(),
+                state,
+                description: shown.and_then(|r| r.description.clone()),
+                written_by: shown.map(|r| label(&r.model_id)),
+                labels: shown.map(|r| labels(&r.keywords)).unwrap_or_default(),
+                objects: shown.map(|r| r.objects.clone()).unwrap_or_default(),
+                regions,
+                error: None,
+                can_regenerate: !cx.view_only
+                    && shown.is_some_and(|r| cx.active_taggers.iter().any(|(t, _)| *t == r.tagger)),
+                waiting_for: None,
+            })
+        };
 
     let mut sections: Vec<TaggerTags> = Vec::new();
     let mut any_chosen = false;
@@ -164,22 +205,22 @@ pub fn photo_tags(conn: &Connection, id: i64, cx: &TagsContext<'_>) -> AppResult
             match chosen_row(t) {
                 Some(r) if r.status == Status::Done => {
                     if has_content(r) {
-                        sections.push(section(&t.id, &t.name, TagsState::Done, Some(r)));
+                        sections.push(section(&t.id, &t.name, TagsState::Done, Some(r))?);
                     }
                 }
                 Some(r) => {
-                    let mut s = section(&t.id, &t.name, TagsState::Failed, newest_done(&t.id));
+                    let mut s = section(&t.id, &t.name, TagsState::Failed, newest_done(&t.id))?;
                     s.error.clone_from(&r.error);
                     sections.push(s);
                 }
                 None => {
-                    let mut s = section(&t.id, &t.name, TagsState::Waiting, newest_done(&t.id));
+                    let mut s = section(&t.id, &t.name, TagsState::Waiting, newest_done(&t.id))?;
                     s.waiting_for = model_of(t).map(label);
                     sections.push(s);
                 }
             }
         } else if let Some(r) = newest_done(&t.id).filter(|r| has_content(r)) {
-            sections.push(section(&t.id, &t.name, TagsState::Done, Some(r)));
+            sections.push(section(&t.id, &t.name, TagsState::Done, Some(r))?);
         }
     }
     // Taggers this computer does not have, under their stored names.
@@ -191,7 +232,7 @@ pub fn photo_tags(conn: &Connection, id: i64, cx: &TagsContext<'_>) -> AppResult
     }
     for o in others {
         if let Some(r) = newest_done(o).filter(|r| has_content(r)) {
-            sections.push(section(o, &r.tagger_name, TagsState::Done, Some(r)));
+            sections.push(section(o, &r.tagger_name, TagsState::Done, Some(r))?);
         }
     }
 

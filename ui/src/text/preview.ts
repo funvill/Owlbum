@@ -2,6 +2,8 @@
 // docs/04-browsing.md, "Preview pane".
 
 export const previewText = {
+  boxes: "Boxes",
+  noBoxes: "No boxes for this photo. Regenerate older object results to get boxes.",
   region: "Preview",
   hint: "Select a photo to see it here.",
   selected: (n: number) => `${n} selected ·`,

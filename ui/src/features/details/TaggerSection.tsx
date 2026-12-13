@@ -1,5 +1,6 @@
+import type { TaggerTags } from "../../api/bindings/TaggerTags";
 import { useState } from "react";
-import { api } from "../../api";
+import { api, thumbUrl } from "../../api";
 import type { Filter } from "../../api/bindings/Filter";
 import type { PhotoDetail } from "../../api/bindings/PhotoDetail";
 import type { PhotoTags } from "../../api/bindings/PhotoTags";
@@ -8,6 +9,7 @@ import { Button, Dialog, Tooltip } from "../../controls";
 import { taggerSectionText as t } from "../../text/details";
 import { taggingAction, useTaggingStore } from "../album/tagging";
 import { useGridStore } from "../grid";
+import { useBoxOverlay, type BoxTarget } from "../preview/boxState";
 import { Copyable } from "./copy";
 import { busyKey, regenerate, useRegenerateStore } from "./regenerate";
 import "./TaggerSection.css";
@@ -37,13 +39,23 @@ function toggleFilter(kind: TagKind, label: string): void {
 }
 
 /** A chip that toggles a keyword or object filter. */
-export function TagChip({ kind, label, text }: { kind: TagKind; label: string; text: string }) {
+function boxEvents(target: BoxTarget) {
+  return {
+    onPointerEnter: () => useBoxOverlay.setState({ hover: target }),
+    onPointerLeave: () => useBoxOverlay.setState({ hover: null }),
+    onFocus: () => useBoxOverlay.setState({ focus: target }),
+    onBlur: () => useBoxOverlay.setState({ focus: null }),
+  };
+}
+
+export function TagChip({ kind, label, text, box }: { kind: TagKind; label: string; text: string; box?: BoxTarget }) {
   const on = useGridStore((s) => filtering(s.query.filter, kind, label));
   return (
     <Tooltip text={on ? t.filterOff : t.filterOn}>
       <button
         type="button"
         className={`ow-chip ow-chip--button ${on ? "ow-chip--active" : "ow-chip--plain"}`}
+        {...(box === undefined ? {} : boxEvents(box))}
         aria-pressed={on}
         onClick={() => toggleFilter(kind, label)}
       >
@@ -143,7 +155,8 @@ export function TaggerSection({ detail, tagger, disabledReason }: TaggerSectionP
             <TagChip key={`k:${k}`} kind="keyword" label={k} text={k} />
           ))}
           {s.objects.map((o) => (
-            <TagChip key={`o:${o.label}`} kind="object" label={o.label} text={t.count(o.label, o.count)} />
+            <TagChip key={`o:${o.label}`} kind="object" label={o.label} text={t.count(o.label, o.count)}
+              {...(s.regions?.some((r) => r.label === o.label) ? { box: { photo: detail.id, tagger, label: o.label } } : {})} />
           ))}
         </div>
       )}
@@ -156,9 +169,45 @@ export function TaggerSection({ detail, tagger, disabledReason }: TaggerSectionP
           </Button>
         </Tooltip>
       )}
+      <ObjectBoxList detail={detail} tagger={s} />
       {s.state === "waiting" && !nothing && s.waiting_for !== null && (
         <p className="ow-details__muted">{t.waitingFor(s.waiting_for)}</p>
       )}
     </div>
+  );
+}
+
+/** The keyboard equivalent of selecting a box on the photo. */
+export function ObjectBoxList({ detail, tagger }: { detail: PhotoDetail; tagger: TaggerTags }) {
+  const photo = detail.id;
+  const selected = useBoxOverlay((s) => s.selected);
+  if (!tagger.regions?.length) return null;
+  return (
+    <details>
+      <summary>{t.boxes}</summary>
+      <ul className="ow-region-list">
+        {tagger.regions.map((region, index) => {
+          const target = { photo, tagger: tagger.id, label: region.label, region: region.id };
+          const aspect = region.w * detail.width / (region.h * detail.height);
+          const position = (start: number, size: number) => size >= 1 ? "0%" : `${100 * start / (1 - size)}%`;
+          return <li key={region.id}>
+            {detail.thumb_key !== "" && Number.isFinite(aspect) && aspect > 0 && (
+              <span className="ow-region-crop" aria-hidden="true" style={{
+                width: Math.min(44, 44 * aspect),
+                height: Math.min(44, 44 / aspect),
+                backgroundImage: `url("${thumbUrl(detail.thumb_key, "s")}")`,
+                backgroundSize: `${100 / region.w}% ${100 / region.h}%`,
+                backgroundPosition: `${position(region.x, region.w)} ${position(region.y, region.h)}`,
+              }} />
+            )}
+            <Button size="sm" {...boxEvents(target)}
+              aria-pressed={selected?.photo === photo && selected.region === region.id}
+              onClick={() => useBoxOverlay.setState({ visible: true, selected: target })}>
+              {t.boxLabel(region.label, index + 1, region.score)}
+            </Button>
+          </li>;
+        })}
+      </ul>
+    </details>
   );
 }

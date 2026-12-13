@@ -1,3 +1,4 @@
+import { onLeaveAlbum } from "../album/session";
 // Regenerate's state (docs/07-tagging.md, "Regenerate"): the descriptions
 // being written, by photo and tagger, kept while the section is folded,
 // another photo is shown or the panel is closed, and the tags each reply
@@ -54,3 +55,5 @@ export async function regenerate(id: number, revision: number, tagger: string, f
 export function resetRegenerate(): void {
   useRegenerateStore.setState({ busy: [], replies: {} });
 }
+
+onLeaveAlbum(async () => { useRegenerateStore.setState({ replies: {} }); });

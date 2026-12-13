@@ -1,3 +1,4 @@
+import { useBoxOverlay } from "./boxState";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setApi } from "../../api";
@@ -86,6 +87,7 @@ const wheel = (deltaY: number, x = 400, y = 300) => fireEvent.wheel(stage(), { d
 const zoomOf = () => Number(/scale\(([\d.]+)\)/.exec(picture().style.transform)?.[1] ?? NaN);
 
 beforeEach(() => {
+  useBoxOverlay.setState({ visible: false, hover: null, focus: null, selected: null });
   resetGrid();
   loads = new Map();
   started = [];
@@ -117,6 +119,47 @@ afterEach(() => {
 });
 
 describe("Preview", () => {
+  it("toggles model boxes with B and highlights them when their chip has focus", async () => {
+    setup(photos(1), (id) => fakeDetail(id, {
+      tags: { state: "done", colour: null, taggers: [{
+        id: "objects", name: "Objects", state: "done", description: null, written_by: "Detector",
+        labels: [], objects: [{ label: "dog", count: 1 }],
+        regions: [
+          { id: 17, label: "dog", score: 0.9, x: 0.1, y: 0.2, w: 0.3, h: 0.4 },
+          { id: 18, label: "dog", score: 0.8, x: 0.2, y: 0.3, w: 0.1, h: 0.1 },
+        ],
+        error: null, can_regenerate: true, waiting_for: null,
+      }] },
+    }));
+    await show(1);
+    const toggle = await within(preview()).findByRole("button", { name: "Boxes" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    fireEvent.keyDown(document.body, { key: "b" });
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    const svg = stage().querySelector(".ow-box-overlay")!;
+    const large = svg.querySelector('[data-region="17"]')!;
+    const small = svg.querySelector('[data-region="18"]')!;
+    const hitTest = vi.fn(() => [small, large]);
+    Object.defineProperty(document, "elementsFromPoint", { configurable: true, value: hitTest });
+    try {
+      fireEvent.click(small);
+      expect(useBoxOverlay.getState().selected?.region).toBe(18);
+      fireEvent.click(small);
+      expect(useBoxOverlay.getState().selected?.region).toBe(17);
+    } finally {
+      Reflect.deleteProperty(document, "elementsFromPoint");
+    }
+    const stroke = svg.querySelector("polygon");
+    expect(stroke).toHaveAttribute("vector-effect", "non-scaling-stroke");
+    wheel(-100);
+    expect(Number.parseFloat((svg as SVGSVGElement).style.width)).toBeGreaterThan(800);
+    fireEvent.click(toggle);
+    fireEvent.focus(screen.getByRole("button", { name: "dog" }));
+    expect(stage().querySelector(".ow-box-overlay__line")).not.toBeNull();
+    fireEvent.blur(screen.getByRole("button", { name: "dog" }));
+    expect(stage().querySelector(".ow-box-overlay")).toBeNull();
+  });
+
   it("shows the hint with no current photo, and no caption", async () => {
     render(<Review busy={() => false} />);
     await waitFor(() => expect(grid().result?.count).toBe(5));

@@ -86,28 +86,43 @@ pub fn found(
     photo: i64,
     (tagger, model): (&str, &str),
 ) -> AppResult<Vec<Found>> {
+    Ok(found_with_ids(conn, photo, (tagger, model))?
+        .into_iter()
+        .map(|(_, region)| region)
+        .collect())
+}
+
+pub(crate) fn found_with_ids(
+    conn: &Connection,
+    photo: i64,
+    (tagger, model): (&str, &str),
+) -> AppResult<Vec<(i64, Found)>> {
     if schema::version(conn)? < 9 {
         return Ok(Vec::new());
     }
     let mut st = conn
         .prepare_cached(
-            "SELECT label, score, x, y, w, h FROM regions
+            "SELECT label, score, x, y, w, h, id FROM regions
               WHERE photo_id = ?1 AND origin = 'model' AND tagger = ?2 AND model_id = ?3
+                AND state != 'removed'
               ORDER BY id",
         )
         .map_err(failed)?;
     let rows = st
         .query_map(params![photo, tagger, model], |r| {
-            Ok(Found {
-                label: r.get::<_, Option<String>>(0)?.unwrap_or_default(),
-                score: r.get(1)?,
-                at: Rect {
-                    x: r.get(2)?,
-                    y: r.get(3)?,
-                    w: r.get(4)?,
-                    h: r.get(5)?,
+            Ok((
+                r.get(6)?,
+                Found {
+                    label: r.get::<_, Option<String>>(0)?.unwrap_or_default(),
+                    score: r.get(1)?,
+                    at: Rect {
+                        x: r.get(2)?,
+                        y: r.get(3)?,
+                        w: r.get(4)?,
+                        h: r.get(5)?,
+                    },
                 },
-            })
+            ))
         })
         .map_err(failed)?
         .collect::<Result<_, _>>()

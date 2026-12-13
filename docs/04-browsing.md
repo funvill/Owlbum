@@ -564,6 +564,10 @@ When more than one photo is selected, the caption starts with "N selected ·" be
 
 A new photo, or a new edit of the same photo, always starts fitted.
 
+### Object boxes
+
+The preview and viewer share the Boxes toggle (B), off at startup. Object chips highlight their own tagger and label on hover or keyboard focus. The Object boxes list in Details shows crops and available model scores and lets you select each region with the keyboard. Boxes track the displayed edit and zoom, and the original view uses the original coordinates. Smaller boxes are above larger ones. Click again at an overlap to cycle through the boxes there. Older results can need regeneration before they have boxes.
+
 ### Zoom and pan
 
 The same zoom component is used by the preview and the viewer.

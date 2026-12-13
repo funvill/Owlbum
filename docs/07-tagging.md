@@ -506,7 +506,7 @@ Supported Hub or local folders have `model_type=d_fine`, focal scores, contiguou
 
 Focal logits become sigmoid scores. As in the model's focal postprocessor, rank query/class pairs globally, with stable ties, retaining at most the query count and the configured object limit. There is no softmax or NMS. Default threshold is 0.5, default limit 100 objects (the form says Most objects to keep). Centre/size boxes become normalized left/top/width/height boxes, clipped to the picture; empty boxes are ignored. Damaged shapes or non-finite output refuse the run, preserving a previous result during explicit regeneration. Labels use Owlbum's common object terms (motorbike → motorcycle, aeroplane → airplane, sofa → couch, pottedplant → potted plant, diningtable → dining table, tvmonitor → tv).
 
-A Detect row has no caption or keywords: its object counts use the normal object search, and its scored boxes use the shared regions table. It follows fast-job scheduling and the keywords time limit (30 seconds), cancellation, exact-copy propagation, information and full regeneration. Test on this photo works before Start tagging. Boxes are stored here; drawing and correction remain separate work under #330. Actual-model contract checks use generated input; album speed/quality figures remain pending, with no invented bars.
+A Detect row has no caption or keywords: its object counts use the normal object search, and its scored boxes use the shared regions table. It follows fast-job scheduling and the keywords time limit (30 seconds), cancellation, exact-copy propagation, information and full regeneration. Test on this photo works before Start tagging. Boxes appear in the preview and viewer (#345). Correction remains under #330. Actual-model contract checks use generated input; album speed/quality figures remain pending, with no invented bars.
 
 ### Keywords and the vector (CLIP)
 
@@ -544,7 +544,7 @@ The search text is given to the CLIP text model as typed, with no "a photo of" i
 
 ### Boxes
 
-Issue 330. The album's table `regions` ([Data](02-data.md#schema)) says where things are in a photo. One table serves every kind of box: what a model found, and later boxes read from a file, drawn by a person, and faces. Today only Florence-2's objects are written there, and nothing shows them yet.
+Issue 330. The album's table `regions` ([Data](02-data.md#schema)) says where things are in a photo. One table serves every kind of box: what a model found, and later boxes read from a file, drawn by a person, and faces. Florence-2 and D-FINE write object regions. Each displayed tagger section returns the boxes of its shown result, including the old result while another model is waiting. The preview and viewer draw them through the current edit, with an equivalent selection list in Details (#345).
 
 - **Coordinates.** `x`, `y`, `w` and `h` are fractions (0 to 1) of the **upright picture before any edit**, from its top left corner. That is the picture the models are given, and the one `photos.width` and `height` describe.
 - **Florence-2.** The four numbers after a label are left, top, right and bottom, from 0 to 999. Each is the middle of its step: `(N + 0.5) / 1000`. A box with no width or height is left out, though its object still counts. Florence-2 gives no score.

@@ -1267,6 +1267,8 @@ fn photo_tags_follow_the_states_table() {
     assert_eq!(d.written_by.as_deref(), Some("Fake describer small"));
     assert_eq!(d.objects[0].label, "lake");
     assert_eq!(d.objects[0].count, 2);
+    let original_regions = d.regions.as_ref().unwrap();
+    assert_eq!(original_regions.len(), 2);
     assert!(d.can_regenerate);
     assert_eq!(d.waiting_for, None);
     let k = section(&t, tagger::KEYWORDS_ID);
@@ -1291,6 +1293,7 @@ fn photo_tags_follow_the_states_table() {
     assert_eq!(t.state, TagsState::Waiting);
     let d = section(&t, tagger::DESCRIBE_ID);
     assert_eq!(d.waiting_for.as_deref(), Some("Fake describer large"));
+    assert_eq!(d.regions.as_ref(), Some(original_regions));
     assert_eq!(d.description.as_deref(), Some("A picture of lake dog."));
     assert!(
         d.can_regenerate,

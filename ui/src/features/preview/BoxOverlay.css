@@ -1,0 +1,40 @@
+.ow-box-overlay {
+  position: absolute;
+  pointer-events: none;
+  overflow: hidden;
+  fill: none;
+}
+
+.ow-box-overlay__outline {
+  stroke: var(--box-outline);
+  stroke-width: 4px;
+}
+
+.ow-box-overlay__line {
+  stroke: var(--box-line);
+  stroke-width: 2px;
+}
+
+.ow-box-overlay [data-selected="true"] .ow-box-overlay__line {
+  stroke-dasharray: 6px 3px;
+}
+
+.ow-box-overlay__hit {
+  pointer-events: fill;
+}
+
+.ow-box-control {
+  position: absolute;
+  bottom: var(--space-2);
+  left: var(--space-2);
+  z-index: var(--z-raised);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ow-box-control > span {
+  padding: var(--space-2);
+  background: var(--panel);
+  color: var(--text);
+}

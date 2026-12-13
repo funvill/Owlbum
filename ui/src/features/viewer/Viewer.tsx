@@ -34,6 +34,8 @@ import {
   type ZoomHandle,
 } from "../preview";
 import { closeViewer, toggleDetails, useViewerStore } from "./store";
+import { ObjectBoxList, useShownTags } from "../details/TaggerSection";
+import { toggleBoxes } from "../preview/boxState";
 import "./Viewer.css";
 
 /** The rows of the key table marked 04 that the viewer handles. */
@@ -46,6 +48,7 @@ export const VIEWER_KEY_IDS = [
   "viewer.escape",
   "viewer.play",
   "viewer.details",
+  "viewer.boxes",
   "viewer.zoom_in",
   "viewer.zoom_out",
   "viewer.fit",
@@ -70,6 +73,7 @@ export function viewerKeyHandlers(zoom: ZoomHandle | null): Record<ViewerKeyId, 
       const row = current === null ? undefined : gridBlocks().row(current.index);
       if (row !== undefined && row.id === current?.id && row.kind === "video") toggleVideo("viewer", row.id);
     },
+    "viewer.boxes": toggleBoxes,
     "viewer.details": () => toggleDetails(),
     ...zoomKeyHandlers(z),
   };
@@ -140,6 +144,19 @@ function OpenViewer({ detail, onMenu }: ViewerProps) {
       const above = [...document.querySelectorAll('[aria-modal="true"]')].some((m) => m !== el);
       if (above || document.querySelector('[role="menu"]') !== null) return;
       showBar();
+      if (e.key === "Tab" && el.querySelector(".ow-box-control") !== null) {
+        const stops = [...el.querySelectorAll<HTMLElement>("button:not([disabled]), summary")].filter(
+          (node) => node.closest("details:not([open])") === null || node.tagName === "SUMMARY",
+        );
+        if (stops.length > 0) {
+          const at = stops.indexOf(document.activeElement as HTMLElement);
+          const next = at < 0 ? (e.shiftKey ? stops.length - 1 : 0) : (at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length;
+          stops[next]?.focus();
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       const target = e.target instanceof Element ? e.target : null;
       const focus: Focus = target !== null && el.contains(target) && target.closest("button") !== null ? "control" : "none";
       const match = matchKey(e, { place: "viewer", focus });
@@ -182,6 +199,7 @@ function OpenViewer({ detail, onMenu }: ViewerProps) {
               key={`${row.id}:${row.thumb_key}:${row.edit_plan?.key ?? ""}`}
               ready={row.thumb_key !== ""}
               pictures={stagePictures(row)}
+              detail={own}
               aspect={row.aspect}
               plan={row.edit_plan}
               showOriginal={before}
@@ -236,6 +254,7 @@ function OpenViewer({ detail, onMenu }: ViewerProps) {
 
 /** The read-only details box (I). */
 function DetailsBox({ detail }: { detail: PhotoDetail }) {
+  const tags = useShownTags(detail);
   const rows: [string, string][] = [[t.taken, formatTaken(detail.date.effective)]];
   if (detail.camera.camera !== null) rows.push([t.camera, detail.camera.camera]);
   rows.push([t.size, t.sizeValue(detail.width, detail.height, formatSize(detail.size))]);
@@ -253,6 +272,7 @@ function DetailsBox({ detail }: { detail: PhotoDetail }) {
           </div>
         ))}
       </dl>
+      {tags?.taggers.map((tagger) => <ObjectBoxList key={tagger.id} detail={detail} tagger={tagger} />)}
     </section>
   );
 }

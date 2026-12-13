@@ -33,6 +33,7 @@
   { "id": "browse.edit", "place": "browse", "keys": ["E"] },
   { "id": "browse.rotate_left", "place": "browse", "keys": ["["] },
   { "id": "browse.rotate_right", "place": "browse", "keys": ["]"] },
+  { "id": "browse.boxes", "place": "browse", "keys": ["B"] },
   { "id": "browse.before", "place": "browse", "keys": ["\\"], "hold": true },
   { "id": "browse.copy", "place": "browse", "keys": ["Ctrl+C"] },
   { "id": "browse.trash", "place": "browse", "keys": ["Delete"] },
@@ -57,6 +58,7 @@
   { "id": "viewer.undo", "place": "viewer", "keys": ["Ctrl+Z"] },
   { "id": "viewer.rotate_left", "place": "viewer", "keys": ["["] },
   { "id": "viewer.rotate_right", "place": "viewer", "keys": ["]"] },
+  { "id": "viewer.boxes", "place": "viewer", "keys": ["B"] },
   { "id": "viewer.before", "place": "viewer", "keys": ["\\"], "hold": true },
   { "id": "viewer.copy", "place": "viewer", "keys": ["Ctrl+C"] },
 

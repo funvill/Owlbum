@@ -63,6 +63,8 @@
   --star: #ffc83d;
   --crop-line: rgba(255,255,255,0.9);
   --crop-shade: rgba(0,0,0,0.55);
+  --box-outline: #111;
+  --box-line: #fff;
   --minimap-line: rgba(255,255,255,0.5);
 
   /* Edits, score and histogram */
@@ -229,6 +231,8 @@
   --star: #ffc83d;
   --crop-line: rgba(255,255,255,0.9);
   --crop-shade: rgba(0,0,0,0.55);
+  --box-outline: #111;
+  --box-line: #fff;
   --minimap-line: rgba(255,255,255,0.5);
 
   /* Edits, score and histogram */

@@ -111,6 +111,7 @@ export function Preview({ detail, onOpen, onMenu, onPress, zoom }: PreviewProps)
             key={`${row.id}:${row.thumb_key}:${row.edit_plan?.key ?? ""}`}
             ready={row.thumb_key !== ""}
             pictures={stagePictures(row)}
+            detail={own}
             aspect={row.aspect}
             plan={row.edit_plan}
             showOriginal={before}

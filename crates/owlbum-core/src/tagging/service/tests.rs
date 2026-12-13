@@ -1170,8 +1170,16 @@ fn the_runtime_that_will_not_start_stops_every_part() {
     let tmp = tempfile::tempdir().unwrap();
     let data = AppData::open(tmp.path()).unwrap();
     let events = Arc::new(Recorder::default());
+    let (release, wait) = std::sync::mpsc::channel();
+    let wait = Mutex::new(wait);
+    let starts = AtomicUsize::new(0);
     let runtime = Runtime::new(
-        Arc::new(|| {
+        Arc::new(move || {
+            // Restart clears the old error, but a second immediate failure
+            // can set it again before the assertion. Hold that second call.
+            if starts.fetch_add(1, Ordering::Relaxed) > 0 {
+                let _ = wait.lock().unwrap().recv_timeout(Duration::from_secs(5));
+            }
             Err(StartError {
                 reason: "no library".to_owned(),
                 missing: true,
@@ -1211,6 +1219,7 @@ fn the_runtime_that_will_not_start_stops_every_part() {
     assert!(s.runtime_missing, "the bar offers the download");
     runtime.restart();
     assert!(!runtime.status().runtime_missing);
+    release.send(()).unwrap();
     runtime.shutdown();
     runtime.attach(None);
     drop(runtime);

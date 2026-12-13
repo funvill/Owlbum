@@ -48,6 +48,15 @@ it("explains why a model cannot be tested yet", async () => {
   expect(fake.calls).toEqual([]);
 });
 
+it("reports a successful test when the saved result has no content", async () => {
+  const user = userEvent.setup();
+  setApi(createFakeApi({ tagging_rerun: () => ({ state: "done", colour: null, taggers: [] }) }));
+  render(<ModelTest tagger="keywords" name="Words" unavailable={null} />);
+  await user.click(screen.getByRole("button", { name: t.program.testLabel("Words") }));
+  expect(await screen.findByText(t.modelTest.empty)).toBeInTheDocument();
+  expect(screen.getByText(t.modelTest.saved)).toBeInTheDocument();
+});
+
 it("does not show the result after another album opens", async () => {
   const user = userEvent.setup();
   let finish!: (tags: PhotoTags) => void;

@@ -114,6 +114,7 @@ export const taggingSettingsText = {
     "Pick a job. Owlbum gets the model it needs from Hugging Face, then tags the open album. Everything runs on this computer; your photos are never sent anywhere.",
   loading: "Loading photo tagging…",
   modelTest: {
+    empty: "No results to show for this photo.",
     unavailable: "Download or resume this output before testing it.",
     effect: "Saves this job’s result to the selected photo and identical copies. Leaves the rest of the album waiting.",
     saved: "This result is saved in the selected photo’s details and its identical copies. The rest of the album was not started.",

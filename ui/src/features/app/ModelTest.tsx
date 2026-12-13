@@ -18,9 +18,10 @@ export function ModelTest({ tagger, name, unavailable }: Props) {
   const current = useGridStore((s) => s.current);
   const album = useAlbumStore((s) => s.status);
   const busy = useRegenerateStore((s) => current !== null && s.busy.includes(busyKey(current.id, tagger)));
-  const [reply, setReply] = useState<{ photo: number; root: string; tags: TaggerTags } | null>(null);
+  const [reply, setReply] = useState<{ photo: number; root: string; tags: TaggerTags | null } | null>(null);
   const reason = album === null || current === null ? t.program.noPhoto : viewOnlyReason(album) ?? unavailable;
-  const shown = reply !== null && reply.photo === current?.id && reply.root === album?.root ? reply.tags : null;
+  const shown = reply !== null && reply.photo === current?.id && reply.root === album?.root ? reply : null;
+  const result = shown?.tags ?? null;
 
   const run = async () => {
     if (reason !== null || current === null || album === null) return;
@@ -28,8 +29,8 @@ export function ModelTest({ tagger, name, unavailable }: Props) {
     setReply(null);
     const tags = await regenerate(id, 0, tagger, true);
     const result = tags?.taggers.find((s) => s.id === tagger);
-    if (result !== undefined && useGridStore.getState().current?.id === id && useAlbumStore.getState().status?.root === album.root) {
-      setReply({ photo: id, root: album.root, tags: result });
+    if (tags !== null && useGridStore.getState().current?.id === id && useAlbumStore.getState().status?.root === album.root) {
+      setReply({ photo: id, root: album.root, tags: result ?? null });
     }
   };
 
@@ -45,9 +46,10 @@ export function ModelTest({ tagger, name, unavailable }: Props) {
       <div role="status">
         {shown !== null && <>
           <p className="ow-settings__note">{t.modelTest.saved}</p>
-          {shown.description !== null && <p>{shown.description}</p>}
-          {shown.labels.length + shown.objects.length > 0 && <p>{[
-            ...shown.labels, ...shown.objects.map((o) => taggerSectionText.count(o.label, o.count)),
+          {result === null && <p>{t.modelTest.empty}</p>}
+          {result?.description != null && <p>{result.description}</p>}
+          {result !== null && result.labels.length + result.objects.length > 0 && <p>{[
+            ...result.labels, ...result.objects.map((o) => taggerSectionText.count(o.label, o.count)),
           ].join(", ")}</p>}
         </>}
       </div>

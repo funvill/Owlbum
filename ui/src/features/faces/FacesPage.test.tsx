@@ -63,6 +63,17 @@ it("says yes only to the faces that show", async () => {
   expect(within(ada).getByRole("button", { name: t.yesAll(60, "Ada") })).toBeInTheDocument();
 });
 
+it("draws hundreds of people in portions", async () => {
+  faces = Array.from({ length: 70 }, (_, i) => face(i + 1, { guess: { name: `Person ${i}`, percent: 90 } }));
+  show();
+  await section(t.isThis("Person 29"));
+  expect(screen.queryByRole("region", { name: t.isThis("Person 30") })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: t.moreGroups(30) }));
+  await userEvent.click(screen.getByRole("button", { name: t.moreGroups(10) }));
+  await section(t.isThis("Person 69"));
+  expect(screen.queryByRole("button", { name: /more group/ })).toBeNull();
+});
+
 it("refuses one guess", async () => {
   show();
   const ada = await section(t.isThis("Ada"));

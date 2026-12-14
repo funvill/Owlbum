@@ -20,6 +20,9 @@ const SHOWN = 48;
 /** While many photos change the list is read again at most this often. */
 const READ_EVERY_MS = 1000;
 
+/** At most this many people and look-alikes are drawn at first, and more on request. */
+const GROUPS = 30;
+
 interface Actions {
   editable: boolean;
   busy: boolean;
@@ -167,6 +170,8 @@ export function FacesPage({ editable }: { editable: boolean }) {
   const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
   const [asking, setAsking] = useState<AlbumFace[] | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [groups, setGroups] = useState(GROUPS);
+  const [namedOpen, setNamedOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const query = useGridStore((s) => s.query);
   const opened = useRef(query);
@@ -274,6 +279,7 @@ export function FacesPage({ editable }: { editable: boolean }) {
     ask: setAsking,
   };
   const first = asking?.[0];
+  const hidden = sections.guessed.length + sections.alike.length - groups;
 
   return (
     <div className="ow-faces" role="region" aria-label={t.title} data-region="faces">
@@ -310,7 +316,7 @@ export function FacesPage({ editable }: { editable: boolean }) {
         )}
         {data !== null && data.waiting > 0 && <p className="ow-faces__note">{t.waiting(data.waiting)}</p>}
         {sections.guessed.length > 0 && <p className="ow-faces__note">{t.about}</p>}
-        {sections.guessed.map((p) => (
+        {sections.guessed.slice(0, groups).map((p) => (
           <Section key={`guess-${p.name}`} faces={p.faces} on={on} title={t.isThis(p.name)}>
             {(shown) => (
               // Yes is said only to the faces that can be seen.
@@ -320,7 +326,7 @@ export function FacesPage({ editable }: { editable: boolean }) {
             )}
           </Section>
         ))}
-        {sections.alike.map((faces) => (
+        {sections.alike.slice(0, Math.max(groups - sections.guessed.length, 0)).map((faces) => (
           <Section key={`alike-${faces.map((f) => f.region.id).join("-")}`} faces={faces} on={on} title={t.alike}>
             {(shown) => (
               <Button size="sm" busy={busy} onClick={() => on.ask(shown)}>
@@ -329,13 +335,15 @@ export function FacesPage({ editable }: { editable: boolean }) {
             )}
           </Section>
         ))}
+        {hidden > 0 && (
+          <Button onClick={() => setGroups(groups + GROUPS)}>{t.moreGroups(Math.min(GROUPS, hidden))}</Button>
+        )}
         {sections.others.length > 0 && <Section faces={sections.others} on={on} title={t.others} />}
         {sections.named.length > 0 && (
-          <details className="ow-faces__named">
+          <details className="ow-faces__named" open={namedOpen} onToggle={(e) => setNamedOpen(e.currentTarget.open)}>
             <summary>{t.named}</summary>
-            {sections.named.map((p) => (
-              <Section key={`named-${p.name}`} faces={p.faces} on={on} title={p.name} />
-            ))}
+            {namedOpen &&
+              sections.named.map((p) => <Section key={`named-${p.name}`} faces={p.faces} on={on} title={p.name} />)}
           </details>
         )}
       </div>

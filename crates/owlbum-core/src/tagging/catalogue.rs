@@ -85,6 +85,8 @@ pub enum Licence {
     Mit,
     Apache2,
     Bsd3Clause,
+    /// A model of two parts: YuNet is MIT, SFace is Apache-2.0.
+    MitAndApache2,
     Other(&'static str),
 }
 
@@ -95,6 +97,7 @@ impl Licence {
             Licence::Mit => "MIT",
             Licence::Apache2 => "Apache-2.0",
             Licence::Bsd3Clause => "BSD-3-Clause",
+            Licence::MitAndApache2 => "MIT AND Apache-2.0",
             Licence::Other(name) => name,
         }
     }
@@ -276,8 +279,7 @@ pub static MODELS: &[ModelChoice] = &[
         repo: "opencv/face_detection_yunet",
         revision: "3cc26e7f1014a5ee5d74a42acee58bafc9d0a310",
         files: YUNET_FILES,
-        // YuNet is MIT, SFace is Apache-2.0.
-        licence: Licence::Other("MIT AND Apache-2.0"),
+        licence: Licence::MitAndApache2,
         seconds_per_photo: 0.2,
         dim: None,
         keyword_threshold: None,

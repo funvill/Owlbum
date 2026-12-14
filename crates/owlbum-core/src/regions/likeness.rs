@@ -54,7 +54,18 @@ pub fn cosine(a: &[f32], b: &[f32]) -> f32 {
     if a.len() != b.len() {
         return -1.0;
     }
-    a.iter().zip(b).map(|(x, y)| x * y).sum()
+    // Eight sums side by side, which the processor does at once: the Faces
+    // page compares every face with every named one.
+    let (a, rest_a) = a.as_chunks::<8>();
+    let (b, rest_b) = b.as_chunks::<8>();
+    let mut sums = [0.0f32; 8];
+    for (x, y) in a.iter().zip(b) {
+        for i in 0..8 {
+            sums[i] += x[i] * y[i];
+        }
+    }
+    let rest: f32 = rest_a.iter().zip(rest_b).map(|(x, y)| x * y).sum();
+    sums.iter().sum::<f32>() + rest
 }
 
 /// Stores what `model` made of the face of `region`; None changes nothing.
@@ -240,6 +251,8 @@ pub(super) fn groups(faces: &[(&str, &[f32])]) -> Vec<Option<u32>> {
     struct Group<'a> {
         model: &'a str,
         sum: Vec<f32>,
+        /// The length of `sum`.
+        length: f32,
         members: Vec<usize>,
     }
     let mut all: Vec<Group<'_>> = Vec::new();
@@ -247,7 +260,7 @@ pub(super) fn groups(faces: &[(&str, &[f32])]) -> Vec<Option<u32>> {
         let nearest = all
             .iter_mut()
             .filter(|g| g.model == *model && g.sum.len() == face.len())
-            .map(|g| (cosine(&g.sum, face) / cosine(&g.sum, &g.sum).sqrt(), g))
+            .map(|g| (cosine(&g.sum, face) / g.length, g))
             .max_by(|a, b| a.0.total_cmp(&b.0))
             .filter(|(like, _)| *like > ALIKE);
         match nearest {
@@ -255,11 +268,13 @@ pub(super) fn groups(faces: &[(&str, &[f32])]) -> Vec<Option<u32>> {
                 for (s, v) in g.sum.iter_mut().zip(*face) {
                     *s += v;
                 }
+                g.length = cosine(&g.sum, &g.sum).sqrt();
                 g.members.push(i);
             }
             None => all.push(Group {
                 model,
                 sum: face.to_vec(),
+                length: cosine(face, face).sqrt(),
                 members: vec![i],
             }),
         }

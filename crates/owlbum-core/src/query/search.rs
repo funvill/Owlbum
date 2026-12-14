@@ -49,7 +49,7 @@ fn term_words(term: &str) -> Vec<&str> {
 
 /// The terms of the search text, each the list of its words. Empty when
 /// the text is not a filter (under the minimum length). Every term has to
-/// match anyway, so "Steven and John" is the two names (issue 356); in
+/// match anyway, so "Ann and Bo" is the two names (issue 356); in
 /// quotes, or with nothing before it, the word is searched for.
 fn terms(search: &str) -> Vec<Vec<&str>> {
     if !support::is_search(Some(search)) {
@@ -168,8 +168,8 @@ mod tests {
 
     #[test]
     fn and_between_two_terms_is_left_out() {
-        for t in ["Steven and John", "Steven AND John", "Steven John"] {
-            assert_eq!(fts_query(t).as_deref(), Some(r#""Steven"* AND "John"*"#));
+        for t in ["Ann and Bo", "Ann AND Bo", "Ann Bo"] {
+            assert_eq!(fts_query(t).as_deref(), Some(r#""Ann"* AND "Bo"*"#));
         }
         assert_eq!(
             fts_query(r#"salt "and" pepper"#).as_deref(),

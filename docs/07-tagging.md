@@ -549,7 +549,7 @@ A face a person named or refused is kept when the photo is tagged again, and the
 | Not recognised | The rest | Name one, or Not a face |
 | Named | Everybody named, closed until clicked | Change the name or take it away |
 
-Every face also has Show the photo. Clicking faces picks several, also from different sections, to name or refuse together. Each act is one Undo step.
+The first 30 people and groups are drawn, and more on request. Every face also has Show the photo. Clicking faces picks several, also from different sections, to name or refuse together. Each act is one Undo step.
 
 **Delete face data…** on that page takes the Faces tagger away, then deletes every face a model found, named or not, with its numbers and refusals (`album_faces_delete`, with SQLite's `secure_delete`). People keep their names on the photos. It cannot be undone, and says that Owlbum's own backups of the album keep theirs until newer ones replace them.
 

@@ -2285,6 +2285,8 @@ CREATE TABLE photo_labels_v2 (
 INSERT OR IGNORE INTO photo_labels_v2 SELECT kind, label, photo_id FROM photo_labels;
 DROP TABLE photo_labels;
 ALTER TABLE photo_labels_v2 RENAME TO photo_labels;
+DROP TABLE face_vectors;
+DROP TABLE face_refusals;
 DROP TABLE regions;
 DROP TABLE photo_exif_overrides;
 DROP TABLE field_values;
@@ -2332,7 +2334,7 @@ fn an_album_and_settings_of_version_2_keep_their_results_until_tagged_again() {
                 .unwrap())
         })
         .unwrap();
-    assert_eq!(version, 9, "version 2 runs through every later one to 9");
+    assert_eq!(version, 10, "version 2 runs through every later one to 10");
     let id = fx.id("lake dog.jpg");
     let t = fx.tagging.photo_tags(fx.album(), id).unwrap();
     let d = section(&t, tagger::DESCRIBE_ID);

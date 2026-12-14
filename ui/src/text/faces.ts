@@ -34,6 +34,7 @@ export const facesText = {
   yesOne: (name: string) => `Yes, this is ${name}`,
   nameThese: "Name them…",
   more: (n: number) => `Show ${formatNumber(n)} more`,
+  moreGroups: (n: number) => (n === 1 ? "Show 1 more group" : `Show ${formatNumber(n)} more groups`),
   face: (name: string) => (name === "" ? "Face with no name" : name),
   yes: (name: string) => `This is ${name}`,
   no: (name: string) => `This is not ${name}`,

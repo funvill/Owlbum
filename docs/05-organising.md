@@ -714,7 +714,7 @@ The old program searched only descriptions, notes, keywords and objects, and loo
 | Case and accents | Ignored. `jose` finds "José". This comes from the table's `unicode61 remove_diacritics 2` tokeniser. |
 | Punctuation | The tokeniser splits on anything that is not a letter or a digit. `IMG_1234` is the words `img` and `1234`, and is searched as a phrase. |
 | Minimum length | The search text needs at least 2 letters or digits in total. Shorter text is not a filter and is ignored. A single-character term inside longer text is kept. |
-| "and" | Left out between terms, in any case: `steven and john` finds the photos with both (#356). In double quotes, or as the first word, it is searched for. |
+| "and" | Left out between terms, in any case: `ann and bo` finds the photos with both (#356). In double quotes, or as the first word, it is searched for. |
 | No operators | The typed text is never passed to FTS as written. `AND`, `OR`, `NOT`, `*`, `:`, `^` and brackets have no special meaning. |
 | Order | Matching does not affect order. Matches are shown in the chosen sort. |
 

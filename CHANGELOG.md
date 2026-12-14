@@ -9,6 +9,8 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+## [0.2.24] - 2026-12-14
+
 ### Added
 
 - Owlbum suggests who a face is. Name somebody on a few photos, and the list under "Who is this?" starts with the likeliest person, with a percentage beside each name. It only suggests: you give the names. The model is new, so Faces asks for a 39 MB download once, and then looks at your photos again (#356, #338).
@@ -1160,7 +1162,8 @@ The first test build: milestones 0 (foundation), 1 (browse) and 2
   text search, undo, and Tidy.
 - Timeline and map views, and reopening where you were.
 
-[Unreleased]: https://github.com/funvill/Owlbum/compare/0ad6160...HEAD
+[Unreleased]: https://github.com/funvill/Owlbum/compare/386744f...HEAD
+[0.2.24]: https://github.com/funvill/Owlbum/tree/386744f
 [0.2.23]: https://github.com/funvill/Owlbum/tree/0ad6160
 [0.2.22]: https://github.com/funvill/Owlbum/tree/018bdb2
 [0.2.21]: https://github.com/funvill/Owlbum/tree/83b0c0e

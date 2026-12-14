@@ -40,10 +40,7 @@ export function BoxOverlay({ detail, plan, view, fitted }: {
   const selected = useBoxOverlay((s) => s.selected?.photo === detail.id ? s.selected : null);
   const highlight = hover ?? focus;
   const svg = useRef<SVGSVGElement>(null);
-  useEffect(() => {
-    stageGroups([...groupsOf(tags)]);
-    return () => stageGroups([]);
-  }, [tags]);
+  useEffect(() => stageGroups([...groupsOf(tags)]), [tags]);
 
   // The box under the pointer, kept a moment so that its card can be reached.
   const [over, setOver] = useState<number | null>(null);

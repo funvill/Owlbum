@@ -60,15 +60,18 @@ function set(visible: boolean, hidden: readonly BoxGroup[]) {
   void useSettingsStore.getState().update({ "boxes.visible": visible, "boxes.hidden": [...hidden] });
 }
 
-/** The groups of the photo on the stage, which B acts on. */
-let onStage: readonly BoxGroup[] = [];
-export function stageGroups(groups: readonly BoxGroup[]) {
-  onStage = groups;
+/** The groups of the photos drawn, the top one last: the preview stays under the viewer. B acts on the top one. */
+const stages: (readonly BoxGroup[])[] = [];
+/** Says what a stage draws. Returns how to take it back. */
+export function stageGroups(groups: readonly BoxGroup[]): () => void {
+  stages.push(groups);
+  return () => void stages.splice(stages.indexOf(groups), 1);
 }
 
 /** B: all the boxes off when any shows, else on. Where every eye is off, that turns this photo's on. */
 export function toggleBoxes() {
   const s = useBoxOverlay.getState();
+  const onStage = stages.at(-1) ?? [];
   useBoxOverlay.setState({ selected: null });
   if (onStage.length === 0 ? s.visible : onStage.some((g) => isShown(s, g))) set(false, s.hidden);
   else set(true, onStage.every((g) => s.hidden.includes(g)) ? s.hidden.filter((g) => !onStage.includes(g)) : s.hidden);

@@ -161,6 +161,9 @@ function DeleteDialog({ open, onClose }: { open: boolean; onClose: (deleted: boo
   );
 }
 
+const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const isNamed = (data: AlbumFaces, name: string) => data.faces.some((f) => sameName(f.region.label, name));
+
 /**
  * Every face of the album with who it might be, so that people are named
  * without going through the photos (docs/07-tagging.md, "Faces"; issue 356).
@@ -189,6 +192,8 @@ export function FacesPage({ editable }: { editable: boolean }) {
         (next) => {
           if (mine !== reads.current) return;
           setData(next);
+          // Somebody with no face left has no stack: a later face of theirs does not open it.
+          setOpen((name) => (name !== null && isNamed(next, name) ? name : null));
           setError(null);
         },
         (e: unknown) => {
@@ -231,7 +236,7 @@ export function FacesPage({ editable }: { editable: boolean }) {
     if (query !== opened.current) closeFaces();
   }, [query]);
   const sections = useMemo(() => sectionsOf(data?.faces ?? [], data?.faceless ?? []), [data]);
-  const person = sections.named.find((p) => p.name === open);
+  const person = sections.named.find((p) => open !== null && sameName(p.name, open));
   // A person opened: the way back gets the focus.
   useEffect(() => {
     if (open !== null) bar.current?.querySelector("button")?.focus();

@@ -107,6 +107,19 @@ it("stacks the faces of everybody named, and opens all their photos (issue 358)"
   expect(useFacesPage.getState().open).toBe(false);
 });
 
+it("closes a person with no face left, and does not open them again (issue 358)", async () => {
+  faces = [face(1, { label: "Bo" }), face(2)];
+  show();
+  await userEvent.click(within(await section(t.people)).getByRole("button"));
+  faces = [face(1), face(2)];
+  await userEvent.click(screen.getByRole("button", { name: t.unname("Bo") }));
+  await waitFor(() => expect(screen.getByRole("heading", { name: t.title })).toBeInTheDocument());
+  faces = [face(1, { label: "Bo" }), face(2)];
+  await userEvent.click(screen.getAllByRole("button", { name: t.notAFace })[0]!);
+  await section(t.people);
+  expect(screen.getByRole("heading", { name: t.title })).toBeInTheDocument();
+});
+
 it("refuses one guess", async () => {
   show();
   const ada = await section(t.isThis("Ada"));

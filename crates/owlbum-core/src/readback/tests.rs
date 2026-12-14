@@ -147,6 +147,24 @@ fn named_faces_get_their_place_from_a_sidecar_and_from_the_picture() {
     assert_eq!(faces(&fx, "a.jpg").len(), 3);
 }
 
+/// A RAW file is turned by the same tag its sidecar's faces are.
+#[test]
+fn faces_beside_a_raw_file_follow_its_orientation() {
+    let fx = Fx::new(&["a.jpg"]);
+    for (name, orientation) in [("on_side.dng", 6), ("upside_down.dng", 3)] {
+        let meta = Meta {
+            orientation,
+            ..Meta::default()
+        };
+        let image = owlbum_fixtures::picture::quadrants(48, 36);
+        fs::write(fx.root.join(name), owlbum_fixtures::dng::dng(&image, &meta)).unwrap();
+        write_side(&fx, name, MWG.as_bytes(), 100);
+    }
+    assert_eq!(fx.scan().read_back, 2);
+    assert_eq!(faces(&fx, "on_side.dng")[0].1, [600, 150, 200, 100]);
+    assert_eq!(faces(&fx, "upside_down.dng")[0].1, [750, 600, 100, 200]);
+}
+
 #[test]
 fn an_album_that_has_the_names_gets_the_places_once_and_no_name_back() {
     let fx = Fx::new(&["a.jpg"]);

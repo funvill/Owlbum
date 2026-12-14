@@ -4,7 +4,7 @@ use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::{Rect, failed};
+use super::{Kind, Rect, Spot, failed};
 use crate::album::{Album, undo::Step};
 use crate::error::{AppError, AppResult, ErrorCode};
 use crate::tagging::{store::relabel, tags::ObjectRegion};
@@ -66,7 +66,7 @@ pub enum BoxChange {
 
 #[derive(Debug, Clone, PartialEq)]
 struct Before {
-    id: i64,
+    spot: Spot,
     origin: String,
     state: String,
 }
@@ -103,7 +103,7 @@ fn read(tx: &Transaction<'_>, photo: i64, expected: &ObjectRegion) -> AppResult<
         ],
         |r| {
             Ok(Before {
-                id: expected.id,
+                spot: Spot::of(expected, Kind::Object),
                 origin: r.get(0)?,
                 state: r.get(1)?,
             })
@@ -185,7 +185,7 @@ pub fn change(
         if let Some(before) = &before {
             tx.execute(
                 &format!("UPDATE regions SET {becomes} WHERE id = ?1"),
-                [before.id],
+                [before.spot.id],
             )
             .map_err(failed)?;
         }
@@ -218,10 +218,12 @@ pub fn restore(album: &Album, step: &BoxStep) -> AppResult<Vec<i64>> {
             )
             .map_err(failed)?;
         }
-        if let Some(before) = step.before {
+        if let Some(before) = step.before
+            && let Some(id) = before.spot.find(tx, step.photo)?
+        {
             tx.execute(
                 "UPDATE regions SET state = ?1, origin = ?2 WHERE id = ?3 AND photo_id = ?4",
-                params![before.state, before.origin, before.id, step.photo],
+                params![before.state, before.origin, id, step.photo],
             )
             .map_err(failed)?;
         }

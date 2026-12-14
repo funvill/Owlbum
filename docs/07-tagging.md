@@ -520,7 +520,7 @@ Owner's feedback on 0.2.22 (#354): find any human face, put a box around it, let
 
 **The run** (`tagging/yunet.rs`). The input is 640 × 640, blue first, 0 to 255. The model looks at the whole picture scaled to fit, then, when the picture is larger than that, at 640-pixel parts of it at full size that overlap by at least 160 pixels, so that small faces are found too. Last it looks at the whole picture scaled to 256 pixels, because it misses a face that fills its input, as in a portrait. A box's score is the square root of its class score times its object score; 0.7 is needed. Boxes that share more than 0.3 of their joint area are one face, as is a box with more than 0.7 of itself inside a surer one (half a face at a part's edge). The surest 100 are kept.
 
-**What is stored.** One region per face: kind `face`, origin `model`, state `found`, no label. The tagger's `tags` row counts them as the object `face`, so `object:face` and `object:face>=2` search for them. Nobody is added to People.
+**What is stored.** One region per face: kind `face`, origin `model`, state `found`, label `face` (the page gets no name). The tagger's `tags` row counts them as the object `face`, so `object:face` and `object:face>=2` search for them. Nobody is added to People.
 
 **Naming** (`regions::naming`, `photo_face`; [the card](04-browsing.md#object-boxes)). Each is one album Undo step, which also puts People back.
 

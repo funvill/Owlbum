@@ -3078,7 +3078,10 @@ fn a_box_said_to_be_right_is_kept_and_a_wrong_one_leaves_the_counts() {
     say(&kept[0], BoxChange::Unconfirm).unwrap();
     assert!(shown().manual_regions.is_none());
     assert_eq!(boxes().len(), 2);
+    rerun();
     undo(album).unwrap();
+    let back = shown().manual_regions.unwrap();
+    assert_eq!((&back[0].label, back[0].x), (&kept[0].label, kept[0].x));
     assert_eq!(shown().manual_regions.unwrap().len(), 1);
     let kept = shown().manual_regions.unwrap();
     say(&kept[0], BoxChange::Unconfirm).unwrap();
@@ -3196,6 +3199,17 @@ fn a_face_is_named_found_by_that_name_and_kept_when_tagged_again() {
     undo(album).unwrap();
     assert_eq!(people(id), ["Ada Lovelace"]);
     assert_eq!(names(), ["Ada Lovelace", ""]);
+
+    // Undo finds the face after another run replaced its row.
+    say(&faces()[0], FaceChange::Unname).unwrap();
+    let place = faces()[0].x;
+    rerun();
+    undo(album).unwrap();
+    assert_eq!(names(), ["Ada Lovelace", ""]);
+    assert_eq!(
+        (people(id), faces()[0].x),
+        (vec!["Ada Lovelace".into()], place)
+    );
 
     // A name two faces have stays until both lost it.
     say(&faces()[1], name("Ada Lovelace")).unwrap();

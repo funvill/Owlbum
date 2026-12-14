@@ -303,6 +303,62 @@ pub fn drawn(conn: &Connection, photo: i64) -> AppResult<Vec<ObjectCount>> {
     .map_err(failed)
 }
 
+/// Where a box was when a person changed it, so that Undo finds it again.
+#[derive(Debug, Clone, PartialEq)]
+struct Spot {
+    id: i64,
+    kind: Kind,
+    /// The label of an object; a face is known by its place alone.
+    label: Option<String>,
+    at: Rect,
+}
+
+impl Spot {
+    fn of(shown: &crate::tagging::tags::ObjectRegion, kind: Kind) -> Self {
+        Self {
+            id: shown.id,
+            kind,
+            label: (kind == Kind::Object).then(|| shown.label.clone()),
+            at: Rect {
+                x: shown.x,
+                y: shown.y,
+                w: shown.w,
+                h: shown.h,
+            },
+        }
+    }
+
+    /// The row of the box now. A tagger that ran again replaced its own
+    /// rows, and SQLite may give an old id to another box, so the place
+    /// decides; the id alone counts only for a row that is a person's,
+    /// which no run replaces (saving an edit moves it).
+    fn find(&self, tx: &Transaction<'_>, photo: i64) -> AppResult<Option<i64>> {
+        tx.query_row(
+            "SELECT id FROM (
+               SELECT id, origin, abs(x - ?5) < 0.000001 AND abs(y - ?6) < 0.000001
+                  AND abs(w - ?7) < 0.000001 AND abs(h - ?8) < 0.000001 AS here
+                 FROM regions
+                WHERE photo_id = ?1 AND kind = ?2 AND origin != 'file'
+                  AND (?3 IS NULL OR label = ?3))
+              WHERE here OR (id = ?4 AND origin = 'person')
+              ORDER BY here DESC, id = ?4 DESC LIMIT 1",
+            params![
+                photo,
+                self.kind.as_str(),
+                self.label,
+                self.id,
+                self.at.x,
+                self.at.y,
+                self.at.w,
+                self.at.h
+            ],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(failed)
+    }
+}
+
 /// Drops boxes for a replacement image before its dimensions are written.
 pub fn drop_found(tx: &Transaction<'_>, photo: i64, width: u32, height: u32) -> AppResult<()> {
     tx.execute(

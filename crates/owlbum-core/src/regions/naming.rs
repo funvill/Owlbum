@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::corrections::{gone, key};
-use super::failed;
+use super::{Kind, Spot, failed};
 use crate::album::{Album, undo::Step};
 use crate::error::{AppError, AppResult, ErrorCode};
 use crate::info::typed;
@@ -36,7 +36,7 @@ struct Before {
 #[derive(Debug, Clone, PartialEq)]
 pub struct FaceStep {
     pub photo: i64,
-    face: i64,
+    face: Spot,
     before: Before,
     /// The photo's People, when the change touched them.
     people: Option<Vec<String>>,
@@ -129,7 +129,7 @@ pub fn change(
         touched.photo(photo);
         Ok(FaceStep {
             photo,
-            face: shown.id,
+            face: Spot::of(&shown, Kind::Face),
             before,
             people,
         })
@@ -148,6 +148,7 @@ pub fn restore(album: &Album, step: &FaceStep) -> AppResult<Vec<i64>> {
             typed::put_people(tx, step.photo, people)?;
         }
         // Nothing to put back when the file changed since and the face went.
+        let face = step.face.find(tx, step.photo)?;
         tx.execute(
             "UPDATE regions SET origin = ?1, state = ?2, label = ?3,
                     person_id = (SELECT id FROM people WHERE name = ?3 AND ?2 = 'confirmed')
@@ -156,7 +157,7 @@ pub fn restore(album: &Album, step: &FaceStep) -> AppResult<Vec<i64>> {
                 step.before.origin,
                 step.before.state,
                 step.before.label,
-                step.face,
+                face,
                 step.photo
             ],
         )

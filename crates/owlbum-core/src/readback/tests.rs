@@ -59,7 +59,7 @@ fn an_old_read_stamp_imports_mwg_names_once_without_replaying_other_fields() {
     }
     // Simulate the unversioned stamps written by the previous parser.
     fx.album().db().write(|tx| {
-        tx.execute("UPDATE photos SET xmp_key = file_key, sidecar_stamp = replace(sidecar_stamp, 'mwg1:', '')", []).unwrap();
+        tx.execute("UPDATE photos SET xmp_key = file_key, sidecar_stamp = replace(sidecar_stamp, 'mwg2:', '')", []).unwrap();
         Ok(())
     }).unwrap();
     assert_eq!(fx.scan().read_back, 2);
@@ -72,6 +72,122 @@ fn an_old_read_stamp_imports_mwg_names_once_without_replaying_other_fields() {
     fx.set("a.jpg", json!({ "people": ["Mine"] }));
     assert_eq!(fx.scan().read_back, 0);
     assert_eq!(held(&fx, "a.jpg").list(Prop::People), ["Mine"]);
+}
+
+/// The faces shown for a photo: name, then x, y, w and h in thousandths.
+fn faces(fx: &Fx, name: &str) -> Vec<(String, [i64; 4])> {
+    let id = fx.id(name);
+    let list = fx
+        .album()
+        .db()
+        .read(move |c| regions::faces::visible(c, id))
+        .unwrap();
+    #[allow(clippy::cast_possible_truncation)]
+    let k = |v: f64| (v * 1000.0).round() as i64;
+    list.unwrap_or_default()
+        .into_iter()
+        .map(|r| (r.label, [k(r.x), k(r.y), k(r.w), k(r.h)]))
+        .collect()
+}
+
+fn three() -> Vec<(String, [i64; 4])> {
+    vec![
+        ("Ada".into(), [150, 200, 100, 200]),
+        ("Bo & Jo".into(), [450, 200, 100, 200]),
+        ("Chloë".into(), [750, 200, 100, 200]),
+    ]
+}
+
+const MWG: &str = include_str!("../xmp/fixtures/mwg-regions.xmp");
+
+#[test]
+fn named_faces_get_their_place_from_a_sidecar_and_from_the_picture() {
+    let fx = Fx::new(&["a.jpg"]);
+    write_side(&fx, "a.jpg", MWG.as_bytes(), 100);
+    // Stored on its side: the camera was held upright.
+    let image = owlbum_fixtures::picture::quadrants(48, 36);
+    let meta = Meta {
+        orientation: 6,
+        ..Meta::default()
+    };
+    let jpeg = encode::jpeg(&image, 90, &meta);
+    fs::write(
+        fx.root.join("turned.jpg"),
+        metadata::replace_xmp(&jpeg, MWG.as_bytes()).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(fx.scan().read_back, 2);
+    assert_eq!(faces(&fx, "a.jpg"), three());
+    assert_eq!(
+        faces(&fx, "turned.jpg"),
+        [
+            ("Ada".into(), [600, 150, 200, 100]),
+            ("Bo & Jo".into(), [600, 450, 200, 100]),
+            ("Chloë".into(), [600, 750, 200, 100]),
+        ]
+    );
+    assert_eq!(fx.scan().read_back, 0);
+
+    // A face shows while its person is among the photo's People.
+    fx.set("a.jpg", json!({ "people": ["Ada", "Chloë"] }));
+    assert_eq!(
+        faces(&fx, "a.jpg"),
+        [three()[0].clone(), three()[2].clone()]
+    );
+    fx.set("a.jpg", json!({ "people": ["ada", "Bo & Jo", "Chloë"] }));
+    assert_eq!(faces(&fx, "a.jpg").len(), 3);
+
+    // Moved by the other program, then a packet that says nothing of faces.
+    let moved = MWG.replace("a:x=\"0.2\"", "a:x=\"0.3\"");
+    write_side(&fx, "a.jpg", moved.as_bytes(), 50);
+    assert_eq!(fx.scan().read_back, 1);
+    assert_eq!(faces(&fx, "a.jpg")[0].1, [250, 200, 100, 200]);
+    write_side(&fx, "a.jpg", &packet(&[(Prop::Title, "T")], None), 10);
+    fx.scan();
+    assert_eq!(faces(&fx, "a.jpg").len(), 3);
+}
+
+#[test]
+fn an_album_that_has_the_names_gets_the_places_once_and_no_name_back() {
+    let fx = Fx::new(&["a.jpg"]);
+    write_side(&fx, "a.jpg", MWG.as_bytes(), 100);
+    let image = owlbum_fixtures::picture::quadrants(48, 36);
+    let jpeg = encode::jpeg(&image, 90, &Meta::default());
+    fs::write(
+        fx.root.join("embedded.jpg"),
+        metadata::replace_xmp(&jpeg, MWG.as_bytes()).unwrap(),
+    )
+    .unwrap();
+    fx.scan();
+    // As the version before left it: names, no places, its own stamps.
+    fx.album()
+        .db()
+        .write(|tx| {
+            tx.execute("DELETE FROM regions", []).unwrap();
+            tx.execute(
+                "UPDATE photos SET xmp_key = replace(xmp_key, 'mwg2:', 'mwg1:'),
+                        sidecar_stamp = replace(sidecar_stamp, 'mwg2:', 'mwg1:')",
+                [],
+            )
+            .unwrap();
+            Ok(())
+        })
+        .unwrap();
+    for name in ["a.jpg", "embedded.jpg"] {
+        fx.set(name, json!({ "people": ["Ada", "Chloë"] }));
+    }
+    // Owlbum writes the sidecar before any scan has read the places.
+    crate::sidecar::set_enabled(fx.album(), true).unwrap();
+    fx.set("a.jpg", json!({ "title": "Typed first" }));
+    fx.settle();
+    assert_eq!(fx.scan().read_back, 2);
+    for name in ["a.jpg", "embedded.jpg"] {
+        assert_eq!(held(&fx, name).list(Prop::People), ["Ada", "Chloë"]);
+        assert_eq!(faces(&fx, name), [three()[0].clone(), three()[2].clone()]);
+    }
+    fx.settle();
+    assert_eq!(fx.scan().read_back, 0);
+    assert_eq!(faces(&fx, "a.jpg").len(), 2);
 }
 
 fn packet(pairs: &[(Prop, &str)], gps: Option<(f64, f64)>) -> Vec<u8> {

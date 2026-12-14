@@ -474,7 +474,24 @@ pub fn sync(album: &Album, id: i64) -> bool {
         return false;
     };
     let seen = |bytes: &[u8]| {
-        let (stamp, hash) = (stamp_of(&plan.path), Some(hash_of(bytes)));
+        // What an older parser left unread in the file is still unread: its
+        // generation stays until the scan reads it (issue 330).
+        let old = plan
+            .stamp
+            .as_deref()
+            .filter(|s| !s.starts_with(xmp::READ_STAMP))
+            .map(|s| {
+                if s.starts_with(xmp::NAMES_STAMP) {
+                    xmp::NAMES_STAMP
+                } else {
+                    ""
+                }
+            });
+        let stamp = stamp_of(&plan.path).map(|now| match old {
+            Some(old) => now.replacen(xmp::READ_STAMP, old, 1),
+            None => now,
+        });
+        let hash = Some(hash_of(bytes));
         if stamp != plan.stamp || hash != plan.hash {
             record(album, id, stamp, hash);
         }

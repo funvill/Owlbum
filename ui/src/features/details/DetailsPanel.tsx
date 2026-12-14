@@ -59,7 +59,7 @@ import { fieldsIn, useAlbumFields } from "./albumFields";
 import { CameraDateLink, DateEditor, LocationField, NotesFields, PeopleField, PlaceOwnFields, useInfoSaver } from "./typed";
 import type { InfoSaver } from "./typed/save";
 import { useDetail, type DetailState } from "./useDetail";
-import { ManualBoxList, TagChip, TaggerSection, useShownTags } from "./TaggerSection";
+import { FaceList, ManualBoxList, TagChip, TaggerSection, useShownTags } from "./TaggerSection";
 import "./DetailsPanel.css";
 
 /** The current photo, as the panel is given it. */
@@ -421,7 +421,7 @@ function SectionBody({
     case "place":
       return <PlaceFacts {...typed} fields={fields} />;
     case "people":
-      return <PeopleField {...typed} />;
+      return <><PeopleField {...typed} /><FaceList detail={detail} /></>;
     case "notes":
       return <NotesFields {...typed} fields={fields} />;
     case "exif":

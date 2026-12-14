@@ -9,6 +9,10 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Added
+
+- Named faces from other photo programs show where they are. When a photo or its .xmp file holds standard face regions with names, Boxes outlines each face and People lists them under "Faces". Albums that already have the names get the boxes at the next scan, and names you removed stay removed (#330).
+
 ## [0.2.22] - 2026-12-14
 
 ### Added

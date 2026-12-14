@@ -24,6 +24,8 @@ const PHOTOSHOP: &str = "http://ns.adobe.com/photoshop/1.0/";
 const IPTC_CORE: &str = "http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/";
 const IPTC_EXT: &str = "http://iptc.org/std/Iptc4xmpExt/2008-02-29/";
 const MWG_REGIONS: &str = "http://www.metadataworkinggroup.com/schemas/regions/";
+const AREA: &str = "http://ns.adobe.com/xmp/sType/Area#";
+const DIMENSIONS: &str = "http://ns.adobe.com/xap/1.0/sType/Dimensions#";
 const EXIF: &str = "http://ns.adobe.com/exif/1.0/";
 const XML: &str = "http://www.w3.org/XML/1998/namespace";
 const XMLNS: &str = "http://www.w3.org/2000/xmlns/";
@@ -32,9 +34,13 @@ pub const OWLBUM: &str = "https://github.com/funvill/Owlbum/ns/1.0/";
 
 /// The largest packet read: anything larger is taken to be damaged.
 pub const MAX_PACKET: usize = 4 * 1024 * 1024;
-/// Read stamps include the parser generation so older albums see newly
-/// understood People names once, without replaying their other fields.
-pub(crate) const READ_STAMP: &str = "mwg1:";
+/// Read stamps include the parser generation, so older albums see what a
+/// newer parser understands once, without replaying their other fields.
+/// Generation 2 added the places of named faces (issue 330).
+pub(crate) const READ_STAMP: &str = "mwg2:";
+/// The generation that read the names of MWG faces and not their places.
+/// Its names are not read again: some may have been removed since.
+pub(crate) const NAMES_STAMP: &str = "mwg1:";
 
 /// A property Owlbum reads and writes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -567,31 +573,107 @@ pub fn read(packet: &[u8]) -> Info {
     info
 }
 
-/// Only a Face region's Name identifies a person: other region types can
-/// name pets, focus areas or barcodes. Leave the region packet itself alone.
-fn mwg_people(regions: &Node, src: &str, info: &mut Info) {
-    fn resource(node: &Node) -> &Node {
-        node.kid(RDF, "Description").unwrap_or(node)
-    }
-    let Some(bag) = resource(regions)
+/// The node that holds a structure's fields: itself, or the explicit
+/// `rdf:Description` inside it.
+fn resource(node: &Node) -> &Node {
+    node.kid(RDF, "Description").unwrap_or(node)
+}
+
+/// A field of a structure, written as an attribute or as an element.
+fn field(node: &Node, ns: &str, name: &str, src: &str) -> Option<String> {
+    node.attr(ns, name)
+        .map(clean)
+        .or_else(|| node.kid(ns, name).and_then(|n| n.text(src)))
+}
+
+/// The named Face regions of an `mwg-rs:Regions`. Only a Face region's Name
+/// identifies a person: other region types can name pets, focus areas or
+/// barcodes. Leave the region packet itself alone.
+fn mwg_faces<'a>(regions: &'a Node, src: &'a str) -> impl Iterator<Item = (String, &'a Node)> {
+    resource(regions)
         .kid(MWG_REGIONS, "RegionList")
         .and_then(|list| list.kid(RDF, "Bag"))
-    else {
-        return;
+        .into_iter()
+        .flat_map(|bag| bag.kids.iter().filter(|n| n.is(RDF, "li")))
+        .map(resource)
+        .filter(move |item| field(item, MWG_REGIONS, "Type", src).as_deref() == Some("Face"))
+        .filter_map(move |item| {
+            let name = field(item, MWG_REGIONS, "Name", src).filter(|n| !n.is_empty())?;
+            Some((name, item))
+        })
+}
+
+fn mwg_people(regions: &Node, src: &str, info: &mut Info) {
+    for (name, _) in mwg_faces(regions, src) {
+        info.add(Prop::People, &name);
+    }
+}
+
+/// A named face of a packet: where it is in the picture **as stored**,
+/// before its EXIF orientation is applied, as the MWG guidelines have it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FaceArea {
+    pub name: String,
+    /// The middle of the face, as fractions of the stored picture.
+    pub centre: (f64, f64),
+    /// Its width and height, as the same fractions.
+    pub size: (f64, f64),
+    /// The stored picture's width and height when the face was placed.
+    pub applied_to: (f64, f64),
+}
+
+/// The named faces in `packet` that say where they are. A face is left out
+/// when a number is missing or is not one, when its area is not in
+/// fractions, and when the packet does not say what size of picture it was
+/// measured on.
+pub fn faces(packet: &[u8]) -> Vec<FaceArea> {
+    let mut out: Vec<FaceArea> = Vec::new();
+    let Some((src, root)) = packet_text(packet).and_then(|s| Some((s, parse(s)?))) else {
+        return out;
     };
-    for item in bag.kids.iter().filter(|n| n.is(RDF, "li")) {
-        let item = resource(item);
-        let field = |name| {
-            item.attr(MWG_REGIONS, name)
-                .map(clean)
-                .or_else(|| item.kid(MWG_REGIONS, name).and_then(|n| n.text(src)))
+    let Some(rdf) = rdf_of(&root) else {
+        return out;
+    };
+    let number = |node: &Node, ns: &str, name: &str| {
+        field(node, ns, name, src)
+            .and_then(|v| v.parse::<f64>().ok())
+            .filter(|v| v.is_finite())
+    };
+    let regions = descriptions(rdf)
+        .flat_map(|d| d.kids.iter())
+        .filter(|k| k.is(MWG_REGIONS, "Regions"));
+    for regions in regions {
+        let Some(applied_to) = resource(regions)
+            .kid(MWG_REGIONS, "AppliedToDimensions")
+            .map(resource)
+            .and_then(|d| number(d, DIMENSIONS, "w").zip(number(d, DIMENSIONS, "h")))
+            .filter(|(w, h)| *w > 0.0 && *h > 0.0)
+        else {
+            continue;
         };
-        if field("Type").as_deref() == Some("Face")
-            && let Some(name) = field("Name")
-        {
-            info.add(Prop::People, &name);
+        for (name, item) in mwg_faces(regions, src) {
+            let Some(area) = item.kid(MWG_REGIONS, "Area").map(resource) else {
+                continue;
+            };
+            if field(area, AREA, "unit", src).is_some_and(|u| u != "normalized") {
+                continue;
+            }
+            let pair = |a, b| number(area, AREA, a).zip(number(area, AREA, b));
+            let Some((centre, size)) = pair("x", "y").zip(pair("w", "h")) else {
+                continue;
+            };
+            let face = FaceArea {
+                name,
+                centre,
+                size,
+                applied_to,
+            };
+            if !out.contains(&face) {
+                out.push(face);
+            }
         }
     }
+    out
 }
 
 // ---------------------------------------------------------------------------

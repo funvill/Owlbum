@@ -25,4 +25,9 @@ colour: string | null,
  * then the taggers whose results the album holds but this computer
  * does not have.
  */
-taggers: Array<TaggerTags>, manual_regions?: Array<ObjectRegion>, };
+taggers: Array<TaggerTags>, manual_regions?: Array<ObjectRegion>, 
+/**
+ * The photo's People whose faces another program placed in the file
+ * (issue 330). They cannot be corrected.
+ */
+faces?: Array<ObjectRegion>, };

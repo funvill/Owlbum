@@ -184,6 +184,26 @@ describe("Preview", () => {
     expect(screen.queryByRole("button", { name: "Rename box" })).not.toBeInTheDocument();
   });
 
+  it("shows where the photo's People are, by name, which cannot be corrected (issue 330)", async () => {
+    setup(photos(1), (id) => fakeDetail(id, {
+      tags: { state: "off", colour: null, taggers: [], faces: [
+        { id: 31, label: "Ada", score: null, x: 0.1, y: 0.2, w: 0.1, h: 0.2 },
+        { id: 32, label: "Chloë", score: null, x: 0.6, y: 0.2, w: 0.1, h: 0.2 },
+      ] },
+    }));
+    await show(1);
+    await within(preview()).findByRole("button", { name: "Boxes" });
+    fireEvent.click(screen.getByText("Faces"));
+    fireEvent.focus(screen.getByRole("button", { name: "Ada" }));
+    expect(stage().querySelectorAll(".ow-box-overlay__line")).toHaveLength(1);
+    fireEvent.blur(screen.getByRole("button", { name: "Ada" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chloë" }));
+    expect(useBoxOverlay.getState()).toMatchObject({ visible: true, selected: { region: 32 } });
+    expect(stage().querySelectorAll(".ow-box-overlay__line")).toHaveLength(2);
+    expect(stage().querySelector('[data-selected="true"]')).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Rename box" })).not.toBeInTheDocument();
+  });
+
   it("shows the hint with no current photo, and no caption", async () => {
     render(<Review busy={() => false} />);
     await waitFor(() => expect(grid().result?.count).toBe(5));

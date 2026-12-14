@@ -262,3 +262,40 @@ fn read_for_another_writer() {
     }
     println!("gps: {:?}", found.gps());
 }
+
+#[test]
+fn mwg_faces_say_where_they_are_in_every_rdf_form() {
+    let packet = include_str!("fixtures/mwg-regions.xmp");
+    let all = faces(packet.as_bytes());
+    let names: Vec<&str> = all.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(names, ["Ada", "Bo & Jo", "Chloë"]);
+    assert_eq!(
+        all[0],
+        FaceArea {
+            name: "Ada".into(),
+            centre: (0.2, 0.3),
+            size: (0.1, 0.2),
+            applied_to: (4000.0, 3000.0),
+        }
+    );
+    let long = packet
+        .replace(
+            "<r:AppliedToDimensions d:w=\"4000\" d:h=\"3000\" d:unit=\"pixel\"/>",
+            "<r:AppliedToDimensions rdf:parseType=\"Resource\"><d:w>4000</d:w><d:h>3000</d:h></r:AppliedToDimensions>",
+        )
+        .replace(
+            "<r:Area a:x=\"0.2\" a:y=\"0.3\" a:w=\"0.1\" a:h=\"0.2\" a:unit=\"normalized\"/>",
+            "<r:Area><rdf:Description><a:x>0.2</a:x><a:y>0.3</a:y><a:w>0.1</a:w><a:h>0.2</a:h></rdf:Description></r:Area>",
+        );
+    assert_ne!(long, packet);
+    assert_eq!(faces(long.as_bytes()), all);
+    // Not measured on a known size, not in fractions, not a number.
+    let no_size = packet.replace("d:w=", "d:other=");
+    assert!(faces(no_size.as_bytes()).is_empty());
+    let pixels = packet.replace("normalized", "pixel");
+    assert!(faces(pixels.as_bytes()).is_empty());
+    let nan = packet.replace("a:x=\"0.2\"", "a:x=\"NaN\"");
+    assert_eq!(faces(nan.as_bytes()).len(), 2);
+    // The names are read either way.
+    assert_eq!(read(no_size.as_bytes()).list(Prop::People).len(), 3);
+}

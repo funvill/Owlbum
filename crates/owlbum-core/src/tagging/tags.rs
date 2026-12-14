@@ -48,6 +48,11 @@ pub struct PhotoTags {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub manual_regions: Option<Vec<ObjectRegion>>,
+    /// The photo's People whose faces another program placed in the file
+    /// (issue 330). They cannot be corrected.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub faces: Option<Vec<ObjectRegion>>,
 }
 
 /// An object box in upright photo fractions.
@@ -270,5 +275,6 @@ pub fn photo_tags(conn: &Connection, id: i64, cx: &TagsContext<'_>) -> AppResult
         colour: colour.map(str::to_owned),
         taggers: sections,
         manual_regions: crate::regions::corrections::visible(conn, photo)?,
+        faces: crate::regions::faces::visible(conn, photo)?,
     })
 }

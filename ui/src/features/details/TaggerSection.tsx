@@ -9,7 +9,7 @@ import { Button, Dialog, Tooltip } from "../../controls";
 import { taggerSectionText as t } from "../../text/details";
 import { taggingAction, useTaggingStore } from "../album/tagging";
 import { useGridStore } from "../grid";
-import { useBoxOverlay, type BoxTarget } from "../preview/boxState";
+import { FACES, useBoxOverlay, type BoxTarget } from "../preview/boxState";
 import { Copyable } from "./copy";
 import { busyKey, regenerate, useRegenerateStore } from "./regenerate";
 import "./TaggerSection.css";
@@ -184,9 +184,10 @@ export function ObjectBoxList({ detail, tagger }: { detail: PhotoDetail; tagger:
   const selected = useBoxOverlay((s) => s.selected);
   if (!tagger.regions?.length) return null;
   const parts = tagger.regions.every((r) => r.part);
+  const faces = tagger.id === FACES;
   return (
     <details>
-      <summary>{parts ? t.parts : tagger.id === "person" ? t.yourBoxes : t.boxes}</summary>
+      <summary>{faces ? t.faces : parts ? t.parts : tagger.id === "person" ? t.yourBoxes : t.boxes}</summary>
       <ul className="ow-region-list">
         {tagger.regions.map((region, index) => {
           const target = { photo, tagger: tagger.id, label: region.label, region: region.id };
@@ -205,13 +206,20 @@ export function ObjectBoxList({ detail, tagger }: { detail: PhotoDetail; tagger:
             <Button size="sm" {...boxEvents(target)}
               aria-pressed={selected?.photo === photo && selected.region === region.id}
               onClick={() => useBoxOverlay.setState({ visible: true, selected: target })}>
-              {region.part ? t.partLabel(region.label, region.score) : t.boxLabel(region.label, index + 1, region.score)}
+              {faces ? region.label : region.part ? t.partLabel(region.label, region.score) : t.boxLabel(region.label, index + 1, region.score)}
             </Button>
           </li>;
         })}
       </ul>
     </details>
   );
+}
+
+/** Where the photo's People are, when the file says so. */
+export function FaceList({ detail }: { detail: PhotoDetail }) {
+  const faces = useShownTags(detail)?.faces;
+  if (!faces?.length) return null;
+  return <ObjectBoxList detail={detail} tagger={{ id: FACES, regions: faces }} />;
 }
 
 export function ManualBoxList({ detail }: { detail: PhotoDetail }) {

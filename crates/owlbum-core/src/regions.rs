@@ -17,6 +17,7 @@ use crate::error::AppResult;
 use crate::text;
 
 pub mod corrections;
+pub mod faces;
 
 /// A box as fractions (0 to 1) of a picture, from its top left corner.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]

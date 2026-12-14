@@ -147,6 +147,8 @@ export type SectionId = FixedSectionId | `tagger:${string}`;
 export const taggerSectionText = {
   boxes: "Object boxes",
   yourBoxes: "Your object boxes",
+  /** The People whose faces another program placed in the file (issue 330). */
+  faces: "Faces",
   /** The boxes Look closer left: the part of the photo a label came from (issue 330). */
   parts: "Where it looked closer",
   partLabel: (label: string, score: number | null) =>

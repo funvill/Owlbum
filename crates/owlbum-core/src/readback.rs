@@ -29,6 +29,9 @@ use crate::error::AppResult;
 use crate::info::fields::{self, Field, FieldKind};
 use crate::info::travel::{AlbumInfo, fields_of, gather, prop_of};
 use crate::info::typed::{InfoPatch, MAX_NAME_CHARS, set_info_step};
+use crate::media::exif::Dir;
+use crate::media::registry::{self, Identified};
+use crate::regions;
 use crate::scan::walk::Listed;
 use crate::sidecar;
 use crate::text;
@@ -307,6 +310,45 @@ fn apply_people(album: &Album, id: i64, info: &Info) -> bool {
     apply(album, id, &names, false)
 }
 
+/// The EXIF orientation of the picture at `path`; 1 when it has none.
+fn orientation_of(path: &Path) -> i64 {
+    let mut head = Vec::new();
+    let read = fs::File::open(path).and_then(|f| f.take(HEAD).read_to_end(&mut head));
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    match read.ok().and_then(|_| registry::identify(&name, &head)) {
+        Some(Identified::Format(f)) => f
+            .handler
+            .metadata(path)
+            .ok()
+            .and_then(|m| m.exif?.int(Dir::Main, 0x0112))
+            .unwrap_or(1),
+        _ => 1,
+    }
+}
+
+/// Takes where `packet` says the photo's named faces are (issue 330), from
+/// the picture at `path`. Apart from [`apply`]: the names may all be known
+/// and the places not.
+fn apply_faces(album: &Album, id: i64, packet: &[u8], path: &Path, replace: bool) -> bool {
+    let mut faces = xmp::faces(packet);
+    for f in &mut faces {
+        f.name = short(&f.name);
+    }
+    if faces.is_empty() {
+        return false;
+    }
+    let orientation = orientation_of(path);
+    album
+        .write_photos(move |tx, touched| {
+            let changed = regions::faces::take(tx, id, &faces, orientation, replace)?;
+            if changed {
+                touched.photo(id);
+            }
+            Ok(changed)
+        })
+        .unwrap_or(false)
+}
+
 /// The XMP packet in the first [`HEAD`] bytes of the picture at `path`.
 fn own_packet(path: &Path) -> Option<Vec<u8>> {
     let mut head = Vec::new();
@@ -328,6 +370,8 @@ struct Unread {
     /// picture's own packet.
     sided: bool,
     old_parser: bool,
+    /// The parser that read it last took the names of faces already.
+    names_read: bool,
 }
 
 fn unread(album: &Album) -> AppResult<Vec<Unread>> {
@@ -338,13 +382,14 @@ fn unread(album: &Album) -> AppResult<Vec<Unread>> {
             .prepare(
                 "SELECT id, rel_path, file_key, xmp_key IS NOT NULL, xmp_hash,
                         sidecar_hash IS NOT NULL,
-                        substr(coalesce(xmp_key, ''), 1, length(?1)) != ?1
+                        substr(coalesce(xmp_key, ''), 1, length(?1)) != ?1,
+                        substr(coalesce(xmp_key, ''), 1, length(?2)) = ?2
                    FROM photos
                   WHERE missing = 0 AND scan_error IS NULL AND kind = 'image'
                     AND xmp_key IS NOT (?1 || file_key)",
             )
             .and_then(|mut st| {
-                st.query_map([xmp::READ_STAMP], |r| {
+                st.query_map([xmp::READ_STAMP, xmp::NAMES_STAMP], |r| {
                     Ok(Unread {
                         id: r.get(0)?,
                         rel_path: r.get(1)?,
@@ -353,6 +398,7 @@ fn unread(album: &Album) -> AppResult<Vec<Unread>> {
                         hash: r.get(4)?,
                         sided: r.get(5)?,
                         old_parser: r.get(6)?,
+                        names_read: r.get(7)?,
                     })
                 })?
                 .collect::<rusqlite::Result<Vec<Unread>>>()
@@ -411,14 +457,20 @@ fn embedded(
         if let Some(p) = progress {
             p.step();
         }
-        let packet = own_packet(&root.join(&row.rel_path));
+        let path = root.join(&row.rel_path);
+        let packet = own_packet(&path);
         let hash = packet.as_deref().map(sidecar::hash_of);
         if let Some(packet) = &packet {
             let info = xmp::read(packet);
             let updated = if !row.seen || hash != row.hash {
-                apply(album, row.id, &info, row.seen && !row.sided)
+                let replace = row.seen && !row.sided;
+                apply(album, row.id, &info, replace)
+                    | apply_faces(album, row.id, packet, &path, replace)
+            } else if row.old_parser {
+                (!row.names_read && apply_people(album, row.id, &info))
+                    | apply_faces(album, row.id, packet, &path, false)
             } else {
-                row.old_parser && apply_people(album, row.id, &info)
+                false
             };
             changed += u32::from(updated);
         }
@@ -495,16 +547,20 @@ fn sidecars(album: &Album, found: &[Listed], cancel: &AtomicBool) -> u32 {
             continue;
         };
         let hash = sidecar::hash_of(&bytes);
+        let picture = root.join(sidecar::photo_of(&file.rel_path).unwrap_or_default());
         let updated = if hash_seen.as_deref() != Some(&hash) {
-            let updated = apply(album, *id, &xmp::read(&bytes), hash_seen.is_some());
+            let replace = hash_seen.is_some();
+            let updated = apply(album, *id, &xmp::read(&bytes), replace)
+                | apply_faces(album, *id, &bytes, &picture, replace);
             // What the album holds and the file does not is written next.
             album.sidecars().mark([*id]);
             updated
-        } else if stamp_seen
+        } else if let Some(seen) = stamp_seen
             .as_deref()
-            .is_some_and(|s| !s.starts_with(xmp::READ_STAMP))
+            .filter(|s| !s.starts_with(xmp::READ_STAMP))
         {
-            apply_people(album, *id, &xmp::read(&bytes))
+            (!seen.starts_with(xmp::NAMES_STAMP) && apply_people(album, *id, &xmp::read(&bytes)))
+                | apply_faces(album, *id, &bytes, &picture, false)
         } else {
             false
         };

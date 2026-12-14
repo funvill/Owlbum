@@ -6,7 +6,7 @@ import { previewText as t } from "../../text/preview";
 import { useAlbumStore, viewOnlyReason } from "../album";
 import { BoxCorrections } from "./BoxCorrections";
 import { useShownTags } from "../details/TaggerSection";
-import { toggleBoxes, useBoxOverlay } from "./boxState";
+import { FACES, toggleBoxes, useBoxOverlay } from "./boxState";
 import { regionPolygon } from "./regionGeometry";
 import type { Box, View } from "./zoom";
 import "./BoxOverlay.css";
@@ -29,6 +29,7 @@ export function BoxOverlay({ detail, plan, view, fitted }: {
     ...(tags?.taggers.flatMap((tagger) =>
       (tagger.regions ?? []).map((box) => ({ ...box, tagger: tagger.id }))) ?? []),
     ...(tags?.manual_regions ?? []).map((box) => ({ ...box, tagger: "person" })),
+    ...(tags?.faces ?? []).map((box) => ({ ...box, tagger: FACES })),
   ].sort((a, b) => b.w * b.h - a.w * a.h);
   const select = (event: MouseEvent<SVGSVGElement>) => {
     event.stopPropagation();
@@ -62,7 +63,7 @@ export function BoxOverlay({ detail, plan, view, fitted }: {
       </svg>
     )}
     <BoxCorrections key={detail.id} photo={detail.id} editable={editable} plan={plan} view={view} fitted={fitted}
-      selected={visible ? boxes.find((box) => box.id === selected?.region && !box.part) : undefined}
+      selected={visible ? boxes.find((box) => box.id === selected?.region && !box.part && box.tagger !== FACES) : undefined}
       clear={() => useBoxOverlay.setState({ selected: null, visible: true })}>
       <Button size="sm" aria-pressed={visible} onClick={toggleBoxes}>{t.boxes}</Button>
       {visible && boxes.length === 0 && <span role="status">{t.noBoxes}</span>}

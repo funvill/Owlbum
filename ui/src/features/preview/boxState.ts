@@ -8,6 +8,9 @@ export interface BoxTarget {
   region?: number;
 }
 
+/** The `tagger` of a face read from the file; no tagger's id has a "#". */
+export const FACES = "#faces";
+
 export const useBoxOverlay = create<{
   visible: boolean;
   hover: BoxTarget | null;

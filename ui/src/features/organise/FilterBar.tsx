@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Button, useNarrowWindow } from "../../controls";
 import { organiseText as t } from "../../text/organise";
 import { useGridStore } from "../grid";
@@ -32,8 +33,11 @@ function clearSearch(): void {
  * Every number and chip comes from the result: the page never counts or
  * builds chip text itself. A change of filter re-runs the query with the
  * selection kept; the grid then scrolls as for any change the user makes.
+ *
+ * `end` is drawn at the right end of the row: the shell puts a scan's
+ * progress there (issue 360).
  */
-export function FilterBar() {
+export function FilterBar({ end }: { end?: ReactNode }) {
   const result = useGridStore((s) => s.result);
   const filtered = result?.filtered ?? false;
   // In a narrow window the count is the number alone (docs/09-visual-design.md, "The bars").
@@ -83,6 +87,7 @@ export function FilterBar() {
             ))}
           </div>
         )}
+        {end}
       </div>
     </div>
   );

@@ -39,7 +39,7 @@ The window is one column. Parts appear top to bottom in this order:
 |---|---|---|
 | 1 | Top bar | Always. |
 | 2 | Album banners | An album is open and has something to say (view-only with its reason, a damaged database, a sync-conflict copy). |
-| 3 | Reading bar | A scan is running. |
+| 3 | Reading bar | A scan is running and the filter bar is not shown. While it is, the scan's progress is at the right end of the filter bar ([Reading bar](#reading-bar)). |
 | 4 | Tagging bar | Photos are not tagged yet (with Start tagging), or tagging is running, paused part-way, or stopped with a problem, unless dismissed for this folder. |
 | | Photo tagging line | The first album with photos, until it is followed or closed, while there is no tagger ([Tagging](07-tagging.md#settings--photo-tagging)). |
 | 5 | Notices | The scan left files out ("not supported yet", "could not be read"). |
@@ -55,13 +55,14 @@ The window is one column. Parts appear top to bottom in this order:
 +--------------------------------------------------------------------------------------------+
 | BANNER (only when needed)  View only: this album is open on STUDIO-PC. Stars, notes, …     |
 +--------------------------------------------------------------------------------------------+
-| READING BAR (only while scanning)  [=======-------] Making thumbnails 120 / 400 · about 2 … |
+| READING BAR (scanning, no photos)  [=======-------] Making thumbnails 120 / 400 · about 2 … |
 +--------------------------------------------------------------------------------------------+
 | TAGGING BAR (see 07)               [===----] Tagging 120 of 2,140              [Pause]     |
 +--------------------------------------------------------------------------------------------+
 | NOTICES (only when needed)  3 files not supported yet (HEIC, AVIF) · 2 files could not … [x]|
 +--------------------------------------------------------------------------------------------+
 | FILTER BAR (see 05)  2,140 photos [Filters v]                                              |
+|   at its right end while scanning:  [=======-------] Making thumbnails 120 / 400 · about 2 … |
 |   or, while filtered: Showing 312 of 2,140 [Filters v] [Clear filters] (Photos with 'lake' x)|
 +--------------------------------------------------------------------------------------------+
 | BODY (fills the rest): start screen | message | review screen                              |
@@ -229,6 +230,8 @@ A banner is a full-width strip under the top bar. Its look (fill, icon, text siz
 **Scoped open.** A scoped open has no banner. It is shown by the scope folder in the window title and the **Show whole album** link in the top bar. Counts, the result, the map and the recent list all refer to the scope only.
 
 ## Reading bar
+
+**Where it is.** While photos are shown it is at the right end of the filter row, up to 420px wide and at most 40% of the row, with the words cut short when they do not fit (the whole text is the tooltip). Rescans come and go every few seconds while files arrive, and a row of its own pushed the photos down and up each time (feedback on 0.2.26, #360). It has a row of its own, under the album banners, only while there is no filter row: while an album opens, and on a new album's first scan until the first photo is in.
 
 Shown from `album_open` until a `scan_progress` event arrives with `finished: true`. It is a `role=progressbar` labelled "Reading photos": a bar up to 420px wide and 6px high, filled in proportion to the current stage's count (below), then a label. Each stage after the walk has its own words and count (owner's feedback on 0.2.16, #317; the stages are in [Media and scanning](03-media-and-scanning.md#progress-and-change-events)).
 

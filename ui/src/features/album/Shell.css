@@ -88,6 +88,30 @@
   border-bottom: 1px solid var(--line-soft);
 }
 
+/* At the right end of the filter row. Its width does not follow the words,
+   so the bar's left end stays put while the count changes (issue 360). */
+.ow-reading--in-row {
+  flex: 0 1 var(--size-progress-max);
+  min-width: 0;
+  max-width: 40%;
+  margin-left: auto;
+  padding: 0;
+  background: none;
+  border-bottom: 0;
+  font: var(--text-sm);
+}
+
+.ow-reading--in-row .ow-progress__track {
+  min-width: var(--space-8);
+}
+
+.ow-reading--in-row .ow-progress__label {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Tagging bar (docs/07-tagging.md, "The tagging bar") */
 
 .ow-tagging-bar {

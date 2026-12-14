@@ -9,6 +9,10 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Fixed
+
+- The photos no longer jump down and up while Owlbum picks up new or changed files. The progress of a rescan now shows at the right end of the row with Filters, instead of in a line that came and went (#360).
+
 ## [0.2.26] - 2026-12-14
 
 ### Added

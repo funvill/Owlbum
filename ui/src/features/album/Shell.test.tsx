@@ -737,6 +737,37 @@ describe("reading bar", () => {
     }
   });
 
+  it("shows a later scan in the filter row, so nothing moves as it comes and goes (issue 360)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const fake = await shell(withStatus(fakeStatus("D:\\Trip", { scanning: false, photos: 4 })));
+      act(() => fake.emit("open_folder", { path: "D:\\Trip", photo: null }));
+      await screen.findByRole("region", { name: albumText.photosRegion });
+      const rows = () => [...document.querySelector(".ow-shell")!.children].map((e) => e.className);
+      const before = rows();
+      for (let scan = 0; scan < 3; scan++) {
+        act(() => fake.emit("scan_progress", progress({ phase: "reading", found: 10, done: 2 })));
+        act(() => vi.advanceTimersByTime(LATE_SCAN_SHOW_MS));
+        const row = document.querySelector<HTMLElement>('[data-region="filters"]')!;
+        expect(within(row).getByRole("progressbar")).toBeInTheDocument();
+        expect(rows()).toEqual(before);
+        act(() => fake.emit("scan_progress", progress({ phase: "idle", finished: true })));
+        expect(screen.queryByRole("progressbar")).toBeNull();
+        expect(rows()).toEqual(before);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps a row of its own while there is no filter row: a new album's first scan (issue 360)", async () => {
+    const fake = await shell();
+    act(() => fake.emit("open_folder", { path: "D:\\New", photo: null }));
+    const bar = await screen.findByRole("region", { name: albumText.readingRegion });
+    expect(bar.parentElement).toHaveClass("ow-shell");
+    expect(document.querySelector('[data-region="filters"]')).toBeNull();
+  });
+
   it("says Rescanning the folder for a later scan (issue 228)", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

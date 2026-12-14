@@ -28,7 +28,8 @@ import "./Shell.css";
 
 /**
  * The whole window, top to bottom (docs/04-browsing.md, "Whole window"):
- * the top bar, the album banners, the reading bar, the tagging bar (or,
+ * the top bar, the album banners, the reading bar (in the filter bar
+ * while that shows), the tagging bar (or,
  * until there is a tagger, the line that says tagging exists), the notices, the filter bar (while an album with photos is open) and the body,
  * with the questions opening asks over them.
  */
@@ -70,12 +71,12 @@ export function Shell() {
       <TopBar />
       <UpdateNotice />
       <AlbumBanners />
-      <ReadingBar />
+      {!review && <ReadingBar />}
       <TaggingBar />
       <TaggingHint />
       <CopiesBar />
       <Notices />
-      {review && <FilterBar />}
+      {review && <FilterBar end={<ReadingBar inRow />} />}
       <main className="ow-shell__body">
         <Body />
       </main>

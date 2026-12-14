@@ -538,7 +538,7 @@ A face a person named or refused is kept when the photo is tagged again, and the
 - Faces that look like nobody named are put together with faces like them: each joins the group whose mean it is closest to, at a cosine of 0.5 or more. At most 5,000 faces are grouped.
 - Only numbers of the same model are compared. A named face that another program marked, or that 0.2.23 found, has none until the tagger finds it again.
 
-**The picker** (`photo_face_people`, `PersonPicker.tsx`) lists everybody in the album, the likeliest first with the percentage after the name, then those with no percentage, the most used first. Typing narrows it by the starts of words, as in People, and a name nobody has yet can be typed. Arrow keys choose and Enter saves.
+**The picker** (`photo_face_people`, `PersonPicker.tsx`) lists everybody in the album, the likeliest first with the percentage after the name, then those with no percentage, the most used first. Typing narrows it by the starts of words, as in People, and a name nobody has yet can be typed. Tab reaches the names, and Enter takes the one with the focus or saves what was typed.
 
 **The Faces page** (`album_faces`, `features/faces`) opens from More > Faces and shows every face in the album as a cut-out. Hidden photos are left out.
 

@@ -26,6 +26,9 @@ pub const LIKELY: u8 = 50;
 /// Faces nobody knows are one person from this cosine to their mean.
 const ALIKE: f32 = 0.5;
 
+/// A person's faces: each one's region and numbers.
+type Faces = Vec<(i64, Vec<f32>)>;
+
 /// How sure Owlbum is, in per cent. Never 0 or 100: it is a guess.
 pub fn percent(cosine: f32) -> u8 {
     let p = 100.0 / (1.0 + (-STEEP * (cosine - EVEN)).exp());
@@ -40,8 +43,10 @@ fn blob(v: &[f32]) -> Vec<u8> {
 
 fn vector(bytes: &[u8]) -> Vec<f32> {
     bytes
-        .chunks_exact(4)
-        .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|c| f32::from_le_bytes(*c))
         .collect()
 }
 
@@ -94,7 +99,7 @@ pub fn fill(conn: &Connection, photo: i64, model: &str, found: &mut [Found]) -> 
 /// The faces of one model that people gave a name, by person.
 pub struct Known {
     /// Each face with the row of its box.
-    people: Vec<(String, Vec<(i64, Vec<f32>)>)>,
+    people: Vec<(String, Faces)>,
 }
 
 impl Known {

@@ -19,6 +19,8 @@ pub const MAX_FACES: usize = 100;
 
 /// The model's input is a square of this many pixels.
 pub const SIDE: u32 = 640;
+/// The longest side of the whole picture in the look for large faces.
+const CLOSE: u32 = 256;
 pub const STRIDES: [u32; 3] = [8, 16, 32];
 /// How far two neighbouring parts overlap: a face up to this size is whole
 /// in one of them, and a larger one is found in the whole picture.
@@ -53,17 +55,18 @@ fn starts(length: u32) -> Vec<u32> {
         .collect()
 }
 
-/// The squares to look at: the whole picture, then, when it is larger than
-/// the model's input, its parts at full size.
+/// The squares to look at: the whole picture; when it is larger than the
+/// model's input, its parts at full size; and the whole picture small, as
+/// the model misses a face that fills its input, such as in a portrait.
 pub fn looks(width: u32, height: u32) -> Vec<Look> {
-    let whole = Look {
+    let whole = |side: u32| Look {
         x: 0,
         y: 0,
         w: width,
         h: height,
-        scale: (SIDE as f32 / width.max(height) as f32).min(1.0),
+        scale: (side as f32 / width.max(height) as f32).min(1.0),
     };
-    let mut out = vec![whole];
+    let mut out = vec![whole(SIDE)];
     if width.max(height) > SIDE {
         for y in starts(height) {
             for x in starts(width) {
@@ -76,6 +79,9 @@ pub fn looks(width: u32, height: u32) -> Vec<Look> {
                 });
             }
         }
+    }
+    if width.max(height) > CLOSE {
+        out.push(whole(CLOSE));
     }
     out
 }
@@ -236,11 +242,12 @@ mod tests {
     };
 
     #[test]
-    fn a_small_picture_is_looked_at_once_and_a_large_one_in_overlapping_parts() {
-        assert_eq!(looks(640, 480).len(), 1);
+    fn a_picture_is_looked_at_whole_in_overlapping_parts_and_small() {
+        assert_eq!(looks(200, 100).len(), 1);
+        assert_eq!(looks(640, 480).len(), 2);
         let l = looks(1600, 1067);
-        assert_eq!(l[0].scale, 0.4);
-        let parts: Vec<_> = l[1..].iter().map(|p| (p.x, p.y, p.w, p.h)).collect();
+        assert_eq!((l[0].scale, l[7].scale), (0.4, 0.16));
+        let parts: Vec<_> = l[1..7].iter().map(|p| (p.x, p.y, p.w, p.h)).collect();
         assert_eq!(
             parts,
             [

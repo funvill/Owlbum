@@ -518,7 +518,7 @@ Owner's feedback on 0.2.22 (#354): find any human face, put a box around it, let
 
 **The model.** YuNet, `face_detection_yunet_2023mar.onnx` (232,589 bytes, SHA-256 `8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4`) from `opencv/face_detection_yunet` @ `3cc26e7f1014a5ee5d74a42acee58bafc9d0a310`, MIT. It was trained on WIDER FACE, pictures gathered for research; the card and Change model say so. The tagger always has the id `faces`.
 
-**The run** (`tagging/yunet.rs`). The input is 640 × 640, blue first, 0 to 255. The model looks at the whole picture scaled to fit, then, when the picture is larger than that, at 640-pixel parts of it at full size that overlap by at least 160 pixels, so that small faces are found too. A box's score is the square root of its class score times its object score; 0.7 is needed. Boxes that share more than 0.3 of their joint area are one face, as is a box with more than 0.7 of itself inside a surer one (half a face at a part's edge). The surest 100 are kept.
+**The run** (`tagging/yunet.rs`). The input is 640 × 640, blue first, 0 to 255. The model looks at the whole picture scaled to fit, then, when the picture is larger than that, at 640-pixel parts of it at full size that overlap by at least 160 pixels, so that small faces are found too. Last it looks at the whole picture scaled to 256 pixels, because it misses a face that fills its input, as in a portrait. A box's score is the square root of its class score times its object score; 0.7 is needed. Boxes that share more than 0.3 of their joint area are one face, as is a box with more than 0.7 of itself inside a surer one (half a face at a part's edge). The surest 100 are kept.
 
 **What is stored.** One region per face: kind `face`, origin `model`, state `found`, no label. The tagger's `tags` row counts them as the object `face`, so `object:face` and `object:face>=2` search for them. Nobody is added to People.
 
@@ -532,7 +532,7 @@ A face a person named or refused is kept when the photo is tagged again, and the
 
 **With the file's own faces.** A face the file names (see [Boxes](#boxes)) and a face found at the same place are shown once, as the file's. The file's cannot be changed here. Names given in Owlbum are written as People; face regions are not written to files.
 
-**Tried so far.** On 2026-12-13 the runner found the three faces of one drawn picture, 300, 90 and 40 pixels wide, with scores of 0.90 to 0.91, and nothing in 13 of Windows' own wallpapers. It has not been measured on photographs of people.
+**Tried so far.** On 2026-12-13, on drawn faces only: the three in one picture, 300, 90 and 40 pixels wide, scored 0.90 to 0.91, and a close-up was found with its face filling 30% to 83% of the width (0.92 down to 0.77). Without the look at 256 pixels a close-up was missed. 24 of Windows' own wallpapers gave no face. It has not been measured on photographs of people.
 
 **Not built** (#338): grouping the same person's faces, suggesting names, other face models, writing face regions into files, and one button that deletes all face data, also from backups.
 

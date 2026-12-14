@@ -152,7 +152,8 @@ export function TaggerSection({ detail, tagger, disabledReason }: TaggerSectionP
       {s.labels.length + s.objects.length > 0 && (
         <div className="ow-tagger__chips">
           {s.labels.map((k) => (
-            <TagChip key={`k:${k}`} kind="keyword" label={k} text={k} />
+            <TagChip key={`k:${k}`} kind="keyword" label={k} text={k}
+              {...(s.regions?.some((r) => r.part && r.label === k) ? { box: { photo: detail.id, tagger, label: k } } : {})} />
           ))}
           {s.objects.map((o) => (
             <TagChip key={`o:${o.label}`} kind="object" label={o.label} text={t.count(o.label, o.count)}
@@ -182,9 +183,10 @@ export function ObjectBoxList({ detail, tagger }: { detail: PhotoDetail; tagger:
   const photo = detail.id;
   const selected = useBoxOverlay((s) => s.selected);
   if (!tagger.regions?.length) return null;
+  const parts = tagger.regions.every((r) => r.part);
   return (
     <details>
-      <summary>{tagger.id === "person" ? t.yourBoxes : t.boxes}</summary>
+      <summary>{parts ? t.parts : tagger.id === "person" ? t.yourBoxes : t.boxes}</summary>
       <ul className="ow-region-list">
         {tagger.regions.map((region, index) => {
           const target = { photo, tagger: tagger.id, label: region.label, region: region.id };
@@ -203,7 +205,7 @@ export function ObjectBoxList({ detail, tagger }: { detail: PhotoDetail; tagger:
             <Button size="sm" {...boxEvents(target)}
               aria-pressed={selected?.photo === photo && selected.region === region.id}
               onClick={() => useBoxOverlay.setState({ visible: true, selected: target })}>
-              {t.boxLabel(region.label, index + 1, region.score)}
+              {region.part ? t.partLabel(region.label, region.score) : t.boxLabel(region.label, index + 1, region.score)}
             </Button>
           </li>;
         })}

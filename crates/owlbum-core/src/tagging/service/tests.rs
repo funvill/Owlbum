@@ -2745,6 +2745,55 @@ fn a_forced_description_run_keeps_its_objects_and_boxes() {
     assert!(!fx.status().started);
 }
 
+/// Issue 330: the part Look closer gave a label from is kept beside it, for
+/// the copies too, adds to no object count, and goes when a run without
+/// Look closer takes the result's place.
+#[test]
+fn look_closer_keeps_the_part_that_gave_a_label() {
+    let e = fake_entry();
+    let mut fx = Fx::with_custom(&["robin-owl.jpg", "lake.jpg"], std::slice::from_ref(&e));
+    std::fs::copy(
+        fx.root.join("robin-owl.jpg"),
+        fx.root.join("robin-owl copy.jpg"),
+    )
+    .unwrap();
+    fx.install(&e.id);
+    let mut t = species(&e.id);
+    t.options.look_closer = true;
+    fx.tagging.add_tagger(&t).unwrap();
+    fx.open();
+    fx.finished();
+    let shown = |fx: &Fx, name: &str| {
+        let tags = fx.tagging.photo_tags(fx.album(), fx.id(name)).unwrap();
+        section(&tags, tagger::SPECIES_ID).clone()
+    };
+    let photo = shown(&fx, "robin-owl.jpg");
+    assert_eq!(photo.labels, ["robin", "owl"]);
+    assert!(photo.objects.is_empty());
+    let copy = shown(&fx, "robin-owl copy.jpg");
+    assert_eq!(copy.labels, photo.labels);
+    for s in [&photo, &copy] {
+        let [r] = s.regions.as_deref().unwrap() else {
+            panic!("one part: {s:?}");
+        };
+        assert_eq!((r.label.as_str(), r.part), ("robin", true));
+        assert_eq!((r.x, r.y, r.w, r.h), (0.5, 0.0, 0.5, 0.75));
+    }
+    // A part is not an object: it cannot be renamed or removed.
+    let region = photo.regions.as_ref().unwrap()[0].clone();
+    let change = crate::regions::corrections::BoxChange::Remove;
+    let id = fx.id("robin-owl.jpg");
+    assert!(crate::regions::corrections::change(fx.album(), id, Some(region), change).is_err());
+
+    let id = fx.tagging.taggers().taggers[0].id.clone();
+    t.options.look_closer = false;
+    fx.tagging.update_tagger(&id, &t).unwrap();
+    fx.until("the run without Look closer", |_| {
+        shown(&fx, "robin-owl.jpg").regions.is_none()
+    });
+    assert_eq!(shown(&fx, "robin-owl.jpg").labels, ["robin", "owl"]);
+}
+
 #[test]
 fn a_classifier_can_be_tested_before_start_and_keeps_its_provenance() {
     let e = fake_entry();
@@ -2902,6 +2951,7 @@ fn object_box_corrections_survive_retagging_and_undo_restores_the_model_box() {
         y: model.at.y,
         w: model.at.w,
         h: model.at.h,
+        part: false,
     };
     let mut stale = expected.clone();
     stale.label.push_str(" old");

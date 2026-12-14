@@ -36,6 +36,15 @@ pub struct Described {
     pub found: Vec<Found>,
 }
 
+/// What a classify run gives for one picture.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Classified {
+    pub keywords: Vec<KeywordScore>,
+    /// Look closer: for each label that scored better there, the part of
+    /// the picture the model was surest about.
+    pub parts: Vec<Found>,
+}
+
 /// What a keywords run gives for one picture.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Keyworded {
@@ -130,6 +139,7 @@ pub fn found_objects(raw: &str) -> Vec<Found> {
                 label,
                 score: None,
                 at: Rect::between((at(left), at(top)), (at(right), at(bottom)))?,
+                part: false,
             })
         })
         .collect()

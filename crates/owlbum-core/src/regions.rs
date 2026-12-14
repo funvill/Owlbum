@@ -50,7 +50,8 @@ impl Rect {
     }
 }
 
-/// One thing a model found in a photo.
+/// One thing a model found in a photo, or the part of the photo that gave
+/// a label.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Found {
     /// Lower case.
@@ -58,6 +59,9 @@ pub struct Found {
     /// None when the model gives no score.
     pub score: Option<f32>,
     pub at: Rect,
+    /// The part Look closer gave the label from (kind `part`), not where
+    /// the thing is (kind `object`).
+    pub part: bool,
 }
 
 fn failed(e: rusqlite::Error) -> crate::AppError {
@@ -104,19 +108,23 @@ pub fn replace_found(
     let mut st = tx
         .prepare_cached(
             "INSERT INTO regions (photo_id, kind, origin, tagger, model_id, label, score, x, y, w, h)
-             VALUES (?1, 'object', 'model', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+             VALUES (?1, ?10, 'model', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
         )
         .map_err(failed)?;
     for f in found {
-        if suppressed
-            .iter()
-            .any(|(label, at)| label == &f.label && at.matches(f.at))
+        if !f.part
+            && suppressed
+                .iter()
+                .any(|(label, at)| label == &f.label && at.matches(f.at))
         {
             continue;
         }
         let Rect { x, y, w, h } = f.at;
-        st.execute(params![photo, tagger, model, f.label, f.score, x, y, w, h])
-            .map_err(failed)?;
+        let kind = if f.part { "part" } else { "object" };
+        st.execute(params![
+            photo, tagger, model, f.label, f.score, x, y, w, h, kind
+        ])
+        .map_err(failed)?;
     }
     Ok(())
 }
@@ -144,7 +152,7 @@ pub(crate) fn found_with_ids(
     }
     let mut st = conn
         .prepare_cached(
-            "SELECT label, score, x, y, w, h, id FROM regions
+            "SELECT label, score, x, y, w, h, id, kind = 'part' FROM regions
               WHERE photo_id = ?1 AND origin = 'model' AND tagger = ?2 AND model_id = ?3
                 AND state != 'removed'
               ORDER BY id",
@@ -163,6 +171,7 @@ pub(crate) fn found_with_ids(
                         w: r.get(4)?,
                         h: r.get(5)?,
                     },
+                    part: r.get(7)?,
                 },
             ))
         })

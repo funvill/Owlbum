@@ -3,4 +3,9 @@
 /**
  * An object box in upright photo fractions.
  */
-export type ObjectRegion = { id: number, label: string, score: number | null, x: number, y: number, w: number, h: number, };
+export type ObjectRegion = { id: number, label: string, score: number | null, x: number, y: number, w: number, h: number, 
+/**
+ * The part of the photo Look closer gave the label from, not where an
+ * object is. It cannot be corrected. Absent means false.
+ */
+part?: boolean, };

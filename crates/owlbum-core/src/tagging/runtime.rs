@@ -2348,7 +2348,9 @@ fn run_tagger(
             row.keywords = k.keywords;
         }
         Work::Classify(scoring) => {
-            row.keywords = b.classify(m.id, scoring, image, deadline)?;
+            let c = b.classify(m.id, scoring, image, deadline)?;
+            row.keywords = c.keywords;
+            row.found = c.parts;
         }
         Work::Detect(scoring) => {
             let result = b.detect(m.id, scoring, image, deadline)?;
@@ -2373,6 +2375,7 @@ fn program_row(t: &Active, reply: local::ProgramReply, made_at: i64) -> TagRow {
             label: region.label,
             score: region.score,
             at: region.rect,
+            part: false,
         })
         .collect();
     row.keywords = reply

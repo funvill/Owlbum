@@ -9,6 +9,7 @@ use image::imageops::FilterType;
 use serde_json::Value;
 
 use super::results::KeywordScore;
+use crate::regions::{Found, Rect};
 
 /// The most species a photo keeps.
 pub const MAX_SPECIES: usize = 3;
@@ -426,6 +427,27 @@ pub fn keep_best(best: &mut Vec<f32>, scores: &[f32]) {
     }
 }
 
+/// Look closer's boxes (issue 330): the part at `at`, once for each label
+/// of `kept` whose score is the part's. A label the `whole` picture scored
+/// as well as the part gets none, since the part did not decide it.
+pub fn part_boxes(spec: &Spec, whole: &[f32], kept: &[KeywordScore], at: Rect) -> Vec<Found> {
+    kept.iter()
+        .filter(|k| {
+            !spec
+                .labels
+                .iter()
+                .zip(whole)
+                .any(|(label, score)| *label == k.label && *score >= k.score)
+        })
+        .map(|k| Found {
+            label: k.label.clone(),
+            score: Some(k.score),
+            at,
+            part: true,
+        })
+        .collect()
+}
+
 /// The parts of a picture Look closer gives the model, after the whole
 /// picture (issue 310): squares the picture's full height (or width), then
 /// half of it, each size overlapping its neighbours by half and reaching
@@ -670,6 +692,37 @@ mod tests {
         let labels: Vec<&str> = got.iter().map(|k| k.label.as_str()).collect();
         assert_eq!(labels, ["jay", "robin", "owl"]);
         assert!(species(&s, &[f32::NAN; 5], 0.1).is_empty());
+    }
+
+    /// Issue 330: only a label the part scored better has the part's box,
+    /// whatever the order of labels.
+    #[test]
+    fn only_labels_the_part_decided_get_its_box() {
+        let mut spec = bird();
+        spec.labels = ["wren", "robin", "owl", "robin"].map(String::from).to_vec();
+        let whole = [0.6, 0.1, 0.5, 0.2];
+        let part = [0.3, 0.1, 0.5, 0.9];
+        let mut best = whole.to_vec();
+        keep_best(&mut best, &part);
+        let kept = best_of(&spec, &best, 0.4, 5);
+        let labels: Vec<&str> = kept.iter().map(|k| k.label.as_str()).collect();
+        assert_eq!(labels, ["robin", "wren", "owl"]);
+        let at = Rect {
+            x: 0.25,
+            y: 0.0,
+            w: 0.5,
+            h: 0.75,
+        };
+        assert_eq!(
+            part_boxes(&spec, &whole, &kept, at),
+            [Found {
+                label: "robin".into(),
+                score: Some(0.9),
+                at,
+                part: true
+            }]
+        );
+        assert!(part_boxes(&spec, &part, &best_of(&spec, &part, 0.4, 5), at).is_empty());
     }
 
     #[test]

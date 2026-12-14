@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use image::RgbImage;
 
 use super::catalogue::ModelChoice;
-use super::results::{Described, KeywordScore, Keyworded, Scoring};
+use super::results::{Classified, Described, Keyworded, Scoring};
 
 /// The picture given to a model.
 pub struct TagImage<'a> {
@@ -212,14 +212,15 @@ pub trait TagBackend: Send {
         let _ = (model, words);
         true
     }
-    /// Classify: the best of the classifier's own labels.
+    /// Classify: the best of the classifier's own labels, and where Look
+    /// closer found them.
     fn classify(
         &mut self,
         model: &str,
         scoring: &Scoring,
         image: &TagImage,
         deadline: &Deadline,
-    ) -> Result<Vec<KeywordScore>, BackendError>;
+    ) -> Result<Classified, BackendError>;
     /// A loaded CLIP model's text side, for search by meaning (a CLIP
     /// species model's opens at its first use).
     fn text_embedder(&self, model: &str) -> Option<Arc<dyn TextEmbedder>>;

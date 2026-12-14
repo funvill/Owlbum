@@ -15,6 +15,11 @@
   stroke-width: 2px;
 }
 
+/* Where a model looked closer, not the outline of a thing. */
+.ow-box-overlay__line--part {
+  stroke-dasharray: 2px 4px;
+}
+
 .ow-box-overlay [data-selected="true"] .ow-box-overlay__line {
   stroke-dasharray: 6px 3px;
 }

@@ -160,6 +160,8 @@ fn boxes_move_with_the_pixels_that_are_saved() {
             tx.execute_batch(&format!(
                 "INSERT INTO regions (photo_id, kind, origin, tagger, model_id, label, x, y, w, h)
                    VALUES ({id}, 'object', 'model', 'describe', 'm', 'dog', 0, 0.5, 0.25, 0.5);
+                 INSERT INTO regions (photo_id, kind, origin, tagger, model_id, label, x, y, w, h)
+                   VALUES ({id}, 'part', 'model', 'species', 'm', 'robin', 0.5, 0, 0.5, 1);
                  INSERT INTO regions (photo_id, kind, origin, x, y, w, h, points)
                    VALUES ({id}, 'face', 'person', 0.5, 0, 0.25, 0.5, '[[0.5,0.25]]');"
             ))
@@ -199,6 +201,7 @@ fn boxes_move_with_the_pixels_that_are_saved() {
         boxes(),
         [
             (0.75, 0.5, 0.25, 0.5, None),
+            (0.0, 0.0, 0.5, 1.0, None),
             (0.25, 0.0, 0.25, 0.5, Some("[[0.5,0.25]]".to_owned())),
         ]
     );

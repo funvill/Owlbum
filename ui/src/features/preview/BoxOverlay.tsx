@@ -54,7 +54,7 @@ export function BoxOverlay({ detail, plan, view, fitted }: {
           if (points === "") return null;
           return <g key={box.id} data-selected={selected?.region === box.id}>
             <polygon points={points} className="ow-box-overlay__outline" vectorEffect="non-scaling-stroke" />
-            <polygon points={points} className="ow-box-overlay__line" vectorEffect="non-scaling-stroke" />
+            <polygon points={points} className={`ow-box-overlay__line${box.part ? " ow-box-overlay__line--part" : ""}`} vectorEffect="non-scaling-stroke" />
             {visible && <polygon points={points} data-region={box.id} className="ow-box-overlay__hit"
               onPointerDown={(event) => { if (view.zoom <= 1 && event.button === 0) event.stopPropagation(); }} />}
           </g>;
@@ -62,7 +62,7 @@ export function BoxOverlay({ detail, plan, view, fitted }: {
       </svg>
     )}
     <BoxCorrections key={detail.id} photo={detail.id} editable={editable} plan={plan} view={view} fitted={fitted}
-      selected={visible ? boxes.find((box) => box.id === selected?.region) : undefined}
+      selected={visible ? boxes.find((box) => box.id === selected?.region && !box.part) : undefined}
       clear={() => useBoxOverlay.setState({ selected: null, visible: true })}>
       <Button size="sm" aria-pressed={visible} onClick={toggleBoxes}>{t.boxes}</Button>
       {visible && boxes.length === 0 && <span role="status">{t.noBoxes}</span>}

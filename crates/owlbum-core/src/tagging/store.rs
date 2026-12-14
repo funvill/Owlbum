@@ -716,6 +716,7 @@ mod tests {
                         w: 0.25,
                         h: 0.5,
                     },
+                    part: false,
                 })
                 .collect(),
             options_hash: Some("h".into()),

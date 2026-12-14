@@ -28,6 +28,7 @@ pub(crate) fn visible(conn: &Connection, photo: i64) -> AppResult<Option<Vec<Obj
                 y: r.get(3)?,
                 w: r.get(4)?,
                 h: r.get(5)?,
+                part: false,
             })
         })
         .map_err(failed)?

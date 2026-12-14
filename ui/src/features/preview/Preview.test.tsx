@@ -160,6 +160,30 @@ describe("Preview", () => {
     expect(stage().querySelector(".ow-box-overlay")).toBeNull();
   });
 
+  it("shows the part a label came from, which cannot be corrected (issue 330)", async () => {
+    setup(photos(1), (id) => fakeDetail(id, {
+      tags: { state: "done", colour: null, taggers: [{
+        id: "species", name: "Species", state: "done", description: null, written_by: "Birds",
+        labels: ["robin", "owl"], objects: [],
+        regions: [{ id: 21, label: "robin", score: 0.91, x: 0.5, y: 0, w: 0.5, h: 0.75, part: true }],
+        error: null, can_regenerate: true, waiting_for: null,
+      }] },
+    }));
+    await show(1);
+    await within(preview()).findByRole("button", { name: "Boxes" });
+    fireEvent.focus(screen.getByRole("button", { name: "robin" }));
+    expect(stage().querySelector(".ow-box-overlay__line--part")).not.toBeNull();
+    fireEvent.blur(screen.getByRole("button", { name: "robin" }));
+    fireEvent.focus(screen.getByRole("button", { name: "owl" }));
+    expect(stage().querySelector(".ow-box-overlay")).toBeNull();
+
+    fireEvent.click(screen.getByText("Where it looked closer"));
+    fireEvent.click(screen.getByRole("button", { name: "robin, model score 91%" }));
+    expect(useBoxOverlay.getState()).toMatchObject({ visible: true, selected: { region: 21 } });
+    expect(stage().querySelector('[data-selected="true"]')).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Rename box" })).not.toBeInTheDocument();
+  });
+
   it("shows the hint with no current photo, and no caption", async () => {
     render(<Review busy={() => false} />);
     await waitFor(() => expect(grid().result?.count).toBe(5));

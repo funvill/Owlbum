@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use super::backend::{BackendError, Deadline, TagBackend, TagImage, TextEmbedder, Words};
 use super::catalogue::{Catalogue, Family, Licence, Method, ModelChoice, ModelFile, Size};
-use super::results::{self, Described, KeywordScore, Keyworded, ObjectCount, Scoring};
+use super::results::{self, Classified, Described, KeywordScore, Keyworded, ObjectCount, Scoring};
 use crate::regions::{Found, Rect};
 
 /// The length of a fake vector.
@@ -445,6 +445,7 @@ impl TagBackend for FakeBackend {
                                 w: 0.25,
                                 h: 0.5,
                             },
+                            part: false,
                         })
                         .to_vec()
                 })
@@ -499,6 +500,7 @@ impl TagBackend for FakeBackend {
                         w: 0.3,
                         h: 0.4,
                     },
+                    part: false,
                 })
                 .collect(),
         })
@@ -552,14 +554,31 @@ impl TagBackend for FakeBackend {
         scoring: &Scoring,
         image: &TagImage,
         deadline: &Deadline,
-    ) -> Result<Vec<KeywordScore>, BackendError> {
+    ) -> Result<Classified, BackendError> {
         self.run(Method::Classify, model, image, deadline)?;
-        Ok(words(image.name)
+        let keywords: Vec<KeywordScore> = words(image.name)
             .into_iter()
             .filter(|w| FAKE_SPECIES.contains(&w.as_str()))
             .take(scoring.max)
             .map(|label| KeywordScore { label, score: 0.9 })
-            .collect())
+            .collect();
+        // Look closer: the first label came from the right half.
+        let parts = keywords
+            .iter()
+            .take(usize::from(scoring.closer))
+            .map(|k| Found {
+                label: k.label.clone(),
+                score: Some(k.score),
+                at: Rect {
+                    x: 0.5,
+                    y: 0.0,
+                    w: 0.5,
+                    h: 0.75,
+                },
+                part: true,
+            })
+            .collect();
+        Ok(Classified { keywords, parts })
     }
 
     fn text_embedder(&self, model: &str) -> Option<Arc<dyn TextEmbedder>> {

@@ -23,9 +23,10 @@ use super::backend::{BackendError, Deadline, TagBackend, TagImage, TextEmbedder,
 use super::catalogue::{Family, ModelChoice};
 use super::classify::{self, Spec};
 use super::detect;
-use super::results::{self, Described, KeywordScore, Keyworded, Scoring};
+use super::results::{self, Classified, Described, KeywordScore, Keyworded, Scoring};
 use super::vocabulary::VOCABULARY;
 use super::zeroshot;
+use crate::regions::Rect;
 
 static LIBRARY: OnceLock<PathBuf> = OnceLock::new();
 /// `<app data>/runtime`, where a downloaded library goes.
@@ -1157,34 +1158,41 @@ impl Classifier {
         scoring: &Scoring,
         image: &TagImage,
         deadline: &Deadline,
-    ) -> Result<Vec<KeywordScore>, BackendError> {
+    ) -> Result<Classified, BackendError> {
         let mut best = self.scores(image.rgb, deadline)?;
+        let mut decided = None;
         if scoring.closer {
             // Look closer (issue 310): the part of the photo the model is
             // surest about, with the whole photo.
             let (w, h) = image.rgb.dimensions();
             let (iw, ih) = self.spec.input_size();
-            let mut surest: Option<Vec<f32>> = None;
+            let mut surest: Option<(Vec<f32>, Rect)> = None;
             for (x, y, side) in classify::parts(w, h, iw.min(ih)) {
                 let part = image::imageops::crop_imm(image.rgb, x, y, side, side).to_image();
                 let scores = self.scores(&part, deadline)?;
                 if surest
                     .as_ref()
-                    .is_none_or(|s| classify::top(&scores) > classify::top(s))
+                    .is_none_or(|(s, _)| classify::top(&scores) > classify::top(s))
                 {
-                    surest = Some(scores);
+                    let at = Rect {
+                        x: f64::from(x) / f64::from(w),
+                        y: f64::from(y) / f64::from(h),
+                        w: f64::from(side) / f64::from(w),
+                        h: f64::from(side) / f64::from(h),
+                    };
+                    surest = Some((scores, at));
                 }
             }
-            if let Some(s) = surest {
+            if let Some((s, at)) = surest {
+                decided = Some((best.clone(), at));
                 classify::keep_best(&mut best, &s);
             }
         }
-        Ok(classify::best_of(
-            &self.spec,
-            &best,
-            scoring.threshold,
-            scoring.max,
-        ))
+        let keywords = classify::best_of(&self.spec, &best, scoring.threshold, scoring.max);
+        let parts = decided.map_or_else(Vec::new, |(whole, at)| {
+            classify::part_boxes(&self.spec, &whole, &keywords, at)
+        });
+        Ok(Classified { keywords, parts })
     }
 
     /// One picture's score for each label.
@@ -1548,7 +1556,7 @@ impl TagBackend for OnnxBackend {
         scoring: &Scoring,
         image: &TagImage,
         deadline: &Deadline,
-    ) -> Result<Vec<KeywordScore>, BackendError> {
+    ) -> Result<Classified, BackendError> {
         match self.runner(model)? {
             Runner::Classifier(c) => c.classify(scoring, image, deadline),
             _ => Err(BackendError::Lost(format!("{model} is not a classifier"))),
@@ -1700,7 +1708,10 @@ mod tests {
         let species = b.classify(m.id, &scoring, &img, &long).expect("runs");
         println!("species in {:?}: {species:?}", t.elapsed());
         if let Ok(expect) = std::env::var("OWLBUM_TEST_CLASSIFIER_EXPECT") {
-            assert!(species.iter().any(|k| k.label == expect), "{species:?}");
+            assert!(
+                species.keywords.iter().any(|k| k.label == expect),
+                "{species:?}"
+            );
         }
     }
 

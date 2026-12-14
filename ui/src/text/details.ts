@@ -147,6 +147,10 @@ export type SectionId = FixedSectionId | `tagger:${string}`;
 export const taggerSectionText = {
   boxes: "Object boxes",
   yourBoxes: "Your object boxes",
+  /** The boxes Look closer left: the part of the photo a label came from (issue 330). */
+  parts: "Where it looked closer",
+  partLabel: (label: string, score: number | null) =>
+    score === null ? label : `${label}, model score ${Math.round(score * 100)}%`,
   boxLabel: (label: string, index: number, score: number | null) =>
     score === null ? `${label}, box ${index}` : `${label}, box ${index}, model score ${Math.round(score * 100)}%`,
   notWorking: "Not working: its model is damaged or would not load. See Settings.",

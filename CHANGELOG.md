@@ -11,6 +11,8 @@ the window's title shows the version that is running.
 
 ### Added
 
+- Look closer shows where it looked. When a part of the photo gave a name, such as a bird's, that part appears with a dotted line in Boxes, when you point at the name, and in the details. Photos already tagged need Regenerate first (#330).
+
 - Draw, move, rename and remove object boxes in the preview and viewer. Corrections survive tagging again and can be reversed with album Undo (#330).
 
 - Local program taggers can return object boxes with their labels. The boxes appear on the photo and contribute to object counts (#330).

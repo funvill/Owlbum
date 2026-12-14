@@ -175,6 +175,7 @@ pub fn objects(
                 label: spec.labels[i % spec.labels.len()].clone(),
                 score: Some(score),
                 at,
+                part: false,
             });
         }
     }

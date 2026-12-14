@@ -61,6 +61,11 @@ pub struct ObjectRegion {
     pub y: f64,
     pub w: f64,
     pub h: f64,
+    /// The part of the photo Look closer gave the label from, not where an
+    /// object is. It cannot be corrected. Absent means false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(optional, as = "Option<bool>")]
+    pub part: bool,
 }
 
 /// One tagger's section of the details panel.
@@ -80,7 +85,7 @@ pub struct TaggerTags {
     /// Its labels (keywords, species, classes), best first, lower case.
     pub labels: Vec<String>,
     pub objects: Vec<ObjectCount>,
-    /// Regions from the same stored result as the displayed counts.
+    /// Regions from the same stored result as the displayed labels and counts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub regions: Option<Vec<ObjectRegion>>,
@@ -163,25 +168,28 @@ pub fn photo_tags(conn: &Connection, id: i64, cx: &TagsContext<'_>) -> AppResult
     let section =
         |id: &str, name: &str, state: TagsState, shown: Option<&TagRow>| -> AppResult<TaggerTags> {
             let shown = shown.filter(|r| r.status == Status::Done);
-            let regions = match shown {
-                Some(row) if !row.objects.is_empty() => {
-                    let boxes =
-                        crate::regions::found_with_ids(conn, photo, (&row.tagger, &row.model_id))?;
-                    Some(
-                        boxes
-                            .into_iter()
-                            .map(|(id, found)| ObjectRegion {
-                                id,
-                                label: found.label,
-                                score: found.score,
-                                x: found.at.x,
-                                y: found.at.y,
-                                w: found.at.w,
-                                h: found.at.h,
-                            })
-                            .collect(),
-                    )
+            let boxes = match shown {
+                Some(row) => {
+                    crate::regions::found_with_ids(conn, photo, (&row.tagger, &row.model_id))?
                 }
+                None => Vec::new(),
+            };
+            let regions = match shown {
+                Some(row) if !row.objects.is_empty() || !boxes.is_empty() => Some(
+                    boxes
+                        .into_iter()
+                        .map(|(id, found)| ObjectRegion {
+                            id,
+                            label: found.label,
+                            score: found.score,
+                            x: found.at.x,
+                            y: found.at.y,
+                            w: found.at.w,
+                            h: found.at.h,
+                            part: found.part,
+                        })
+                        .collect(),
+                ),
                 _ => None,
             };
             Ok(TaggerTags {

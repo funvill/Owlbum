@@ -30,7 +30,7 @@ written_by: string | null,
  */
 labels: Array<string>, objects: Array<ObjectCount>, 
 /**
- * Regions from the same stored result as the displayed counts.
+ * Regions from the same stored result as the displayed labels and counts.
  */
 regions?: Array<ObjectRegion>, 
 /**

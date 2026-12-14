@@ -10,6 +10,7 @@ import { openSettings } from "../app/settingsOpen";
 import { showPhoto, useGridStore } from "../grid";
 import { undo } from "../organise";
 import { FaceCrop } from "./FaceCrop";
+import { PeopleStacks, PersonPhotos } from "./People";
 import { PersonPicker } from "./PersonPicker";
 import { sectionsOf } from "./sections";
 import { closeFaces } from "./store";
@@ -171,7 +172,9 @@ export function FacesPage({ editable }: { editable: boolean }) {
   const [asking, setAsking] = useState<AlbumFace[] | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [groups, setGroups] = useState(GROUPS);
-  const [namedOpen, setNamedOpen] = useState(false);
+  /** Whose photos show instead of the sections. */
+  const [open, setOpen] = useState<string | null>(null);
+  const [from, setFrom] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const query = useGridStore((s) => s.query);
   const opened = useRef(query);
@@ -227,12 +230,19 @@ export function FacesPage({ editable }: { editable: boolean }) {
   useEffect(() => {
     if (query !== opened.current) closeFaces();
   }, [query]);
+  const sections = useMemo(() => sectionsOf(data?.faces ?? [], data?.faceless ?? []), [data]);
+  const person = sections.named.find((p) => p.name === open);
+  // A person opened: the way back gets the focus.
+  useEffect(() => {
+    if (open !== null) bar.current?.querySelector("button")?.focus();
+  }, [open]);
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || document.querySelector('[aria-modal="true"]') !== null) return;
       if (e.key === "Escape") {
         e.preventDefault();
-        closeFaces();
+        if (person === undefined) closeFaces();
+        else setOpen(null);
       } else if (editable && matchKey(e, { place: "browse" })?.id === "browse.undo") {
         e.preventDefault();
         void undo().then(load);
@@ -240,9 +250,8 @@ export function FacesPage({ editable }: { editable: boolean }) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [editable, load]);
+  }, [editable, load, person]);
 
-  const sections = useMemo(() => sectionsOf(data?.faces ?? []), [data]);
   // A face that is gone is not selected any more.
   const chosen = useMemo(() => (data?.faces ?? []).filter((f) => picked.has(f.region.id)), [data, picked]);
 
@@ -284,10 +293,10 @@ export function FacesPage({ editable }: { editable: boolean }) {
   return (
     <div className="ow-faces" role="region" aria-label={t.title} data-region="faces">
       <div className="ow-faces__bar" ref={bar}>
-        <Button icon="chevron-left" onClick={closeFaces}>
-          {t.back}
+        <Button icon="chevron-left" onClick={person === undefined ? closeFaces : () => setOpen(null)}>
+          {person === undefined ? t.back : t.backToFaces}
         </Button>
-        <h2>{t.title}</h2>
+        <h2>{person?.name ?? t.title}</h2>
         {chosen.length > 0 && (
           <div className="ow-faces__selection" role="group" aria-label={t.selected(chosen.length)}>
             <span role="status">{t.selected(chosen.length)}</span>
@@ -300,53 +309,70 @@ export function FacesPage({ editable }: { editable: boolean }) {
             <Button onClick={() => setPicked(new Set())}>{t.clear}</Button>
           </div>
         )}
-        {chosen.length === 0 && editable && data !== null && data.faces.length > 0 && (
+        {chosen.length === 0 && person === undefined && editable && data !== null && data.faces.length > 0 && (
           <div className="ow-faces__selection">
             <Button onClick={() => setDeleting(true)}>{t.deleteData}</Button>
           </div>
         )}
       </div>
-      <div className="ow-faces__body">
-        {error !== null && <p role="alert">{error}</p>}
-        {data === null && error === null && <p role="status">{t.loading}</p>}
-        {data !== null && data.faces.length === 0 && (
-          <EmptyState heading={t.none} action={<Button onClick={() => openSettings("tagging")}>{t.settings}</Button>}>
-            {t.noneText}
-          </EmptyState>
-        )}
-        {data !== null && data.waiting > 0 && <p className="ow-faces__note">{t.waiting(data.waiting)}</p>}
-        {sections.guessed.length > 0 && <p className="ow-faces__note">{t.about}</p>}
-        {sections.guessed.slice(0, groups).map((p) => (
-          <Section key={`guess-${p.name}`} faces={p.faces} on={on} title={t.isThis(p.name)}>
-            {(shown) => (
-              // Yes is said only to the faces that can be seen.
-              <Button size="sm" kind="primary" busy={busy} onClick={() => on.change(shown, { kind: "name", name: p.name })}>
-                {shown.length === 1 ? t.yesOne(p.name) : t.yesAll(shown.length, p.name)}
-              </Button>
-            )}
-          </Section>
-        ))}
-        {sections.alike.slice(0, Math.max(groups - sections.guessed.length, 0)).map((faces) => (
-          <Section key={`alike-${faces.map((f) => f.region.id).join("-")}`} faces={faces} on={on} title={t.alike}>
-            {(shown) => (
-              <Button size="sm" busy={busy} onClick={() => on.ask(shown)}>
-                {t.nameThese}
-              </Button>
-            )}
-          </Section>
-        ))}
-        {hidden > 0 && (
-          <Button onClick={() => setGroups(groups + GROUPS)}>{t.moreGroups(Math.min(GROUPS, hidden))}</Button>
-        )}
-        {sections.others.length > 0 && <Section faces={sections.others} on={on} title={t.others} />}
-        {sections.named.length > 0 && (
-          <details className="ow-faces__named" open={namedOpen} onToggle={(e) => setNamedOpen(e.currentTarget.open)}>
-            <summary>{t.named}</summary>
-            {namedOpen &&
-              sections.named.map((p) => <Section key={`named-${p.name}`} faces={p.faces} on={on} title={p.name} />)}
-          </details>
-        )}
-      </div>
+      {person !== undefined ? (
+        <div className="ow-faces__body" key={person.name}>
+          <PersonPhotos
+            person={person}
+            editable={editable}
+            busy={busy}
+            onShow={(photo) => void show(photo)}
+            onRename={(f) => setAsking([f])}
+            onUnname={(f) => on.change([f], { kind: "unname" })}
+          />
+        </div>
+      ) : (
+        <div className="ow-faces__body">
+          {error !== null && <p role="alert">{error}</p>}
+          {data === null && error === null && <p role="status">{t.loading}</p>}
+          {data !== null && data.faces.length === 0 && (
+            <EmptyState heading={t.none} action={<Button onClick={() => openSettings("tagging")}>{t.settings}</Button>}>
+              {t.noneText}
+            </EmptyState>
+          )}
+          {sections.named.length > 0 && (
+            <PeopleStacks
+              people={sections.named}
+              from={from}
+              onOpen={(name) => {
+                setPicked(new Set());
+                setFrom(name);
+                setOpen(name);
+              }}
+            />
+          )}
+          {data !== null && data.waiting > 0 && <p className="ow-faces__note">{t.waiting(data.waiting)}</p>}
+          {sections.guessed.length > 0 && <p className="ow-faces__note">{t.about}</p>}
+          {sections.guessed.slice(0, groups).map((p) => (
+            <Section key={`guess-${p.name}`} faces={p.faces} on={on} title={t.isThis(p.name)}>
+              {(shown) => (
+                // Yes is said only to the faces that can be seen.
+                <Button size="sm" kind="primary" busy={busy} onClick={() => on.change(shown, { kind: "name", name: p.name })}>
+                  {shown.length === 1 ? t.yesOne(p.name) : t.yesAll(shown.length, p.name)}
+                </Button>
+              )}
+            </Section>
+          ))}
+          {sections.alike.slice(0, Math.max(groups - sections.guessed.length, 0)).map((faces) => (
+            <Section key={`alike-${faces.map((f) => f.region.id).join("-")}`} faces={faces} on={on} title={t.alike}>
+              {(shown) => (
+                <Button size="sm" busy={busy} onClick={() => on.ask(shown)}>
+                  {t.nameThese}
+                </Button>
+              )}
+            </Section>
+          ))}
+          {hidden > 0 && (
+            <Button onClick={() => setGroups(groups + GROUPS)}>{t.moreGroups(Math.min(GROUPS, hidden))}</Button>
+          )}
+          {sections.others.length > 0 && <Section faces={sections.others} on={on} title={t.others} />}
+        </div>
+      )}
       <Dialog open={first !== undefined} title={t.whoIsThis} onClose={() => setAsking(null)}>
         {asking !== null && first !== undefined && (
           <>

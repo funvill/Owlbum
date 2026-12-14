@@ -544,10 +544,12 @@ A face a person named or refused is kept when the photo is tagged again, and the
 
 | Section | Holds | What can be done |
 |---|---|---|
+| People | One stack per person named, with their largest face on top and the number of their photos; those with most photos first, 24 at first (#358) | Open it |
 | Is this Ann? | One per person suggested, the surest faces first | "Yes, these 48 are Ann" names the faces shown, never those behind "Show more"; a check or an `x` on one face says yes or no to it |
 | The same person? | Faces that look alike and like nobody named | Name them… |
 | Not recognised | The rest | Name one, or Not a face |
-| Named | Everybody named, closed until clicked | Change the name or take it away |
+
+**A person's photos.** An opened stack takes the place of the sections, until All faces or Escape. It shows every photo of that person, the newest first, with the face outlined; under each are Change the name and an `x` that takes the name away. Photos that have the name under People but no face marked follow under a line that says so (`AlbumFaces.faceless`). A click opens the photo, and Show in the grid filters the grid by the person.
 
 The first 30 people and groups are drawn, and more on request. Every face also has Show the photo. Clicking faces picks several, also from different sections, to name or refuse together. Each act is one Undo step.
 

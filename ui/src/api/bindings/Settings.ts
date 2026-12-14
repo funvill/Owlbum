@@ -114,6 +114,11 @@ reopen_last: boolean,
  */
 "boxes.visible": boolean, 
 /**
+ * Whose boxes stay hidden: taggers' ids, and the page's names for the
+ * faces and for what a person drew (issue 358).
+ */
+"boxes.hidden": Array<string>, 
+/**
  * The thumbnail cache's size limit in whole gigabytes, 1 to 1000.
  */
 "cache.limit_gb": number, 

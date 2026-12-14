@@ -9,6 +9,14 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Added
+
+- The Faces page starts with People: a stack for everybody you named. Open a stack to see all the photos of that person, with the face outlined (#358).
+
+### Changed
+
+- Each model's boxes have their own eye, beside the model's title in the details panel: one for Faces, another for Objects. It takes the place of the one in the photo's corner. B still shows or hides all the boxes (#358).
+
 ## [0.2.24] - 2026-12-14
 
 ### Added

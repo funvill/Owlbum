@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useRef, useState, type PointerEvent } from "react";
 import { api, toAppError } from "../../api";
 import type { BoxChange } from "../../api/bindings/BoxChange";
 import type { FaceChange } from "../../api/bindings/FaceChange";
@@ -11,10 +11,10 @@ import { regionPolygon, uprightPoint, type RegionRect } from "./regionGeometry";
 import type { Box, View } from "./zoom";
 
 interface Props {
-  children: ReactNode;
   editable: boolean;
   photo: number;
-  visible: boolean;
+  /** A box was drawn: the drawn ones have to show. */
+  onDrawn: () => void;
   /** The box whose card shows: the one pointed at, else the one clicked. */
   active: ShownBox | undefined;
   /** The name of the tagger that found it. */
@@ -39,7 +39,7 @@ type Draft = { region: ObjectRegion | null; label: string; rect: RegionRect };
 const sent = ({ id, label, score, x, y, w, h }: ObjectRegion): ObjectRegion => ({ id, label, score, x, y, w, h });
 
 export function BoxCorrections({
-  children, editable, photo, visible, active, foundBy, looking, onRegenerate, onPointerEnter, onPointerLeave,
+  editable, photo, onDrawn, active, foundBy, looking, onRegenerate, onPointerEnter, onPointerLeave,
   pinned, onPin, plan, view, fitted, clear,
 }: Props) {
   const [mode, setMode] = useState<"draw" | "move" | null>(null);
@@ -58,7 +58,10 @@ export function BoxCorrections({
     setPreview(null);
   };
   const submit = (region: ObjectRegion | null, change: BoxChange) =>
-    run(() => api().invoke("photo_object_box", { id: photo, region: region === null ? null : sent(region), change }));
+    run(async () => {
+      await api().invoke("photo_object_box", { id: photo, region: region === null ? null : sent(region), change });
+      if (change.kind === "draw") onDrawn();
+    });
   const face = (region: ObjectRegion, change: FaceChange) =>
     void run(() => api().invoke("photo_face", { id: photo, region: sent(region), change }));
   const run = async (call: () => Promise<unknown>) => {
@@ -126,18 +129,17 @@ export function BoxCorrections({
         onNotAFace={() => face(active, { kind: "not_a_face" })}
         onRegenerate={onRegenerate} onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave} />
     )}
-    <div className="ow-box-control" onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
-      {children}
-      {editable && <>
-        {visible && <IconButton icon="plus" label={t.drawBox} pressed={mode === "draw"} busy={busy}
-          onClick={() => mode === "draw" ? reset() : setMode("draw")} />}
+    {editable && (
+      <div className="ow-box-control" onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
+        <IconButton icon="plus" label={t.drawBox} pressed={mode === "draw"} busy={busy}
+          onClick={() => mode === "draw" ? reset() : setMode("draw")} />
         {mode !== null && <>
           <Button size="sm" onClick={reset}>{t.cancelBox}</Button>
           <span role="status">{mode === "draw" ? t.drawBoxHint : t.moveBoxHint}</span>
         </>}
         {error !== null && draft === null && <span role="alert">{error}</span>}
-      </>}
-    </div>
+      </div>
+    )}
     {editable && mode !== null && (
       <svg className="ow-box-drawing" onClick={(event) => event.stopPropagation()}
         onDoubleClick={(event) => event.stopPropagation()} viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"

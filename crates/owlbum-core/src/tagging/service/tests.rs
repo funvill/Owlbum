@@ -3345,6 +3345,18 @@ fn a_named_face_is_recognised_in_the_other_photos_at_once() {
     // A face is not compared with itself.
     assert_eq!(picker(&face(ids[0], false))[1], ("Ada".to_owned(), None));
 
+    // The other photos of somebody with a face: none, until a name is typed.
+    assert!(all().faceless.is_empty());
+    let patch = serde_json::from_value(serde_json::json!({ "people": ["ada"] })).unwrap();
+    crate::info::typed::set_info(album, vec![ids[2]], patch).unwrap();
+    let other: Vec<(String, i64)> = all()
+        .faceless
+        .into_iter()
+        .map(|p| (p.name, p.photo))
+        .collect();
+    assert_eq!(other, [("Ada".to_owned(), ids[2])]);
+    undo(album).unwrap();
+
     // "Not Ada" holds in a new run, until Undo.
     let no = FaceChange::NotPerson { name: "Ada".into() };
     naming::change_all(album, vec![sent(&face(ids[1], false))], no).unwrap();

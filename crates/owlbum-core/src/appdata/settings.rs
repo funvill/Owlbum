@@ -187,6 +187,10 @@ pub struct Settings {
     /// boxes a person drew (issue 354).
     #[serde(rename = "boxes.visible")]
     pub boxes_visible: bool,
+    /// Whose boxes stay hidden: taggers' ids, and the page's names for the
+    /// faces and for what a person drew (issue 358).
+    #[serde(rename = "boxes.hidden")]
+    pub boxes_hidden: Vec<String>,
     /// The thumbnail cache's size limit in whole gigabytes, 1 to 1000.
     #[serde(rename = "cache.limit_gb")]
     pub cache_limit_gb: u32,
@@ -246,6 +250,7 @@ impl Default for Settings {
             updates_notice_seen: false,
             tagging_notice_seen: false,
             boxes_visible: true,
+            boxes_hidden: Vec::new(),
             cache_limit_gb: 20,
             slideshow_interval: 5,
             window: WindowSetting::default(),
@@ -299,6 +304,13 @@ pub const KEYS: &[(&str, Check)] = &[
     ("updates.notice_seen", Value::is_boolean),
     ("tagging.notice_seen", Value::is_boolean),
     ("boxes.visible", Value::is_boolean),
+    ("boxes.hidden", |v| {
+        v.as_array().is_some_and(|a| {
+            a.len() <= 100
+                && a.iter()
+                    .all(|x| x.as_str().is_some_and(|s| !s.is_empty() && s.len() <= 100))
+        })
+    }),
     // The tagger list and search by meaning's pick (docs/07-tagging.md,
     // "Taggers"). Read and written by the tagging service, not the page's
     // settings: they are not fields of [`Settings`].
@@ -614,6 +626,7 @@ mod tests {
                 "updates.notice_seen": false,
                 "tagging.notice_seen": false,
                 "boxes.visible": true,
+                "boxes.hidden": [],
                 "cache.limit_gb": 20,
                 "slideshow.interval": 5,
                 "window": { "x": null, "y": null, "width": 1440, "height": 900, "maximised": false },
@@ -796,6 +809,8 @@ mod tests {
             ("updates.notice_seen", json!(0)),
             ("tagging.notice_seen", json!("no")),
             ("boxes.visible", json!("no")),
+            ("boxes.hidden", json!("faces")),
+            ("boxes.hidden", json!([1])),
             ("tagging.meaning", json!("")),
             ("tagging.meaning", json!(7)),
             ("tagging.taggers", json!({})),

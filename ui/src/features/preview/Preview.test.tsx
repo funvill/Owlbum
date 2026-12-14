@@ -1,6 +1,7 @@
 import { useBoxOverlay } from "./boxState";
 import { facesText } from "../../text/faces";
 import { previewText as t } from "../../text/preview";
+import { taggerSectionText as d } from "../../text/details";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setApi } from "../../api";
@@ -149,9 +150,53 @@ describe("Preview", () => {
     expect(card()).not.toBeNull();
     fireEvent.pointerLeave(card()!);
     await waitFor(() => expect(card()).toBeNull());
-    fireEvent.click(within(preview()).getByRole("button", { name: t.hideBoxes }));
+    fireEvent.click(screen.getByRole("button", { name: d.hideBoxes("Objects") }));
     expect(stage().querySelector(".ow-box-overlay")).toBeNull();
-    await waitFor(() => expect(fake.calls).toContainEqual({ command: "app_settings_set", args: { patch: { "boxes.visible": false } } }));
+    await waitFor(() => expect(fake.calls).toContainEqual({
+      command: "app_settings_set", args: { patch: { "boxes.visible": true, "boxes.hidden": ["objects"] } },
+    }));
+  });
+
+  it("has an eye for each model's boxes, and B for all of them (issue 358)", async () => {
+    const tagger = (id: string, name: string, over: object) => ({
+      id, name, state: "done" as const, description: null, written_by: "Detector", labels: [], objects: [],
+      error: null, can_regenerate: true, waiting_for: null, ...over,
+    });
+    const at = { score: 0.9, y: 0.2, w: 0.1, h: 0.2 };
+    setup(photos(1), (id) => fakeDetail(id, {
+      tags: { state: "done", colour: null, taggers: [
+        tagger("objects", "Objects", { objects: [{ label: "dog", count: 1 }], regions: [{ ...at, id: 1, label: "dog", x: 0 }] }),
+        tagger("faces", "Faces", { objects: [{ label: "face", count: 1 }] }),
+      ],
+      faces: [{ ...at, id: 2, label: "", x: 0.2, source: "faces" }],
+      manual_regions: [
+        { ...at, id: 3, label: "cat", x: 0.4, checked: true, source: "objects" },
+        { ...at, id: 4, label: "kite", x: 0.6 },
+      ] },
+    }));
+    await show(1);
+    const boxes = () => [...stage().querySelectorAll("[data-region]")].map((b) => b.getAttribute("data-region")).sort();
+    const eye = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+    const b = () => fireEvent.keyDown(document.body, { key: "b" });
+    await waitFor(() => expect(boxes()).toEqual(["1", "2", "3", "4"]));
+    // A checked box goes with the model that found it.
+    eye(d.hideBoxes("Objects"));
+    expect(boxes()).toEqual(["2", "4"]);
+    eye(d.hideBoxes("Faces"));
+    eye(d.hideDrawn);
+    expect(boxes()).toEqual([]);
+    // With every eye off, B turns them all on.
+    b();
+    expect(boxes()).toEqual(["1", "2", "3", "4"]);
+    eye(d.hideBoxes("Objects"));
+    b();
+    expect(boxes()).toEqual([]);
+    b();
+    expect(boxes()).toEqual(["2", "4"]);
+    // One eye while B hides them all shows that model's only.
+    b();
+    eye(d.showBoxes("Objects"));
+    expect(boxes()).toEqual(["1", "3"]);
   });
 
   it("toggles model boxes with B and highlights them when their chip has focus", async () => {
@@ -167,7 +212,7 @@ describe("Preview", () => {
       }] },
     }));
     await show(1);
-    const toggle = await within(preview()).findByRole("button", { name: t.hideBoxes });
+    const toggle = await screen.findByRole("button", { name: d.hideBoxes("Objects") });
     expect(toggle).toHaveAttribute("aria-pressed", "true");
     fireEvent.keyDown(document.body, { key: "b" });
     expect(toggle).toHaveAttribute("aria-pressed", "false");
@@ -208,7 +253,8 @@ describe("Preview", () => {
     }));
     await show(1);
     // Not drawn among the things found (issue 354).
-    await within(preview()).findByRole("button", { name: t.withoutBoxes(t.hideBoxes) });
+    await screen.findByRole("button", { name: "robin" });
+    expect(screen.queryByRole("button", { name: d.hideBoxes("Species") })).toBeNull();
     expect(stage().querySelector(".ow-box-overlay")).toBeNull();
     fireEvent.focus(screen.getByRole("button", { name: "robin" }));
     expect(stage().querySelector(".ow-box-overlay__line--part")).not.toBeNull();
@@ -231,7 +277,7 @@ describe("Preview", () => {
       ] },
     }));
     await show(1);
-    await within(preview()).findByRole("button", { name: t.hideBoxes });
+    await screen.findByRole("button", { name: d.hideBoxes("Faces") });
     fireEvent.click(screen.getByText("Faces"));
     fireEvent.focus(screen.getByRole("button", { name: "Ada" }));
     expect(stage().querySelectorAll(".ow-box-overlay__line")).toHaveLength(1);
@@ -252,7 +298,7 @@ describe("Preview", () => {
     }));
     useAlbumStore.setState({ status: fakeStatus("C:\\Photos") });
     await show(1);
-    await within(preview()).findByRole("button", { name: t.hideBoxes });
+    await screen.findByRole("button", { name: d.hideBoxes("Faces") });
     // Something was found, so nothing has to say how to turn Faces on.
     expect(screen.queryByRole("button", { name: "Turn on Faces in Settings" })).toBeNull();
     fireEvent.click(screen.getByText("Faces"));

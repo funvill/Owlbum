@@ -503,7 +503,8 @@ Settings keys (each has a default in code; an unknown key is ignored and kept). 
 | `updates.auto` | true | Check for updates once a day. |
 | `updates.last_check` | null | Milliseconds since the epoch. |
 | `updates.notice_seen` | false | The first-start note about the update check has been shown. |
-| `boxes.visible` | true | The boxes over the preview and viewer are shown (docs/04, "Object boxes", #354). |
+| `boxes.visible` | true | The boxes over the preview and viewer are shown; B changes it (docs/04, "Object boxes", #354). |
+| `boxes.hidden` | `[]` | The groups of boxes that are off: tagger ids, `#faces`, and `person` for the drawn ones (docs/04, "Object boxes", #358). |
 | `tagging.notice_seen` | false | The line above the album saying that Owlbum can tag photos was closed or followed (#329). |
 | `tagging.taggers` | none | The tagger list, a JSON array in run order ([Tagging](07-tagging.md), "Taggers"). Kept and checked by the tagging service, not part of `settings_get`. With no row, the first read makes it from the settings `tagging.describe`, `tagging.keywords` and `tagging.species` of earlier versions, which are then left unread. There is deliberately no saved "paused" setting for tagging as a whole; pause lasts until Resume or the next album. |
 | `tagging.meaning` | null | The id of the tagger search by meaning uses, or null for the first that can. Kept by the tagging service. |

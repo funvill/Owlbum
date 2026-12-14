@@ -2,9 +2,6 @@
 // docs/04-browsing.md, "Preview pane".
 
 export const previewText = {
-  showBoxes: "Show boxes",
-  hideBoxes: "Hide boxes",
-  withoutBoxes: (label: string) => `${label}. This photo has none yet.`,
   boxCard: (label: string) => `Box: ${label}`,
   foundBy: (tagger: string, score: number | null) =>
     score === null ? `Found by ${tagger}` : `Found by ${tagger}, score ${score}%`,

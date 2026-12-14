@@ -54,7 +54,7 @@ function Shown({ d, tagger, disabledReason }: { d: PhotoDetail; tagger: string; 
   const header = useTaggerHeader(d, tagger, disabledReason);
   return (
     <>
-      <h3 title={header?.hint}>Section</h3>
+      <h3 title={header?.hint ?? undefined}>Section</h3>
       {header?.action}
       <TaggerSection detail={d} tagger={tagger} disabledReason={disabledReason} />
     </>

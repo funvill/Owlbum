@@ -272,9 +272,9 @@ function DetailsBox({ detail }: { detail: PhotoDetail }) {
           </div>
         ))}
       </dl>
-      <FaceList detail={detail} />
+      <FaceList detail={detail} eye />
       <ManualBoxList detail={detail} />
-      {tags?.taggers.map((tagger) => <ObjectBoxList key={tagger.id} detail={detail} tagger={tagger} />)}
+      {tags?.taggers.map((tagger) => <ObjectBoxList key={tagger.id} detail={detail} tagger={tagger} eye={tagger.name} />)}
     </section>
   );
 }

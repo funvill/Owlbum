@@ -14,6 +14,7 @@ let fake: FakeApi;
 const clear = vi.fn();
 const regenerate = vi.fn();
 const pin = vi.fn();
+const drawn = vi.fn();
 
 beforeEach(() => {
   fake = createFakeApi();
@@ -23,9 +24,9 @@ beforeEach(() => {
 });
 
 const show = (over: Partial<ShownBox> = {}, editable = true) =>
-  render(<BoxCorrections photo={7} active={{ ...region, tagger: "objects", ...over }} editable={editable} visible
+  render(<BoxCorrections photo={7} active={{ ...region, tagger: "objects", ...over }} editable={editable} onDrawn={drawn}
     foundBy="Objects" looking={false} onRegenerate={regenerate} onPointerEnter={vi.fn()} onPointerLeave={vi.fn()} pinned={false} onPin={pin}
-    plan={null} clear={clear} view={{ zoom: 1, x: 0, y: 0 }} fitted={{ width: 100, height: 100 }}>{null}</BoxCorrections>);
+    plan={null} clear={clear} view={{ zoom: 1, x: 0, y: 0 }} fitted={{ width: 100, height: 100 }} />);
 const changes = () => fake.calls.filter((call) => call.command === "photo_object_box").map((call) => call.args);
 const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
 

@@ -5,6 +5,8 @@ import { formatNumber } from "./i18n/locale";
 
 const faces = (n: number) => (n === 1 ? "1 face" : `${formatNumber(n)} faces`);
 
+const photos = (n: number) => (n === 1 ? "1 photo" : `${formatNumber(n)} photos`);
+
 export const facesText = {
   // The picker.
   whoIsThis: "Who is this?",
@@ -28,7 +30,14 @@ export const facesText = {
   isThis: (name: string) => `Is this ${name}?`,
   alike: "The same person?",
   others: "Not recognised",
-  named: "Named",
+  people: "People",
+  peopleCount: (n: number) => (n === 1 ? "1 person" : `${formatNumber(n)} people`),
+  openPerson: (name: string, n: number) => `${name}, ${photos(n)}`,
+  photos,
+  backToFaces: "All faces",
+  inGrid: "Show in the grid",
+  rename: "Change the name",
+  faceless: (n: number) => `${photos(n)} without a marked face:`,
   count: faces,
   yesAll: (n: number, name: string) => `Yes, these ${formatNumber(n)} are ${name}`,
   yesOne: (name: string) => `Yes, this is ${name}`,

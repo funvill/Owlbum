@@ -142,8 +142,8 @@ function Section({
 }: {
   id: SectionId;
   title: string;
-  /** Hover text for the title, and a small button beside it (a tagger's section). */
-  header?: { hint: string; action: ReactNode } | null;
+  /** Hover text for the title, and a small buttons beside it (a tagger's section). */
+  header?: { hint: string | null; action: ReactNode } | null;
   open: boolean;
   onToggle(): void;
   moves: SectionMoves;
@@ -220,7 +220,7 @@ function Section({
   return (
     <section className={classes.join(" ")} data-section={id}>
       <div className="ow-details__header">
-        <h3 className="ow-details__heading">{header === null ? toggle : <Tooltip text={header.hint}>{toggle}</Tooltip>}</h3>
+        <h3 className="ow-details__heading">{header === null || header.hint === null ? toggle : <Tooltip text={header.hint}>{toggle}</Tooltip>}</h3>
         {header?.action}
       </div>
       {open && (

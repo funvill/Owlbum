@@ -1,7 +1,7 @@
 //! Every face of the album on one page, with who each might be, and the
 //! names the face picker offers (docs/07-tagging.md, "Faces"; issue 356).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use rusqlite::{Connection, params};
 use serde::Serialize;
@@ -47,10 +47,24 @@ pub struct AlbumFace {
     pub group: Option<u32>,
 }
 
+/// A photo a person is on with no face of theirs marked: their name was
+/// typed under People, or came from the file (issue 358).
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct PersonPhoto {
+    pub name: String,
+    #[ts(type = "number")]
+    pub photo: i64,
+    pub thumb_key: String,
+    pub width: u32,
+    pub height: u32,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct AlbumFaces {
     /// The newest photos first.
     pub faces: Vec<AlbumFace>,
+    /// The other photos of the people who have a face here, the newest first.
+    pub faceless: Vec<PersonPhoto>,
     /// How many found faces have nothing to compare yet: they were found by
     /// an earlier version.
     pub waiting: u32,
@@ -162,6 +176,7 @@ pub fn album_faces(album: &Album) -> AppResult<AlbumFaces> {
 fn read(conn: &Connection) -> AppResult<AlbumFaces> {
     let mut out = AlbumFaces {
         faces: Vec::new(),
+        faceless: Vec::new(),
         waiting: 0,
     };
     if schema::version(conn)? < 10 {
@@ -231,6 +246,46 @@ fn read(conn: &Connection) -> AppResult<AlbumFaces> {
     let groups = likeness::groups(&alike);
     for (i, group) in unknown.into_iter().zip(groups) {
         out.faces[i].group = group;
+    }
+    out.faceless = faceless(conn, &out.faces)?;
+    Ok(out)
+}
+
+/// The photos of the people in `faces` that have no face with their name.
+fn faceless(conn: &Connection, faces: &[AlbumFace]) -> AppResult<Vec<PersonPhoto>> {
+    let key = |name: &str| name.to_lowercase();
+    let people: HashSet<String> = faces.iter().map(|f| key(&f.region.label)).collect();
+    let marked: HashSet<(i64, String)> = faces
+        .iter()
+        .map(|f| (f.photo, key(&f.region.label)))
+        .collect();
+    let mut st = conn
+        .prepare_cached(
+            "SELECT n.name, p.id, p.thumb_key, p.width, p.height FROM photo_people pp
+               JOIN people n ON n.id = pp.person_id
+               JOIN photos p ON p.id = pp.photo_id
+              WHERE p.missing = 0 AND p.hidden = 0
+              ORDER BY coalesce(p.date_override, p.captured_at) DESC, p.id DESC",
+        )
+        .map_err(failed)?;
+    let rows = st
+        .query_map([], |r| {
+            Ok(PersonPhoto {
+                name: r.get(0)?,
+                photo: r.get(1)?,
+                thumb_key: r.get(2)?,
+                width: r.get(3)?,
+                height: r.get(4)?,
+            })
+        })
+        .map_err(failed)?;
+    let mut out = Vec::new();
+    for row in rows {
+        let row = row.map_err(failed)?;
+        let name = key(&row.name);
+        if people.contains(&name) && !marked.contains(&(row.photo, name)) {
+            out.push(row);
+        }
     }
     Ok(out)
 }

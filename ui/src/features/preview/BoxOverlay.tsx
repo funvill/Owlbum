@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import type { EditPlan } from "../../api/bindings/EditPlan";
 import type { PhotoDetail } from "../../api/bindings/PhotoDetail";
-import { IconButton } from "../../controls";
-import { previewText as t } from "../../text/preview";
 import { useAlbumStore, viewOnlyReason } from "../album";
 import { busyKey, regenerate, useRegenerateStore } from "../details/regenerate";
 import { useShownTags } from "../details/TaggerSection";
 import type { ShownBox } from "./BoxCard";
 import { BoxCorrections } from "./BoxCorrections";
-import { FACES, PERSON, toggleBoxes, useBoxOverlay, type BoxTarget } from "./boxState";
+import { FACES, groupOf, groupsOf, isShown, PERSON, showGroup, stageGroups, useBoxOverlay, type BoxTarget } from "./boxState";
 import { regionPolygon } from "./regionGeometry";
 import type { Box, View } from "./zoom";
 import "./BoxOverlay.css";
@@ -35,11 +33,17 @@ export function BoxOverlay({ detail, plan, view, fitted }: {
   const editable = useAlbumStore((s) => s.status !== null && viewOnlyReason(s.status) === null);
   const tags = useShownTags(detail);
   const visible = useBoxOverlay((s) => s.visible);
+  const hidden = useBoxOverlay((s) => s.hidden);
+  const on = (box: ShownBox) => isShown({ visible, hidden }, groupOf(box, tags));
   const hover = useBoxOverlay((s) => s.hover?.photo === detail.id ? s.hover : null);
   const focus = useBoxOverlay((s) => s.focus?.photo === detail.id ? s.focus : null);
   const selected = useBoxOverlay((s) => s.selected?.photo === detail.id ? s.selected : null);
   const highlight = hover ?? focus;
   const svg = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    stageGroups([...groupsOf(tags)]);
+    return () => stageGroups([]);
+  }, [tags]);
 
   // The box under the pointer, kept a moment so that its card can be reached.
   const [over, setOver] = useState<number | null>(null);
@@ -63,7 +67,7 @@ export function BoxOverlay({ detail, plan, view, fitted }: {
   const pointed = all.filter((box) => highlight !== null && means(highlight, box));
   // The part of the photo Look closer looked at is not a thing it found: it
   // shows only while the details panel points at it (issue 354).
-  const boxes = highlight !== null ? pointed : visible ? all.filter((box) => !box.part || box.id === selected?.region) : [];
+  const boxes = highlight !== null ? pointed : all.filter((box) => on(box) && (!box.part || box.id === selected?.region));
 
   const pin = (box: ShownBox) =>
     useBoxOverlay.setState({ selected: { photo: detail.id, tagger: box.tagger, label: box.label, region: box.id } });
@@ -81,10 +85,9 @@ export function BoxOverlay({ detail, plan, view, fitted }: {
     pin(box);
   };
 
-  const active = visible ? all.find((box) => box.id === (over ?? selected?.region) && !box.part) : undefined;
+  const active = all.find((box) => box.id === (over ?? selected?.region) && !box.part && on(box));
   const from = active === undefined ? undefined : tags?.taggers.find((x) => x.id === (active.source ?? active.tagger));
   const looking = useRegenerateStore((s) => from !== undefined && s.busy.includes(busyKey(detail.id, from.id)));
-  const toggleLabel = visible ? t.hideBoxes : t.showBoxes;
 
   return <>
     {boxes.length > 0 && (
@@ -100,21 +103,18 @@ export function BoxOverlay({ detail, plan, view, fitted }: {
           return <g key={box.id} data-selected={(active?.id ?? selected?.region) === box.id}>
             <polygon points={points} className="ow-box-overlay__outline" vectorEffect="non-scaling-stroke" />
             <polygon points={points} className={line.join(" ")} vectorEffect="non-scaling-stroke" />
-            {visible && !box.part && <polygon points={points} data-region={box.id} className="ow-box-overlay__hit"
+            {on(box) && !box.part && <polygon points={points} data-region={box.id} className="ow-box-overlay__hit"
               onPointerEnter={() => { if (!naming()) enter(box.id); }} onPointerLeave={leave} />}
           </g>;
         })}
       </svg>
     )}
-    <BoxCorrections key={detail.id} photo={detail.id} editable={editable} visible={visible} plan={plan} view={view}
+    <BoxCorrections key={detail.id} photo={detail.id} editable={editable} onDrawn={() => showGroup(PERSON, tags)} plan={plan} view={view}
       fitted={fitted} active={active} foundBy={from?.name ?? null} looking={looking}
       onRegenerate={from === undefined || !from.can_regenerate ? null
         : () => void regenerate(detail.id, detail.revision, from.id, true)}
       pinned={active !== undefined && selected?.region === active.id} onPin={() => { if (active) pin(active); }}
       onPointerEnter={() => { if (active) enter(active.id); }} onPointerLeave={leave}
-      clear={() => { setOver(null); useBoxOverlay.setState({ selected: null }); }}>
-      <IconButton icon={visible ? "eye" : "eye-off"} pressed={visible} shortcut="B" onClick={toggleBoxes}
-        label={all.some((box) => !box.part) ? toggleLabel : t.withoutBoxes(toggleLabel)} />
-    </BoxCorrections>
+      clear={() => { setOver(null); useBoxOverlay.setState({ selected: null }); }} />
   </>;
 }

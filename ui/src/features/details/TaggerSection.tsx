@@ -10,7 +10,9 @@ import { taggerSectionText as t } from "../../text/details";
 import { taggingAction, useTaggingStore } from "../album/tagging";
 import { openSettings, useSettingsOpen } from "../app/settingsOpen";
 import { useGridStore } from "../grid";
-import { FACES, PERSON, useBoxOverlay, type BoxTarget } from "../preview/boxState";
+import {
+  FACES, FACES_TAGGER, groupOf, groupsOf, isShown, PERSON, showGroup, toggleGroup, useBoxOverlay, type BoxGroup, type BoxTarget,
+} from "../preview/boxState";
 import { Copyable } from "./copy";
 import { busyKey, regenerate, useRegenerateStore } from "./regenerate";
 import "./TaggerSection.css";
@@ -110,11 +112,40 @@ export function RegenerateButton({ detail, section: s, disabledReason, full = s.
   );
 }
 
-/** What a tagger section's header holds beside its title: null when there is nothing to make again. */
+/** The eye beside a model's label: its boxes on the photo, on or off (issue 358). */
+function BoxToggle({ detail, group, name }: { detail: PhotoDetail; group: BoxGroup; name: string }) {
+  const tags = useShownTags(detail);
+  const shown = useBoxOverlay((s) => isShown(s, group));
+  if (!groupsOf(tags).has(group)) return null;
+  const label = group === PERSON ? (shown ? t.hideDrawn : t.showDrawn) : (shown ? t.hideBoxes : t.showBoxes)(name);
+  return (
+    <IconButton
+      icon={shown ? "eye" : "eye-off"}
+      className="ow-tagger__boxes"
+      label={label}
+      pressed={shown}
+      onClick={() => toggleGroup(group, tags)}
+    />
+  );
+}
+
+/** What a tagger section's header holds beside its title: null when there is nothing to make again or to show. */
 export function useTaggerHeader(detail: PhotoDetail, tagger: string | null, disabledReason: string | null) {
-  const s = useShownTags(detail)?.taggers.find((x) => x.id === tagger);
-  if (s === undefined || (s.description === null && s.labels.length === 0 && s.objects.length === 0)) return null;
-  return { hint: madeBy(s), action: <RegenerateButton detail={detail} section={s} disabledReason={disabledReason} /> };
+  const tags = useShownTags(detail);
+  const s = tags?.taggers.find((x) => x.id === tagger);
+  if (s === undefined) return null;
+  const group = s.id === FACES_TAGGER ? FACES : s.id;
+  const made = s.description !== null || s.labels.length > 0 || s.objects.length > 0;
+  if (!made && !groupsOf(tags).has(group)) return null;
+  return {
+    hint: made ? madeBy(s) : null,
+    action: (
+      <>
+        <BoxToggle detail={detail} group={group} name={s.name} />
+        {made && <RegenerateButton detail={detail} section={s} disabledReason={disabledReason} />}
+      </>
+    ),
+  };
 }
 
 /**
@@ -178,13 +209,19 @@ export function TaggerSection({ detail, tagger, disabledReason }: TaggerSectionP
 }
 
 /** The keyboard equivalent of selecting a box on the photo. */
-export function ObjectBoxList({ detail, tagger }: { detail: PhotoDetail; tagger: Pick<TaggerTags, "id" | "regions"> }) {
+export function ObjectBoxList({ detail, tagger, eye }: {
+  detail: PhotoDetail;
+  tagger: Pick<TaggerTags, "id" | "regions">;
+  /** The name of whose boxes an eye here shows or hides; none when its section's header has the eye. */
+  eye?: string;
+}) {
   const photo = detail.id;
+  const tags = useShownTags(detail);
   const selected = useBoxOverlay((s) => s.selected);
   if (!tagger.regions?.length) return null;
   const parts = tagger.regions.every((r) => r.part);
   const faces = tagger.id === FACES;
-  return (
+  const list = (
     <details>
       <summary>{faces ? t.faces : parts ? t.parts : tagger.id === PERSON ? t.yourBoxes : t.boxes}</summary>
       <ul className="ow-region-list">
@@ -204,13 +241,23 @@ export function ObjectBoxList({ detail, tagger }: { detail: PhotoDetail; tagger:
             )}
             <Button size="sm" {...boxEvents(target)}
               aria-pressed={selected?.photo === photo && selected.region === region.id}
-              onClick={() => useBoxOverlay.setState({ visible: true, selected: target })}>
+              onClick={() => {
+                showGroup(groupOf({ ...region, tagger: tagger.id }, tags), tags);
+                useBoxOverlay.setState({ selected: target });
+              }}>
               {faces ? region.label || t.unnamedFace(tagger.regions!.filter((r, i) => i <= index && r.label === "").length) : region.part ? t.partLabel(region.label, region.score) : t.boxLabel(region.label, index + 1, region.score)}
             </Button>
           </li>;
         })}
       </ul>
     </details>
+  );
+  if (eye === undefined || parts) return list;
+  return (
+    <div className="ow-region-group">
+      {list}
+      <BoxToggle detail={detail} group={tagger.id} name={eye} />
+    </div>
   );
 }
 
@@ -246,14 +293,20 @@ function FindFacesHint() {
 }
 
 /** Where the faces in the photo are: the named ones, then those with no name yet. */
-export function FaceList({ detail }: { detail: PhotoDetail }) {
-  const faces = useShownTags(detail)?.faces;
+export function FaceList({ detail, eye = false }: {
+  detail: PhotoDetail;
+  /** The eye goes here even where the Faces tagger has a section (the viewer has none). */
+  eye?: boolean;
+}) {
+  const tags = useShownTags(detail);
+  const faces = tags?.faces;
   if (!faces?.length) return <FindFacesHint />;
-  return <ObjectBoxList detail={detail} tagger={{ id: FACES, regions: faces }} />;
+  const here = eye || !tags?.taggers.some((x) => x.id === FACES_TAGGER);
+  return <ObjectBoxList detail={detail} tagger={{ id: FACES, regions: faces }} {...(here ? { eye: t.faces } : {})} />;
 }
 
 export function ManualBoxList({ detail }: { detail: PhotoDetail }) {
   const tags = useShownTags(detail);
   if (!tags?.manual_regions?.length) return null;
-  return <ObjectBoxList detail={detail} tagger={{ id: PERSON, regions: tags.manual_regions }} />;
+  return <ObjectBoxList detail={detail} tagger={{ id: PERSON, regions: tags.manual_regions }} eye={t.yourBoxes} />;
 }

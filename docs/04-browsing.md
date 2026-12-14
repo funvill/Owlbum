@@ -566,7 +566,7 @@ A new photo, or a new edit of the same photo, always starts fitted.
 
 ### Object boxes
 
-The preview and the viewer draw a box around each thing a tagger found, around the named faces, and around the boxes a person drew, from the start (owner's feedback on 0.2.22, #354; until then they were off). One icon button in the bottom left corner, or B, shows or hides them. The choice is kept in the setting `boxes.visible`. With no boxes on the photo, the button's tooltip says so. Boxes track the displayed edit and zoom, and the original view uses the original coordinates. Smaller boxes are above larger ones. The photo under a box still opens with a double-click and can be dragged out.
+The preview and the viewer draw a box around each thing a tagger found, around the named faces, and around the boxes a person drew, from the start (owner's feedback on 0.2.22, #354; until then they were off). Each model has its own eye (owner's feedback on 0.2.24, #358; before that one button in the corner did them all), an icon button beside the title of its section in Details, next to Regenerate. It shows or hides that model's boxes on every photo. B shows or hides all of them at once. See **The eyes** below. Boxes track the displayed edit and zoom, and the original view uses the original coordinates. Smaller boxes are above larger ones. The photo under a box still opens with a double-click and can be dragged out.
 
 **The card.** Pointing at a box opens a small card beside it: under the box, over it when there is no room. It has the box's tag, which tagger found it and the score. It stays for 250 ms after the pointer leaves, so the pointer can reach it. A click on the box, or on its entry in Details, keeps the card open; a further click at an overlap goes to the next box there. Unless the album is view-only, the card has:
 
@@ -577,7 +577,17 @@ The preview and the viewer draw a box around each thing a tagger found, around t
 | **Rename box**, **Move box** (`pencil`, `crop`) | Change the name or the place. The box is then the person's own. |
 | **Look at this photo again** (`rescan`) | Runs the box's tagger again on this photo. Shown while that tagger can run. |
 
-What each one stores is in [Tagging](07-tagging.md#boxes). Beside the corner button, `+` starts drawing a new box.
+What each one stores is in [Tagging](07-tagging.md#boxes). `+` in the bottom left corner starts drawing a new box.
+
+**The eyes** (`boxState.ts`). An eye shows only when the photo has boxes of its group:
+
+| Group | Holds | Where its eye is |
+|---|---|---|
+| A tagger | The boxes it found, and those of them a person checked | Its section's title |
+| Faces | Every face: found, named here, or named in the file | The Faces tagger's section's title; with no such section on the photo, beside the Faces list under People |
+| Drawn | The boxes a person drew, and checked ones whose tagger has no section any more | Beside the list "Boxes you checked or drew" |
+
+In the viewer the eyes are beside the lists in its details box. The groups that are off are the setting `boxes.hidden`; `boxes.visible` is B's. B hides everything when any box shows, and otherwise puts back what the eyes say; when every eye of the photo is off, it turns them all on. An eye pressed while B hides everything shows that group and leaves the others off. Choosing a box in a list, or drawing one, turns its group on. Pointing at an object's name shows its boxes also while they are off.
 
 Object chips highlight their own tagger and label on hover or keyboard focus, also while boxes are hidden. The Object boxes list in Details shows crops and available model scores and lets you select each region with the keyboard; the boxes a person checked or drew are listed apart. Older results can need regeneration before they have boxes. The part of the photo that Look closer took a label from ([Tagging](07-tagging.md#boxes)) is not a thing it found, so it is not drawn among the boxes (#354): it shows, with a dotted line, while its label's chip or its entry under Where it looked closer is pointed at or chosen, and it has no card. The named faces another program left in the file are outlined too, with a card that has only the name.
 

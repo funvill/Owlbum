@@ -148,6 +148,11 @@ export type SectionId = FixedSectionId | `tagger:${string}`;
 /** A tagger's section (docs/07-tagging.md, "A section for each tagger"). */
 export const taggerSectionText = {
   boxes: "Object boxes",
+  /** The eye beside a model's label (issue 358); `name` is the label. */
+  showBoxes: (name: string) => `Show the boxes of ${name}`,
+  hideBoxes: (name: string) => `Hide the boxes of ${name}`,
+  showDrawn: "Show the boxes you drew",
+  hideDrawn: "Hide the boxes you drew",
   yourBoxes: "Boxes you checked or drew",
   /** The People whose faces another program placed in the file (issue 330). */
   faces: "Faces",

@@ -36,7 +36,8 @@
   cursor: pointer;
 }
 
-/* Regenerate, small and beside its label (issue 354). */
+/* Regenerate and the boxes' eye, small and beside their label (issues 354 and 358). */
+.ow-tagger__boxes,
 .ow-tagger__regenerate {
   flex: none;
   width: var(--size-target);
@@ -46,6 +47,13 @@
 /* A filter chip here has no remove button, so it keeps its padding. */
 .ow-tagger__chips .ow-chip--active {
   padding-right: var(--space-3);
+}
+
+.ow-region-group {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: var(--space-2);
 }
 
 .ow-region-list {

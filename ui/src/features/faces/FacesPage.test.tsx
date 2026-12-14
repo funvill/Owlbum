@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { setApi } from "../../api";
 import { createFakeApi, type FakeApi } from "../../api/fake";
 import type { AlbumFace } from "../../api/bindings/AlbumFace";
+import type { PersonPhoto } from "../../api/bindings/PersonPhoto";
 import { useToasts } from "../../controls";
 import { facesText as t } from "../../text/faces";
 import { useGridStore } from "../grid";
@@ -12,6 +13,7 @@ import { openFaces, useFacesPage } from "./store";
 
 let fake: FakeApi;
 let faces: AlbumFace[];
+let faceless: PersonPhoto[];
 
 const face = (id: number, over: Partial<AlbumFace> & { label?: string } = {}): AlbumFace => {
   const { label = "", ...rest } = over;
@@ -25,6 +27,7 @@ const face = (id: number, over: Partial<AlbumFace> & { label?: string } = {}): A
 beforeEach(() => {
   fake = createFakeApi();
   setApi(fake);
+  faceless = [];
   faces = [
     face(1, { guess: { name: "Ada", percent: 61 } }),
     face(2, { guess: { name: "Ada", percent: 97 } }),
@@ -33,7 +36,7 @@ beforeEach(() => {
     face(5),
     face(6, { label: "Ada" }),
   ];
-  fake.handle("album_faces", () => ({ faces, waiting: 0 }));
+  fake.handle("album_faces", () => ({ faces, faceless, waiting: 0 }));
   fake.handle("photo_face_people", () => [{ name: "Ada", count: 3, percent: 12 }]);
   openFaces();
 });
@@ -72,6 +75,36 @@ it("draws hundreds of people in portions", async () => {
   await userEvent.click(screen.getByRole("button", { name: t.moreGroups(10) }));
   await section(t.isThis("Person 69"));
   expect(screen.queryByRole("button", { name: /more group/ })).toBeNull();
+});
+
+it("stacks the faces of everybody named, and opens all their photos (issue 358)", async () => {
+  faces = [
+    face(1, { label: "Bo" }),
+    face(2, { label: "Ada" }),
+    face(3, { label: "Ada", photo: 102 }),
+    face(4, { label: "Ada" }),
+  ];
+  faceless = [{ name: "ada", photo: 300, thumb_key: "key300", width: 3000, height: 4000 }];
+  show();
+  const people = await section(t.people);
+  expect(within(people).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+    t.openPerson("Ada", 3), t.openPerson("Bo", 1),
+  ]);
+  await userEvent.click(within(people).getByRole("button", { name: t.openPerson("Ada", 3) }));
+  expect(screen.getByRole("heading", { name: "Ada" })).toBeInTheDocument();
+  expect(screen.getAllByRole("button", { name: t.showPhoto })).toHaveLength(4);
+  expect(screen.getByText(t.faceless(1))).toBeInTheDocument();
+  await userEvent.click(screen.getAllByRole("button", { name: t.unname("Ada") })[0]!);
+  await waitFor(() => expect(sent()).toEqual([{ ids: [2], change: { kind: "unname" } }]));
+  // Escape goes one step back, not out of the page.
+  await userEvent.keyboard("{Escape}");
+  expect(useFacesPage.getState().open).toBe(true);
+  const ada = within(await section(t.people)).getByRole("button", { name: t.openPerson("Ada", 3) });
+  expect(ada).toHaveFocus();
+  await userEvent.click(ada);
+  await userEvent.click(screen.getByRole("button", { name: t.inGrid }));
+  expect(useGridStore.getState().query.filter).toEqual({ people: ["Ada"] });
+  expect(useFacesPage.getState().open).toBe(false);
 });
 
 it("refuses one guess", async () => {

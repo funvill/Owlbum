@@ -33,6 +33,7 @@
       <h1 id="page-heading">Changelog</h1>
       <p class="lead">What changed in each version of Owlbum, newest first. Versions below 1.0.0 are test builds.</p>
       <ul class="plain toc">
+      <li><a href="#v0-2-22">0.2.22</a> <span class="muted">2026-12-14</span></li>
       <li><a href="#v0-2-21">0.2.21</a> <span class="muted">2026-12-10</span></li>
       <li><a href="#v0-2-20">0.2.20</a> <span class="muted">2026-12-09</span></li>
       <li><a href="#v0-2-19">0.2.19</a> <span class="muted">2026-12-06</span></li>
@@ -66,6 +67,43 @@
       </ul>
     </div>
   </section>
+
+<section id="v0-2-22" class="band" aria-labelledby="v0-2-22-heading">
+  <div class="wrap narrow">
+    <h2 id="v0-2-22-heading"><a href="https://github.com/funvill/Owlbum/tree/018bdb2">0.2.22</a> <span class="muted">2026-12-14</span></h2>
+    <h3>Added</h3>
+    <ul class="plain">
+      <li>Look closer shows where it looked. When a part of the photo gave a name, such as a bird's, that part appears with a dotted line in Boxes, when you point at the name, and in the details. Photos already tagged need Regenerate first (#330).</li>
+      <li>Draw, move, rename and remove object boxes in the preview and viewer. Corrections survive tagging again and can be reversed with album Undo (#330).</li>
+      <li>Local program taggers can return object boxes with their labels. The boxes appear on the photo and contribute to object counts (#330).</li>
+      <li>Show stored object boxes over the preview and viewer with Boxes or B. Object chips and the details list can highlight individual finds (#345).</li>
+      <li>Objects is a separate photo-tagging job, with D-FINE small recommended. It finds and counts everyday objects without writing descriptions, and stores their scored boxes for the coming overlay. Compatible D-FINE models can also be added from Hugging Face or a local folder. The model's size and original-model Apache-2.0 licence are shown before downloading; album speed and accuracy are not yet measured (#342).</li>
+      <li>Names stored in standard MWG face regions are read from photo metadata and sidecars. They join the photo's people without removing existing names; face boxes and recognition are separate work (#328).</li>
+      <li>The Sort control says which way it runs, such as "Oldest first", and a press turns it round: newest first, lowest score first, Z to A. Photos without a date or a score stay last either way (#326).</li>
+      <li>Generated results have an information button showing the model that made them. Labels and objects can be regenerated for one photo, and model jobs in Settings have Test on this photo. Successful tests save the result to that photo and its identical copies without starting the rest of the album (#335).</li>
+      <li>The first album you open has one line saying that Owlbum can tag photos, with a button to Settings, Photo tagging. It downloads nothing, and it does not come back once you follow it or close it (#329).</li>
+      <li>A model's licence is shown when you download it and when you choose it, even when it is on your computer already. Its name opens the licence's text in your browser, and a model that is not for commercial use says so (#329).</li>
+      <li>Search by how many of an object a photo has: <code>object:dog&gt;=2</code> shows the photos with two dogs or more. It works at once for photos that are already tagged (#330).</li>
+    </ul>
+    <h3>Changed</h3>
+    <ul class="plain">
+      <li>The "Has people" filter is now "Has named people". While no photo has a name, a note explains where names come from and that Owlbum does not recognise faces (#328).</li>
+      <li>Add Model starts with suggested models, a checked Hugging Face link or a local folder, then asks for the output name and shows the inferred method. Downloads and local copies wait for confirmation; local programs have their own button.</li>
+      <li>Settings grows with the window. Advanced tagging, Change model and tagger forms open in separate dialogs over Settings, keeping their place and keyboard focus.</li>
+      <li>Photo tagging does the fast jobs, such as Tags, for the whole album first, and then the slow ones, such as Descriptions, so you can search by tags in minutes. The photo you select still gets every job at once. The tagging bar says which step it is at (#329).</li>
+      <li>The species list for birds and insects no longer holds up the other jobs while it is read for the first time. It is read after them, the tagging bar counts the names, and Regenerate, Pause and new photos do not wait for it (#329).</li>
+      <li>Settings, Photo tagging now asks what you would like to know about your photos: Tags, Descriptions, or Birds and animals. Each has a recommended model with its size, licence and an estimate of the time for the open album, and one button downloads the model and starts tagging. Set up recommended does Tags and Descriptions together, and Change model shows only the models that can do that job. Your taggers are listed as your jobs with nothing changed, and the form with the method, word list and threshold is under Advanced (#329).</li>
+      <li>Photo tagging now remembers where in the photo each object is, not only how many there are. Nothing shows these places yet. Photos tagged before have none until they are tagged again. An older Owlbum opens an album used by this version view-only (#330).</li>
+    </ul>
+    <h3>Fixed</h3>
+    <ul class="plain">
+      <li>A model download started right after another one ended could be refused with "Another model is downloading" (#329).</li>
+      <li>On Linux, when the <code>.deb</code> update could not ask for the administrator password, or the password prompt was closed, Owlbum started the old version again without a word. It now says that the update did not install, why, and how to install it by hand (#324).</li>
+      <li>With the Linux AppImage, choosing Later after downloading an update and then closing Owlbum lost the update without a word, and the old version started again. Owlbum now installs it as it closes, so the next start is the new version. On Windows and with the <code>.deb</code>, the message now says that the update has to be downloaded again (#324).</li>
+      <li>An AppImage update that is interrupted, as when the computer shuts down, can no longer leave a broken program file (#324).</li>
+    </ul>
+  </div>
+</section>
 
 <section id="v0-2-21" class="band" aria-labelledby="v0-2-21-heading">
   <div class="wrap narrow">

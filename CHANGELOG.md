@@ -9,6 +9,8 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+## [0.2.22] - 2026-12-14
+
 ### Added
 
 - Look closer shows where it looked. When a part of the photo gave a name, such as a bird's, that part appears with a dotted line in Boxes, when you point at the name, and in the details. Photos already tagged need Regenerate first (#330).
@@ -1128,7 +1130,8 @@ The first test build: milestones 0 (foundation), 1 (browse) and 2
   text search, undo, and Tidy.
 - Timeline and map views, and reopening where you were.
 
-[Unreleased]: https://github.com/funvill/Owlbum/compare/83b0c0e...HEAD
+[Unreleased]: https://github.com/funvill/Owlbum/compare/018bdb2...HEAD
+[0.2.22]: https://github.com/funvill/Owlbum/tree/018bdb2
 [0.2.21]: https://github.com/funvill/Owlbum/tree/83b0c0e
 [0.2.20]: https://github.com/funvill/Owlbum/tree/1c7808e
 [0.2.19]: https://github.com/funvill/Owlbum/tree/1588bff

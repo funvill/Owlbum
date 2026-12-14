@@ -9,6 +9,8 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+## [0.2.25] - 2026-12-14
+
 ### Added
 
 - The Faces page starts with People: a stack for everybody you named. Open a stack to see all the photos of that person, with the face outlined (#358).
@@ -1170,7 +1172,8 @@ The first test build: milestones 0 (foundation), 1 (browse) and 2
   text search, undo, and Tidy.
 - Timeline and map views, and reopening where you were.
 
-[Unreleased]: https://github.com/funvill/Owlbum/compare/386744f...HEAD
+[Unreleased]: https://github.com/funvill/Owlbum/compare/0c97c08...HEAD
+[0.2.25]: https://github.com/funvill/Owlbum/tree/0c97c08
 [0.2.24]: https://github.com/funvill/Owlbum/tree/386744f
 [0.2.23]: https://github.com/funvill/Owlbum/tree/0ad6160
 [0.2.22]: https://github.com/funvill/Owlbum/tree/018bdb2

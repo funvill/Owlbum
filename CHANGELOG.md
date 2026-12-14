@@ -9,6 +9,8 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+## [0.2.23] - 2026-12-14
+
 ### Changed
 
 - Boxes show from the start, around everything tagging found. Point at a box to see what it is. Its card has Correct, to keep the box when the photo is tagged again; an x for wrong, which also takes the photo out of a search for that object; and buttons to rename, move and look again. An eye in the bottom left corner shows or hides the boxes, and Owlbum remembers the choice (#354).
@@ -1146,7 +1148,8 @@ The first test build: milestones 0 (foundation), 1 (browse) and 2
   text search, undo, and Tidy.
 - Timeline and map views, and reopening where you were.
 
-[Unreleased]: https://github.com/funvill/Owlbum/compare/018bdb2...HEAD
+[Unreleased]: https://github.com/funvill/Owlbum/compare/0ad6160...HEAD
+[0.2.23]: https://github.com/funvill/Owlbum/tree/0ad6160
 [0.2.22]: https://github.com/funvill/Owlbum/tree/018bdb2
 [0.2.21]: https://github.com/funvill/Owlbum/tree/83b0c0e
 [0.2.20]: https://github.com/funvill/Owlbum/tree/1c7808e

@@ -15,7 +15,7 @@ import type { PersonCount } from "../../../api/bindings/PersonCount";
 import type { PhotoDetail } from "../../../api/bindings/PhotoDetail";
 import type { Field } from "../../../api/bindings/Field";
 import type { InfoPatch } from "../../../api/bindings/InfoPatch";
-import { Checkbox, Chip, IconButton, Tooltip } from "../../../controls";
+import { Checkbox, Chip, IconButton, MenuButton, Tooltip } from "../../../controls";
 import { useGridStore } from "../../grid";
 import { fieldsIn } from "../albumFields";
 import { Icon } from "../../../icons";
@@ -330,9 +330,10 @@ const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 /**
  * A person on the photo. Pressing the name shows the photos with them, as a
  * keyword's chip does; a second person narrows it to the photos with both
- * (owner's feedback on 0.2.23, issue 356).
+ * (owner's feedback on 0.2.23, issue 356). Only a name that is in the filter
+ * has an x, which takes it out of the filter (issue 359).
  */
-function PersonChip({ name, onRemove }: { name: string; onRemove: (() => void) | undefined }) {
+function PersonChip({ name }: { name: string }) {
   const on = useGridStore((s) => (s.query.filter.people ?? []).some((p) => sameName(p, name)));
   const toggle = () => {
     const grid = useGridStore.getState();
@@ -342,7 +343,7 @@ function PersonChip({ name, onRemove }: { name: string; onRemove: (() => void) |
   };
   return (
     <Tooltip text={on ? t.personOff(name) : t.personOn(name)}>
-      <Chip label={name} active={on} pressed={on} onClick={toggle} onRemove={onRemove} />
+      <Chip label={name} active={on} pressed={on} onClick={toggle} {...(on ? { onRemove: toggle, removeLabel: t.personOff(name) } : {})} />
     </Tooltip>
   );
 }
@@ -441,12 +442,20 @@ export function PeopleField({ detail, disabledReason, saver }: TypedProps) {
       {names.length > 0 && (
         <div className="ow-details__chips">
           {names.map((name) => (
-            <PersonChip
-              key={name}
-              name={name}
-              onRemove={disabled ? undefined : () => send(names.filter((n) => n !== name))}
-            />
+            <PersonChip key={name} name={name} />
           ))}
+          {!disabled && (
+            <MenuButton
+              icon="minus"
+              label={t.takeOff}
+              entries={names.map((name) => ({
+                id: name,
+                label: name,
+                icon: "person",
+                onSelect: () => send(names.filter((n) => n !== name)),
+              }))}
+            />
+          )}
         </div>
       )}
       <div className="ow-country-search">

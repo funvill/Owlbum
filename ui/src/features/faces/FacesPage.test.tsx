@@ -120,6 +120,53 @@ it("closes a person with no face left, and does not open them again (issue 358)"
   expect(screen.getByRole("heading", { name: t.title })).toBeInTheDocument();
 });
 
+it("renames a person everywhere, and stays with them (issue 359)", async () => {
+  faces = [face(1, { label: "Ann Le" }), face(2, { label: "Bo" })];
+  fake.handle("album_people", () => [{ name: "Ann Le", count: 7 }, { name: "Cy", count: 1 }]);
+  fake.handle("album_person_rename", ({ to }) => {
+    faces = [face(1, { label: to }), face(2, { label: "Bo" })];
+    return { name: to, photos: 7, revision: 3 };
+  });
+  const { filter } = useGridStore.getState().query;
+  act(() => useGridStore.getState().setQuery({ ...useGridStore.getState().query, filter: { people: ["Ann Le"] } }));
+  show();
+  await userEvent.click(within(await section(t.people)).getByRole("button", { name: t.openPerson("Ann Le", 1) }));
+  await userEvent.click(screen.getByRole("button", { name: t.renamePerson }));
+  const box = screen.getByRole("textbox", { name: t.renameLabel });
+  expect(box).toHaveValue("Ann Le");
+  // Hidden photos and those with no face count too.
+  expect(await screen.findByText(t.renameText(7))).toBeInTheDocument();
+  await userEvent.clear(box);
+  await userEvent.type(box, "cy");
+  expect(screen.getByText(t.renameJoins("Cy"))).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: t.renameJoin })).toBeInTheDocument();
+  await userEvent.clear(box);
+  await userEvent.type(box, "Ann Lee{Enter}");
+  expect(await screen.findByRole("heading", { name: "Ann Lee" })).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(fake.calls.filter((c) => c.command === "album_person_rename").map((c) => c.args)).toEqual([{ from: "Ann Le", to: "Ann Lee" }]);
+  // The filter follows, and the page stays.
+  expect(useGridStore.getState().query.filter.people).toEqual(["Ann Lee"]);
+  expect(useFacesPage.getState().open).toBe(true);
+  const toast = useToasts.getState().toasts.at(-1);
+  expect(toast?.message).toBe(t.renamed("Ann Le", "Ann Lee"));
+  await act(async () => toast?.action?.onAction());
+  await waitFor(() => expect(useGridStore.getState().query.filter.people).toEqual(["Ann Le"]));
+  act(() => useGridStore.getState().setQuery({ ...useGridStore.getState().query, filter }));
+});
+
+it("says why a person could not be renamed", async () => {
+  fake.handle("album_person_rename", () => {
+    throw { code: "internal", message: "No room." };
+  });
+  show();
+  await userEvent.click(within(await section(t.people)).getByRole("button", { name: t.openPerson("Ada", 1) }));
+  await userEvent.click(screen.getByRole("button", { name: t.renamePerson }));
+  await userEvent.type(screen.getByRole("textbox", { name: t.renameLabel }), "m{Enter}");
+  expect(await screen.findByRole("alert")).toHaveTextContent("No room.");
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+});
+
 it("refuses one guess", async () => {
   show();
   const ada = await section(t.isThis("Ada"));

@@ -74,6 +74,8 @@ interface PersonProps {
   busy: boolean;
   onShow(photo: number): void;
   onRename(face: AlbumFace): void;
+  /** Gives the person another name everywhere. */
+  onRenamePerson(): void;
   onUnname(face: AlbumFace): void;
 }
 
@@ -84,7 +86,7 @@ const HIGH = 180;
 const shape = ({ width, height }: { width: number; height: number }) => ({ width: (HIGH * width) / height, aspectRatio: `${width} / ${height}` });
 
 /** All the photos of one person, with their face outlined. */
-export function PersonPhotos({ person, editable, busy, onShow, onRename, onUnname }: PersonProps) {
+export function PersonPhotos({ person, editable, busy, onShow, onRename, onRenamePerson, onUnname }: PersonProps) {
   const [limit, setLimit] = useState(PHOTOS);
   const { name, faces, faceless } = person;
   const rest = Math.max(limit - faces.length, 0);
@@ -101,6 +103,11 @@ export function PersonPhotos({ person, editable, busy, onShow, onRename, onUnnam
         <Button size="sm" icon="grid" onClick={inGrid}>
           {t.inGrid}
         </Button>
+        {editable && (
+          <Button size="sm" icon="pencil" busy={busy} onClick={onRenamePerson}>
+            {t.renamePerson}
+          </Button>
+        )}
       </div>
       <ul className="ow-person__photos">
         {faces.slice(0, limit).map((f) => {

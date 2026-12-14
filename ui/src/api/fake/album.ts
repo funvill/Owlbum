@@ -79,6 +79,7 @@ export function fakeFields(): Field[] {
  */
 export const albumHandlers: AreaHandlers<AlbumCommands> = {
   album_people: () => [],
+  album_person_rename: ({ to }) => ({ name: to, photos: 1, revision: 2 }),
   album_faces: () => ({ faces: [], faceless: [], waiting: 0 }),
   album_faces_delete: () => 2,
   album_fields: () => fakeFields(),

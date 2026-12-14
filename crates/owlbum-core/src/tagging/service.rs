@@ -692,7 +692,16 @@ impl Tagging {
         if install::quick_state(&self.dir(m), m) != InstallState::Ok {
             return None;
         }
-        Active::of(t, m)
+        Some(Active::of(t, m)?.with_second_look(self.installed_clip()))
+    }
+
+    /// The built-in CLIP model on this computer, the smaller one first.
+    fn installed_clip(&self) -> Option<&'static ModelChoice> {
+        self.catalogue()
+            .all()
+            .iter()
+            .filter(|m| m.family == Family::Clip)
+            .find(|m| install::quick_state(&self.dir(m), m) == InstallState::Ok)
     }
 
     /// Tells the runtime which taggers are active.

@@ -10,6 +10,7 @@ use owlbum_core::album::undo::{self, Undone};
 use owlbum_core::album::{Album, AlbumChanged, ChangeReason, OpenOptions};
 use owlbum_core::appdata::AppData;
 use owlbum_core::info::fields::{self, Field, FieldsChanged};
+use owlbum_core::info::rename::{self, PersonRenamed};
 use owlbum_core::info::typed::{self, PersonCount};
 use owlbum_core::organise::tidy::{self, TidyFolder, TidyRemoved};
 use owlbum_core::readback::InfoReadBack;
@@ -29,6 +30,7 @@ area! {
         album_fields_set,
         album_open,
         album_people,
+        album_person_rename,
         album_faces,
         album_faces_delete,
         album_rescan,
@@ -244,6 +246,19 @@ command! {
     pub async fn album_people(; session: State<'_, Session>) -> Vec<PersonCount> {
         let scanner = session.queries()?.0;
         off_main(text::photo::READING_DETAIL, move || typed::album_people(scanner.album())).await
+    }
+}
+
+command! {
+    /// Gives a person another name on every photo and every face; one album
+    /// Undo step (docs/07-tagging.md, "Changing a person's name").
+    pub async fn album_person_rename<R: Runtime>(from: String, to: String; app: AppHandle<R>) -> PersonRenamed {
+        let (scanner, _) = app.state::<Session>().queries()?;
+        let done = off_main(text::album::WRITING_DATABASE, move || rename::rename(scanner.album(), &from, &to)).await?;
+        let _ = crate::events::emit(&app, &AlbumChanged {
+            revision: done.revision, reason: ChangeReason::Info, rekeyed: Vec::new(),
+        });
+        Ok(done)
     }
 }
 

@@ -923,6 +923,7 @@ Ctrl+Z takes back the last change to typed info. The undo list is kept by Rust, 
 | Nudge | score | One tap, for every photo it changed. |
 | An edit: made, changed or removed | edit, rotate left, rotate right, flip, apply preset, or revert to original | One "Done" in edit mode (edit), one rotate or flip outside edit mode, one Apply preset, or one Revert to original, for every photo it changed. The labels are set by [Editing and file actions](06-editing-and-file-actions.md). |
 | People | people | One name added or removed. |
+| A person's name | name | One Rename… on the Faces page, for every photo and face with the name (#359). |
 | Description | description | One committed change to the field. |
 | Notes | notes | One committed change to the field. |
 | Title | title | One committed change to the field (#311). |
@@ -1068,6 +1069,7 @@ Commands this document adds or defines. All follow the rules in [Architecture](0
 | `photo_score` | `id` | `{ total, analysed, lines: { label, why, points }[] }` | The score card's breakdown. |
 | `album_undo` | none | `{ outcome, label, ids, revision }` | `label` is null for `nothing`; `revision` is the album's revision after the undo. |
 | `album_people` | none | `{ name, count }[]` | |
+| `album_person_rename` | `from`, `to` | `PersonRenamed` `{ name, photos, revision }` | [Tagging](07-tagging.md#faces), "Changing a person's name". |
 | `album_faces`, `album_faces_delete` | none | `AlbumFaces`; the revision | The Faces page: [Tagging](07-tagging.md#faces). |
 | `photo_face_people` | `id, region` | `{ name, count, percent }[]` | The face picker's list: [Tagging](07-tagging.md#faces). |
 | `album_tidy_list` | none | `{ folder, gone, files: { id, file_name, keeps: string[] }[] }[]` | `gone`: the folder does not exist on disk. `keeps`: what the row would lose, as the words shown ("starred", "2 people", ...); empty when it holds nothing typed. |

@@ -33,6 +33,8 @@ pub enum Step {
     ObjectBox(crate::regions::corrections::BoxStep),
     /// A `photo_face` or `photo_faces` call.
     Face(Vec<crate::regions::naming::FaceStep>),
+    /// An `album_person_rename` call.
+    Rename(crate::info::rename::RenameStep),
     /// An `album_fields_set` that deleted fields of the owner's own (issue 311).
     Fields(FieldStep),
 }
@@ -46,6 +48,7 @@ impl Step {
             Step::Edit(s) => s.label,
             Step::ObjectBox(_) => "object box",
             Step::Face(_) => "face",
+            Step::Rename(_) => "name",
             Step::Fields(s) => s.label,
         }
     }
@@ -63,6 +66,7 @@ impl Step {
                 ids.dedup();
                 ids
             }
+            Step::Rename(s) => s.people.iter().map(|(id, _)| *id).collect(),
             Step::Fields(s) => s.ids(),
         }
     }
@@ -177,6 +181,7 @@ pub fn undo(album: &Album) -> AppResult<Undone> {
         Step::Edit(s) => edits::restore(album, s),
         Step::ObjectBox(s) => crate::regions::corrections::restore(album, s),
         Step::Face(s) => crate::regions::naming::restore(album, s),
+        Step::Rename(s) => crate::info::rename::restore(album, s),
         Step::Fields(s) => fields::restore_fields(album, s),
     };
     let ids = match written {

@@ -9,6 +9,18 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Added
+
+- Rename a person on the Faces page: open the person and press "Rename…". The name changes on all their photos and faces at once. If the new name is already somebody in the album, the two become one person. Ctrl+Z takes it back (#359).
+
+- An eye beside the title People in the details panel shows or hides the boxes of the faces (#359).
+
+### Changed
+
+- Objects get better names. When the model of Tags is on this computer, it looks at each box again and picks from about 400 names instead of 80, so a crocodile is a crocodile and not a sheep. Boxes that look like nothing in particular go, and one thing no longer has two names. Press Start tagging to have the objects in your photos found again (#359).
+
+- In the details panel, only a person you are filtering by has an x beside the name, and it takes the person out of the filter. Before, the x took the name off the photo. The minus button after the names does that now (#359).
+
 ## [0.2.25] - 2026-12-14
 
 ### Added

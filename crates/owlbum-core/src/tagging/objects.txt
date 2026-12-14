@@ -1,0 +1,422 @@
+# The names an object's box can get from the second look (docs/07-tagging.md,
+# "The second look"). One a line: the label, then, after a tab, the words CLIP
+# is given when the label alone is not clear. The first 80 are the names of the
+# COCO detectors, in their order: only boxes with one of these are looked at.
+person	person
+bicycle
+car
+motorcycle
+airplane
+bus
+train
+truck
+boat	boat on the water
+traffic light
+fire hydrant
+stop sign
+parking meter
+bench
+bird
+cat
+dog
+horse
+sheep
+cow
+elephant
+bear	bear, the wild animal
+zebra
+giraffe
+backpack
+umbrella
+handbag
+tie	necktie worn with a shirt
+suitcase
+frisbee
+skis
+snowboard
+sports ball	ball used in sport
+kite	toy kite flying on a string
+baseball bat
+baseball glove
+skateboard
+surfboard	surfboard
+tennis racket
+bottle
+wine glass
+cup
+fork
+knife
+spoon
+bowl
+banana
+apple	apple, the fruit
+sandwich
+orange	orange, the fruit
+broccoli
+carrot
+hot dog
+pizza
+donut
+cake
+chair
+couch
+potted plant
+bed
+dining table
+toilet
+tv	television screen
+laptop
+mouse	computer mouse
+remote	tv remote control
+keyboard
+cell phone
+microwave
+oven
+toaster
+sink
+refrigerator
+book
+clock
+vase
+scissors
+teddy bear
+hair drier	hair dryer
+toothbrush
+crocodile
+lizard
+iguana
+snake	snake
+turtle
+frog
+fish
+shark
+dolphin
+whale
+sea lion
+otter
+octopus
+jellyfish
+starfish
+crab
+lobster
+shell	sea shell
+coral	coral reef
+butterfly
+dragonfly
+beetle
+spider
+caterpillar
+snail
+squirrel
+chipmunk
+rabbit
+rat
+hedgehog
+raccoon
+skunk
+fox
+wolf
+coyote
+deer
+elk
+moose
+antelope
+goat
+pig
+donkey
+camel
+llama
+monkey
+gorilla
+lion
+tiger
+leopard
+kangaroo
+koala
+panda
+hippopotamus
+rhinoceros
+anteater
+sloth
+beaver
+marmot
+coati
+capybara
+tree
+palm tree
+cactus
+flower
+leaf
+mushroom
+driftwood
+rock
+stone wall
+waterfall
+fire
+house
+hut
+tent
+church
+tower
+bridge
+fence
+gate
+door
+window
+stairs
+roof
+pillar
+fountain
+statue	statue
+monument
+gravestone
+lamp post
+street sign
+sign
+poster
+painting
+picture frame
+mural
+billboard
+map
+mirror
+curtain
+rug
+lamp
+chandelier
+candle
+lantern
+air conditioner
+fireplace
+kettle
+coffee maker
+blender
+pot
+pan
+plate
+tray
+jar	glass jar
+box	cardboard box
+basket
+bucket
+barrel
+trash can
+crate
+cabinet
+drawer
+desk
+stool
+pillow
+blanket
+towel
+mattress
+cushion
+hat
+helmet
+glasses
+sunglasses
+mask	mask worn on the face
+costume
+dress
+shirt
+jacket
+coat
+trousers
+shoe
+boot
+sandal
+glove
+scarf
+belt
+necklace
+earring
+bracelet
+wristwatch
+crown	crown worn on a head
+wig
+camera
+tripod
+telescope
+microphone
+speaker
+headphones
+guitar
+piano
+drum
+violin
+trumpet
+radio
+printer
+computer
+tablet
+game controller
+circuit board
+cable
+battery
+antenna
+drone
+toy
+doll	doll
+puppet
+balloon
+ball
+playing cards
+dice
+board game
+trophy
+medal
+pen
+pencil
+paper
+notebook
+magazine
+envelope
+hammer
+screwdriver
+wrench
+saw	hand saw
+axe
+shovel
+rake
+ladder
+rope
+tire
+engine
+hose
+helicopter
+hot air balloon
+rocket
+van
+tractor
+excavator
+trailer
+caravan
+scooter
+cart	cart with wheels
+wheelchair
+stroller
+sled
+canoe
+kayak
+raft
+ferry
+sailboat
+submarine
+paddle
+anchor
+life jacket
+bread
+croissant
+bagel
+muffin
+cookie
+pie
+pancake
+waffle
+ice cream
+chocolate
+candy
+cheese
+egg
+steak
+sausage
+bacon
+burger
+french fries
+taco
+sushi
+noodles
+pasta
+rice
+soup
+salad
+curry
+popcorn
+tomato
+potato
+onion
+cucumber
+corn
+pumpkin
+avocado
+lemon
+lime
+grapes
+strawberry
+cherry
+peach
+pear
+pineapple
+mango
+coconut
+watermelon
+beer
+wine
+cocktail
+napkin
+chopsticks
+hand
+skull
+bone
+feather
+nest
+egg carton
+spider web
+firework
+christmas tree
+present
+ornament
+garland
+wreath
+snowman
+campfire
+swing
+bicycle helmet
+swimming pool
+hammock
+parachute
+sword
+gun
+cannon
+house mouse	mouse, a small furry animal
+stingray
+seal	seal, the sea animal
+crane	construction crane
+fan	electric fan
+can	drinks can
+drinking glass	glass of water
+cup of coffee
+bell pepper
+drill	power drill
+light bulb
+wheel	single wheel
+ferris wheel
+building
+banner	printed banner
+binoculars	pair of binoculars held in the hands
+robot
+sculpture
+ship	large ship
+bee
+cicada
+grasshopper
+wasp
+ant
+ladybug
+worm
+sun	setting sun in the sky
+moon	moon in the night sky
+eye	close-up of a human eye
+juggling club
+loudspeaker
+e-reader
+satellite dish
+license plate
+flower bouquet
+sunflower
+daisy
+tulip
+orchid
+rose
+fern
+picnic table

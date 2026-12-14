@@ -506,9 +506,29 @@ The Objects job offers `onnx-community/dfine_s_coco-ONNX` at revision `a3cf03147
 
 Supported Hub or local folders have `model_type=d_fine`, focal scores, contiguous named labels and the checked RT-DETR image preprocessing layout. RGB is stretched to the configured width/height (640×640 for this pin), bilinear, rescaled by 1/255, without padding, normalization or crop. The native runner requires one float image input, named float outputs `logits` and `pred_boxes`, and shapes matching the configured query/label counts. Unsupported layouts get a reason before use where metadata can establish it, or a load refusal when checking the ONNX graph.
 
-Focal logits become sigmoid scores. As in the model's focal postprocessor, rank query/class pairs globally, with stable ties, retaining at most the query count and the configured object limit. There is no softmax or NMS. Default threshold is 0.5, default limit 100 objects (the form says Most objects to keep). Centre/size boxes become normalized left/top/width/height boxes, clipped to the picture; empty boxes are ignored. Damaged shapes or non-finite output refuse the run, preserving a previous result during explicit regeneration. Labels use Owlbum's common object terms (motorbike → motorcycle, aeroplane → airplane, sofa → couch, pottedplant → potted plant, diningtable → dining table, tvmonitor → tv).
+Focal logits become sigmoid scores. As in the model's focal postprocessor, rank query/class pairs globally, with stable ties, retaining at most the query count and the configured object limit. There is no softmax or NMS in the model's own step; [The second look](#the-second-look) says what happens to two boxes on one thing. Default threshold is 0.5, default limit 100 objects (the form says Most objects to keep). Centre/size boxes become normalized left/top/width/height boxes, clipped to the picture; empty boxes are ignored. Damaged shapes or non-finite output refuse the run, preserving a previous result during explicit regeneration. Labels use Owlbum's common object terms (motorbike → motorcycle, aeroplane → airplane, sofa → couch, pottedplant → potted plant, diningtable → dining table, tvmonitor → tv).
 
 A Detect row has no caption or keywords: its object counts use the normal object search, and its scored boxes use the shared regions table. It follows fast-job scheduling and the keywords time limit (30 seconds), cancellation, exact-copy propagation, information and full regeneration. Test on this photo works before Start tagging. Boxes appear in the preview and viewer (#345). The preview and viewer can also correct the boxes (#330). Actual-model contract checks use generated input; album speed/quality figures remain pending, with no invented bars.
+
+### The second look
+
+Owner's feedback on 0.2.25 (#359): a crocodile was found as a sheep. D-FINE knows 80 names and must give one of them, so whatever is not among them gets a wrong one: crocodile becomes elephant or sheep, whale becomes cow, coyote becomes bear. So a CLIP model looks at each box again, when one is on this computer (`tagging/second_look.rs`). It is the model of Tags, the smaller one first; nothing more is downloaded for it, and without one the detector works as before.
+
+**One name for each thing.** With or without CLIP, boxes with the same name that share 0.7 of their joint area are one thing, as are boxes with different names that share 0.85; the surer one stays. A person is never one with a thing (a rider and a horse). The counts are made after this.
+
+**The look.** The box's part of the picture is cut out as a square, 1.1 times the box's longer side, with grey where the picture ends. CLIP compares it with the 418 names of `tagging/objects.txt`: the detector's 80 first, then animals, plants, food, vehicles and things that it has no name for. The cosines times 100 go through a softmax, which gives each name a share.
+
+| What CLIP says | What happens |
+|---|---|
+| Another name has a share of 0.5 or more; 0.7 when the detector was 0.9 sure | The box gets that name, with the share as its score |
+| The detector was less than 0.7 sure, and 40 names or more fit better than its own | The box goes |
+| Anything else | The box stays as it was |
+
+Left alone are people, a box that would get the name person, pictures of a box under 64 pixels, names that are not among the 80 (a detector of the owner's own choice), and all boxes after the 40 surest. The list has no names that CLIP gives to almost anything small or patterned, such as ring, key, sock and flag.
+
+**Taggers.** The hash of an Objects tagger's options ends in `-look1` while a CLIP model is there, so objects are found again once after this update and once after the first CLIP model is installed, when tagging is started. Which CLIP model it is does not count. A box a person checked, drew or renamed stays as it is. When the CLIP model cannot be loaded, the tagger counts as not working.
+
+**Tried so far.** On 2026-12-14, on an album of real photos with `clip-base-q8`: of 1,146 boxes that were not people, 130 got another name, of which about 4 looked wrong, 157 went, nearly all of them wrong finds, and 132 were too small to judge. The names and the limits were chosen on that same album, so others may do a little worse. A photo takes 0.2 to 0.5 seconds longer on that computer.
 
 ### Faces
 
@@ -549,7 +569,9 @@ A face a person named or refused is kept when the photo is tagged again, and the
 | The same person? | Faces that look alike and like nobody named | Name them… |
 | Not recognised | The rest | Name one, or Not a face |
 
-**A person's photos.** An opened stack takes the place of the sections, until All faces or Escape. It shows every photo of that person, the newest first, with the face outlined; under each are Change the name and an `x` that takes the name away. Photos that have the name under People but no face marked follow under a line that says so (`AlbumFaces.faceless`). A click opens the photo, and Show in the grid filters the grid by the person.
+**A person's photos.** An opened stack takes the place of the sections, until All faces or Escape. It shows every photo of that person, the newest first, with the face outlined; under each are This is somebody else… and an `x` that takes the name away. Photos that have the name under People but no face marked follow under a line that says so (`AlbumFaces.faceless`). A click opens the photo, and Show in the grid filters the grid by the person.
+
+**Changing a person's name** (`album_person_rename`, `info/rename.rs`, #359). **Rename…** on a person's page gives them another name everywhere at once: under People on every photo that has it, hidden ones too, on every face with the name, and on the faces said not to be theirs. The dialog says on how many photos. A name that only changes its capitals is a new spelling. When the new name is somebody else in the album, the dialog says that the two become one person, and they do, in the spelling the album has. It is one Undo step, which takes the two apart again. A person in the grid's filter stays in it under the new name. Photo files are not changed: a name that a file itself holds comes in again when that file changes and is read again.
 
 The first 30 people and groups are drawn, and more on request. Every face also has Show the photo. Clicking faces picks several, also from different sections, to name or refuse together. Each act is one Undo step.
 

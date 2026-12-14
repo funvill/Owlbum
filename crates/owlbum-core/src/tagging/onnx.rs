@@ -23,10 +23,11 @@ use super::backend::{BackendError, Deadline, TagBackend, TagImage, TextEmbedder,
 use super::catalogue::{Family, ModelChoice};
 use super::classify::{self, Spec};
 use super::results::{self, Classified, Described, KeywordScore, Keyworded, Scoring};
+use super::second_look::{self, Verdict};
 use super::vocabulary::VOCABULARY;
 use super::zeroshot;
 use super::{detect, sface, yunet};
-use crate::regions::Rect;
+use crate::regions::{Found, Rect};
 
 static LIBRARY: OnceLock<PathBuf> = OnceLock::new();
 /// `<app data>/runtime`, where a downloaded library goes.
@@ -718,6 +719,50 @@ impl Clip {
             keywords: self.lists.matches(list, &v, scoring)?,
             vector: v,
         })
+    }
+
+    /// The second look at what a detector found ([`second_look`]).
+    fn look_again(
+        &mut self,
+        found: Vec<Found>,
+        image: &TagImage,
+        deadline: &Deadline,
+    ) -> Result<Vec<Found>, BackendError> {
+        let words = Words::Own(second_look::prompts());
+        self.prepare(&words, deadline)?;
+        let mut out = Vec::with_capacity(found.len());
+        let mut looked = 0;
+        for mut f in found {
+            let piece = (looked < second_look::MAX_BOXES && second_look::looks_at(&f))
+                .then(|| second_look::piece(image.rgb, f.at))
+                .flatten();
+            let Some(rgb) = piece else {
+                out.push(f);
+                continue;
+            };
+            looked += 1;
+            let part = TagImage {
+                rgb: &rgb,
+                name: image.name,
+            };
+            let v = self.picture(&part, deadline)?;
+            let names = self.lists.own.get(second_look::prompts());
+            let cosines: Vec<f32> = names
+                .into_iter()
+                .flatten()
+                .map(|n| n.iter().zip(&v).map(|(a, b)| a * b).sum())
+                .collect();
+            match second_look::judge(&f.label, f.score.unwrap_or(0.0), &cosines) {
+                Verdict::Keep => {}
+                Verdict::Rename(label, share) => {
+                    f.label = label.to_owned();
+                    f.score = Some(share);
+                }
+                Verdict::Drop => continue,
+            }
+            out.push(f);
+        }
+        Ok(out)
     }
 
     /// The picture's unit vector.
@@ -1677,13 +1722,23 @@ impl TagBackend for OnnxBackend {
     fn detect(
         &mut self,
         model: &str,
+        looker: Option<&str>,
         scoring: &Scoring,
         image: &TagImage,
         deadline: &Deadline,
     ) -> Result<Described, BackendError> {
         match self.runner(model)? {
-            Runner::Detector(d) => d.detect(scoring, image, deadline),
             Runner::Yunet(y) => y.detect(scoring, image, deadline),
+            Runner::Detector(d) => {
+                let mut found = d.detect(scoring, image, deadline)?.found;
+                if let Some(looker) = looker {
+                    let Runner::Clip(clip) = self.runner(looker)? else {
+                        return Err(BackendError::Lost(format!("{looker} is not a CLIP model")));
+                    };
+                    found = clip.look_again(found, image, deadline)?;
+                }
+                Ok(second_look::finish(found))
+            }
             _ => Err(BackendError::Lost(format!(
                 "{model} is not an object detector"
             ))),
@@ -1912,6 +1967,7 @@ mod tests {
         let out = backend
             .detect(
                 m.id,
+                None,
                 &Scoring {
                     threshold: 0.5,
                     floor: None,
@@ -1927,6 +1983,59 @@ mod tests {
             .expect("the detector runs");
         assert!(out.description.is_none());
         assert!(out.objects.is_empty() && out.found.is_empty());
+    }
+
+    /// The detector and the CLIP model from two folders on given photos.
+    #[test]
+    fn the_second_look_when_models_are_given() {
+        let var = |name: &str| std::env::var(name).ok();
+        let (Some(detector), Some(clip), Some(photos)) = (
+            var("OWLBUM_TEST_DETECTOR"),
+            var("OWLBUM_TEST_CLIP"),
+            var("OWLBUM_TEST_PHOTOS"),
+        ) else {
+            return;
+        };
+        let clip_model = super::super::catalogue::Catalogue::real()
+            .get("clip-base-q8")
+            .unwrap();
+        let mut b = OnnxBackend::new().expect("ONNX Runtime starts");
+        let deadline = Deadline::after(Duration::from_secs(600));
+        b.runners.push((
+            clip_model,
+            Runner::Clip(Clip::load(clip_model, Path::new(&clip), 4, &deadline).unwrap()),
+        ));
+        let m = Box::leak(Box::new(ModelChoice {
+            id: "detector",
+            method: super::super::catalogue::Method::Detect,
+            files: &[super::super::catalogue::ModelFile {
+                path: "onnx/model.onnx",
+                bytes: 1,
+                sha256: "",
+            }],
+            ..*clip_model
+        }));
+        b.runners.push((
+            m,
+            Runner::Detector(Detector::load(m, Path::new(&detector), 4).unwrap()),
+        ));
+        let scoring = Scoring {
+            threshold: 0.5,
+            floor: None,
+            max: 100,
+            closer: false,
+        };
+        for (name, rgb) in photos_from(&photos) {
+            let image = TagImage {
+                rgb: &rgb,
+                name: &name,
+            };
+            for looker in [None, Some(clip_model.id)] {
+                let from = std::time::Instant::now();
+                let out = b.detect(m.id, looker, &scoring, &image, &deadline).unwrap();
+                println!("{name} {looker:?} {:?} {:?}", from.elapsed(), out.objects);
+            }
+        }
     }
 
     /// The opt-in photos: `;`-separated paths, decoded.

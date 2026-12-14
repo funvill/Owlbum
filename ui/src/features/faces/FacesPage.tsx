@@ -12,6 +12,7 @@ import { undo } from "../organise";
 import { FaceCrop } from "./FaceCrop";
 import { PeopleStacks, PersonPhotos } from "./People";
 import { PersonPicker } from "./PersonPicker";
+import { RenameDialog } from "./RenameDialog";
 import { sectionsOf } from "./sections";
 import { closeFaces } from "./store";
 import "./FacesPage.css";
@@ -174,6 +175,7 @@ export function FacesPage({ editable }: { editable: boolean }) {
   const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
   const [asking, setAsking] = useState<AlbumFace[] | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const [groups, setGroups] = useState(GROUPS);
   /** Whose photos show instead of the sections. */
   const [open, setOpen] = useState<string | null>(null);
@@ -280,6 +282,46 @@ export function FacesPage({ editable }: { editable: boolean }) {
     await load();
     setBusy(false);
   };
+  /** The filter follows the person, without being a new search that closes the page. Answers the way back. */
+  const followName = (from: string, to: string) => {
+    const grid = useGridStore.getState();
+    const people = grid.query.filter.people ?? [];
+    if (!people.some((p) => sameName(p, from))) return () => undefined;
+    const next = [...people.filter((p) => !sameName(p, from) && !sameName(p, to)), to];
+    const before = grid.query;
+    const changed = { ...before, filter: { ...before.filter, people: next } };
+    const put = (was: typeof before, now: typeof before) => {
+      if (useGridStore.getState().query !== was) return;
+      if (opened.current === was) opened.current = now;
+      grid.setQuery(now);
+    };
+    put(before, changed);
+    return () => put(changed, before);
+  };
+  /** Answers what went wrong, or null. */
+  const rename = async (from: string, to: string): Promise<string | null> => {
+    try {
+      const { name } = await api().invoke("album_person_rename", { from, to });
+      setRenaming(false);
+      if (name !== from) {
+        const back = followName(from, name);
+        const onAction = () => void undo().then(back).then(load);
+        showToast({ kind: "success", message: t.renamed(from, name), action: { label: t.undo, onAction } });
+      }
+      // The person stays open under the new name, also until the list is read.
+      setData((was) => was === null ? null : {
+        ...was,
+        faces: was.faces.map((f) => (sameName(f.region.label, from) ? { ...f, region: { ...f.region, label: name } } : f)),
+        faceless: was.faceless.map((p) => (sameName(p.name, from) ? { ...p, name } : p)),
+      });
+      setOpen(name);
+      setFrom(name);
+      await load();
+      return null;
+    } catch (e) {
+      return toAppError(e).message;
+    }
+  };
   const on: Actions = {
     editable,
     busy,
@@ -328,6 +370,7 @@ export function FacesPage({ editable }: { editable: boolean }) {
             busy={busy}
             onShow={(photo) => void show(photo)}
             onRename={(f) => setAsking([f])}
+            onRenamePerson={() => setRenaming(true)}
             onUnname={(f) => on.change([f], { kind: "unname" })}
           />
         </div>
@@ -399,6 +442,13 @@ export function FacesPage({ editable }: { editable: boolean }) {
           </>
         )}
       </Dialog>
+      {renaming && person !== undefined && (
+        <RenameDialog
+          person={person}
+          onClose={() => setRenaming(false)}
+          onRename={rename}
+        />
+      )}
       <DeleteDialog
         open={deleting}
         onClose={(deleted) => {

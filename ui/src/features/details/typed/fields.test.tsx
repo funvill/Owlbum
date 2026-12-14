@@ -228,7 +228,7 @@ describe("typed fields", () => {
     expect(await screen.findByRole("button", { name: "Clear the date" })).toBeInTheDocument();
   });
 
-  it("adds people with Enter, commas and blur, removes with x and Backspace", async () => {
+  it("adds people with Enter, commas and blur, removes with the menu and Backspace", async () => {
     const user = userEvent.setup();
     const { fake } = setup({ id: 1 }, { album_people: () => [{ name: "Ann Lee", count: 4 }] });
     const box = await screen.findByRole("combobox", { name: "People" });
@@ -240,7 +240,8 @@ describe("typed fields", () => {
       { people: ["Ann Lee", "Bob"] },
       { people: ["Ann Lee", "Bob", "Cy"] },
     ]);
-    await user.click(screen.getByRole("button", { name: /Remove.*Bob/i }));
+    await user.click(screen.getByRole("button", { name: "Take a person off this photo" }));
+    await user.click(screen.getByRole("menuitem", { name: "Bob" }));
     expect(patches(fake).at(-1)?.patch).toEqual({ people: ["Ann Lee", "Cy"] });
     await user.click(box);
     await user.keyboard("{Backspace}{Backspace}");
@@ -259,6 +260,19 @@ describe("typed fields", () => {
     await user.click(screen.getByRole("button", { name: "Ann" }));
     await user.click(screen.getByRole("button", { name: "Bob" }));
     expect(people()).toBeUndefined();
+  });
+
+  it("has an x only for a person in the filter, which takes them out of it and not off the photo (issue 359)", async () => {
+    const user = userEvent.setup();
+    const { fake } = setup({ id: 1 }, withDetail({ people: ["Ann", "Bob"] }));
+    await user.click(await screen.findByRole("button", { name: "Ann" }));
+    const off = screen.getAllByRole("button", { name: /^Stop showing only photos with/ });
+    expect(off).toHaveLength(1);
+    await user.click(off[0]!);
+    expect(useGridStore.getState().query.filter.people).toBeUndefined();
+    expect(screen.queryByRole("button", { name: /^Stop showing only photos with/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Ann" })).toBeInTheDocument();
+    expect(patches(fake)).toEqual([]);
   });
 
   it("suggests the album's names not on the photo and narrows them as you type", async () => {

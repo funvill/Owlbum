@@ -134,6 +134,7 @@ export const detailsText = {
   bothNeeded: "Enter both latitude and longitude.",
   personOn: (name: string) => `Show only photos with ${name}`,
   personOff: (name: string) => `Stop showing only photos with ${name}`,
+  takeOff: "Take a person off this photo",
   nameNeedsPlace: "Add a latitude and longitude for this place, or clear the name.",
 };
 
@@ -153,6 +154,8 @@ export const taggerSectionText = {
   hideBoxes: (name: string) => `Hide the boxes of ${name}`,
   showDrawn: "Show the boxes you drew",
   hideDrawn: "Hide the boxes you drew",
+  showFaces: "Show the boxes of the faces",
+  hideFaces: "Hide the boxes of the faces",
   yourBoxes: "Boxes you checked or drew",
   /** The People whose faces another program placed in the file (issue 330). */
   faces: "Faces",

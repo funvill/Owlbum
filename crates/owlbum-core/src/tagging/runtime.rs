@@ -28,6 +28,7 @@ use super::catalogue::{Method, ModelChoice};
 use super::install;
 use super::local::{self, Program};
 use super::results::{self, Scoring};
+use super::second_look;
 use super::store::{self, TagRow};
 use super::tagger::{self, Tagger, WordList};
 use super::zeroshot;
@@ -180,6 +181,8 @@ pub struct Active {
     /// The hash of its options ([`tagger::options_hash`]): its rows are
     /// stamped with it, and a row with another is made again (issue 289).
     pub options_hash: String,
+    /// The CLIP model that looks at each box again (issue 359).
+    pub looker: Option<&'static ModelChoice>,
 }
 
 impl Active {
@@ -210,7 +213,31 @@ impl Active {
             model,
             work,
             options_hash: tagger::options_hash(t, model),
+            looker: None,
         })
+    }
+
+    /// An object detector's boxes are looked at again by `clip`. Which CLIP
+    /// model it is does not count for the hash: only that there is one.
+    pub fn with_second_look(mut self, clip: Option<&'static ModelChoice>) -> Self {
+        if self.model.method == Method::Detect && clip.is_some() {
+            self.looker = clip;
+            self.options_hash = format!("{}-{}", self.options_hash, second_look::VERSION);
+        }
+        self
+    }
+
+    /// Whether it needs the model with this id loaded.
+    fn uses(&self, model: &str) -> bool {
+        self.model.id == model || self.looker.is_some_and(|l| l.id == model)
+    }
+
+    /// The word list it needs ready, and the model to read it with.
+    fn needed_words(&self) -> Option<(&'static ModelChoice, Words<'_>)> {
+        match &self.work {
+            Work::MatchWords(list, _) => Some((self.model, list.words())),
+            _ => Some((self.looker?, Words::Own(second_look::prompts()))),
+        }
     }
 
     /// The Local program tagger `t`, which runs no model.
@@ -607,8 +634,10 @@ impl Runtime {
                 return;
             }
             for old in &s.active {
-                if !active.iter().any(|a| a.model.id == old.model.id) {
-                    s.unload.insert(old.model.id);
+                for model in std::iter::once(old.model).chain(old.looker) {
+                    if !active.iter().any(|a| a.uses(model.id)) {
+                        s.unload.insert(model.id);
+                    }
                 }
             }
             s.not_working
@@ -976,7 +1005,7 @@ impl Shared {
         let ids: Vec<String> = s
             .active
             .iter()
-            .filter(|a| a.model.id == model)
+            .filter(|a| a.uses(model))
             .map(|a| a.id.clone())
             .collect();
         s.not_working.extend(ids);
@@ -1599,7 +1628,8 @@ fn ensure_loaded_reply(
     }
 }
 
-/// Makes a Match words tagger's word list ready on its loaded model
+/// Makes a tagger's word list ready on its loaded model: a Match words
+/// tagger's, or the second look's, whose CLIP model is loaded here too
 /// (issue 290): embeds it, or reads its cache. The first time this can be
 /// long (31,344 species names), so it has the species list's limit and
 /// shows as loading; closing the album stops it without blame, and it goes
@@ -1622,11 +1652,15 @@ fn ensure_prepared_reply(
     turn: (u64, u64, i64),
     reply: Option<&Reply>,
 ) -> bool {
-    let Work::MatchWords(list, _) = &t.work else {
+    let Some((model, words)) = t.needed_words() else {
         return true;
     };
-    let words = list.words();
-    if b.prepared(t.model.id, &words) {
+    if let Some(looker) = t.looker
+        && !ensure_loaded_reply(shared, b, looker, turn, reply)
+    {
+        return false;
+    }
+    if b.prepared(model.id, &words) {
         return true;
     }
     let (epoch, generation, id) = turn;
@@ -1634,7 +1668,7 @@ fn ensure_prepared_reply(
     let stop = Arc::clone(&shared.lock().stop);
     let mut deadline = Deadline::new(limit, stop);
     // The other lists are short, and are read before the photo in hand.
-    if matches!(list, List::Species) {
+    if words == Words::Species {
         deadline = deadline.pausing(shared.limits.list_slice, Arc::clone(&shared.wanted));
     }
     running(
@@ -1644,14 +1678,12 @@ fn ensure_prepared_reply(
         RunKind::Load,
         id,
         None,
-        t.model,
+        model,
         limit,
         reply,
     );
-    let prepared = catch_unwind(AssertUnwindSafe(|| {
-        b.prepare(t.model.id, &words, &deadline)
-    }))
-    .unwrap_or_else(|_| Err(BackendError::Load("preparing the list panicked".into())));
+    let prepared = catch_unwind(AssertUnwindSafe(|| b.prepare(model.id, &words, &deadline)))
+        .unwrap_or_else(|_| Err(BackendError::Load("preparing the list panicked".into())));
     if !returned(shared, epoch) {
         return false;
     }
@@ -1671,7 +1703,7 @@ fn ensure_prepared_reply(
             false
         }
         Err(e) => {
-            tracing::warn!(target: "tagging", "{}: its word list on {} could not be made ready: {e}", t.name, t.model.id);
+            tracing::warn!(target: "tagging", "{}: its word list on {} could not be made ready: {e}", t.name, model.id);
             shared.lock().not_working.insert(t.id.clone());
             shared.publish(true);
             false
@@ -2300,6 +2332,9 @@ fn states(
 fn loss(shared: &Shared, b: Option<&mut dyn TagBackend>, t: &Active) {
     if let Some(b) = b {
         b.unload(t.model.id);
+        if let Some(looker) = t.looker {
+            b.unload(looker.id);
+        }
         shared.set_text(b);
     }
     let mut s = shared.lock();
@@ -2353,7 +2388,7 @@ fn run_tagger(
             row.found = c.parts;
         }
         Work::Detect(scoring) => {
-            let result = b.detect(m.id, scoring, image, deadline)?;
+            let result = b.detect(m.id, t.looker.map(|l| l.id), scoring, image, deadline)?;
             row.objects = result.objects;
             row.found = result.found;
         }

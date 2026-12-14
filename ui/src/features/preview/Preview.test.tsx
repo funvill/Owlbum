@@ -182,7 +182,10 @@ describe("Preview", () => {
     // A checked box goes with the model that found it.
     eye(d.hideBoxes("Objects"));
     expect(boxes()).toEqual(["2", "4"]);
-    eye(d.hideBoxes("Faces"));
+    // The faces have one beside People too (issue 359); the two are one switch.
+    expect(screen.getAllByRole("button", { name: d.hideFaces })).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole("button", { name: d.hideFaces })[0]!);
+    expect(screen.getAllByRole("button", { name: d.showFaces })).toHaveLength(2);
     eye(d.hideDrawn);
     expect(boxes()).toEqual([]);
     // With every eye off, B turns them all on.
@@ -277,7 +280,7 @@ describe("Preview", () => {
       ] },
     }));
     await show(1);
-    await screen.findByRole("button", { name: d.hideBoxes("Faces") });
+    await screen.findByRole("button", { name: d.hideFaces });
     fireEvent.click(screen.getByText("Faces"));
     fireEvent.focus(screen.getByRole("button", { name: "Ada" }));
     expect(stage().querySelectorAll(".ow-box-overlay__line")).toHaveLength(1);
@@ -298,7 +301,7 @@ describe("Preview", () => {
     }));
     useAlbumStore.setState({ status: fakeStatus("C:\\Photos") });
     await show(1);
-    await screen.findByRole("button", { name: d.hideBoxes("Faces") });
+    await screen.findByRole("button", { name: d.hideFaces });
     // Something was found, so nothing has to say how to turn Faces on.
     expect(screen.queryByRole("button", { name: "Turn on Faces in Settings" })).toBeNull();
     fireEvent.click(screen.getByText("Faces"));

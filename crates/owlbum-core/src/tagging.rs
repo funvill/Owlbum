@@ -38,6 +38,7 @@ pub mod onnx;
 pub mod ort_fetch;
 pub mod results;
 pub mod runtime;
+pub mod second_look;
 pub mod service;
 pub mod sface;
 pub mod store;

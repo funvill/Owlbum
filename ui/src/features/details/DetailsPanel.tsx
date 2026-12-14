@@ -59,7 +59,7 @@ import { fieldsIn, useAlbumFields } from "./albumFields";
 import { CameraDateLink, DateEditor, LocationField, NotesFields, PeopleField, PlaceOwnFields, useInfoSaver } from "./typed";
 import type { InfoSaver } from "./typed/save";
 import { useDetail, type DetailState } from "./useDetail";
-import { FaceList, ManualBoxList, TagChip, TaggerSection, useShownTags, useTaggerHeader } from "./TaggerSection";
+import { FaceList, ManualBoxList, TagChip, TaggerSection, usePeopleHeader, useShownTags, useTaggerHeader } from "./TaggerSection";
 import "./DetailsPanel.css";
 
 /** The current photo, as the panel is given it. */
@@ -249,6 +249,11 @@ function TaggerHeaderSection({
 }: Parameters<typeof Section>[0] & { detail: PhotoDetail; disabledReason: string | null }) {
   const header = useTaggerHeader(detail, sectionTagger(section.id), disabledReason);
   return <Section {...section} header={header} />;
+}
+
+/** The People section, whose header has the eye of the faces' boxes (issue 359). */
+function PeopleHeaderSection({ detail, ...section }: Parameters<typeof Section>[0] & { detail: PhotoDetail }) {
+  return <Section {...section} header={usePeopleHeader(detail)} />;
 }
 
 /**
@@ -583,20 +588,22 @@ function SectionList({
 
   return (
     <div ref={list} className={`ow-details__sections${drag?.moving === true ? " ow-details__sections--dragging" : ""}`}>
-      {shown.map((id) => (
-        <TaggerHeaderSection
-          key={id}
-          detail={detail}
-          disabledReason={disabledReason}
-          id={id}
-          title={sectionTitle(id, detail)}
-          open={sections.isOpen(id)}
-          onToggle={() => sections.toggle(id)}
-          moves={movesFor(id)}
-        >
-          {children(id)}
-        </TaggerHeaderSection>
-      ))}
+      {shown.map((id) => {
+        const section = {
+          detail,
+          id,
+          title: sectionTitle(id, detail),
+          open: sections.isOpen(id),
+          onToggle: () => sections.toggle(id),
+          moves: movesFor(id),
+          children: children(id),
+        };
+        return id === "people" ? (
+          <PeopleHeaderSection key={id} {...section} />
+        ) : (
+          <TaggerHeaderSection key={id} {...section} disabledReason={disabledReason} />
+        );
+      })}
       <p className="ow-visually-hidden" role="status">
         {said}
       </p>

@@ -10,6 +10,7 @@ import type { FieldsChanged } from "./FieldsChanged";
 import type { InfoReadBack } from "./InfoReadBack";
 import type { OpenOptions } from "./OpenOptions";
 import type { PersonCount } from "./PersonCount";
+import type { PersonRenamed } from "./PersonRenamed";
 import type { ScanErrors } from "./ScanErrors";
 import type { ScanProgress } from "./ScanProgress";
 import type { ScanReport } from "./ScanReport";
@@ -28,6 +29,7 @@ export type AlbumCommands = {
   album_fields_set: { args: { fields: Array<Field> }; result: FieldsChanged };
   album_open: { args: { path: string; options: OpenOptions | null }; result: AlbumOpened };
   album_people: { args: Record<string, never>; result: Array<PersonCount> };
+  album_person_rename: { args: { from: string; to: string }; result: PersonRenamed };
   album_rescan: { args: Record<string, never>; result: null };
   album_scan_cancel: { args: Record<string, never>; result: null };
   album_scan_errors: { args: { offset: number; limit: number }; result: ScanErrors };

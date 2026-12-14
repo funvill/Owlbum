@@ -140,9 +140,12 @@ pub enum Words<'a> {
 /// and is named by its id.
 pub trait TagBackend: Send {
     /// Object detection: scores, boxes and counts, without a caption.
+    /// `looker` is a loaded CLIP model that looks at each box again, with
+    /// [`super::second_look::prompts`] ready on it.
     fn detect(
         &mut self,
         model: &str,
+        _looker: Option<&str>,
         _scoring: &Scoring,
         _image: &TagImage,
         _deadline: &Deadline,

@@ -3398,3 +3398,135 @@ fn a_named_face_is_recognised_in_the_other_photos_at_once() {
         .unwrap();
     assert_eq!(left, (0, 2));
 }
+
+/// Issue 359: a person gets another name everywhere, and Undo takes it back.
+#[test]
+fn a_person_gets_another_name_on_every_photo_and_face() {
+    use crate::album::undo::undo;
+    use crate::info::rename::rename;
+    use crate::regions::gallery;
+    use crate::regions::naming::{self, FaceChange, FaceIn};
+
+    let mut fx = Fx::new(&["lake.jpg", "owl.jpg", "river.jpg"]);
+    let model = "fake-faces-detector";
+    fx.install(model);
+    fx.tagging
+        .add_tagger(&draft("Faces", Method::FindFaces, model))
+        .unwrap();
+    fx.open_idle();
+    let album = fx.album();
+    let [lake, owl, river] = ["lake.jpg", "owl.jpg", "river.jpg"].map(|n| fx.id(n));
+    for id in [lake, owl] {
+        fx.tagging.rerun(album, id, tagger::FACES_ID).unwrap();
+    }
+    let set = |id: i64, people: &[&str]| {
+        let patch = serde_json::from_value(serde_json::json!({ "people": people })).unwrap();
+        crate::info::typed::set_info(album, vec![id], patch).unwrap();
+    };
+    // Every photo's People, the names of the faces that show, the faces
+    // said not to be somebody, and the photos the search text finds.
+    let state = |find: &str| {
+        let find = find.to_owned();
+        let rows = album
+            .db()
+            .read(move |c| {
+                let list = |sql: &str| -> Vec<(i64, String)> {
+                    c.prepare(sql)
+                        .unwrap()
+                        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+                        .unwrap()
+                        .map(Result::unwrap)
+                        .collect()
+                };
+                let people = list(
+                    "SELECT pp.photo_id, p.name FROM photo_people pp
+                       JOIN people p ON p.id = pp.person_id ORDER BY pp.photo_id, p.name",
+                );
+                let refused = list("SELECT region_id, name FROM face_refusals ORDER BY 1, 2");
+                let found: i64 = c
+                    .query_row(
+                        "SELECT count(*) FROM search WHERE search MATCH ?1",
+                        [find],
+                        |r| r.get(0),
+                    )
+                    .unwrap();
+                Ok((people, refused, found))
+            })
+            .unwrap();
+        let faces: Vec<_> = gallery::album_faces(album)
+            .unwrap()
+            .faces
+            .into_iter()
+            .filter(|f| !f.region.label.is_empty())
+            .map(|f| (f.photo, f.region.label))
+            .collect();
+        (rows, faces)
+    };
+    let p = |id: i64, n: &str| (id, n.to_owned());
+    let all = gallery::album_faces(album).unwrap().faces;
+    let say = |photo: i64, right: bool, change| {
+        let f = all
+            .iter()
+            .find(|f| f.photo == photo && (f.region.x > 0.4) == right)
+            .unwrap();
+        let face = FaceIn {
+            photo,
+            region: f.region.clone(),
+        };
+        naming::change_all(album, vec![face], change).unwrap();
+    };
+    say(
+        lake,
+        false,
+        FaceChange::Name {
+            name: "Ann Le".into(),
+        },
+    );
+    say(lake, true, FaceChange::Name { name: "Bo".into() });
+    say(
+        owl,
+        true,
+        FaceChange::NotPerson {
+            name: "Ann Le".into(),
+        },
+    );
+    // No face of theirs in this one.
+    set(river, &["Ann Le"]);
+    let before = state("Le");
+    assert_eq!(before.0.2, 2);
+
+    // Everywhere, whatever the case it is asked for in.
+    let done = rename(album, "ann le", "  Ann   Lee ").unwrap();
+    assert_eq!((done.name.as_str(), done.photos), ("Ann Lee", 2));
+    let after = state("Lee");
+    assert_eq!(
+        after.0.0,
+        [p(lake, "Ann Lee"), p(lake, "Bo"), p(river, "Ann Lee")]
+    );
+    assert_eq!(after.0.1[0].1, "Ann Lee");
+    assert_eq!(after.0.2, 2);
+    assert_eq!(after.1.len(), 2);
+    assert!(after.1.contains(&p(lake, "Ann Lee")));
+    undo(album).unwrap();
+    assert_eq!(state("Le"), before);
+
+    // Another spelling of the same name.
+    assert_eq!(rename(album, "Ann Le", "ANN LE").unwrap().name, "ANN LE");
+    assert!(state("Le").1.contains(&p(lake, "ANN LE")));
+    undo(album).unwrap();
+    assert_eq!(state("Le"), before);
+
+    // Somebody else's name: the two become one, as the album spells it.
+    assert_eq!(rename(album, "Ann Le", "bo").unwrap().name, "Bo");
+    assert_eq!(state("Le").0.0, [p(lake, "Bo"), p(river, "Bo")]);
+    assert_eq!(state("Le").1, [p(lake, "Bo"), p(lake, "Bo")]);
+    undo(album).unwrap();
+    assert_eq!(state("Le"), before);
+
+    // Nothing to do, and nobody to do it to.
+    let steps = album.undo().len();
+    rename(album, "Ann Le", "Ann Le").unwrap();
+    assert!(rename(album, "Nobody", "Ann").is_err());
+    assert!(rename(album, "Ann Le", "  ").is_err());
+    assert_eq!((album.undo().len(), state("Le")), (steps, before));
+}

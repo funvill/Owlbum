@@ -203,7 +203,7 @@ pub fn clean_name(name: &str) -> Option<String> {
 
 /// The key two names are compared by: Unicode lower case, so "Émile" and
 /// "émile" are one person (SQLite's NOCASE folds only ASCII).
-fn name_key(name: &str) -> String {
+pub(super) fn name_key(name: &str) -> String {
     name.to_lowercase()
 }
 
@@ -295,7 +295,7 @@ fn same_coordinate(a: f64, b: f64) -> bool {
 
 /// A photo's typed info as stored, for comparing before and after.
 #[derive(Debug, Clone, PartialEq)]
-struct Stored {
+pub(super) struct Stored {
     description: Option<String>,
     notes: Option<String>,
     title: Option<String>,
@@ -303,7 +303,7 @@ struct Stored {
     date_override: Option<String>,
     loc: Option<(f64, f64)>,
     loc_name: Option<String>,
-    people: Vec<String>,
+    pub(super) people: Vec<String>,
     star: bool,
     hidden: bool,
     captured_at: Option<String>,
@@ -328,7 +328,7 @@ impl Stored {
     }
 }
 
-fn failed() -> impl Fn(rusqlite::Error) -> AppError {
+pub(super) fn failed() -> impl Fn(rusqlite::Error) -> AppError {
     sqlite_error(text::album::WRITING_DATABASE)
 }
 
@@ -336,7 +336,7 @@ fn not_found() -> AppError {
     AppError::new(ErrorCode::PhotoNotFound, text::photo::NOT_FOUND)
 }
 
-fn stored(tx: &Transaction<'_>, id: i64) -> AppResult<Option<Stored>> {
+pub(super) fn stored(tx: &Transaction<'_>, id: i64) -> AppResult<Option<Stored>> {
     let row = tx
         .query_row(
             "SELECT description, notes, date_override, loc_lat, loc_lon, loc_name, captured_at,
@@ -456,7 +456,7 @@ fn check(patch: InfoPatch) -> AppResult<Checked> {
 
 /// The album's people, keyed by [`name_key`], with their stored spelling
 /// and id.
-fn known_people(tx: &Transaction<'_>) -> AppResult<HashMap<String, (i64, String)>> {
+pub(super) fn known_people(tx: &Transaction<'_>) -> AppResult<HashMap<String, (i64, String)>> {
     let mut st = tx
         .prepare_cached("SELECT id, name FROM people")
         .map_err(failed())?;

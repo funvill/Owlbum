@@ -117,7 +117,10 @@ function BoxToggle({ detail, group, name }: { detail: PhotoDetail; group: BoxGro
   const tags = useShownTags(detail);
   const shown = useBoxOverlay((s) => isShown(s, group));
   if (!groupsOf(tags).has(group)) return null;
-  const label = group === PERSON ? (shown ? t.hideDrawn : t.showDrawn) : (shown ? t.hideBoxes : t.showBoxes)(name);
+  const label =
+    group === PERSON ? (shown ? t.hideDrawn : t.showDrawn)
+    : group === FACES ? (shown ? t.hideFaces : t.showFaces)
+    : (shown ? t.hideBoxes : t.showBoxes)(name);
   return (
     <IconButton
       icon={shown ? "eye" : "eye-off"}
@@ -127,6 +130,13 @@ function BoxToggle({ detail, group, name }: { detail: PhotoDetail; group: BoxGro
       onClick={() => toggleGroup(group, tags)}
     />
   );
+}
+
+/** The eye of the faces, for the header of the People section: null when the photo has none to show (issue 359). */
+export function usePeopleHeader(detail: PhotoDetail) {
+  const tags = useShownTags(detail);
+  if (!groupsOf(tags).has(FACES)) return null;
+  return { hint: null, action: <BoxToggle detail={detail} group={FACES} name={t.faces} /> };
 }
 
 /** What a tagger section's header holds beside its title: null when there is nothing to make again or to show. */
@@ -295,14 +305,13 @@ function FindFacesHint() {
 /** Where the faces in the photo are: the named ones, then those with no name yet. */
 export function FaceList({ detail, eye = false }: {
   detail: PhotoDetail;
-  /** The eye goes here even where the Faces tagger has a section (the viewer has none). */
+  /** The eye goes here, where there is no header for it: the viewer. */
   eye?: boolean;
 }) {
   const tags = useShownTags(detail);
   const faces = tags?.faces;
   if (!faces?.length) return <FindFacesHint />;
-  const here = eye || !tags?.taggers.some((x) => x.id === FACES_TAGGER);
-  return <ObjectBoxList detail={detail} tagger={{ id: FACES, regions: faces }} {...(here ? { eye: t.faces } : {})} />;
+  return <ObjectBoxList detail={detail} tagger={{ id: FACES, regions: faces }} {...(eye ? { eye: t.faces } : {})} />;
 }
 
 export function ManualBoxList({ detail }: { detail: PhotoDetail }) {

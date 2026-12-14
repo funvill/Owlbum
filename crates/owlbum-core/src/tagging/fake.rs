@@ -489,6 +489,7 @@ impl TagBackend for FakeBackend {
     fn detect(
         &mut self,
         model: &str,
+        _looker: Option<&str>,
         scoring: &Scoring,
         image: &TagImage,
         deadline: &Deadline,

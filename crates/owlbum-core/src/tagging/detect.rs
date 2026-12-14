@@ -176,6 +176,7 @@ pub fn objects(
                 score: Some(score),
                 at,
                 kind: crate::regions::Kind::Object,
+                likeness: None,
             });
         }
     }

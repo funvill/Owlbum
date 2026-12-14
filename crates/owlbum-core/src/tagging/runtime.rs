@@ -2376,6 +2376,7 @@ fn program_row(t: &Active, reply: local::ProgramReply, made_at: i64) -> TagRow {
             score: region.score,
             at: region.rect,
             kind: crate::regions::Kind::Object,
+            likeness: None,
         })
         .collect();
     row.keywords = reply

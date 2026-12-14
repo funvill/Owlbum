@@ -3276,3 +3276,111 @@ fn a_found_face_gives_way_to_the_one_the_file_names() {
         "the file's own face cannot be changed"
     );
 }
+
+/// Issue 356. The fake finds the same two people in every picture.
+#[test]
+fn a_named_face_is_recognised_in_the_other_photos_at_once() {
+    use crate::album::undo::undo;
+    use crate::regions::gallery::{self, AlbumFace, FaceGuess};
+    use crate::regions::naming::{self, FaceChange, FaceIn};
+
+    let mut fx = Fx::new(&["lake.jpg", "owl.jpg", "river.jpg"]);
+    let model = "fake-faces-detector";
+    fx.install(model);
+    fx.tagging
+        .add_tagger(&draft("Faces", Method::FindFaces, model))
+        .unwrap();
+    fx.open_idle();
+    let album = fx.album();
+    let ids = ["lake.jpg", "owl.jpg", "river.jpg"].map(|n| fx.id(n));
+    for id in ids {
+        fx.tagging.rerun(album, id, tagger::FACES_ID).unwrap();
+    }
+    let all = || gallery::album_faces(album).unwrap();
+    // The face at the left or the right of a photo.
+    let face = |id: i64, right: bool| -> AlbumFace {
+        all()
+            .faces
+            .into_iter()
+            .find(|f| f.photo == id && (f.region.x > 0.4) == right)
+            .unwrap()
+    };
+    let sent = |f: &AlbumFace| FaceIn {
+        photo: f.photo,
+        region: f.region.clone(),
+    };
+    let name = |n: &str| FaceChange::Name { name: n.to_owned() };
+    let ada = Some(FaceGuess {
+        name: "Ada".into(),
+        percent: 99,
+    });
+
+    // Nobody is known: the look-alikes are together.
+    let before = all();
+    assert_eq!((before.faces.len(), before.waiting), (6, 0));
+    assert!(before.faces.iter().all(|f| f.guess.is_none()));
+    assert_eq!(face(ids[0], false).group, face(ids[2], false).group);
+    assert_ne!(face(ids[0], false).group, face(ids[0], true).group);
+
+    // One name, and the others are recognised with no new run.
+    naming::change_all(album, vec![sent(&face(ids[0], false))], name("Ada")).unwrap();
+    assert_eq!(face(ids[1], false).guess, ada);
+    assert_eq!(face(ids[1], true).guess, None);
+    // The picker: the likeliest first.
+    naming::change_all(album, vec![sent(&face(ids[0], true))], name("Bo")).unwrap();
+    let picker = |f: &AlbumFace| -> Vec<(String, Option<u8>)> {
+        gallery::people(album, f.photo, f.region.id)
+            .unwrap()
+            .into_iter()
+            .map(|p| (p.name, p.percent))
+            .collect()
+    };
+    let right = face(ids[1], true);
+    assert_eq!(
+        picker(&right),
+        [("Bo".to_owned(), Some(99)), ("Ada".to_owned(), Some(1))]
+    );
+    // A face is not compared with itself.
+    assert_eq!(picker(&face(ids[0], false))[1], ("Ada".to_owned(), None));
+
+    // "Not Ada" holds in a new run, until Undo.
+    let no = FaceChange::NotPerson { name: "Ada".into() };
+    naming::change_all(album, vec![sent(&face(ids[1], false))], no).unwrap();
+    assert_eq!(face(ids[1], false).guess, None);
+    fx.tagging.rerun(album, ids[1], tagger::FACES_ID).unwrap();
+    let left = face(ids[1], false);
+    assert_eq!(left.guess, None);
+    assert_eq!(picker(&left)[1], ("Ada".to_owned(), None));
+    undo(album).unwrap();
+    assert_eq!(face(ids[1], false).guess, ada);
+
+    // Two photos in one step, and one Undo for both.
+    let two = vec![sent(&face(ids[1], false)), sent(&face(ids[2], false))];
+    naming::change_all(album, two.clone(), name("Ada")).unwrap();
+    assert_eq!(face(ids[2], false).region.label, "Ada");
+    undo(album).unwrap();
+    assert_eq!(face(ids[1], false).region.label, "");
+    assert_eq!(face(ids[2], false).region.label, "");
+    // All or none.
+    let mut gone = two;
+    gone[1].region.id = 9999;
+    assert!(naming::change_all(album, gone, name("Ada")).is_err());
+    assert_eq!(face(ids[1], false).region.label, "");
+
+    // Everything about faces goes; People stay.
+    gallery::delete(album).unwrap();
+    assert!(all().faces.is_empty());
+    let left: (i64, i64) = album
+        .db()
+        .read(|c| {
+            Ok(c.query_row(
+                "SELECT (SELECT count(*) FROM face_vectors) + (SELECT count(*) FROM tags),
+                        (SELECT count(*) FROM photo_people)",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap())
+        })
+        .unwrap();
+    assert_eq!(left, (0, 2));
+}

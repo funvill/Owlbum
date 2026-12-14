@@ -61,7 +61,8 @@
           <tr><td>Words in double quotes are found together, in that order.</td><td><code>"day 2"</code> finds "Day 2 at the lake" but not "2nd day".</td></tr>
           <tr><td>Punctuation splits words.</td><td><code>IMG_1234</code> finds the file IMG_1234.jpg, as the words "img" and "1234" together.</td></tr>
           <tr><td>Search needs at least two letters or digits.</td><td>A single letter on its own is ignored.</td></tr>
-          <tr><td>There are no search operators.</td><td>AND, OR, NOT, <code>*</code> and brackets are searched as ordinary text.</td></tr>
+          <tr><td>The word "and" between two words is left out.</td><td><code>steven and john</code> finds the photos with both. Put <code>"and"</code> in double quotes to search for it.</td></tr>
+          <tr><td>There are no search operators.</td><td>OR, NOT, <code>*</code> and brackets are searched as ordinary text.</td></tr>
         </tbody>
       </table>
       <p>A search is one more filter. It never shows hidden photos unless the filter shows them, and the photos are shown in the order you chose, not by how well they match. While a search is on, a chip "Photos with '…'" sits first in the filter row; its × clears the search.</p>
@@ -130,7 +131,7 @@
       <p>A field that is turned off is not a filter word. If a tagger on this computer has the same name as a field, the word searches the tagger.</p>
 
       <h3 id="word-person"><code>person:</code></h3>
-      <p>Shows photos of a person you named in the details panel: <code>person:ann</code>, or <code>person:"Ann Lee"</code>. The name must be one already in the folder; capitals do not matter, and the chip shows the name as you first typed it.</p>
+      <p>Shows photos of a person you named: <code>person:ann</code>, or <code>person:"Ann Lee"</code>. <code>person:ann and person:bo</code> shows the photos with both. The name must be one already in the folder; capitals do not matter, and the chip shows the name as you first typed it.</p>
 
       <h3 id="word-kind"><code>kind:</code></h3>
       <p>Shows only one kind of file: <code>kind:still</code> (ordinary pictures), <code>kind:animated</code> (GIF and WebP pictures with more than one frame), <code>kind:raw</code> (camera RAW files) or <code>kind:video</code>. <code>stills</code> and <code>videos</code> work too. Several <code>kind:</code> words in one go add up: <code>kind:still kind:raw</code> shows both.</p>

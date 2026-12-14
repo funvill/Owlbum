@@ -1,4 +1,5 @@
 import { useBoxOverlay } from "./boxState";
+import { facesText } from "../../text/faces";
 import { previewText as t } from "../../text/preview";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -256,11 +257,11 @@ describe("Preview", () => {
     expect(screen.queryByRole("button", { name: "Turn on Faces in Settings" })).toBeNull();
     fireEvent.click(screen.getByText("Faces"));
     fireEvent.click(screen.getByRole("button", { name: /^Face 1, no name yet/ }));
-    const name = within(preview()).getByRole("textbox", { name: t.whoIsThis });
+    const name = within(preview()).getByRole("textbox", { name: facesText.whoIsThis });
     expect(name).toHaveFocus();
     fireEvent.change(name, { target: { value: "Chl" } });
     fireEvent.pointerEnter(stage().querySelector('[data-region="41"]')!);
-    expect(within(preview()).getByRole("textbox", { name: t.whoIsThis })).toHaveValue("Chl");
+    expect(within(preview()).getByRole("textbox", { name: facesText.whoIsThis })).toHaveValue("Chl");
     act(() => name.blur());
     fireEvent.pointerEnter(stage().querySelector('[data-region="41"]')!);
     expect(within(preview()).getByRole("group", { name: t.boxCard("Ada") })).toBeInTheDocument();

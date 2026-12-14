@@ -21,7 +21,7 @@ Tagging is a list of **taggers** the user builds (issue 270). A tagger is one jo
 | Match words | `match_words` | Compares the picture with a word list and keeps the closest words; it also stores the picture's vector, which search by meaning uses. | CLIP or a CLIP species model, each with any list: the keywords, the species list or own words (issue 290) |
 | Classify | `classify` | Runs an image classifier and keeps its best labels. | a custom image classifier (Custom models) |
 | Detect objects | `detect` | Finds objects, their boxes, scores and counts, without a sentence. | a supported D-FINE detector |
-| Find faces | `find_faces` | Finds where faces are, not whose they are. A person names them on the photo ([Faces](#faces), #338). | YuNet |
+| Find faces | `find_faces` | Finds where faces are, and what the same person's other faces look like. A person names them on the photo or on the Faces page ([Faces](#faces), #338, #356). | YuNet and SFace |
 | Local program | `local_program` | Sends the photo to a program on this computer (a command, or an `http://localhost` address) and keeps the text and labels it answers (see Local program). | none: the program is the user's |
 
 ```rust
@@ -140,7 +140,7 @@ Rules checked by a unit test:
 | `clip-base-q8` | keywords | smaller | CLIP base | `Xenova/clip-vit-base-patch32` @ `6b7c523703ae26e39be4b03774966f8571c7f523` | 155,851,446 (156 MB) | 0.1 | MIT | 512 | 0.05 | 0.27 |
 | `clip-large-q8` | keywords | larger | CLIP large | `Xenova/clip-vit-large-patch14` @ `c307790166907339eed5a9a53a249af534102536` | 434,215,233 (434 MB) | 0.5 | MIT | 768 | 0.05 | 0.24 |
 
-The fifth model, YuNet, is under [Faces](#faces). The four above all use the 8-bit quantised ONNX files (`q8` in the id). The seconds-per-photo figures and the thresholds were measured with the old program's runtime on 2026-11-24. The prototype (#52) measured the base models with the Rust runtime on a four-core Intel i5-3550 without AVX2, two threads: Florence-2 base 12 to 25 s a photo (caption and objects; load 3 to 7 s), CLIP base 0.4 to 0.6 s a photo (load 6 to 11 s, most of it the 564 vocabulary prompts). That processor is far slower than the six-core reference, so the catalogue keeps the old figures until they are measured on one; the large models were not measured. The `dim` values are what these two CLIP shapes normally produce; the prototype confirms them.
+The fifth model, YuNet and SFace, is under [Faces](#faces). The four above all use the 8-bit quantised ONNX files (`q8` in the id). The seconds-per-photo figures and the thresholds were measured with the old program's runtime on 2026-11-24. The prototype (#52) measured the base models with the Rust runtime on a four-core Intel i5-3550 without AVX2, two threads: Florence-2 base 12 to 25 s a photo (caption and objects; load 3 to 7 s), CLIP base 0.4 to 0.6 s a photo (load 6 to 11 s, most of it the 564 vocabulary prompts). That processor is far slower than the six-core reference, so the catalogue keeps the old figures until they are measured on one; the large models were not measured. The `dim` values are what these two CLIP shapes normally produce; the prototype confirms them.
 
 ### Files of each model
 
@@ -512,29 +512,54 @@ A Detect row has no caption or keywords: its object counts use the normal object
 
 ### Faces
 
-Owner's feedback on 0.2.22 (#354): find any human face, put a box around it, let the owner name it, then search by that name. It is the first part of #338. Owlbum does not compare faces: it never guesses who someone is, and it stores nothing that describes a face but its box.
+Owner's feedback on 0.2.22 (#354): find any human face, put a box around it, let the owner name it, then search by that name. It is the first part of #338. Feedback on 0.2.23 (#356) added the second: once somebody is named, Owlbum says which other faces look like them. It only suggests; a face gets a name when a person gives it one.
 
 **Turning it on.** Faces is a job in Settings → Photo tagging, off until it is picked. While no tagger finds faces and a photo has none, the People section of the details says so, with a link that opens those settings.
 
-**The model.** YuNet, `face_detection_yunet_2023mar.onnx` (232,589 bytes, SHA-256 `8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4`) from `opencv/face_detection_yunet` @ `3cc26e7f1014a5ee5d74a42acee58bafc9d0a310`, MIT. It was trained on WIDER FACE, pictures gathered for research; the card and Change model say so. The tagger always has the id `faces`.
+**The model.** YuNet, `face_detection_yunet_2023mar.onnx` (232,589 bytes, SHA-256 `8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4`) from `opencv/face_detection_yunet` @ `3cc26e7f1014a5ee5d74a42acee58bafc9d0a310`, MIT, finds the faces and five points on each. SFace, `face_recognition_sface_2021dec.onnx` (38,696,353 bytes, SHA-256 `0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79`) from `opencv/face_recognition_sface` @ `3d7082438a6e4551e840c9b2bb60b71e8da4b524`, Apache-2.0, makes 128 numbers of each face, and two faces of one person give numbers that are alike. Both were trained on pictures gathered for research; the card and Change model say so. The two are one model in the catalogue, `yunet-sface`, with a source for each file (`ModelChoice::source`), so one download gets both. A tagger made by 0.2.23 named the model `yunet-2023mar`; it is read as `yunet-sface`, waits until that is downloaded, and then looks at every photo again. The tagger always has the id `faces`.
 
-**The run** (`tagging/yunet.rs`). The input is 640 × 640, blue first, 0 to 255. The model looks at the whole picture scaled to fit, then, when the picture is larger than that, at 640-pixel parts of it at full size that overlap by at least 160 pixels, so that small faces are found too. Last it looks at the whole picture scaled to 256 pixels, because it misses a face that fills its input, as in a portrait. A box's score is the square root of its class score times its object score; 0.7 is needed. Boxes that share more than 0.3 of their joint area are one face, as is a box with more than 0.7 of itself inside a surer one (half a face at a part's edge). The surest 100 are kept.
+**The run** (`tagging/yunet.rs`). The input is 640 × 640, blue first, 0 to 255. The model looks at the whole picture scaled to fit, then, when the picture is larger than that, at 640-pixel parts of it at full size that overlap by at least 160 pixels, so that small faces are found too. Last it looks at the whole picture scaled to 256 pixels, because it misses a face that fills its input, as in a portrait. A box's score is the square root of its class score times its object score; 0.7 is needed. Boxes that share more than 0.3 of their joint area are one face, as is a box with more than 0.7 of itself inside a surer one (half a face at a part's edge). The surest 100 are kept. SFace then looks at each one (`tagging/sface.rs`): the face is turned and scaled so that its five points lie where the model expects them in a 112 × 112 picture, and the 128 numbers are scaled to length 1.
 
-**What is stored.** One region per face: kind `face`, origin `model`, state `found`, label `face` (the page gets no name). The tagger's `tags` row counts them as the object `face`, so `object:face` and `object:face>=2` search for them. Nobody is added to People.
+**What is stored.** One region per face: kind `face`, origin `model`, state `found`, label `face` (the page gets no name). The tagger's `tags` row counts them as the object `face`, so `object:face` and `object:face>=2` search for them. Nobody is added to People. The numbers go into `face_vectors` beside the box, and are deleted with it. They stay in the album's `.owlbum` folder: they are never written into a photo, an `.xmp` file or a saved copy.
 
-**Naming** (`regions::naming`, `photo_face`; [the card](04-browsing.md#object-boxes)). Each is one album Undo step, which also puts People back.
+**Naming** (`regions::naming`, `photo_face`, and `photo_faces` for several faces at once, all of them or none; [the card](04-browsing.md#object-boxes)). Each is one album Undo step, which also puts People back.
 
 - `name`: the region gets the name and becomes the person's (state `confirmed`). The name takes the album's spelling when the album has it in another case, and joins the photo's People in the same transaction, so the People filter, `person:` and the People written into copies follow. The name the face had before leaves People, unless another face on the photo has it.
 - `unname`: the face stays, without a name. The name leaves People as above.
 - `not_a_face`: the box goes and is not found again at that place, by any model. Its name leaves People as above, and it no longer counts as a `face`.
+- `not_person`: this is not the person suggested. That name is not suggested for this face again (`face_refusals`); another may be.
 
 A face a person named or refused is kept when the photo is tagged again, and the same face is not stored beside it. Taking a name out of People in the details leaves its face without one.
 
+**Who it might be** (`regions/likeness.rs`, #356). A face is compared with the named faces of each person, at most the 60 newest, by the cosine of their numbers. How like a person it is, is the mean of the three closest. The percentage is `100 / (1 + exp(-14 × (cosine - 0.40)))`, kept within 1 and 99. It says how alike the faces are; it is not a measured chance, and the page says that it is a guess.
+
+- A person at 50% or more is a suggestion, the likeliest one only. Somebody already named on another face of the same photo is not suggested, nor is a name refused for this face.
+- Nothing is computed in advance and no suggestion is stored, so a name given to one face counts for all the others at once.
+- Faces that look like nobody named are put together with faces like them: each joins the group whose mean it is closest to, at a cosine of 0.5 or more. At most 5,000 faces are grouped.
+- Only numbers of the same model are compared. A named face that another program marked, or that 0.2.23 found, has none until the tagger finds it again.
+
+**The picker** (`photo_face_people`, `PersonPicker.tsx`) lists everybody in the album, the likeliest first with the percentage after the name, then those with no percentage, the most used first. Typing narrows it by the starts of words, as in People, and a name nobody has yet can be typed. Arrow keys choose and Enter saves.
+
+**The Faces page** (`album_faces`, `features/faces`) opens from More > Faces and shows every face in the album as a cut-out. Hidden photos are left out.
+
+| Section | Holds | What can be done |
+|---|---|---|
+| Is this Ann? | One per person suggested, the surest faces first | "Yes, these 48 are Ann" names the faces shown, never those behind "Show more"; a check or an `x` on one face says yes or no to it |
+| The same person? | Faces that look alike and like nobody named | Name them… |
+| Not recognised | The rest | Name one, or Not a face |
+| Named | Everybody named, closed until clicked | Change the name or take it away |
+
+Every face also has Show the photo. Clicking faces picks several, also from different sections, to name or refuse together. Each act is one Undo step.
+
+**Delete face data…** on that page takes the Faces tagger away, then deletes every face a model found, named or not, with its numbers and refusals (`album_faces_delete`, with SQLite's `secure_delete`). People keep their names on the photos. It cannot be undone, and says that Owlbum's own backups of the album keep theirs until newer ones replace them.
+
 **With the file's own faces.** A face the file names (see [Boxes](#boxes)) and a face found at the same place are shown once, as the file's. The file's cannot be changed here. Names given in Owlbum are written as People; face regions are not written to files.
 
-**Tried so far.** On 2026-12-13, on drawn faces only: the three in one picture, 300, 90 and 40 pixels wide, scored 0.90 to 0.91, and a close-up was found with its face filling 30% to 83% of the width (0.92 down to 0.77). Without the look at 256 pixels a close-up was missed. 24 of Windows' own wallpapers gave no face. It has not been measured on photographs of people.
+**Tried so far.** On 2026-12-13, on drawn faces only: the three in one picture, 300, 90 and 40 pixels wide, scored 0.90 to 0.91, and a close-up was found with its face filling 30% to 83% of the width (0.92 down to 0.77). Without the look at 256 pixels a close-up was missed. 24 of Windows' own wallpapers gave no face. Photographs of people came later, below.
 
-**Not built** (#338): grouping the same person's faces, suggesting names, other face models, writing face regions into files, and one button that deletes all face data, also from backups.
+**Measured** (2026-12-13, one person's album of 541 photos with 544 faces, 42 of them named, in which one person is most of the faces; so this is a check, not a benchmark). Two faces of one person had a median cosine of 0.52 and two of different people 0.11. Of the 42 named faces, 41 came out closest to the right person. The best scores of the faces without a name fell into two heaps with the gap between 0.35 and 0.45, which is why 50% is at 0.40. The tagger took about 0.25 seconds a photo.
+
+**Not built** (#338): other face models, writing face regions into files, and deleting face data from backups.
 
 ### Keywords and the vector (CLIP)
 
@@ -1057,7 +1082,7 @@ Issue 329 turned the tab from a list of taggers and their options into a list of
 | Objects | D-FINE small (`onnx-community/dfine_s_coco-ONNX`) | Detect objects | Supported D-FINE detectors added from Hugging Face or this computer |
 | Descriptions (also counts objects) | Florence-2 base | Describe | Florence-2 large |
 | Birds and animals | BioCLIP (`jsteinshouer/trail-bingo-bioclip-onnx`) | Match words, the species list | `chriamue/bird-species-classifier` (Classify), and every classifier or species model the user added |
-| Faces | YuNet (`opencv/face_detection_yunet`) | Find faces | none |
+| Faces | YuNet (`opencv/face_detection_yunet`) with SFace (`opencv/face_recognition_sface`) | Find faces | none |
 
 - Objects is its own job (#342), independent of Descriptions. Descriptions still keeps its Florence-2 object results. Set up recommended remains Tags and Descriptions; Objects is offered separately.
 - Birds and animals is not one of the two recommended jobs. Its card says that the first start is slow, and that BioCLIP names birds and insects only, because the species list has no other animals. With another model chosen, the card shows that model's own line instead of the examples.
@@ -1066,7 +1091,7 @@ Issue 329 turned the tab from a list of taggers and their options into a list of
 
 **What a card shows.** The model's size (", already downloaded" when it is), a time, and its licence. There are no scores and no bars for accuracy or speed: nobody has measured the models side by side. The time is `seconds_per_photo` times the photos of the open album, labelled as an estimate ("estimate: 4 min for this album's 2,140 photos"), or the speed for one photo when no album is open. `seconds_per_photo` of a model that was added is a placeholder, so it says "time per photo not measured" instead.
 
-**Licences** (the owner's decision on issue 329). A model's licence is shown wherever the model is downloaded and wherever it is chosen, downloaded already or not: on the cards, in Set up recommended, in Change model, in a job's row, in the confirm strips, under the model field of Add tagger…, and in Models on this computer. It is the licence's name as a link ("MIT licence") that opens its text in the browser; a non-commercial licence has ", not for commercial use" after it in bold; a model that states none shows "Licence not stated". The page passes the licence and the repository to `tagging_licence_open`, and Rust makes the address: the text at spdx.org or creativecommons.org for a licence it knows, else the model's page on Hugging Face (`tagging/licence.rs`).
+**Licences** (the owner's decision on issue 329). A model's licence is shown wherever the model is downloaded and wherever it is chosen, downloaded already or not: on the cards, in Set up recommended, in Change model, in a job's row, in the confirm strips, under the model field of Add tagger…, and in Models on this computer. It is the licence's name as a link ("MIT licence") that opens its text in the browser; a non-commercial licence has ", not for commercial use" after it in bold; a model of two parts shows one link for each; a model that states none shows "Licence not stated". The page passes the licence and the repository to `tagging_licence_open`, and Rust makes the address: the text at spdx.org or creativecommons.org for a licence it knows, else the model's page on Hugging Face (`tagging/licence.rs`).
 
 **Get** (**Start** when the model is here already) does it all from one press: it adds the tagger, downloads the model, clears the pause and calls `tagging_start()`. The flag stays set while the album is open, so tagging begins as soon as the model is ready. The tagging bar is shown again if it was hidden for this folder. With no album open, or a view-only one, only the model is downloaded, and the page says so. A status line then says what was added and what happens next, and the heading **Your jobs** has the focus.
 
@@ -1486,6 +1511,7 @@ The owner's feedback on 0.1.7 (#227). An installed Owlbum has ONNX Runtime among
 | Component | Licence | Notes |
 |---|---|---|
 | Florence-2 base and large (Microsoft; ONNX export by `onnx-community`) | MIT | Downloaded by the user, not shipped with Owlbum. |
+| YuNet and SFace (OpenCV) | MIT and Apache-2.0 | Downloaded by the user, not shipped. |
 | CLIP ViT-B/32 and ViT-L/14 (OpenAI; ONNX export by `Xenova`) | MIT | Downloaded by the user, not shipped. |
 | ONNX Runtime (Microsoft) | MIT | Shipped inside Owlbum. |
 | `ort` | MIT or Apache-2.0 | |

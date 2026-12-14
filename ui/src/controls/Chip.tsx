@@ -11,14 +11,16 @@ interface ChipProps {
   active?: boolean;
   /** A plain chip that can be clicked, such as one that filters by its word. */
   onClick?: () => void;
-  onRemove?: () => void;
+  /** Whether the word it filters by is on. Only with `onClick` and `onRemove`. */
+  pressed?: boolean;
+  onRemove?: (() => void) | undefined;
 }
 
 /** A small rounded label. docs/09-visual-design.md, "Chips". */
-export function Chip({ label, count, active = false, onClick, onRemove }: ChipProps) {
+export function Chip({ label, count, active = false, onClick, pressed, onRemove }: ChipProps) {
   const text = count === undefined ? label : controlsText.count(label, count);
   const classes = `ow-chip ${active ? "ow-chip--active" : "ow-chip--plain"}`;
-  if (onClick !== undefined && !active) {
+  if (onClick !== undefined && !active && pressed === undefined) {
     return (
       <button type="button" className={`${classes} ow-chip--button`} onClick={onClick}>
         {text}
@@ -27,7 +29,13 @@ export function Chip({ label, count, active = false, onClick, onRemove }: ChipPr
   }
   return (
     <span className={classes}>
-      <span className="ow-chip__label">{text}</span>
+      {onClick === undefined ? (
+        <span className="ow-chip__label">{text}</span>
+      ) : (
+        <button type="button" className="ow-chip__label ow-chip__press" aria-pressed={pressed} onClick={onClick}>
+          {text}
+        </button>
+      )}
       {onRemove !== undefined && (
         <button type="button" className="ow-chip__remove" aria-label={controlsText.removeChip(label)} onClick={onRemove}>
           <Icon name="x" size="sm" />

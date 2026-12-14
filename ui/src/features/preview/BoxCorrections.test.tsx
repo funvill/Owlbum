@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { setApi } from "../../api";
 import { createFakeApi, type FakeApi } from "../../api/fake";
+import { facesText as f } from "../../text/faces";
 import { previewText as t } from "../../text/preview";
 import type { ShownBox } from "./BoxCard";
 import { FACES } from "./boxState";
@@ -74,10 +75,10 @@ it("has nothing to check on a box a person drew, and no buttons in a view-only a
 const faceCalls = () => fake.calls.filter((call) => call.command === "photo_face").map((call) => (call.args as { change: unknown }).change);
 
 it("names a face: typed, or picked from the album's people (issue 338)", async () => {
-  fake.handle("album_people", () => [{ name: "Ada Lovelace", count: 3 }, { name: "Bo", count: 1 }]);
+  fake.handle("photo_face_people", () => [{ name: "Ada Lovelace", count: 3, percent: 25 }, { name: "Bo", count: 1, percent: null }]);
   const { unmount } = show({ label: "", tagger: FACES, source: "faces" });
-  const name = screen.getByRole("textbox", { name: t.whoIsThis });
-  expect(screen.getByRole("button", { name: t.saveName })).toHaveAttribute("aria-disabled", "true");
+  const name = screen.getByRole("textbox", { name: f.whoIsThis });
+  expect(screen.getByRole("button", { name: f.saveName })).toHaveAttribute("aria-disabled", "true");
   await userEvent.type(name, "  Chloë {Enter}");
   // The card stays open while it has focus.
   expect(pin).toHaveBeenCalled();
@@ -86,9 +87,9 @@ it("names a face: typed, or picked from the album's people (issue 338)", async (
   unmount();
 
   show({ label: "", tagger: FACES, source: "faces" });
-  await userEvent.type(screen.getByRole("textbox", { name: t.whoIsThis }), "lov");
+  await userEvent.type(screen.getByRole("textbox", { name: f.whoIsThis }), "lov");
   expect(screen.queryByRole("button", { name: "Bo" })).toBeNull();
-  await press("Ada Lovelace");
+  await press(f.nameSure("Ada Lovelace", 25));
   await waitFor(() => expect(faceCalls()).toHaveLength(2));
   expect(faceCalls()[1]).toEqual({ kind: "name", name: "Ada Lovelace" });
 });

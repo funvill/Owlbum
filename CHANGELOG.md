@@ -9,6 +9,18 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Added
+
+- Owlbum suggests who a face is. Name somebody on a few photos, and the list under "Who is this?" starts with the likeliest person, with a percentage beside each name. It only suggests: you give the names. The model is new, so Faces asks for a 39 MB download once, and then looks at your photos again (#356, #338).
+
+- More > Faces opens a page with every face in the album: the faces that look like somebody you named, ready to confirm one by one or together; faces that look like each other, to name in one go; and the rest. "Delete face data…" there removes it all again (#356, #338).
+
+- Click a person in the details panel to see only the photos with that person. Click a second person for the photos with both. In the search box, "Steven and John" finds both too (#356).
+
+### Changed
+
+- Albums opened with this version can only be viewed, not changed, in 0.2.23 and older (#356).
+
 ## [0.2.23] - 2026-12-14
 
 ### Changed

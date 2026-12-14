@@ -46,7 +46,7 @@ fn tagging_models_lists_the_catalogue_with_nothing_installed() {
             "florence2-large-q8",
             "clip-base-q8",
             "clip-large-q8",
-            "yunet-2023mar"
+            "yunet-sface"
         ]
     );
     let value = serde_json::to_value(&state).unwrap();

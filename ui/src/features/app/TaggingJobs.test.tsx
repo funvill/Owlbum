@@ -13,7 +13,7 @@ import { seriousFindings } from "../../test/axe";
 import { taggingSettingsText as t } from "../../text/app";
 import { useAlbumStore } from "../album/session";
 import { resetTagging, useTaggingStore } from "../album/tagging";
-import { licenceName, nonCommercial } from "./LicenceNote";
+import { LicenceNote, licenceName, nonCommercial } from "./LicenceNote";
 import { changedModel, choicesFor, hasJob, jobOf } from "./jobs";
 import { resetModelQueue, useModelQueue } from "./modelQueue";
 import { TaggingSettings } from "./TaggingSettings";
@@ -436,5 +436,13 @@ describe("what the jobs work out", () => {
     expect([null, "", "Not stated"].map(licenceName)).toEqual([null, null, null]);
     expect(["cc-by-nc-4.0", "CC-BY-NC-SA-4.0", "some-non-commercial-licence"].every(nonCommercial)).toBe(true);
     expect(["mit", "cc-by-4.0", "ncsa", null].some(nonCommercial)).toBe(false);
+  });
+
+  it("links each licence of a model made of two", () => {
+    render(<LicenceNote licence="MIT AND Apache-2.0" repo="a/b" />);
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      expect.stringContaining("MIT licence"),
+      expect.stringContaining("Apache-2.0 licence"),
+    ]);
   });
 });

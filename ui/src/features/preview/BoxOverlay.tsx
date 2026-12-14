@@ -17,7 +17,7 @@ import "./BoxOverlay.css";
 const LEAVE_MS = 250;
 
 /** A name is being typed: passing over another box must not swap the card. */
-const naming = () => document.activeElement?.closest(".ow-face-form") != null;
+const naming = () => document.activeElement?.closest(".ow-person-picker") != null;
 
 /** Whether what the details panel points at means this box. */
 const means = (target: BoxTarget, box: ShownBox) =>

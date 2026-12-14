@@ -11,7 +11,8 @@ use owlbum_core::info::typed::{self, InfoChanged, InfoPatch};
 use owlbum_core::organise::nudge::{self, Nudged};
 use owlbum_core::organise::score::{self, ScoreBreakdown};
 use owlbum_core::regions::corrections::{self, BoxChange};
-use owlbum_core::regions::naming::{self, FaceChange};
+use owlbum_core::regions::gallery::{self, FacePerson};
+use owlbum_core::regions::naming::{self, FaceChange, FaceIn};
 use owlbum_core::tagging::tags::ObjectRegion;
 use owlbum_core::thumbs::{Thumbs, lookup};
 use owlbum_core::{AppError, ErrorCode, text};
@@ -19,7 +20,7 @@ use tauri::{AppHandle, Manager, Runtime, State};
 
 area! {
     prefix: "photo",
-    commands: [photo_detail, photo_exif, photo_find, photo_histogram, photo_set_exif, photo_set_info, photo_nudge, photo_score, photo_object_box, photo_face],
+    commands: [photo_detail, photo_exif, photo_find, photo_histogram, photo_set_exif, photo_set_info, photo_nudge, photo_score, photo_object_box, photo_face, photo_faces, photo_face_people],
     events: [],
 }
 
@@ -49,6 +50,30 @@ command! {
             revision, reason: ChangeReason::Info, rekeyed: Vec::new(),
         });
         Ok(revision)
+    }
+}
+
+command! {
+    /// `photo_face` for several faces at once, of one or more photos: one
+    /// Undo step, and all of them or none (issue 356).
+    pub async fn photo_faces<R: Runtime>(faces: Vec<FaceIn>, change: FaceChange; app: AppHandle<R>) -> u64 {
+        let (scanner, _) = app.state::<Session>().queries()?;
+        let revision = off_main(text::album::WRITING_DATABASE, move || {
+            naming::change_all(scanner.album(), faces, change)
+        }).await?;
+        let _ = crate::events::emit(&app, &AlbumChanged {
+            revision, reason: ChangeReason::Info, rekeyed: Vec::new(),
+        });
+        Ok(revision)
+    }
+}
+
+command! {
+    /// The album's people for the face picker, the likeliest first
+    /// (docs/07-tagging.md, "Faces"; issue 356).
+    pub async fn photo_face_people(id: i64, region: i64; session: State<'_, Session>) -> Vec<FacePerson> {
+        let scanner = session.queries()?.0;
+        off_main(text::photo::READING_DETAIL, move || gallery::people(scanner.album(), id, region)).await
     }
 }
 

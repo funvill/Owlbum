@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { api, toAppError } from "../../api";
 import { showToast } from "../../controls";
 import { taggingSettingsText as t } from "../../text/app";
@@ -32,6 +33,22 @@ interface LicenceNoteProps {
  * "not for commercial use" in words when that is so. Rust makes the address.
  */
 export function LicenceNote({ licence, repo }: LicenceNoteProps) {
+  // A model of two parts has a licence for each: "MIT AND Apache-2.0".
+  const parts = licence?.split(" AND ") ?? [];
+  if (parts.length < 2) return <OneLicence licence={licence} repo={repo} />;
+  return (
+    <span>
+      {parts.map((part, i) => (
+        <Fragment key={part}>
+          {i > 0 && ", "}
+          <OneLicence licence={part} repo={repo} />
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
+function OneLicence({ licence, repo }: LicenceNoteProps) {
   const w = t.licence;
   const name = licenceName(licence);
   if (licence === null || name === null) return <span>{w.notStated}</span>;

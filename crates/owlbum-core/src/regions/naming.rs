@@ -10,6 +10,7 @@ use super::corrections::{gone, key};
 use super::{Kind, Spot, failed};
 use crate::album::{Album, undo::Step};
 use crate::error::{AppError, AppResult, ErrorCode};
+use crate::index::Touched;
 use crate::info::typed;
 use crate::tagging::{store::relabel, tags::ObjectRegion};
 
@@ -24,6 +25,16 @@ pub enum FaceChange {
     /// It is not a face: it goes, and stays away when the photo is looked
     /// at again.
     NotAFace,
+    /// It is not this person: the name is not suggested for it again.
+    NotPerson { name: String },
+}
+
+/// A face of `photo_faces`, as the page showed it.
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
+pub struct FaceIn {
+    #[ts(type = "number")]
+    pub photo: i64,
+    pub region: ObjectRegion,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -40,6 +51,8 @@ pub struct FaceStep {
     before: Before,
     /// The photo's People, when the change touched them.
     people: Option<Vec<String>>,
+    /// The name it was said not to be.
+    refused: Option<String>,
 }
 
 /// The face as the page showed it. A face the file names is the file's.
@@ -92,13 +105,26 @@ pub fn change(
     shown: ObjectRegion,
     action: FaceChange,
 ) -> AppResult<u64> {
+    change_all(
+        album,
+        vec![FaceIn {
+            photo,
+            region: shown,
+        }],
+        action,
+    )
+}
+
+/// The same for several faces: one Undo step, and all of them or none.
+pub fn change_all(album: &Album, faces: Vec<FaceIn>, action: FaceChange) -> AppResult<u64> {
     if let Some(message) = album.db().view_only_message() {
         return Err(AppError::new(ErrorCode::ViewOnly, message));
     }
-    if !album
-        .index()
-        .read(|v| u32::try_from(photo).is_ok_and(|id| v.get(id).is_some()))
-    {
+    if !album.index().read(|v| {
+        faces
+            .iter()
+            .all(|f| u32::try_from(f.photo).is_ok_and(|id| v.get(id).is_some()))
+    }) {
         return Err(gone());
     }
     let name = match &action {
@@ -108,62 +134,111 @@ pub fn change(
         ),
         _ => None,
     };
-    let step = album.write_photos(move |tx, touched| {
-        key(tx, photo)?.ok_or_else(gone)?;
-        let before = read(tx, photo, &shown)?;
-        let old = only_name(tx, photo, shown.id, &before)?;
-        let (people, spelled) = typed::change_people(tx, photo, name.as_deref(), old.as_deref())?;
-        let (origin, state, label) = match action {
-            FaceChange::Name { .. } => ("person", "confirmed", spelled),
-            FaceChange::Unname => ("model", "found", Some("face".to_owned())),
-            FaceChange::NotAFace => ("person", "removed", Some("face".to_owned())),
-        };
-        tx.execute(
-            "UPDATE regions SET origin = ?1, state = ?2, label = ?3,
-                    person_id = (SELECT id FROM people WHERE name = ?3 AND ?2 = 'confirmed')
-              WHERE id = ?4",
-            params![origin, state, label, shown.id],
-        )
-        .map_err(failed)?;
-        relabel(tx, photo)?;
-        touched.photo(photo);
-        Ok(FaceStep {
-            photo,
-            face: Spot::of(&shown, Kind::Face),
-            before,
-            people,
-        })
+    let steps = album.write_photos(move |tx, touched| {
+        faces
+            .iter()
+            .map(|f| one(tx, touched, f, &action, name.as_deref()))
+            .collect::<AppResult<Vec<_>>>()
     })?;
-    album.undo().push(Step::Face(step));
+    album.undo().push(Step::Face(steps));
     Ok(album.next_revision())
 }
 
-pub fn restore(album: &Album, step: &FaceStep) -> AppResult<Vec<i64>> {
-    let step = step.clone();
-    album.write_photos(move |tx, touched| {
-        if key(tx, step.photo)?.is_none() {
-            return Ok(Vec::new());
+fn one(
+    tx: &Transaction<'_>,
+    touched: &mut Touched,
+    FaceIn {
+        photo,
+        region: shown,
+    }: &FaceIn,
+    action: &FaceChange,
+    name: Option<&str>,
+) -> AppResult<FaceStep> {
+    let photo = *photo;
+    key(tx, photo)?.ok_or_else(gone)?;
+    let before = read(tx, photo, shown)?;
+    if let FaceChange::NotPerson { name } = action {
+        super::likeness::refuse(tx, shown.id, name)?;
+        touched.photo(photo);
+        return Ok(FaceStep {
+            photo,
+            face: Spot::of(shown, Kind::Face),
+            before,
+            people: None,
+            refused: Some(name.clone()),
+        });
+    }
+    let old = only_name(tx, photo, shown.id, &before)?;
+    let (people, spelled) = typed::change_people(tx, photo, name, old.as_deref())?;
+    let (origin, state, label) = match action {
+        FaceChange::Name { .. } => ("person", "confirmed", spelled),
+        FaceChange::Unname | FaceChange::NotPerson { .. } => {
+            ("model", "found", Some("face".to_owned()))
         }
-        if let Some(people) = &step.people {
-            typed::put_people(tx, step.photo, people)?;
-        }
-        // Nothing to put back when the file changed since and the face went.
-        let face = step.face.find(tx, step.photo)?;
-        tx.execute(
-            "UPDATE regions SET origin = ?1, state = ?2, label = ?3,
+        FaceChange::NotAFace => ("person", "removed", Some("face".to_owned())),
+    };
+    tx.execute(
+        "UPDATE regions SET origin = ?1, state = ?2, label = ?3,
                     person_id = (SELECT id FROM people WHERE name = ?3 AND ?2 = 'confirmed')
-              WHERE id = ?4 AND photo_id = ?5 AND kind = 'face'",
-            params![
-                step.before.origin,
-                step.before.state,
-                step.before.label,
-                face,
-                step.photo
-            ],
+              WHERE id = ?4",
+        params![origin, state, label, shown.id],
+    )
+    .map_err(failed)?;
+    relabel(tx, photo)?;
+    touched.photo(photo);
+    Ok(FaceStep {
+        photo,
+        face: Spot::of(shown, Kind::Face),
+        before,
+        people,
+        refused: None,
+    })
+}
+
+pub fn restore(album: &Album, steps: &[FaceStep]) -> AppResult<Vec<i64>> {
+    let steps = steps.to_vec();
+    album.write_photos(move |tx, touched| {
+        let mut out = Vec::new();
+        // Two faces of one photo: the last change goes first.
+        for step in steps.iter().rev() {
+            if back(tx, touched, step)? && !out.contains(&step.photo) {
+                out.push(step.photo);
+            }
+        }
+        Ok(out)
+    })
+}
+
+fn back(tx: &Transaction<'_>, touched: &mut Touched, step: &FaceStep) -> AppResult<bool> {
+    if key(tx, step.photo)?.is_none() {
+        return Ok(false);
+    }
+    if let Some(people) = &step.people {
+        typed::put_people(tx, step.photo, people)?;
+    }
+    // Nothing to put back when the file changed since and the face went.
+    let face = step.face.find(tx, step.photo)?;
+    if let Some(name) = &step.refused {
+        tx.execute(
+            "DELETE FROM face_refusals WHERE region_id = ?1 AND name = ?2",
+            params![face, name],
         )
         .map_err(failed)?;
-        relabel(tx, step.photo)?;
-        touched.photo(step.photo);
-        Ok(vec![step.photo])
-    })
+    }
+    tx.execute(
+        "UPDATE regions SET origin = ?1, state = ?2, label = ?3,
+                    person_id = (SELECT id FROM people WHERE name = ?3 AND ?2 = 'confirmed')
+              WHERE id = ?4 AND photo_id = ?5 AND kind = 'face'",
+        params![
+            step.before.origin,
+            step.before.state,
+            step.before.label,
+            face,
+            step.photo
+        ],
+    )
+    .map_err(failed)?;
+    relabel(tx, step.photo)?;
+    touched.photo(step.photo);
+    Ok(true)
 }

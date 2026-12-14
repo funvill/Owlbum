@@ -115,7 +115,7 @@ export function BoxCorrections({
 
   return <>
     {active !== undefined && corners.length > 0 && mode === null && draft === null && (
-      <BoxCard key={active.id} box={active} at={edges} editable={editable} busy={busy || looking} foundBy={foundBy}
+      <BoxCard key={active.id} photo={photo} box={active} at={edges} editable={editable} busy={busy || looking} foundBy={foundBy}
         onCheck={(checked) => void submit(active, { kind: checked ? "confirm" : "unconfirm" })}
         onWrong={() => void submit(active, { kind: "remove" })}
         onRename={() => setDraft({ region: active, label: active.label, rect: active })}

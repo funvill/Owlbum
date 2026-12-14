@@ -48,14 +48,18 @@ fn term_words(term: &str) -> Vec<&str> {
 }
 
 /// The terms of the search text, each the list of its words. Empty when
-/// the text is not a filter (under the minimum length).
+/// the text is not a filter (under the minimum length). Every term has to
+/// match anyway, so "Steven and John" is the two names (issue 356); in
+/// quotes, or with nothing before it, the word is searched for.
 fn terms(search: &str) -> Vec<Vec<&str>> {
     if !support::is_search(Some(search)) {
         return Vec::new();
     }
     words(search)
         .into_iter()
-        .map(term_words)
+        .enumerate()
+        .filter(|(i, w)| *i == 0 || !w.eq_ignore_ascii_case("and"))
+        .map(|(_, w)| term_words(w))
         .filter(|t| !t.is_empty())
         .collect()
 }
@@ -160,6 +164,18 @@ mod tests {
             fts_query(r#"say "hi"#).as_deref(),
             Some(r#""say"* AND "hi"*"#)
         );
+    }
+
+    #[test]
+    fn and_between_two_terms_is_left_out() {
+        for t in ["Steven and John", "Steven AND John", "Steven John"] {
+            assert_eq!(fts_query(t).as_deref(), Some(r#""Steven"* AND "John"*"#));
+        }
+        assert_eq!(
+            fts_query(r#"salt "and" pepper"#).as_deref(),
+            Some(r#""salt"* AND "and"* AND "pepper"*"#)
+        );
+        assert_eq!(fts_query("and").as_deref(), Some(r#""and"*"#));
     }
 
     #[test]

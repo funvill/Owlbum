@@ -9,6 +9,7 @@
 use image::{RgbImage, imageops};
 
 use super::results::{Described, ObjectCount, Scoring};
+use super::sface::Marks;
 use crate::regions::{Found, Kind, Rect};
 
 /// What a photo with faces is found by: `object:face`.
@@ -120,6 +121,8 @@ pub struct Face {
     pub top: f32,
     pub right: f32,
     pub bottom: f32,
+    /// Its eyes, nose and mouth corners.
+    pub marks: Marks,
 }
 
 /// One stride's outputs: the two scores of each cell, and its box.
@@ -128,6 +131,7 @@ pub struct Cells<'a> {
     pub class: &'a [f32],
     pub object: &'a [f32],
     pub boxes: &'a [f32],
+    pub marks: &'a [f32],
 }
 
 /// The faces of one stride of a look scoring at least `threshold`.
@@ -143,7 +147,11 @@ pub fn decode(
 ) -> Result<Vec<Face>, String> {
     let across = (SIDE / cells.stride) as usize;
     let count = across * across;
-    if cells.class.len() != count || cells.object.len() != count || cells.boxes.len() != count * 4 {
+    if cells.class.len() != count
+        || cells.object.len() != count
+        || cells.boxes.len() != count * 4
+        || cells.marks.len() != count * 10
+    {
         return Err("the face detector returned damaged scores or boxes".into());
     }
     let stride = cells.stride as f32;
@@ -165,6 +173,13 @@ pub fn decode(
             top: y(cy - h / 2.0),
             right: x(cx + w / 2.0),
             bottom: y(cy + h / 2.0),
+            marks: std::array::from_fn(|n| {
+                let m = &cells.marks[i * 10 + n * 2..][..2];
+                (
+                    x(((i % across) as f32 + m[0]) * stride),
+                    y(((i / across) as f32 + m[1]) * stride),
+                )
+            }),
         };
         // A face a part's edge cuts is whole in the next part, or in the
         // whole picture.
@@ -198,8 +213,14 @@ pub fn once(mut faces: Vec<Face>) -> Vec<Face> {
     kept
 }
 
-/// The faces of every look as a tagger's result.
-pub fn result(faces: Vec<Face>, (width, height): (u32, u32), scoring: &Scoring) -> Described {
+/// The faces of every look as a tagger's result, with what `likeness` makes
+/// of each.
+pub fn result(
+    faces: Vec<Face>,
+    (width, height): (u32, u32),
+    scoring: &Scoring,
+    mut likeness: impl FnMut(&Face) -> Option<Vec<f32>>,
+) -> Described {
     let (w, h) = (f64::from(width), f64::from(height));
     let found: Vec<Found> = once(faces)
         .into_iter()
@@ -208,14 +229,16 @@ pub fn result(faces: Vec<Face>, (width, height): (u32, u32), scoring: &Scoring) 
                 (f64::from(f.left) / w, f64::from(f.top) / h),
                 (f64::from(f.right) / w, f64::from(f.bottom) / h),
             )?;
-            Some(Found {
-                label: LABEL.to_owned(),
-                score: Some(f.score),
-                at,
-                kind: Kind::Face,
-            })
+            Some((f, at))
         })
         .take(scoring.max)
+        .map(|(f, at)| Found {
+            label: LABEL.to_owned(),
+            score: Some(f.score),
+            at,
+            kind: Kind::Face,
+            likeness: likeness(&f),
+        })
         .collect();
     Described {
         description: None,
@@ -298,6 +321,7 @@ mod tests {
             class: &out.0,
             object: &out.1,
             boxes: &out.2,
+            marks: &[0.5; 4000],
         };
         decode(&cells, look, size, THRESHOLD).unwrap()
     }
@@ -312,6 +336,7 @@ mod tests {
         let close = |a: f32, b: f32| (a - b).abs() < 0.01;
         assert!(close(f.left, 160.0) && close(f.right, 288.0), "{f:?}");
         assert!(close(f.top, 96.0) && close(f.bottom, 224.0), "{f:?}");
+        assert!(close(f.marks[4].0, 224.0) && close(f.marks[4].1, 160.0));
         // Too unsure, or not a number.
         for (c, b) in [(0.4, 0.5), (f32::NAN, 0.5), (0.9, f32::NAN)] {
             let out = one(43, c, 1.0, [b, 0.5, 0.0, 0.0]);
@@ -322,6 +347,7 @@ mod tests {
             class: &[],
             object: &[],
             boxes: &[],
+            marks: &[],
         };
         assert!(decode(&short, &look, (1280, 1280), 0.7).is_err());
     }
@@ -344,6 +370,7 @@ mod tests {
             top: 0.0,
             right,
             bottom: 100.0,
+            marks: [(0.0, 0.0); 5],
         };
         let faces = vec![
             face(0.8, 5.0, 105.0),
@@ -352,15 +379,17 @@ mod tests {
             face(0.75, 0.0, 25.0),
             face(0.85, 110.0, 210.0),
         ];
-        let d = result(faces.clone(), (1000, 1000), &ALL);
+        let d = result(faces.clone(), (1000, 1000), &ALL, |_| None);
         assert_eq!(d.objects[0].count, 2);
         assert_eq!(d.found[0].score, Some(0.9));
         assert_eq!(d.found[1].at.x, 0.11);
         assert!(d.found.iter().all(|f| f.kind == Kind::Face));
         let one = Scoring { max: 1, ..ALL };
-        assert_eq!(result(faces, (1000, 1000), &one).found.len(), 1);
+        assert_eq!(result(faces, (1000, 1000), &one, |_| None).found.len(), 1);
         assert!(
-            result(Vec::new(), (1000, 1000), &ALL).objects.is_empty(),
+            result(Vec::new(), (1000, 1000), &ALL, |_| None)
+                .objects
+                .is_empty(),
             "no chip for a photo with no face"
         );
     }

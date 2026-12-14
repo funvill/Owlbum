@@ -140,6 +140,7 @@ pub fn found_objects(raw: &str) -> Vec<Found> {
                 score: None,
                 at: Rect::between((at(left), at(top)), (at(right), at(bottom)))?,
                 kind: crate::regions::Kind::Object,
+                likeness: None,
             })
         })
         .collect()

@@ -74,8 +74,11 @@ mod tests {
             Some("https://creativecommons.org/licenses/by-nc/4.0/")
         );
         for model in crate::tagging::catalogue::MODELS {
-            let url = address(model.licence.as_str(), "").expect("a catalogue licence has a text");
-            assert!(!url.contains("huggingface.co"));
+            // The page makes one link of each part of "MIT AND Apache-2.0".
+            for part in model.licence.as_str().split(" AND ") {
+                let url = address(part, "").expect("a catalogue licence has a text");
+                assert!(!url.contains("huggingface.co"));
+            }
         }
     }
 

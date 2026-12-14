@@ -328,11 +328,15 @@ fn check_program(name: String, draft: &TaggerDraft) -> Result<TaggerDraft, AppEr
 pub fn from_value(value: &Value) -> Vec<Tagger> {
     let mut out: Vec<Tagger> = Vec::new();
     for v in value.as_array().into_iter().flatten() {
-        if let Ok(t) = serde_json::from_value::<Tagger>(v.clone())
+        if let Ok(mut t) = serde_json::from_value::<Tagger>(v.clone())
             && !t.id.is_empty()
             && t.id != COLOUR_ID
             && !out.iter().any(|o| o.id == t.id)
         {
+            // The face model of test build 0.2.23, which could not compare.
+            if t.model_id.as_deref() == Some("yunet-2023mar") {
+                t.model_id = Some("yunet-sface".into());
+            }
             out.push(t);
         }
     }

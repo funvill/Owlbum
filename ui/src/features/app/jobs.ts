@@ -128,7 +128,7 @@ export function choicesFor(job: JobId, models: readonly ModelInfo[]): Choice[] {
     ];
   }
   if (job === "faces") {
-    return modelsOf(models, "find_faces").map((m) => choiceOf(m, w["yunet-2023mar"], m.id === "yunet-2023mar"));
+    return modelsOf(models, "find_faces").map((m) => choiceOf(m, w["yunet-sface"], m.id === "yunet-sface"));
   }
   const own = job === "tags" ? "clip-base-q8" : "florence2-base-q8";
   const notes: Record<string, string> = w;

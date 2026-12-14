@@ -25,7 +25,7 @@ use super::classify::{self, Spec};
 use super::results::{self, Classified, Described, KeywordScore, Keyworded, Scoring};
 use super::vocabulary::VOCABULARY;
 use super::zeroshot;
-use super::{detect, yunet};
+use super::{detect, sface, yunet};
 use crate::regions::Rect;
 
 static LIBRARY: OnceLock<PathBuf> = OnceLock::new();
@@ -1116,12 +1116,15 @@ impl Detector {
 struct Yunet {
     session: Session,
     input: String,
+    /// SFace, which compares the faces found.
+    compare: Session,
+    compare_input: String,
 }
 
 impl Yunet {
-    /// Its outputs for a stride: class score, object score and box.
-    fn outputs(stride: u32) -> [String; 3] {
-        ["cls", "obj", "bbox"].map(|name| format!("{name}_{stride}"))
+    /// Its outputs for a stride: class score, object score, box and points.
+    fn outputs(stride: u32) -> [String; 4] {
+        ["cls", "obj", "bbox", "kps"].map(|name| format!("{name}_{stride}"))
     }
 
     fn load(model: &ModelChoice, dir: &Path, threads: usize) -> Result<Self, BackendError> {
@@ -1138,7 +1141,16 @@ impl Yunet {
             return Err(load_err("it is not the face detector Owlbum knows"));
         };
         let input = input.name().to_owned();
-        Ok(Self { session, input })
+        let compare = self::session(dir, super::catalogue::SFACE_FILE, threads)?;
+        let Some(compare_input) = compare.inputs().first().map(|i| i.name().to_owned()) else {
+            return Err(load_err("it is not the face model Owlbum knows"));
+        };
+        Ok(Self {
+            session,
+            input,
+            compare,
+            compare_input,
+        })
     }
 
     fn detect(
@@ -1173,6 +1185,7 @@ impl Yunet {
                     class: read(&names[0])?,
                     object: read(&names[1])?,
                     boxes: read(&names[2])?,
+                    marks: read(&names[3])?,
                 };
                 faces.extend(
                     yunet::decode(&cells, &look, size, scoring.threshold)
@@ -1180,7 +1193,31 @@ impl Yunet {
                 );
             }
         }
-        Ok(yunet::result(faces, size, scoring))
+        let mut failed = None;
+        let found = yunet::result(faces, size, scoring, |face| {
+            if failed.is_some() {
+                return None;
+            }
+            let input = sface::tensor(image.rgb, &face.marks)?;
+            let run = || {
+                deadline.check()?;
+                let input = Tensor::from_array(input).map_err(lost)?;
+                let out = self
+                    .compare
+                    .run_with_options(
+                        ort::inputs![self.compare_input.as_str() => input],
+                        &dog.options,
+                    )
+                    .map_err(run_err(deadline))?;
+                let (_, raw) = out[0].try_extract_tensor::<f32>().map_err(lost)?;
+                Ok(sface::vector(raw))
+            };
+            run().unwrap_or_else(|e| {
+                failed = Some(e);
+                None
+            })
+        });
+        failed.map_or(Ok(found), Err)
     }
 }
 
@@ -1804,7 +1841,7 @@ mod tests {
             return;
         };
         let model = super::super::catalogue::Catalogue::real()
-            .get("yunet-2023mar")
+            .get("yunet-sface")
             .unwrap();
         let scoring = Scoring {
             threshold: yunet::THRESHOLD,

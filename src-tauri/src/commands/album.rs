@@ -13,6 +13,7 @@ use owlbum_core::info::fields::{self, Field, FieldsChanged};
 use owlbum_core::info::typed::{self, PersonCount};
 use owlbum_core::organise::tidy::{self, TidyFolder, TidyRemoved};
 use owlbum_core::readback::InfoReadBack;
+use owlbum_core::regions::gallery::{self, AlbumFaces};
 use owlbum_core::scan::report::{ScanErrors, ScanReport, UnsupportedFiles};
 use owlbum_core::scan::{AlbumOpened, AlbumStatus, Request, ScanProgress};
 use owlbum_core::sidecar::{self, SidecarStatus};
@@ -28,6 +29,8 @@ area! {
         album_fields_set,
         album_open,
         album_people,
+        album_faces,
+        album_faces_delete,
         album_rescan,
         album_scan_cancel,
         album_scan_errors,
@@ -241,6 +244,28 @@ command! {
     pub async fn album_people(; session: State<'_, Session>) -> Vec<PersonCount> {
         let scanner = session.queries()?.0;
         off_main(text::photo::READING_DETAIL, move || typed::album_people(scanner.album())).await
+    }
+}
+
+command! {
+    /// Every face in the album with who it might be: the Faces page
+    /// (docs/07-tagging.md, "Faces"; issue 356).
+    pub async fn album_faces(; session: State<'_, Session>) -> AlbumFaces {
+        let scanner = session.queries()?.0;
+        off_main(text::photo::READING_DETAIL, move || gallery::album_faces(scanner.album())).await
+    }
+}
+
+command! {
+    /// Deletes everything Owlbum made of faces in this album. People stay
+    /// on the photos. It cannot be undone.
+    pub async fn album_faces_delete<R: Runtime>(; app: AppHandle<R>) -> u64 {
+        let (scanner, _) = app.state::<Session>().queries()?;
+        let revision = off_main(text::album::WRITING_DATABASE, move || gallery::delete(scanner.album())).await?;
+        let _ = crate::events::emit(&app, &AlbumChanged {
+            revision, reason: ChangeReason::Info, rekeyed: Vec::new(),
+        });
+        Ok(revision)
     }
 }
 

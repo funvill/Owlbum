@@ -2,6 +2,7 @@
 // run scripts/bindings.sh after changing a command, an event or a type.
 
 import type { AlbumChanged } from "./AlbumChanged";
+import type { AlbumFaces } from "./AlbumFaces";
 import type { AlbumOpened } from "./AlbumOpened";
 import type { AlbumStatus } from "./AlbumStatus";
 import type { Field } from "./Field";
@@ -21,6 +22,8 @@ import type { UnsupportedFiles } from "./UnsupportedFiles";
 export type AlbumCommands = {
   album_close: { args: Record<string, never>; result: null };
   album_copy_not_shown: { args: Record<string, never>; result: number };
+  album_faces: { args: Record<string, never>; result: AlbumFaces };
+  album_faces_delete: { args: Record<string, never>; result: number };
   album_fields: { args: Record<string, never>; result: Array<Field> };
   album_fields_set: { args: { fields: Array<Field> }; result: FieldsChanged };
   album_open: { args: { path: string; options: OpenOptions | null }; result: AlbumOpened };

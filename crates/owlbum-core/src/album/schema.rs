@@ -62,6 +62,10 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 9,
         sql: include_str!("migrations/0009_regions.sql"),
     },
+    Migration {
+        version: 10,
+        sql: include_str!("migrations/0010_face_vectors.sql"),
+    },
 ];
 
 /// The newest schema version this program knows.
@@ -230,7 +234,7 @@ mod tests {
         for (i, m) in MIGRATIONS.iter().enumerate() {
             assert_eq!(m.version as usize, i + 1);
         }
-        assert_eq!(CURRENT_VERSION, 9);
+        assert_eq!(CURRENT_VERSION, 10);
     }
 
     #[test]
@@ -240,14 +244,16 @@ mod tests {
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 9,
+                version: 10,
                 from: 0
             }
         );
-        assert_eq!(version(&conn).unwrap(), 9);
+        assert_eq!(version(&conn).unwrap(), 10);
         assert_eq!(
             table_names(&conn),
             [
+                "face_refusals",
+                "face_vectors",
                 "field_values",
                 "field_values_field",
                 "fields",
@@ -301,8 +307,8 @@ mod tests {
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 9,
-                from: 9
+                version: 10,
+                from: 10
             }
         );
     }
@@ -319,8 +325,9 @@ mod tests {
             MIGRATIONS[6],
             MIGRATIONS[7],
             MIGRATIONS[8],
+            MIGRATIONS[9],
             Migration {
-                version: 10,
+                version: 11,
                 sql: "ALTER TABLE photos ADD COLUMN extra TEXT;",
             },
         ];
@@ -330,8 +337,8 @@ mod tests {
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 10,
-                from: 9
+                version: 11,
+                from: 10
             }
         );
         conn.prepare("SELECT extra FROM photos").unwrap();
@@ -361,10 +368,10 @@ mod tests {
     fn a_newer_database_is_reported_and_not_written() {
         let mut conn = Connection::open_in_memory().unwrap();
         migrate_with(&mut conn, MIGRATIONS, fixed_meta).unwrap();
-        conn.pragma_update(None, "user_version", 10).unwrap();
+        conn.pragma_update(None, "user_version", 11).unwrap();
         let state = migrate_with(&mut conn, MIGRATIONS, || panic!("not asked")).unwrap();
-        assert_eq!(state, SchemaState::Newer { version: 10 });
-        assert_eq!(version(&conn).unwrap(), 10);
+        assert_eq!(state, SchemaState::Newer { version: 11 });
+        assert_eq!(version(&conn).unwrap(), 11);
     }
 
     #[test]
@@ -566,7 +573,7 @@ Windy day"
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 9,
+                version: 10,
                 from: 2
             }
         );
@@ -645,7 +652,7 @@ Windy day"
         assert_eq!(
             state,
             SchemaState::Current {
-                version: 9,
+                version: 10,
                 from: 5
             }
         );

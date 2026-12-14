@@ -460,6 +460,7 @@ impl TagBackend for FakeBackend {
                                 h: 0.5,
                             },
                             kind: crate::regions::Kind::Object,
+                            likeness: None,
                         })
                         .to_vec()
                 })
@@ -495,17 +496,24 @@ impl TagBackend for FakeBackend {
         let m = self.run(Method::Detect, model, image, deadline)?;
         // Two faces side by side, in any picture.
         if m.method == Method::FindFaces {
+            // In every picture, the same two people.
             let face = |left: f32| yunet::Face {
                 score: 0.9,
                 left,
                 top: 20.0,
                 right: left + 20.0,
                 bottom: 50.0,
+                marks: [(left, 20.0); 5],
             };
             return Ok(yunet::result(
                 vec![face(10.0), face(60.0)],
                 (100, 100),
                 scoring,
+                |f| {
+                    let mut v = vec![0.0; super::sface::DIM];
+                    v[usize::from(f.left > 50.0)] = 1.0;
+                    Some(v)
+                },
             ));
         }
         let labels: Vec<String> = words(image.name).into_iter().take(scoring.max).collect();
@@ -530,6 +538,7 @@ impl TagBackend for FakeBackend {
                         h: 0.4,
                     },
                     kind: crate::regions::Kind::Object,
+                    likeness: None,
                 })
                 .collect(),
         })
@@ -605,6 +614,7 @@ impl TagBackend for FakeBackend {
                     h: 0.75,
                 },
                 kind: crate::regions::Kind::Part,
+                likeness: None,
             })
             .collect();
         Ok(Classified { keywords, parts })

@@ -385,7 +385,8 @@ pub fn take_from_copies(
             )
             .map_err(failed)?;
             // A copy holds the same picture, so its boxes fit as they are.
-            let found = regions::found(tx, c, (&tagger, &model))?;
+            let mut found = regions::found(tx, c, (&tagger, &model))?;
+            regions::likeness::fill(tx, c, &model, &mut found)?;
             regions::replace_found(tx, id, (&tagger, &model), &found)?;
             tx.execute(
                 "INSERT OR REPLACE INTO vectors (photo_id, model_id, dim, vector)
@@ -740,6 +741,7 @@ mod tests {
                         h: 0.5,
                     },
                     kind: crate::regions::Kind::Object,
+                    likeness: None,
                 })
                 .collect(),
             options_hash: Some("h".into()),

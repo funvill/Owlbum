@@ -1,7 +1,9 @@
 import { useEffect } from "react";
 import { albumText } from "../../text/album";
 import { useGridStore } from "../grid";
+import { FacesPage, closeFaces, useFacesPage } from "../faces";
 import { imageCache } from "../preview";
+import { viewOnlyReason } from "./banners";
 import { walkingLabel } from "./reading";
 import { Review } from "./Review";
 import { useAlbumStore } from "./session";
@@ -36,6 +38,8 @@ const scanRunning = () => {
 export function Body() {
   const state = useAlbumStore(bodyState);
   const opening = useAlbumStore((s) => s.opening);
+  const faces = useFacesPage((s) => s.open);
+  const editable = useAlbumStore((s) => s.status !== null && viewOnlyReason(s.status) === null);
   const dropOver = useAlbumStore((s) => s.dropOver);
   const albumOpen = useAlbumStore((s) => s.status !== null);
   const firstScan = useAlbumStore((s) => s.firstScan);
@@ -46,6 +50,7 @@ export function Body() {
     if (albumOpen) return;
     useGridStore.getState().stop();
     imageCache().clear();
+    closeFaces();
   }, [albumOpen]);
 
   return (
@@ -54,7 +59,7 @@ export function Body() {
       {state === "opening" && <p className="ow-body__message">{albumText.opening(opening?.name ?? "")}</p>}
       {state === "looking" && <p className="ow-body__message">{walkingLabel(firstScan)}</p>}
       {state === "empty" && <p className="ow-body__message">{albumText.noPhotos}</p>}
-      {state === "review" && <Review busy={scanRunning} />}
+      {state === "review" && (faces ? <FacesPage editable={editable} /> : <Review busy={scanRunning} />)}
       {dropOver && (
         <div className="ow-drop" role="status">
           {albumText.dropHere}

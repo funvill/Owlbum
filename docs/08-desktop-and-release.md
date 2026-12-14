@@ -146,6 +146,7 @@ There is no menu bar (owner's feedback on 0.1.4, #197). A **More** button (`⋯`
 | Close folder | `Ctrl+W` | Closes the album and shows the start screen (see [Browsing](04-browsing.md)). Disabled when no album is open. The top bar has no Close folder button (#263). |
 | Rescan | none | Rescans the open album (see [Media and scanning](03-media-and-scanning.md)). Disabled when no album is open. |
 | Tidy… | none | Opens the Tidy dialog (see [Organising](05-organising.md)). Disabled when no album is open, and in a view-only album, with the reason. |
+| Faces | none | Opens the Faces page (see [Tagging](07-tagging.md#faces); #356). Disabled when no album is open. |
 | separator | | |
 | Thumbnails (checkbox) | `T` | Shows or hides the thumbnails (`panel.grid_shown`; #185, see [Browsing](04-browsing.md#hiding-and-moving-the-panels)). |
 | Details panel (checkbox) | `I` | Shows or hides the details panel (`panel.details_shown`). |

@@ -39,6 +39,19 @@
   background: var(--accent-strong);
 }
 
+.ow-chip__press {
+  min-height: var(--size-target);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+}
+
+.ow-chip__press:hover {
+  text-decoration: underline;
+}
+
 .ow-chip__remove {
   display: inline-grid;
   place-items: center;

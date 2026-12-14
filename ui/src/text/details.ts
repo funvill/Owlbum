@@ -132,6 +132,8 @@ export const detailsText = {
   latRange: "Latitude must be between -90 and 90.",
   lonRange: "Longitude must be between -180 and 180.",
   bothNeeded: "Enter both latitude and longitude.",
+  personOn: (name: string) => `Show only photos with ${name}`,
+  personOff: (name: string) => `Stop showing only photos with ${name}`,
   nameNeedsPlace: "Add a latitude and longitude for this place, or clear the name.",
 };
 

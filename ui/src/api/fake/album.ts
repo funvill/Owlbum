@@ -79,6 +79,8 @@ export function fakeFields(): Field[] {
  */
 export const albumHandlers: AreaHandlers<AlbumCommands> = {
   album_people: () => [],
+  album_faces: () => ({ faces: [], waiting: 0 }),
+  album_faces_delete: () => 2,
   album_fields: () => fakeFields(),
   album_fields_set: ({ fields }) => ({
     fields: fields.map((f, i) => ({ ...f, id: f.id === "" ? `f-0000000${i}` : f.id })),

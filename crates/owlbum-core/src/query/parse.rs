@@ -431,7 +431,18 @@ pub fn parse(text: &str, last: bool, filter: &Filter, names: &mut dyn Names) -> 
         album_taggers: None,
     };
     let mut kept: Vec<&str> = Vec::new();
-    for &word in finished {
+    for (i, &word) in finished.iter().enumerate() {
+        // "person:Ann and person:Bo": the word only joins the filters.
+        if word.eq_ignore_ascii_case("and")
+            && [i.checked_sub(1), Some(i + 1)]
+                .into_iter()
+                .flatten()
+                .filter_map(|n| finished.get(n))
+                .any(|w| p.key(w).is_some())
+        {
+            p.out.taken = true;
+            continue;
+        }
         let Some((key, value)) = p.key(word) else {
             kept.push(word);
             continue;
@@ -645,6 +656,22 @@ mod tests {
 
     fn run(text: &str, last: bool) -> ParsedBox {
         parse(text, last, &Filter::default(), &mut Fake { asked: 0 })
+    }
+
+    #[test]
+    fn and_between_filter_words_is_not_searched_for() {
+        for (text, last) in [
+            ("person:ann and person:bo", true),
+            ("person:ann AND person:bo ", false),
+        ] {
+            let r = run(text, last);
+            assert_eq!(r.add_people, ["Ann", "Bo"]);
+            assert_eq!((r.search, r.rest.as_str()), (None, ""));
+        }
+        // The first name became a chip when its space was typed.
+        assert_eq!(run("and person:bo ", false).search, None);
+        // Between plain words it stays in the box; the search leaves it out.
+        assert_eq!(run("salt and pepper", true).rest, "salt and pepper");
     }
 
     #[test]

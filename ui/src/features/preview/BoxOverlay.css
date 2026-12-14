@@ -60,18 +60,6 @@
   color: var(--muted);
 }
 
-.ow-face-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.ow-face-form__names {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
 .ow-box-card__actions {
   display: flex;
   align-items: center;

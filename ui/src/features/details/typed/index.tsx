@@ -15,7 +15,8 @@ import type { PersonCount } from "../../../api/bindings/PersonCount";
 import type { PhotoDetail } from "../../../api/bindings/PhotoDetail";
 import type { Field } from "../../../api/bindings/Field";
 import type { InfoPatch } from "../../../api/bindings/InfoPatch";
-import { Checkbox, Chip, IconButton } from "../../../controls";
+import { Checkbox, Chip, IconButton, Tooltip } from "../../../controls";
+import { useGridStore } from "../../grid";
 import { fieldsIn } from "../albumFields";
 import { Icon } from "../../../icons";
 import { detailsText as t } from "../../../text/details";
@@ -324,6 +325,28 @@ export function OwnField({ detail, disabledReason, saver, field }: TypedProps & 
   );
 }
 
+const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/**
+ * A person on the photo. Pressing the name shows the photos with them, as a
+ * keyword's chip does; a second person narrows it to the photos with both
+ * (owner's feedback on 0.2.23, issue 356).
+ */
+function PersonChip({ name, onRemove }: { name: string; onRemove: (() => void) | undefined }) {
+  const on = useGridStore((s) => (s.query.filter.people ?? []).some((p) => sameName(p, name)));
+  const toggle = () => {
+    const grid = useGridStore.getState();
+    const { people = [], ...filter } = grid.query.filter;
+    const next = on ? people.filter((p) => !sameName(p, name)) : [...people, name];
+    grid.setQuery({ ...grid.query, filter: next.length === 0 ? filter : { ...filter, people: next } });
+  };
+  return (
+    <Tooltip text={on ? t.personOff(name) : t.personOn(name)}>
+      <Chip label={name} active={on} pressed={on} onClick={toggle} onRemove={onRemove} />
+    </Tooltip>
+  );
+}
+
 /** The People section's body: chips, and a box with suggestions. */
 export function PeopleField({ detail, disabledReason, saver }: TypedProps) {
   const id = useId();
@@ -418,9 +441,9 @@ export function PeopleField({ detail, disabledReason, saver }: TypedProps) {
       {names.length > 0 && (
         <div className="ow-details__chips">
           {names.map((name) => (
-            <Chip
+            <PersonChip
               key={name}
-              label={name}
+              name={name}
               onRemove={disabled ? undefined : () => send(names.filter((n) => n !== name))}
             />
           ))}

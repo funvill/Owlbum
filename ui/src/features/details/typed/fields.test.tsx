@@ -12,6 +12,7 @@ import { fakeDetail } from "../../../api/fake/photo";
 import { useToasts } from "../../../controls";
 import { useAlbumStore } from "../../album";
 import { useSettingsStore } from "../../app";
+import { useGridStore } from "../../grid";
 import { DetailsPanel, type CurrentPhoto } from "../DetailsPanel";
 
 const initialAlbum = useAlbumStore.getState();
@@ -239,11 +240,25 @@ describe("typed fields", () => {
       { people: ["Ann Lee", "Bob"] },
       { people: ["Ann Lee", "Bob", "Cy"] },
     ]);
-    await user.click(screen.getByRole("button", { name: /Bob/ }));
+    await user.click(screen.getByRole("button", { name: /Remove.*Bob/i }));
     expect(patches(fake).at(-1)?.patch).toEqual({ people: ["Ann Lee", "Cy"] });
     await user.click(box);
     await user.keyboard("{Backspace}{Backspace}");
     expect(patches(fake).at(-1)?.patch).toEqual({ people: null });
+  });
+
+  it("shows the photos with a person when the name is pressed, and with both for two (issue 356)", async () => {
+    const user = userEvent.setup();
+    setup({ id: 1 }, withDetail({ people: ["Ann", "Bob"] }));
+    const people = () => useGridStore.getState().query.filter.people;
+    await user.click(await screen.findByRole("button", { name: "Ann" }));
+    expect(people()).toEqual(["Ann"]);
+    await user.click(screen.getByRole("button", { name: "Bob" }));
+    expect(people()).toEqual(["Ann", "Bob"]);
+    expect(screen.getByRole("button", { name: "Bob" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "Ann" }));
+    await user.click(screen.getByRole("button", { name: "Bob" }));
+    expect(people()).toBeUndefined();
   });
 
   it("suggests the album's names not on the photo and narrows them as you type", async () => {

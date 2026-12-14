@@ -234,8 +234,8 @@ export const taggingSettingsText = {
       bioclip: "Names 11,000 birds and 20,000 insects. Its first start reads the whole list once, from a few minutes to an hour.",
       birdClassifier: "Knows 525 kinds of birds and nothing else. No slow first start.",
       dfine: "Counts 80 kinds of everyday objects. It can mislabel unfamiliar wildlife and is not a species identifier. Apache-2.0 is stated by the original D-FINE model linked by the ONNX conversion.",
-      "yunet-2023mar":
-        "It finds where faces are, not whose they are: you give the names. Faces and names stay on this computer. The model is OpenCV's and was trained on WIDER FACE, a set of pictures gathered for research.",
+      "yunet-sface":
+        "It finds faces and suggests who they are, from the ones you named. You give the names. Faces and names stay on this computer. The two models are OpenCV's and were trained on pictures of people gathered for research.",
       added: "A model you added.",
     },
     /** A model's name where its repository's would say little. */
@@ -506,6 +506,8 @@ export const moreText = {
   closeFolder: "Close folder",
   rescan: "Rescan",
   tidy: "Tidy…",
+  faces: "Faces",
+  noPhotos: "The album has no photos yet.",
   thumbnails: "Thumbnails",
   details: "Details panel",
   thumbnailsBottom: "Thumbnails at the bottom",

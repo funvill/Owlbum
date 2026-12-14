@@ -4,9 +4,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ObjectRegion } from "../../api/bindings/ObjectRegion";
 import { Checkbox, IconButton } from "../../controls";
+import { PersonPicker } from "../faces/PersonPicker";
 import { previewText as t } from "../../text/preview";
 import { FACES } from "./boxState";
-import { FaceForm } from "./FaceForm";
 
 /** A box with the tagger whose list it is in: a tagger's id, "person" or `FACES`. */
 export type ShownBox = ObjectRegion & { tagger: string };
@@ -19,6 +19,7 @@ export interface Edges {
 }
 
 interface Props {
+  photo: number;
   box: ShownBox;
   at: Edges;
   editable: boolean;
@@ -47,7 +48,7 @@ interface Props {
 const MARGIN = 8;
 
 export function BoxCard({
-  box, at, editable, busy, foundBy, onCheck, onWrong, onRename, onMove, onRegenerate,
+  photo, box, at, editable, busy, foundBy, onCheck, onWrong, onRename, onMove, onRegenerate,
   pinned, onPin, onClose, onName, onUnname, onNotAFace, ...pointer
 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
@@ -83,7 +84,7 @@ export function BoxCard({
   const label = box.label === "" ? t.unnamedFace : box.label;
   const drawn = !face && box.checked === true && box.source === undefined;
   const score = box.score === null ? null : Math.round(box.score * 100);
-  const from = face && !ours ? t.faceFromFile : face && box.checked ? t.namedByYou : drawn ? t.drawnBox : foundBy === null ? null : t.foundBy(foundBy, score);
+  const from = face && !ours ? t.faceFromFile : face && box.checked ? t.namedByYou : drawn ? t.drawnBox : foundBy === null ? null : t.foundBy(foundBy, face ? null : score);
   return (
     <div
       ref={ref}
@@ -100,7 +101,7 @@ export function BoxCard({
       <div className="ow-box-card__title">{label}</div>
       {from !== null && <div className="ow-box-card__from">{from}</div>}
       {editable && ours && (box.label === "" || renaming) && (
-        <FaceForm name={box.label} focus={pinned} busy={busy} onName={onName} onCancel={onClose} />
+        <PersonPicker photo={photo} region={box.id} name={box.label} focus={pinned} busy={busy} onName={onName} onCancel={onClose} />
       )}
       {editable && ours && (
         <div className="ow-box-card__actions">

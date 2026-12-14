@@ -1,0 +1,137 @@
+/* docs/07-tagging.md, "Faces": the page in place of the album's photos. */
+
+.ow-faces {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background: var(--bg);
+}
+
+.ow-faces__bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.ow-faces__bar > h2 {
+  margin: 0;
+  font: var(--text-lg);
+}
+
+.ow-faces__selection {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.ow-faces__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--space-4);
+  overflow-y: auto;
+}
+
+.ow-faces__note,
+.ow-faces__count {
+  color: var(--muted);
+}
+
+.ow-faces__note {
+  margin: 0 0 var(--space-4);
+}
+
+.ow-faces__section {
+  margin-bottom: var(--space-6);
+}
+
+.ow-faces__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.ow-faces__head > h3 {
+  margin: 0;
+  font: var(--text-md);
+  font-weight: var(--weight-heading);
+}
+
+.ow-faces__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 120px);
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.ow-faces__list--small {
+  grid-template-columns: repeat(auto-fill, 72px);
+}
+
+.ow-face__pick {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.ow-face__pick:hover:enabled {
+  border-color: var(--line-strong);
+}
+
+.ow-face__pick[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
+.ow-face-crop {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--panel-3);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.ow-face-crop > img {
+  position: absolute;
+  max-width: none;
+}
+
+.ow-face__sure {
+  position: absolute;
+  right: var(--space-1);
+  bottom: var(--space-1);
+  padding: 0 var(--space-2);
+  background: var(--badge-bg);
+  border-radius: var(--radius-full);
+  color: var(--badge-text);
+  font: var(--text-xs);
+}
+
+.ow-face__actions {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-1);
+}
+
+.ow-faces__named > summary {
+  margin-bottom: var(--space-3);
+  font: var(--text-md);
+  font-weight: var(--weight-heading);
+}

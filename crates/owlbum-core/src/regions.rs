@@ -21,6 +21,8 @@ use crate::text;
 
 pub mod corrections;
 pub mod faces;
+pub mod gallery;
+pub mod likeness;
 pub mod naming;
 
 /// A box as fractions (0 to 1) of a picture, from its top left corner.
@@ -76,6 +78,9 @@ pub struct Found {
     pub score: Option<f32>,
     pub at: Rect,
     pub kind: Kind,
+    /// What the model made of a face, to find the same person elsewhere
+    /// ([`likeness`]). None for anything else, and when read back.
+    pub likeness: Option<Vec<f32>>,
 }
 
 /// What a box is around.
@@ -124,9 +129,9 @@ pub fn replace_found(
     // person-origin row. Match the original location even if the visible
     // box was moved or renamed. A box a person confirmed or drew stands for
     // the same find by any model.
-    let suppressed: Vec<(Kind, Option<String>, Rect)> = tx
+    let suppressed: Vec<(Kind, Option<String>, Rect, i64)> = tx
         .prepare_cached(
-            "SELECT kind, label, x, y, w, h FROM regions
+            "SELECT kind, label, x, y, w, h, id FROM regions
              WHERE photo_id = ?1 AND kind IN ('object', 'face') AND origin = 'person'
                AND (state = 'confirmed' OR kind = 'face'
                     OR (state = 'removed' AND tagger = ?2 AND model_id = ?3))",
@@ -142,14 +147,17 @@ pub fn replace_found(
                     w: r.get(4)?,
                     h: r.get(5)?,
                 },
+                r.get(6)?,
             ))
         })
         .map_err(failed)?
         .collect::<Result<_, _>>()
         .map_err(failed)?;
+    let refused = likeness::refused(tx, photo)?;
+    // Faces are the photo's, whichever model found them: the newest run's.
     tx.execute(
         "DELETE FROM regions WHERE photo_id = ?1 AND origin = 'model' AND tagger = ?2
-           AND model_id = ?3",
+           AND (model_id = ?3 OR kind = 'face')",
         params![photo, tagger, model],
     )
     .map_err(failed)?;
@@ -160,14 +168,16 @@ pub fn replace_found(
         )
         .map_err(failed)?;
     for f in found {
-        let known = |(kind, label, at): &(Kind, Option<String>, Rect)| {
+        let known = |(kind, label, at, _): &&(Kind, Option<String>, Rect, i64)| {
             *kind == f.kind
                 && match kind {
                     Kind::Face => at.same_face(f.at),
                     _ => label.as_deref() == Some(&f.label) && at.matches(f.at),
                 }
         };
-        if suppressed.iter().any(known) {
+        if let Some((_, _, _, id)) = suppressed.iter().find(known) {
+            // The box stays the person's; what the face looks like is new.
+            likeness::keep(tx, *id, model, f.likeness.as_deref())?;
             continue;
         }
         let Rect { x, y, w, h } = f.at;
@@ -184,6 +194,13 @@ pub fn replace_found(
             f.kind.as_str()
         ])
         .map_err(failed)?;
+        if f.kind == Kind::Face {
+            let id = tx.last_insert_rowid();
+            likeness::keep(tx, id, model, f.likeness.as_deref())?;
+            for (_, name) in refused.iter().filter(|(at, _)| at.same_face(f.at)) {
+                likeness::refuse(tx, id, name)?;
+            }
+        }
     }
     Ok(())
 }
@@ -231,6 +248,7 @@ pub(crate) fn found_with_ids(
                         h: r.get(5)?,
                     },
                     kind: Kind::of(&r.get::<_, String>(7)?),
+                    likeness: None,
                 },
             ))
         })

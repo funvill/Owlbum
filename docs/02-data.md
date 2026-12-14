@@ -83,6 +83,7 @@ The checks run in this order, and a view-only open writes nothing in the album f
 | 6 | `0006_tag_options_hash.sql` | Issue 289: `tags` gains `options_hash`, the hash of the tagger's options a row was made with, so a photo is tagged again when its tagger's options change ([Tagging](07-tagging.md), "Taggers"). Every existing row gets NULL, which is never current (#305): those photos count as not tagged yet and are tagged again at the next Start tagging, keeping their results shown until then. An older Owlbum opens a version 6 album view-only ("This album was last used by a newer Owlbum."). |
 | 8 | `0008_travel.sql` | Issue 312: [info that travels with the files](#info-that-travels-with-the-files). `photos` gains `xmp_key`, `xmp_hash`, `sidecar_stamp` and `sidecar_hash`, all NULL at first: what Owlbum last saw of a photo's own XMP packet and of its `.xmp` file, so it can tell a change another program made from its own writes. Nothing else changes; the first scan after it reads every picture's packet once. An older Owlbum opens a version 8 album view-only. |
 | 9 | `0009_regions.sql` | Issue 330: the new table `regions`, where things are in a photo ([Boxes](07-tagging.md#boxes)), and `photo_labels.count`, how many of an object a tagger counted, filled from the counts already in `tags`. No photo is tagged again; the table starts empty, as the boxes of earlier runs were never kept. An older Owlbum opens a version 9 album view-only. |
+| 10 | `0010_face_vectors.sql` | Issue 356: the new tables `face_vectors`, what a model made of a face, and `face_refusals`, names a person said a face is not ([Faces](07-tagging.md#faces)). Both start empty. An older Owlbum opens a version 10 album view-only. |
 
 ```sql
 CREATE TABLE meta (
@@ -212,6 +213,20 @@ CREATE TABLE regions (
 );
 CREATE INDEX regions_photo ON regions(photo_id);
 CREATE INDEX regions_person ON regions(person_id) WHERE person_id IS NOT NULL;
+
+-- what a model made of a face, to find the same person elsewhere (version 10, issue 356)
+CREATE TABLE face_vectors (
+  region_id INTEGER PRIMARY KEY REFERENCES regions(id) ON DELETE CASCADE,
+  model_id  TEXT NOT NULL,                -- only vectors of one model can be compared
+  vector    BLOB NOT NULL                 -- little-endian float32, length 1
+);
+
+-- "This is not Ann": the name is not suggested for this face again (version 10, issue 356)
+CREATE TABLE face_refusals (
+  region_id INTEGER NOT NULL REFERENCES regions(id) ON DELETE CASCADE,
+  name      TEXT NOT NULL,
+  PRIMARY KEY (region_id, name)
+) WITHOUT ROWID;
 
 CREATE TABLE photo_exif_overrides (     -- EXIF values typed in the details panel (version 3, #280)
   photo_id INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,

@@ -256,9 +256,10 @@ fn download_file(
     *received += have;
     (job.progress)(*received, total);
     if have < f.bytes {
+        let (repo, revision) = job.model.source(f);
         let url = format!(
-            "https://huggingface.co/{}/resolve/{}/{}",
-            job.model.repo, job.model.revision, f.path
+            "https://huggingface.co/{repo}/resolve/{revision}/{}",
+            f.path
         );
         let mut res = get(job.fetch, &url, (have > 0).then_some(have))?;
         if have > 0 && matches!(res.status, 200 | 416) {
@@ -424,7 +425,8 @@ pub mod fake {
             let f = Self::default();
             for m in models {
                 for file in m.files {
-                    let key = format!("/{}/resolve/{}/{}", m.repo, m.revision, file.path);
+                    let (repo, revision) = m.source(file);
+                    let key = format!("/{repo}/resolve/{revision}/{}", file.path);
                     f.files
                         .lock()
                         .unwrap()

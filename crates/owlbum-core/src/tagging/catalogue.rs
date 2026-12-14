@@ -149,6 +149,15 @@ impl ModelChoice {
             && (self.dim.is_some() || self.family == Family::ClipSpecies)
     }
 
+    /// The repository and commit a file comes from.
+    pub fn source(&self, file: &ModelFile) -> (&'static str, &'static str) {
+        if self.family == Family::Yunet && file.path == SFACE_FILE {
+            SFACE_SOURCE
+        } else {
+            (self.repo, self.revision)
+        }
+    }
+
     /// The sum of its files' sizes.
     pub fn bytes(&self) -> u64 {
         self.files.iter().map(|f| f.bytes).sum()
@@ -259,15 +268,16 @@ pub static MODELS: &[ModelChoice] = &[
         meaning_threshold: Some(0.24),
     },
     ModelChoice {
-        id: "yunet-2023mar",
+        id: "yunet-sface",
         method: Method::FindFaces,
         family: Family::Yunet,
         size: Size::Smaller,
-        label: "YuNet",
+        label: "YuNet and SFace",
         repo: "opencv/face_detection_yunet",
         revision: "3cc26e7f1014a5ee5d74a42acee58bafc9d0a310",
         files: YUNET_FILES,
-        licence: Licence::Mit,
+        // YuNet is MIT, SFace is Apache-2.0.
+        licence: Licence::Other("MIT AND Apache-2.0"),
         seconds_per_photo: 0.2,
         dim: None,
         keyword_threshold: None,
@@ -275,11 +285,26 @@ pub static MODELS: &[ModelChoice] = &[
     },
 ];
 
-const YUNET_FILES: &[ModelFile] = &[ModelFile {
-    path: "face_detection_yunet_2023mar.onnx",
-    bytes: 232_589,
-    sha256: "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
-}];
+const YUNET_FILES: &[ModelFile] = &[
+    ModelFile {
+        path: "face_detection_yunet_2023mar.onnx",
+        bytes: 232_589,
+        sha256: "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
+    },
+    ModelFile {
+        path: SFACE_FILE,
+        bytes: 38_696_353,
+        sha256: "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79",
+    },
+];
+
+/// SFace, which compares the faces YuNet finds. It has a repository of its
+/// own: [`ModelChoice::source`].
+pub const SFACE_FILE: &str = "face_recognition_sface_2021dec.onnx";
+const SFACE_SOURCE: (&str, &str) = (
+    "opencv/face_recognition_sface",
+    "3d7082438a6e4551e840c9b2bb60b71e8da4b524",
+);
 
 const FLORENCE2_BASE_Q8_FILES: &[ModelFile] = &[
     ModelFile {

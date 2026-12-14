@@ -630,6 +630,7 @@ Rules for values:
 | A known key with a good value | The word is taken out of the box and its filter is set. |
 | The same single-value filter twice (`star:yes star:no`) | The later word wins. No error. |
 | The same tag or person twice | Added once. |
+| `and` beside a filter word (`person:ann and person:bo`) | Taken out of the box; it only joins the filters, which all have to match anyway (#356). |
 | A known key with a bad value (`star:maybe`) | The word stays in the box as text. The first such word sets the error. |
 | A space inside an open quote (`folder:"Day `) | The word is not finished, so nothing is taken. The space after the closing quote finishes it. |
 
@@ -713,6 +714,7 @@ The old program searched only descriptions, notes, keywords and objects, and loo
 | Case and accents | Ignored. `jose` finds "José". This comes from the table's `unicode61 remove_diacritics 2` tokeniser. |
 | Punctuation | The tokeniser splits on anything that is not a letter or a digit. `IMG_1234` is the words `img` and `1234`, and is searched as a phrase. |
 | Minimum length | The search text needs at least 2 letters or digits in total. Shorter text is not a filter and is ignored. A single-character term inside longer text is kept. |
+| "and" | Left out between terms, in any case: `steven and john` finds the photos with both (#356). In double quotes, or as the first word, it is searched for. |
 | No operators | The typed text is never passed to FTS as written. `AND`, `OR`, `NOT`, `*`, `:`, `^` and brackets have no special meaning. |
 | Order | Matching does not affect order. Matches are shown in the chosen sort. |
 
@@ -1066,6 +1068,8 @@ Commands this document adds or defines. All follow the rules in [Architecture](0
 | `photo_score` | `id` | `{ total, analysed, lines: { label, why, points }[] }` | The score card's breakdown. |
 | `album_undo` | none | `{ outcome, label, ids, revision }` | `label` is null for `nothing`; `revision` is the album's revision after the undo. |
 | `album_people` | none | `{ name, count }[]` | |
+| `album_faces`, `album_faces_delete` | none | `AlbumFaces`; the revision | The Faces page: [Tagging](07-tagging.md#faces). |
+| `photo_face_people` | `id, region` | `{ name, count, percent }[]` | The face picker's list: [Tagging](07-tagging.md#faces). |
 | `album_tidy_list` | none | `{ folder, gone, files: { id, file_name, keeps: string[] }[] }[]` | `gone`: the folder does not exist on disk. `keeps`: what the row would lose, as the words shown ("starred", "2 people", ...); empty when it holds nothing typed. |
 | `album_tidy_remove` | `ids` | `{ removed: number, kept: number, revision: number }` | Ids that are not missing or not in scope are skipped, not an error. |
 

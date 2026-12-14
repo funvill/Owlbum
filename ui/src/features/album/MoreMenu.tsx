@@ -12,6 +12,8 @@ import { viewOnlyReason } from "./banners";
 import { toggleDetails, toggleGrid, toggleGridPlace, usePanels } from "./panels";
 import { useAlbumStore } from "./session";
 import { useScanStore } from "./store";
+import { leaveEdit } from "../edit/mode";
+import { openFaces } from "../faces/store";
 import { TidyDialog } from "./TidyDialog";
 
 /** Development-only items show only in a development build. */
@@ -118,6 +120,7 @@ export function MoreMenu() {
   const noAlbum = status === null ? t.noAlbum : undefined;
   // Tidy is off in a view-only album; the reason says why.
   const tidyOff = status === null ? t.noAlbum : (viewOnlyReason(status) ?? undefined);
+  const noPhotos = status === null ? t.noAlbum : status.photos === 0 ? t.noPhotos : undefined;
   const item = updateItem(update);
   const key = (id: KeyId) => primaryKey(id);
 
@@ -151,6 +154,7 @@ export function MoreMenu() {
       onSelect: () => void useScanStore.getState().rescan(),
     },
     { id: "tidy", label: t.tidy, icon: "tidy", disabledReason: tidyOff, onSelect: openTidy },
+    { id: "faces", label: t.faces, icon: "person", disabledReason: noPhotos, onSelect: () => leaveEdit(openFaces) },
     "separator",
     { id: "thumbnails", label: t.thumbnails, checked: panels.grid, shortcut: key("browse.toggle_grid"), onSelect: () => void toggleGrid() },
     { id: "details", label: t.details, checked: panels.details, shortcut: key("browse.toggle_details"), onSelect: () => void toggleDetails() },

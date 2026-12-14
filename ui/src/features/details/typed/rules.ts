@@ -78,13 +78,7 @@ export function suggestionsFor(known: PersonCount[], onPhoto: string[], typed: s
   const q = fold(typed.trim());
   return known
     .filter((k) => !have.has(k.name.toLowerCase()))
-    .filter(
-      (k) =>
-        q === "" ||
-        fold(k.name)
-          .split(/\s+/)
-          .some((w) => w.startsWith(q)),
-    )
+    .filter((k) => q === "" || startsAWord(k.name, q))
     .slice(0, MAX_SUGGESTIONS)
     .map((k) => k.name);
 }
@@ -93,6 +87,13 @@ const pad = (n: number) => String(n).padStart(2, "0");
 
 function daysIn(y: number, m: number): number {
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
+}
+
+/** Whether `name`, or a word of it, starts with `typed`, ignoring case and accents. */
+export function startsAWord(name: string, typed: string): boolean {
+  const q = fold(typed.trim());
+  const folded = fold(name);
+  return folded.startsWith(q) || folded.split(/\s+/).some((w) => w.startsWith(q));
 }
 
 /**

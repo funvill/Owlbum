@@ -39,6 +39,7 @@ pub mod ort_fetch;
 pub mod results;
 pub mod runtime;
 pub mod service;
+pub mod sface;
 pub mod store;
 pub mod tagger;
 pub mod tags;

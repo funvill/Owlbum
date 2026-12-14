@@ -31,8 +31,8 @@ pub enum Step {
     /// An `edit_set`, `edit_turn` or `edit_revert` call.
     Edit(EditStep),
     ObjectBox(crate::regions::corrections::BoxStep),
-    /// A `photo_face` call.
-    Face(crate::regions::naming::FaceStep),
+    /// A `photo_face` or `photo_faces` call.
+    Face(Vec<crate::regions::naming::FaceStep>),
     /// An `album_fields_set` that deleted fields of the owner's own (issue 311).
     Fields(FieldStep),
 }
@@ -57,7 +57,12 @@ impl Step {
             Step::Score(s) => s.before.iter().map(|(id, _)| *id).collect(),
             Step::Edit(s) => s.before.iter().map(|(id, _)| *id).collect(),
             Step::ObjectBox(s) => vec![s.photo],
-            Step::Face(s) => vec![s.photo],
+            Step::Face(s) => {
+                let mut ids: Vec<i64> = s.iter().map(|f| f.photo).collect();
+                ids.sort_unstable();
+                ids.dedup();
+                ids
+            }
             Step::Fields(s) => s.ids(),
         }
     }

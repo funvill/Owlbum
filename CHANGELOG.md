@@ -9,6 +9,8 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+## [0.2.26] - 2026-12-14
+
 ### Added
 
 - Rename a person on the Faces page: open the person and press "Rename…". The name changes on all their photos and faces at once. If the new name is already somebody in the album, the two become one person. Ctrl+Z takes it back (#359).
@@ -1184,7 +1186,8 @@ The first test build: milestones 0 (foundation), 1 (browse) and 2
   text search, undo, and Tidy.
 - Timeline and map views, and reopening where you were.
 
-[Unreleased]: https://github.com/funvill/Owlbum/compare/0c97c08...HEAD
+[Unreleased]: https://github.com/funvill/Owlbum/compare/de742a7...HEAD
+[0.2.26]: https://github.com/funvill/Owlbum/tree/de742a7
 [0.2.25]: https://github.com/funvill/Owlbum/tree/0c97c08
 [0.2.24]: https://github.com/funvill/Owlbum/tree/386744f
 [0.2.23]: https://github.com/funvill/Owlbum/tree/0ad6160

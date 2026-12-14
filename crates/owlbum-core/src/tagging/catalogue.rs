@@ -16,6 +16,8 @@ pub enum Method {
     Classify,
     /// An object detector: labels, scores, boxes and counts.
     Detect,
+    /// A face detector: where each face is, not whose it is (issue 338).
+    FindFaces,
     /// A CLIP-family model against a word list: the words that match, and
     /// a vector for search by meaning when the model makes one.
     MatchWords,
@@ -26,10 +28,11 @@ pub enum Method {
 
 impl Method {
     /// Every method that runs a model, in the order Settings lists them.
-    pub const WITH_MODELS: [Method; 4] = [
+    pub const WITH_MODELS: [Method; 5] = [
         Method::Describe,
         Method::Classify,
         Method::Detect,
+        Method::FindFaces,
         Method::MatchWords,
     ];
 
@@ -39,6 +42,7 @@ impl Method {
             Method::Describe => "describe",
             Method::Classify => "classify",
             Method::Detect => "detect",
+            Method::FindFaces => "find_faces",
             Method::MatchWords => "match_words",
             Method::LocalProgram => "local_program",
         }
@@ -54,6 +58,8 @@ pub enum Family {
     Classifier,
     /// D-FINE object detection with focal logits and normalized boxes.
     Detector,
+    /// YuNet, the face detector ([`super::yunet`]).
+    Yunet,
     /// A CLIP-family model added from Hugging Face (BioCLIP), run against
     /// the species list compiled into Owlbum.
     ClipSpecies,
@@ -189,7 +195,7 @@ impl Catalogue {
     }
 }
 
-/// The four models of version 1. The speeds were measured with this
+/// The four models of version 1, and the face detector. The speeds were measured with this
 /// runtime by the prototype (#52).
 pub static MODELS: &[ModelChoice] = &[
     ModelChoice {
@@ -252,7 +258,28 @@ pub static MODELS: &[ModelChoice] = &[
         keyword_threshold: Some(0.05),
         meaning_threshold: Some(0.24),
     },
+    ModelChoice {
+        id: "yunet-2023mar",
+        method: Method::FindFaces,
+        family: Family::Yunet,
+        size: Size::Smaller,
+        label: "YuNet",
+        repo: "opencv/face_detection_yunet",
+        revision: "3cc26e7f1014a5ee5d74a42acee58bafc9d0a310",
+        files: YUNET_FILES,
+        licence: Licence::Mit,
+        seconds_per_photo: 0.2,
+        dim: None,
+        keyword_threshold: None,
+        meaning_threshold: None,
+    },
 ];
+
+const YUNET_FILES: &[ModelFile] = &[ModelFile {
+    path: "face_detection_yunet_2023mar.onnx",
+    bytes: 232_589,
+    sha256: "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
+}];
 
 const FLORENCE2_BASE_Q8_FILES: &[ModelFile] = &[
     ModelFile {
@@ -453,7 +480,7 @@ pub(crate) mod tests {
                         assert!(t.is_some_and(|t| t > 0.0 && t < 1.0), "{} threshold", m.id);
                     }
                 }
-                Method::Describe => {
+                Method::Describe | Method::FindFaces => {
                     assert!(m.dim.is_none() && m.keyword_threshold.is_none());
                     assert!(m.meaning_threshold.is_none());
                 }

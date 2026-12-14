@@ -21,6 +21,7 @@ use crate::text;
 
 pub mod corrections;
 pub mod faces;
+pub mod naming;
 
 /// A box as fractions (0 to 1) of a picture, from its top left corner.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
@@ -52,6 +53,17 @@ impl Rect {
         let shared = width.max(0.0) * height.max(0.0);
         shared > 0.0 && 3.0 * shared >= self.w * self.h + other.w * other.h
     }
+
+    /// Whether two boxes are around one face. Programs draw a face's box
+    /// with more or less of the head, so each holding the other's middle is
+    /// enough.
+    fn same_face(self, other: Self) -> bool {
+        let holds = |a: Self, b: Self| {
+            let (x, y) = (b.x + b.w / 2.0, b.y + b.h / 2.0);
+            (a.x..=a.x + a.w).contains(&x) && (a.y..=a.y + a.h).contains(&y)
+        };
+        self.matches(other) || (holds(self, other) && holds(other, self))
+    }
 }
 
 /// One thing a model found in a photo, or the part of the photo that gave
@@ -63,9 +75,38 @@ pub struct Found {
     /// None when the model gives no score.
     pub score: Option<f32>,
     pub at: Rect,
-    /// The part Look closer gave the label from (kind `part`), not where
-    /// the thing is (kind `object`).
-    pub part: bool,
+    pub kind: Kind,
+}
+
+/// What a box is around.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// The thing the label names.
+    Object,
+    /// A face. Its label is "face" until a person names it.
+    Face,
+    /// The part of the photo Look closer gave the label from, not where
+    /// the thing is.
+    Part,
+}
+
+impl Kind {
+    /// The name in the table.
+    fn as_str(self) -> &'static str {
+        match self {
+            Kind::Object => "object",
+            Kind::Face => "face",
+            Kind::Part => "part",
+        }
+    }
+
+    fn of(name: &str) -> Self {
+        match name {
+            "face" => Kind::Face,
+            "part" => Kind::Part,
+            _ => Kind::Object,
+        }
+    }
 }
 
 fn failed(e: rusqlite::Error) -> crate::AppError {
@@ -83,22 +124,23 @@ pub fn replace_found(
     // person-origin row. Match the original location even if the visible
     // box was moved or renamed. A box a person confirmed or drew stands for
     // the same find by any model.
-    let suppressed: Vec<(String, Rect)> = tx
+    let suppressed: Vec<(Kind, Option<String>, Rect)> = tx
         .prepare_cached(
-            "SELECT label, x, y, w, h FROM regions
-             WHERE photo_id = ?1 AND kind = 'object' AND origin = 'person'
-               AND (state = 'confirmed'
+            "SELECT kind, label, x, y, w, h FROM regions
+             WHERE photo_id = ?1 AND kind IN ('object', 'face') AND origin = 'person'
+               AND (state = 'confirmed' OR kind = 'face'
                     OR (state = 'removed' AND tagger = ?2 AND model_id = ?3))",
         )
         .map_err(failed)?
         .query_map(params![photo, tagger, model], |r| {
             Ok((
-                r.get(0)?,
+                Kind::of(&r.get::<_, String>(0)?),
+                r.get(1)?,
                 Rect {
-                    x: r.get(1)?,
-                    y: r.get(2)?,
-                    w: r.get(3)?,
-                    h: r.get(4)?,
+                    x: r.get(2)?,
+                    y: r.get(3)?,
+                    w: r.get(4)?,
+                    h: r.get(5)?,
                 },
             ))
         })
@@ -118,17 +160,28 @@ pub fn replace_found(
         )
         .map_err(failed)?;
     for f in found {
-        if !f.part
-            && suppressed
-                .iter()
-                .any(|(label, at)| label == &f.label && at.matches(f.at))
-        {
+        let known = |(kind, label, at): &(Kind, Option<String>, Rect)| {
+            *kind == f.kind
+                && match kind {
+                    Kind::Face => at.same_face(f.at),
+                    _ => label.as_deref() == Some(&f.label) && at.matches(f.at),
+                }
+        };
+        if suppressed.iter().any(known) {
             continue;
         }
         let Rect { x, y, w, h } = f.at;
-        let kind = if f.part { "part" } else { "object" };
         st.execute(params![
-            photo, tagger, model, f.label, f.score, x, y, w, h, kind
+            photo,
+            tagger,
+            model,
+            f.label,
+            f.score,
+            x,
+            y,
+            w,
+            h,
+            f.kind.as_str()
         ])
         .map_err(failed)?;
     }
@@ -158,7 +211,7 @@ pub(crate) fn found_with_ids(
     }
     let mut st = conn
         .prepare_cached(
-            "SELECT label, score, x, y, w, h, id, kind = 'part' FROM regions
+            "SELECT label, score, x, y, w, h, id, kind FROM regions
               WHERE photo_id = ?1 AND origin = 'model' AND tagger = ?2 AND model_id = ?3
                 AND state != 'removed'
               ORDER BY id",
@@ -177,7 +230,7 @@ pub(crate) fn found_with_ids(
                         w: r.get(4)?,
                         h: r.get(5)?,
                     },
-                    part: r.get(7)?,
+                    kind: Kind::of(&r.get::<_, String>(7)?),
                 },
             ))
         })
@@ -200,12 +253,14 @@ pub fn counted(
     if schema::version(conn)? < 9 {
         return Ok(stored.to_vec());
     }
+    // A face that was named still counts as a face.
     let judged: BTreeMap<String, u32> = conn
         .prepare_cached(
-            "SELECT label, sum(state != 'removed') FROM regions
-              WHERE photo_id = ?1 AND kind = 'object' AND tagger = ?2
+            "SELECT iif(kind = 'face', 'face', label) AS what, sum(state != 'removed')
+               FROM regions
+              WHERE photo_id = ?1 AND kind IN ('object', 'face') AND tagger = ?2
                 AND (model_id = ?3 OR state = 'confirmed')
-              GROUP BY label HAVING max(origin = 'person')",
+              GROUP BY what HAVING max(origin = 'person')",
         )
         .map_err(failed)?
         .query_map(params![photo, tagger, model], |r| {

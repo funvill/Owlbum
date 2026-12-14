@@ -169,6 +169,11 @@ export const taggingSettingsText = {
         note: "The name of the bird or insect in a photo.",
         examples: ["great blue heron", "blue jay", "red admiral"],
       },
+      faces: {
+        label: "Faces",
+        note: "Draws a box around every face. Type a name on a box, then search your photos for that person.",
+        examples: ["face ×3"],
+      },
     },
     /** Under Birds and animals with the models Owlbum offers: what they cannot do yet. */
     birdsOnly: "It cannot name mammals, reptiles or other animals yet.",
@@ -229,6 +234,8 @@ export const taggingSettingsText = {
       bioclip: "Names 11,000 birds and 20,000 insects. Its first start reads the whole list once, from a few minutes to an hour.",
       birdClassifier: "Knows 525 kinds of birds and nothing else. No slow first start.",
       dfine: "Counts 80 kinds of everyday objects. It can mislabel unfamiliar wildlife and is not a species identifier. Apache-2.0 is stated by the original D-FINE model linked by the ONNX conversion.",
+      "yunet-2023mar":
+        "It finds where faces are, not whose they are: you give the names. Faces and names stay on this computer. The model is OpenCV's and was trained on WIDER FACE, a set of pictures gathered for research.",
       added: "A model you added.",
     },
     /** A model's name where its repository's would say little. */
@@ -254,6 +261,7 @@ export const taggingSettingsText = {
     match_words: "Match words",
     classify: "Classify",
     detect: "Detect objects",
+    find_faces: "Find faces",
     local_program: "Local program",
   },
   methodNotes: {
@@ -261,6 +269,7 @@ export const taggingSettingsText = {
     match_words: "Compares each photo with a list of words and keeps the closest ones.",
     classify: "Runs an image classifier, such as a bird or plant model, and keeps its best labels.",
     detect: "Finds objects and their places, and counts each kind. It does not write a description.",
+    find_faces: "Finds the faces in each photo. You name them on the photo.",
     local_program:
       "Sends each photo to a program on this computer, such as a script or a local Ollama model, and keeps the text and labels it answers. Nothing leaves the computer.",
   },
@@ -380,6 +389,7 @@ export const taggingSettingsText = {
     threshold: "Threshold (0 to 1; empty: the model's default)",
     maxLabels: "Most labels to keep (1 to 100; empty: the default)",
     maxObjects: "Most objects to keep (1 to 100; empty: 100)",
+    maxFaces: "Most faces to keep (empty: 100)",
     needsName: "Give the tagger a name.",
     nameTaken: (name: string) => `There is already a tagger called ${name}.`,
     badThreshold: "The threshold must be above 0 and at most 1.",

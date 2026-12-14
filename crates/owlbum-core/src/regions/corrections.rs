@@ -79,7 +79,7 @@ pub struct BoxStep {
     added: Option<i64>,
 }
 
-fn gone() -> AppError {
+pub(super) fn gone() -> AppError {
     AppError::new(
         ErrorCode::PhotoNotFound,
         "That photo or object box is no longer available.",
@@ -124,7 +124,7 @@ fn insert(tx: &Transaction<'_>, photo: i64, label: &str, at: Rect) -> AppResult<
     .map_err(failed)
 }
 
-fn key(tx: &Transaction<'_>, photo: i64) -> AppResult<Option<String>> {
+pub(super) fn key(tx: &Transaction<'_>, photo: i64) -> AppResult<Option<String>> {
     tx.query_row(
         "SELECT file_key FROM photos WHERE id = ?1 AND missing = 0",
         [photo],

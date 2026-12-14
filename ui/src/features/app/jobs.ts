@@ -9,10 +9,10 @@ import { taggingSettingsText as t } from "../../text/app";
 import { draftOf, formFor, formOf, freeName, modelsOf, withModel } from "./taggers";
 
 /** A question a user can ask about their photos. */
-export type JobId = "tags" | "objects" | "descriptions" | "birds";
+export type JobId = "tags" | "objects" | "descriptions" | "birds" | "faces";
 
 /** The jobs, in the order shown. */
-export const JOBS: readonly JobId[] = ["tags", "objects", "descriptions", "birds"];
+export const JOBS: readonly JobId[] = ["tags", "objects", "descriptions", "birds", "faces"];
 
 /** What Set up recommended gives; the others are one click away. */
 export const RECOMMENDED: readonly JobId[] = ["tags", "descriptions"];
@@ -127,6 +127,9 @@ export function choicesFor(job: JobId, models: readonly ModelInfo[]): Choice[] {
       ...added.map((m) => choiceOf(m, w.added)),
     ];
   }
+  if (job === "faces") {
+    return modelsOf(models, "find_faces").map((m) => choiceOf(m, w["yunet-2023mar"], m.id === "yunet-2023mar"));
+  }
   const own = job === "tags" ? "clip-base-q8" : "florence2-base-q8";
   const notes: Record<string, string> = w;
   return modelsOf(models, job === "tags" ? "match_words" : "describe")
@@ -156,6 +159,8 @@ export function jobOf(x: Tagger, models: readonly ModelInfo[]): JobId | null {
       return "birds";
     case "detect":
       return "objects";
+    case "find_faces":
+      return "faces";
     case "local_program":
       return null;
   }

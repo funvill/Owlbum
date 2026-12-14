@@ -80,7 +80,7 @@ fn faces(fx: &Fx, name: &str) -> Vec<(String, [i64; 4])> {
     let list = fx
         .album()
         .db()
-        .read(move |c| regions::faces::visible(c, id))
+        .read(move |c| regions::faces::visible(c, id, Vec::new()))
         .unwrap();
     #[allow(clippy::cast_possible_truncation)]
     let k = |v: f64| (v * 1000.0).round() as i64;

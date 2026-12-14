@@ -14,6 +14,7 @@ use super::store::{self, Status, TagRow};
 use super::tagger::Tagger;
 use crate::album::sqlite_error;
 use crate::error::AppResult;
+use crate::regions::{Found, Kind};
 use crate::text;
 
 /// Where a photo, or one tagger's work on it, is with tagging.
@@ -48,8 +49,10 @@ pub struct PhotoTags {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub manual_regions: Option<Vec<ObjectRegion>>,
-    /// The photo's People whose faces another program placed in the file
-    /// (issue 330). They cannot be corrected.
+    /// The faces in the photo, named ones first (issues 330 and 338). One
+    /// with a `source` was found by that tagger and can be named; its label
+    /// is empty until then. One without is named in the file, and cannot
+    /// be changed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub faces: Option<Vec<ObjectRegion>>,
@@ -180,6 +183,7 @@ pub fn photo_tags(conn: &Connection, id: i64, cx: &TagsContext<'_>) -> AppResult
             .find(|r| r.tagger == tagger && r.status == Status::Done)
     };
     let photo = id;
+    let faces = std::cell::RefCell::new(Vec::new());
     let section =
         |id: &str, name: &str, state: TagsState, shown: Option<&TagRow>| -> AppResult<TaggerTags> {
             let shown = shown.filter(|r| r.status == Status::Done);
@@ -189,24 +193,32 @@ pub fn photo_tags(conn: &Connection, id: i64, cx: &TagsContext<'_>) -> AppResult
                 }
                 None => Vec::new(),
             };
+            let (here, others): (Vec<_>, Vec<_>) = boxes
+                .into_iter()
+                .partition(|(_, found)| found.kind == Kind::Face);
+            let region = |(id, found): (i64, Found)| ObjectRegion {
+                id,
+                label: found.label,
+                score: found.score,
+                x: found.at.x,
+                y: found.at.y,
+                w: found.at.w,
+                h: found.at.h,
+                part: found.kind == Kind::Part,
+                checked: false,
+                source: None,
+            };
+            // Faces are shown together, whoever found them.
+            faces
+                .borrow_mut()
+                .extend(here.into_iter().map(|f| ObjectRegion {
+                    source: shown.map(|r| r.tagger.clone()),
+                    ..region(f)
+                }));
             let regions = match shown {
-                Some(row) if !row.objects.is_empty() || !boxes.is_empty() => Some(
-                    boxes
-                        .into_iter()
-                        .map(|(id, found)| ObjectRegion {
-                            id,
-                            label: found.label,
-                            score: found.score,
-                            x: found.at.x,
-                            y: found.at.y,
-                            w: found.at.w,
-                            h: found.at.h,
-                            part: found.part,
-                            checked: false,
-                            source: None,
-                        })
-                        .collect(),
-                ),
+                Some(row) if !row.objects.is_empty() || !others.is_empty() => {
+                    Some(others.into_iter().map(region).collect())
+                }
                 _ => None,
             };
             Ok(TaggerTags {
@@ -292,6 +304,6 @@ pub fn photo_tags(conn: &Connection, id: i64, cx: &TagsContext<'_>) -> AppResult
         colour: colour.map(str::to_owned),
         taggers: sections,
         manual_regions: crate::regions::corrections::visible(conn, photo)?,
-        faces: crate::regions::faces::visible(conn, photo)?,
+        faces: crate::regions::faces::visible(conn, photo, faces.into_inner())?,
     })
 }

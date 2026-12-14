@@ -197,7 +197,7 @@ impl Active {
                 Work::MatchWords(list, scoring)
             }
             Method::Classify => Work::Classify(scoring),
-            Method::Detect => Work::Detect(scoring),
+            Method::Detect | Method::FindFaces => Work::Detect(scoring),
             Method::LocalProgram => Work::Program(
                 Arc::new(t.options.program.clone()?),
                 local::time_limit(t.options.time_limit),
@@ -2375,7 +2375,7 @@ fn program_row(t: &Active, reply: local::ProgramReply, made_at: i64) -> TagRow {
             label: region.label,
             score: region.score,
             at: region.rect,
-            part: false,
+            kind: crate::regions::Kind::Object,
         })
         .collect();
     row.keywords = reply

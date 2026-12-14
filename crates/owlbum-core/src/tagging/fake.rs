@@ -11,6 +11,7 @@ use std::time::Duration;
 use super::backend::{BackendError, Deadline, TagBackend, TagImage, TextEmbedder, Words};
 use super::catalogue::{Catalogue, Family, Licence, Method, ModelChoice, ModelFile, Size};
 use super::results::{self, Classified, Described, KeywordScore, Keyworded, ObjectCount, Scoring};
+use super::yunet;
 use crate::regions::{Found, Rect};
 
 /// The length of a fake vector.
@@ -53,7 +54,7 @@ macro_rules! fake_files {
     };
 }
 
-/// Four tiny models: dim 8, keyword threshold 0.2, meaning threshold 0.5.
+/// Five tiny models: dim 8, keyword threshold 0.2, meaning threshold 0.5.
 pub static FAKE_MODELS: &[ModelChoice] = &[
     fake_model!(
         "fake-describe-small",
@@ -106,6 +107,19 @@ pub static FAKE_MODELS: &[ModelChoice] = &[
         Some(FAKE_DIM),
         Some(0.2),
         Some(0.5)
+    ),
+    fake_model!(
+        "fake-faces-detector",
+        Method::FindFaces,
+        Size::Smaller,
+        "Fake face detector",
+        fake_files!(
+            "69d63d71e4807873bb43d6708e53679d7df6be1f61a0443dec94efdf111ac797",
+            "5f9d60c97b1c36a481f189f4ad16984e01243f13eeb066fd8f9dabeac4949023"
+        ),
+        None,
+        None,
+        None
     ),
 ];
 
@@ -445,7 +459,7 @@ impl TagBackend for FakeBackend {
                                 w: 0.25,
                                 h: 0.5,
                             },
-                            part: false,
+                            kind: crate::regions::Kind::Object,
                         })
                         .to_vec()
                 })
@@ -478,7 +492,22 @@ impl TagBackend for FakeBackend {
         image: &TagImage,
         deadline: &Deadline,
     ) -> Result<Described, BackendError> {
-        self.run(Method::Detect, model, image, deadline)?;
+        let m = self.run(Method::Detect, model, image, deadline)?;
+        // Two faces side by side, in any picture.
+        if m.method == Method::FindFaces {
+            let face = |left: f32| yunet::Face {
+                score: 0.9,
+                left,
+                top: 20.0,
+                right: left + 20.0,
+                bottom: 50.0,
+            };
+            return Ok(yunet::result(
+                vec![face(10.0), face(60.0)],
+                (100, 100),
+                scoring,
+            ));
+        }
         let labels: Vec<String> = words(image.name).into_iter().take(scoring.max).collect();
         Ok(Described {
             description: None,
@@ -500,7 +529,7 @@ impl TagBackend for FakeBackend {
                         w: 0.3,
                         h: 0.4,
                     },
-                    part: false,
+                    kind: crate::regions::Kind::Object,
                 })
                 .collect(),
         })
@@ -575,7 +604,7 @@ impl TagBackend for FakeBackend {
                     w: 0.5,
                     h: 0.75,
                 },
-                part: true,
+                kind: crate::regions::Kind::Part,
             })
             .collect();
         Ok(Classified { keywords, parts })

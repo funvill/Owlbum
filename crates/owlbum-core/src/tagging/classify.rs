@@ -447,7 +447,7 @@ pub fn part_boxes(spec: &Spec, whole: &[f32], kept: &[KeywordScore], at: Rect) -
             label: k.label.clone(),
             score: Some(k.score),
             at,
-            part: true,
+            kind: crate::regions::Kind::Part,
         })
         .collect()
 }
@@ -723,7 +723,7 @@ mod tests {
                 label: "robin".into(),
                 score: Some(0.9),
                 at,
-                part: true
+                kind: crate::regions::Kind::Part
             }]
         );
         assert!(part_boxes(&spec, &part, &best_of(&spec, &part, 0.4, 5), at).is_empty());

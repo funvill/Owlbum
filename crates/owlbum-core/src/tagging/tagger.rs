@@ -34,6 +34,8 @@ pub const OLD_SETTINGS: [&str; 3] = ["tagging.describe", "tagging.keywords", "ta
 pub const DESCRIBE_ID: &str = "describe";
 pub const KEYWORDS_ID: &str = "keywords";
 pub const SPECIES_ID: &str = "species";
+/// The tagger that finds faces (issue 338).
+pub const FACES_ID: &str = "faces";
 /// The tagger id of the colour keyword in `photo_labels`: it comes from the
 /// scan, not a tagger. No tagger can have it.
 pub const COLOUR_ID: &str = "colour";
@@ -152,6 +154,7 @@ pub fn fixed_id(
 ) -> Option<&'static str> {
     match (method, words_for(words, model)) {
         (Method::Describe, _) => Some(DESCRIBE_ID),
+        (Method::FindFaces, _) => Some(FACES_ID),
         (Method::MatchWords, Some(WordList::Keywords)) => Some(KEYWORDS_ID),
         (Method::Classify, _) | (Method::MatchWords, Some(WordList::Species)) => Some(SPECIES_ID),
         _ => None,
@@ -177,7 +180,11 @@ pub fn words_for(words: Option<WordList>, model: &ModelChoice) -> Option<WordLis
 fn list_fits(model: &ModelChoice, _list: WordList) -> bool {
     match model.family {
         Family::Clip | Family::ClipSpecies | Family::Fake => true,
-        Family::Florence2 | Family::Classifier | Family::Detector | Family::Program => false,
+        Family::Florence2
+        | Family::Classifier
+        | Family::Detector
+        | Family::Yunet
+        | Family::Program => false,
     }
 }
 
@@ -397,6 +404,7 @@ pub fn scoring(t: &Tagger, model: &ModelChoice) -> Scoring {
     let own_list = |list: WordList| words_for(None, model) == Some(list);
     let (threshold, floor, max) = match (t.method, words_for(t.options.words, model)) {
         (Method::Detect, _) => (super::detect::THRESHOLD, None, super::detect::MAX_OBJECTS),
+        (Method::FindFaces, _) => (super::yunet::THRESHOLD, None, super::yunet::MAX_FACES),
         (Method::MatchWords, Some(WordList::Keywords)) => (
             model
                 .keyword_threshold

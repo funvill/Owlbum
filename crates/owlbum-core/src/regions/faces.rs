@@ -120,39 +120,81 @@ pub fn take(
     Ok(true)
 }
 
-/// The faces to show: those whose person is still among the photo's People,
-/// under the name the album has. Matched by name, since a person with no
-/// photos left is deleted and Undo brings the name back under a new id.
-pub(crate) fn visible(conn: &Connection, photo: i64) -> AppResult<Option<Vec<ObjectRegion>>> {
+/// The faces to show, named ones first: those the file names, those a
+/// person named, and `found`, the ones of the results shown.
+///
+/// A name shows while its person is among the photo's People, under the
+/// spelling the album has. Matched by name, since a person with no photos
+/// left is deleted and Undo brings the name back under a new id. Once the
+/// name is gone from People, the file's face is not shown, and a face a
+/// person named is an unnamed one again. A face that is in more than one of
+/// these is shown once: a person's name before the file's, and both before
+/// a find.
+pub(crate) fn visible(
+    conn: &Connection,
+    photo: i64,
+    found: Vec<ObjectRegion>,
+) -> AppResult<Option<Vec<ObjectRegion>>> {
     if crate::album::schema::version(conn)? < 9 {
         return Ok(None);
     }
-    let faces: Vec<_> = conn
+    let known: Vec<_> = conn
         .prepare_cached(
-            "SELECT r.id, p.name, r.x, r.y, r.w, r.h FROM regions r
-               JOIN people p ON p.name = r.label
-               JOIN photo_people pp ON pp.person_id = p.id AND pp.photo_id = r.photo_id
+            "SELECT r.id, p.name, r.x, r.y, r.w, r.h, r.origin = 'person', r.tagger, r.score
+               FROM regions r
+               LEFT JOIN people p ON p.name = r.label
+                AND EXISTS (SELECT 1 FROM photo_people pp
+                             WHERE pp.person_id = p.id AND pp.photo_id = r.photo_id)
               WHERE r.photo_id = ?1 AND r.kind = 'face' AND r.state != 'removed'
-              ORDER BY r.id",
+                AND (r.origin = 'person' OR (r.origin = 'file' AND p.name IS NOT NULL))
+              ORDER BY r.origin = 'file', r.id",
         )
         .map_err(failed)?
         .query_map([photo], |r| {
+            let name: Option<String> = r.get(1)?;
             Ok(ObjectRegion {
                 id: r.get(0)?,
-                label: r.get(1)?,
-                score: None,
+                checked: name.is_some() && r.get(6)?,
+                label: name.unwrap_or_default(),
+                score: r.get(8)?,
                 x: r.get(2)?,
                 y: r.get(3)?,
                 w: r.get(4)?,
                 h: r.get(5)?,
                 part: false,
-                checked: false,
-                source: None,
+                source: r.get(7)?,
             })
         })
         .map_err(failed)?
         .collect::<Result<_, _>>()
         .map_err(failed)?;
+    let at = |r: &ObjectRegion| Rect {
+        x: r.x,
+        y: r.y,
+        w: r.w,
+        h: r.h,
+    };
+    let mut faces: Vec<ObjectRegion> = Vec::new();
+    for face in known {
+        // A name a person gave stands before the file's; a face they left
+        // unnamed does not. Two faces of the file are its own business.
+        let twice = face.source.is_none()
+            && faces
+                .iter()
+                .any(|f| f.checked && at(f).same_face(at(&face)));
+        if !twice {
+            faces.retain(|f| f.source.is_none() || f.checked || !at(f).same_face(at(&face)));
+            faces.push(face);
+        }
+    }
+    let named = faces.len();
+    for mut face in found {
+        if !faces[..named].iter().any(|f| at(f).same_face(at(&face))) {
+            face.label = String::new();
+            faces.push(face);
+        }
+    }
+    faces.sort_by_key(|f| f.label.is_empty());
     Ok((!faces.is_empty()).then_some(faces))
 }
 

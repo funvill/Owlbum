@@ -11,6 +11,7 @@ use owlbum_core::info::typed::{self, InfoChanged, InfoPatch};
 use owlbum_core::organise::nudge::{self, Nudged};
 use owlbum_core::organise::score::{self, ScoreBreakdown};
 use owlbum_core::regions::corrections::{self, BoxChange};
+use owlbum_core::regions::naming::{self, FaceChange};
 use owlbum_core::tagging::tags::ObjectRegion;
 use owlbum_core::thumbs::{Thumbs, lookup};
 use owlbum_core::{AppError, ErrorCode, text};
@@ -18,7 +19,7 @@ use tauri::{AppHandle, Manager, Runtime, State};
 
 area! {
     prefix: "photo",
-    commands: [photo_detail, photo_exif, photo_find, photo_histogram, photo_set_exif, photo_set_info, photo_nudge, photo_score, photo_object_box],
+    commands: [photo_detail, photo_exif, photo_find, photo_histogram, photo_set_exif, photo_set_info, photo_nudge, photo_score, photo_object_box, photo_face],
     events: [],
 }
 
@@ -28,6 +29,21 @@ command! {
         let (scanner, _) = app.state::<Session>().queries()?;
         let revision = off_main(text::album::WRITING_DATABASE, move || {
             corrections::change(scanner.album(), id, region, change)
+        }).await?;
+        let _ = crate::events::emit(&app, &AlbumChanged {
+            revision, reason: ChangeReason::Info, rekeyed: Vec::new(),
+        });
+        Ok(revision)
+    }
+}
+
+command! {
+    /// Names a face a tagger found, takes the name back, or says it is not
+    /// a face. The photo's People follow; one album Undo step (issue 338).
+    pub async fn photo_face<R: Runtime>(id: i64, region: ObjectRegion, change: FaceChange; app: AppHandle<R>) -> u64 {
+        let (scanner, _) = app.state::<Session>().queries()?;
+        let revision = off_main(text::album::WRITING_DATABASE, move || {
+            naming::change(scanner.album(), id, region, change)
         }).await?;
         let _ = crate::events::emit(&app, &AlbumChanged {
             revision, reason: ChangeReason::Info, rekeyed: Vec::new(),

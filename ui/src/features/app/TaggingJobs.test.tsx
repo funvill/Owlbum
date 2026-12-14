@@ -76,10 +76,10 @@ beforeEach(() => {
 });
 
 describe("Settings → Photo tagging: the jobs (issue 329)", () => {
-  it("shows three jobs with size, estimate and licence, and no scores", async () => {
+  it("shows the jobs with size, estimate and licence, and no scores", async () => {
     show();
     expect(await screen.findByRole("heading", { name: w.title })).toBeInTheDocument();
-    expect(jobCards()).toEqual(["tags", "objects", "descriptions", "birds"]);
+    expect(jobCards()).toEqual(["tags", "objects", "descriptions", "birds", "faces"]);
     const list = screen.getByRole("list", { name: w.list });
     const facts = (job: keyof typeof w.job) => card(job).getByText(w.change).parentElement;
     expect(facts("tags")).toHaveTextContent(/^CLIP base · 156 MB · estimate: 4 min for this album's 2,140 photos · MIT licence/);
@@ -133,7 +133,7 @@ describe("Settings → Photo tagging: the jobs (issue 329)", () => {
     await waitFor(() => expect(calls(fake, "tagging_start")).toHaveLength(1));
     expect(useTaggingStore.getState().dismissed).toEqual(["C:\\Other"]);
     await waitFor(() => expect(screen.getByRole("heading", { name: w.yours })).toHaveFocus());
-    expect(jobCards()).toEqual(["objects", "descriptions", "birds"]);
+    expect(jobCards()).toEqual(["objects", "descriptions", "birds", "faces"]);
     expect(screen.getByText(`Tags added. ${w.thenDownload}`)).toBeInTheDocument();
     expect(await seriousFindings(document.body)).toEqual([]);
   });
@@ -156,7 +156,7 @@ describe("Settings → Photo tagging: the jobs (issue 329)", () => {
     const list = await yours();
     expect(within(list).getAllByRole("listitem").map((li) => li.querySelector("strong")?.textContent)).toEqual(["Tags", "Descriptions"]);
     expect(screen.queryByRole("region", { name: w.setUp.title })).toBeNull();
-    expect(jobCards()).toEqual(["objects", "birds"]);
+    expect(jobCards()).toEqual(["objects", "birds", "faces"]);
     await waitFor(() => expect(calls(fake, "tagging_download")).toEqual([{ model: "clip-base-q8" }]));
     expect(within(list).getByText(w.queued)).toBeInTheDocument();
     await finish(fake, "clip-base-q8");
@@ -217,7 +217,7 @@ describe("Settings → Photo tagging: the jobs (issue 329)", () => {
     ]);
     await waitFor(() => expect(calls(fake, "tagging_download")).toEqual([{ model: fakeBioclip().id }]));
     expect(await within(list).findByText("BioCLIP")).toBeInTheDocument();
-    expect(jobCards()).toEqual(["tags", "objects", "descriptions"]);
+    expect(jobCards()).toEqual(["tags", "objects", "descriptions", "faces"]);
   });
 
   it("adds the pinned Objects detector without changing the description job", async () => {
@@ -231,7 +231,7 @@ describe("Settings → Photo tagging: the jobs (issue 329)", () => {
     }]);
     expect(calls(fake, "tagging_tagger_add")).toEqual([{ tagger: draft("Objects", "detect", fakeDetector().id) }]);
     await waitFor(() => expect(calls(fake, "tagging_download")).toEqual([{ model: fakeDetector().id }]));
-    expect(jobCards()).toEqual(["tags", "descriptions", "birds"]);
+    expect(jobCards()).toEqual(["tags", "descriptions", "birds", "faces"]);
     expect(jobOf({ ...draft("Find", "detect", fakeDetector().id), id: "find", paused: false }, [fakeDetector()])).toBe("objects");
     expect(choicesFor("objects", [fakeDetector()]).map((m) => m.key)).toEqual([fakeDetector().id]);
   });
@@ -364,7 +364,7 @@ describe("Settings → Photo tagging: someone who has taggers already (issue 329
     });
     const list = await yours();
     expect(within(list).getAllByRole("listitem").map((li) => li.querySelector("strong")?.textContent)).toEqual(["Description", "Keywords", "Ollama"]);
-    expect(jobCards()).toEqual(["objects", "birds"]);
+    expect(jobCards()).toEqual(["objects", "birds", "faces"]);
     expect(screen.queryByRole("region", { name: w.setUp.title })).toBeNull();
     expect(screen.getByRole("heading", { name: w.another })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: t.menu("Ollama") }));

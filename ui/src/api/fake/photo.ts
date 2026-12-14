@@ -120,6 +120,7 @@ export const photoHandlers: AreaHandlers<PhotoCommands> = {
   photo_find: () => null,
   photo_histogram: () => fakeHistogram(),
   photo_object_box: () => 2,
+  photo_face: () => 2,
   photo_set_exif: ({ id }) => ({ changed: [id], revision: 2 }),
   photo_set_info: ({ ids }) => ({ changed: ids, revision: 2 }),
   photo_nudge: ({ ids }) => ({ changed: ids, total: 55, revision: 2 }),

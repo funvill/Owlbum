@@ -98,6 +98,7 @@
     "allow-file-trash-ask",
     "allow-photo-detail",
     "allow-photo-exif",
+    "allow-photo-face",
     "allow-photo-find",
     "allow-photo-histogram",
     "allow-photo-nudge",

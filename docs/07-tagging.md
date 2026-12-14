@@ -21,6 +21,7 @@ Tagging is a list of **taggers** the user builds (issue 270). A tagger is one jo
 | Match words | `match_words` | Compares the picture with a word list and keeps the closest words; it also stores the picture's vector, which search by meaning uses. | CLIP or a CLIP species model, each with any list: the keywords, the species list or own words (issue 290) |
 | Classify | `classify` | Runs an image classifier and keeps its best labels. | a custom image classifier (Custom models) |
 | Detect objects | `detect` | Finds objects, their boxes, scores and counts, without a sentence. | a supported D-FINE detector |
+| Find faces | `find_faces` | Finds where faces are, not whose they are. A person names them on the photo ([Faces](#faces), #338). | YuNet |
 | Local program | `local_program` | Sends the photo to a program on this computer (a command, or an `http://localhost` address) and keeps the text and labels it answers (see Local program). | none: the program is the user's |
 
 ```rust
@@ -56,6 +57,7 @@ pub struct TaggerOptions {       // each optional: a missing one takes the defau
 | Match words, own words | 0.25 | the model's meaning threshold (CLIP base 0.27, large 0.24; a CLIP species model its minimum cosine, 0.30) | 5 |
 | Classify | the model's (0.25) | none | 3 |
 | Detect | 0.5 | none | 100 objects |
+| Find faces | 0.7 | none | 100 faces |
 
 A model's own thresholds are for its own list (a built-in CLIP model's for the keywords, a CLIP species model's for the species). With another list (issue 290) a tagger takes that list's defaults: the keyword list on a CLIP species model 0.05, no floor, 12; the species list on a built-in CLIP model a share of 0.10 with a floor 0.03 above the model's meaning threshold (CLIP base 0.30, CLIP large 0.27), 3. These were chosen on 2026-11-30 from CLIP base on the 7 workshop photos of the demo album, none with a bird or insect: their best species had a share of at most 0.004 over the 31,344 names and a cosine of 0.248 to 0.280. No photo with a bird or insect, no CLIP large and no CLIP species model was on the build machine, so the values for real matches, for CLIP large and for the keyword list and search by meaning on a CLIP species model are not measured yet (the opt-in tests under "Real-model tests" print them). Embedding the species list took 168 s with CLIP base (about 5 ms a name, release build).
 
@@ -129,7 +131,7 @@ Rules checked by a unit test:
 | The licence is one of the three listed. |
 | No repository lives under `deepinsight/` or has `insightface` in its name. Their models do not allow commercial use. |
 
-### The four models
+### The built-in models
 
 | id | method | size | label | repo @ revision | total bytes | s per photo | licence | dim | keyword threshold | meaning threshold |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -138,7 +140,7 @@ Rules checked by a unit test:
 | `clip-base-q8` | keywords | smaller | CLIP base | `Xenova/clip-vit-base-patch32` @ `6b7c523703ae26e39be4b03774966f8571c7f523` | 155,851,446 (156 MB) | 0.1 | MIT | 512 | 0.05 | 0.27 |
 | `clip-large-q8` | keywords | larger | CLIP large | `Xenova/clip-vit-large-patch14` @ `c307790166907339eed5a9a53a249af534102536` | 434,215,233 (434 MB) | 0.5 | MIT | 768 | 0.05 | 0.24 |
 
-All four use the 8-bit quantised ONNX files (`q8` in the id). The seconds-per-photo figures and the thresholds were measured with the old program's runtime on 2026-11-24. The prototype (#52) measured the base models with the Rust runtime on a four-core Intel i5-3550 without AVX2, two threads: Florence-2 base 12 to 25 s a photo (caption and objects; load 3 to 7 s), CLIP base 0.4 to 0.6 s a photo (load 6 to 11 s, most of it the 564 vocabulary prompts). That processor is far slower than the six-core reference, so the catalogue keeps the old figures until they are measured on one; the large models were not measured. The `dim` values are what these two CLIP shapes normally produce; the prototype confirms them.
+The fifth model, YuNet, is under [Faces](#faces). The four above all use the 8-bit quantised ONNX files (`q8` in the id). The seconds-per-photo figures and the thresholds were measured with the old program's runtime on 2026-11-24. The prototype (#52) measured the base models with the Rust runtime on a four-core Intel i5-3550 without AVX2, two threads: Florence-2 base 12 to 25 s a photo (caption and objects; load 3 to 7 s), CLIP base 0.4 to 0.6 s a photo (load 6 to 11 s, most of it the 564 vocabulary prompts). That processor is far slower than the six-core reference, so the catalogue keeps the old figures until they are measured on one; the large models were not measured. The `dim` values are what these two CLIP shapes normally produce; the prototype confirms them.
 
 ### Files of each model
 
@@ -508,6 +510,32 @@ Focal logits become sigmoid scores. As in the model's focal postprocessor, rank 
 
 A Detect row has no caption or keywords: its object counts use the normal object search, and its scored boxes use the shared regions table. It follows fast-job scheduling and the keywords time limit (30 seconds), cancellation, exact-copy propagation, information and full regeneration. Test on this photo works before Start tagging. Boxes appear in the preview and viewer (#345). The preview and viewer can also correct the boxes (#330). Actual-model contract checks use generated input; album speed/quality figures remain pending, with no invented bars.
 
+### Faces
+
+Owner's feedback on 0.2.22 (#354): find any human face, put a box around it, let the owner name it, then search by that name. It is the first part of #338. Owlbum does not compare faces: it never guesses who someone is, and it stores nothing that describes a face but its box.
+
+**Turning it on.** Faces is a job in Settings → Photo tagging, off until it is picked. While no tagger finds faces and a photo has none, the People section of the details says so, with a link that opens those settings.
+
+**The model.** YuNet, `face_detection_yunet_2023mar.onnx` (232,589 bytes, SHA-256 `8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4`) from `opencv/face_detection_yunet` @ `3cc26e7f1014a5ee5d74a42acee58bafc9d0a310`, MIT. It was trained on WIDER FACE, pictures gathered for research; the card and Change model say so. The tagger always has the id `faces`.
+
+**The run** (`tagging/yunet.rs`). The input is 640 × 640, blue first, 0 to 255. The model looks at the whole picture scaled to fit, then, when the picture is larger than that, at 640-pixel parts of it at full size that overlap by at least 160 pixels, so that small faces are found too. A box's score is the square root of its class score times its object score; 0.7 is needed. Boxes that share more than 0.3 of their joint area are one face, as is a box with more than 0.7 of itself inside a surer one (half a face at a part's edge). The surest 100 are kept.
+
+**What is stored.** One region per face: kind `face`, origin `model`, state `found`, no label. The tagger's `tags` row counts them as the object `face`, so `object:face` and `object:face>=2` search for them. Nobody is added to People.
+
+**Naming** (`regions::naming`, `photo_face`; [the card](04-browsing.md#object-boxes)). Each is one album Undo step, which also puts People back.
+
+- `name`: the region gets the name and becomes the person's (state `confirmed`). The name takes the album's spelling when the album has it in another case, and joins the photo's People in the same transaction, so the People filter, `person:` and the People written into copies follow. The name the face had before leaves People, unless another face on the photo has it.
+- `unname`: the face stays, without a name. The name leaves People as above.
+- `not_a_face`: the box goes and is not found again at that place, by any model. Its name leaves People as above, and it no longer counts as a `face`.
+
+A face a person named or refused is kept when the photo is tagged again, and the same face is not stored beside it. Taking a name out of People in the details leaves its face without one.
+
+**With the file's own faces.** A face the file names (see [Boxes](#boxes)) and a face found at the same place are shown once, as the file's. The file's cannot be changed here. Names given in Owlbum are written as People; face regions are not written to files.
+
+**Tried so far.** On 2026-12-13 the runner found the three faces of one drawn picture, 300, 90 and 40 pixels wide, with scores of 0.90 to 0.91, and nothing in 13 of Windows' own wallpapers. It has not been measured on photographs of people.
+
+**Not built** (#338): grouping the same person's faces, suggesting names, other face models, writing face regions into files, and one button that deletes all face data, also from backups.
+
 ### Keywords and the vector (CLIP)
 
 ```text
@@ -549,6 +577,7 @@ Issue 330. The album's table `regions` ([Data](02-data.md#schema)) says where th
 - **Coordinates.** `x`, `y`, `w` and `h` are fractions (0 to 1) of the **upright picture before any edit**, from its top left corner. That is the picture the models are given, and the one `photos.width` and `height` describe.
 - **Florence-2.** The four numbers after a label are left, top, right and bottom, from 0 to 999. Each is the middle of its step: `(N + 0.5) / 1000`. A box with no width or height is left out, though its object still counts. Florence-2 gives no score.
 - **Look closer** (kind `part`). For each label the tagger keeps, when the part scored it better than the whole picture did, the part is stored as a box with that label and score. Labels decided by the same part have the same box; a label the whole picture scored as well has none, as the part did not decide it. A part says where the model looked, not where the thing ends: it is drawn, with a dotted line, only while its label is pointed at, is listed under "Where it looked closer", counts as no object, and cannot be moved, renamed or removed. Labels and scores are the same as before parts were kept. Photos already tagged with Look closer have no parts until they are tagged again; nothing is tagged again by itself.
+- **Faces a model found** (kind `face`, origin `model` or `person`). See [Faces](#faces).
 - **Named faces from the file** (kind `face`, origin `file`; `regions::faces`). An MWG Face region with a name in the photo's own XMP packet or its sidecar gives a box with that name, under the read-back rules of [Data](02-data.md#info-that-travels-with-the-files): the first packet fills in, a packet that changed later replaces the file's faces, and one with no faces changes nothing. The region's `Area` is the middle and size as fractions of the **stored** picture, as the MWG guidelines have it, so the EXIF orientation turns it upright. A box is left out, and its name still read, when `AppliedToDimensions` is missing or its shape is more than 1% off the stored picture's (the file was cropped or turned since, or its program measured another way), when the area is not in fractions, or when its middle is outside. A face is shown while its person is among the photo's People, so removing the name hides the box and Undo brings it back. Details lists them under People as "Faces". They count as no object, and cannot be moved, renamed or removed; nothing is written back to the file. The table's `person_id` is who the name was when it was read and is not kept up to date; the name is what counts. **Not caught:** a picture that was flipped, turned upside down, or cropped to the same shape while its regions stayed as they were gives boxes in the old places. Owlbum writes such files itself: Save and Save as… keep another program's regions unchanged. After Save the album's own boxes are right, as they moved with the pixels; a flipped copy read into an album shows them wrong. Only made-up files have been tested so far.
 - **What a person says about a box** (`regions::corrections`, `photo_object_box`; [the card](04-browsing.md#object-boxes), #354). Each is one album Undo step.
   - `confirm`: the row becomes the person's (origin `person`, state `confirmed`) and keeps its tagger, model and score. It is no longer replaced when the photo is tagged again, and a detection by **any** tagger or model with the same label and at least half intersection over union is not stored beside it. `unconfirm` gives it back (origin `model`, state `found`).
@@ -1028,6 +1057,7 @@ Issue 329 turned the tab from a list of taggers and their options into a list of
 | Objects | D-FINE small (`onnx-community/dfine_s_coco-ONNX`) | Detect objects | Supported D-FINE detectors added from Hugging Face or this computer |
 | Descriptions (also counts objects) | Florence-2 base | Describe | Florence-2 large |
 | Birds and animals | BioCLIP (`jsteinshouer/trail-bingo-bioclip-onnx`) | Match words, the species list | `chriamue/bird-species-classifier` (Classify), and every classifier or species model the user added |
+| Faces | YuNet (`opencv/face_detection_yunet`) | Find faces | none |
 
 - Objects is its own job (#342), independent of Descriptions. Descriptions still keeps its Florence-2 object results. Set up recommended remains Tags and Descriptions; Objects is offered separately.
 - Birds and animals is not one of the two recommended jobs. Its card says that the first start is slow, and that BioCLIP names birds and insects only, because the species list has no other animals. With another model chosen, the card shows that model's own line instead of the examples.

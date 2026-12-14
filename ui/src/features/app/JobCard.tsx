@@ -74,7 +74,7 @@ export function JobCard({ job, recommended, choice, photos, busy, onGet, onChang
         </div>
       )}
       {choice.slowStart && <p className="ow-settings__note">{w.slowStart}</p>}
-      {job === "objects" && <p className="ow-settings__note">{choice.note}</p>}
+      {(job === "objects" || job === "faces") && <p className="ow-settings__note">{choice.note}</p>}
       <div className="ow-jobs__foot">
         <p className="ow-settings__note">
           <span>{choice.label}</span>

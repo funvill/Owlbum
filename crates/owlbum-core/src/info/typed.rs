@@ -497,6 +497,52 @@ fn write_people(tx: &Transaction<'_>, id: i64, names: &[String]) -> AppResult<()
     Ok(())
 }
 
+/// Makes `names` photo `id`'s people, for a write that is not a typed
+/// patch: the search text follows, and a name no photo uses is forgotten.
+pub(crate) fn put_people(tx: &Transaction<'_>, id: i64, names: &[String]) -> AppResult<()> {
+    write_people(tx, id, names)?;
+    tx.execute(
+        "DELETE FROM people WHERE id NOT IN (SELECT person_id FROM photo_people)",
+        [],
+    )
+    .map_err(failed())?;
+    tx.execute(
+        "UPDATE photos SET info_updated_at = ?2 WHERE id = ?1",
+        params![id, now_ms()],
+    )
+    .map_err(failed())?;
+    search::reindex(tx, id)
+}
+
+/// Adds and drops a name among photo `id`'s people. Answers who they were,
+/// when that changed them, and the added name as the album spells it.
+pub(crate) fn change_people(
+    tx: &Transaction<'_>,
+    id: i64,
+    add: Option<&str>,
+    drop: Option<&str>,
+) -> AppResult<(Option<Vec<String>>, Option<String>)> {
+    let before = stored(tx, id)?.ok_or_else(not_found)?.people;
+    let known = known_people(tx)?;
+    let added = add.and_then(|n| spelled(&known, &[n.to_owned()]).pop());
+    let dropped = drop.map(name_key);
+    let mut next: Vec<String> = before
+        .iter()
+        .filter(|n| dropped.as_ref() != Some(&name_key(n)))
+        .cloned()
+        .collect();
+    if let Some(name) = &added
+        && !next.iter().any(|n| name_key(n) == name_key(name))
+    {
+        next.push(name.clone());
+    }
+    if next.len() == before.len() && next.iter().all(|n| before.contains(n)) {
+        return Ok((None, added));
+    }
+    put_people(tx, id, &next)?;
+    Ok((Some(before), added))
+}
+
 /// The people names as they would be stored: the album's spelling for
 /// names it knows, in the stored order (by name, ignoring case).
 fn spelled(known: &HashMap<String, (i64, String)>, names: &[String]) -> Vec<String> {

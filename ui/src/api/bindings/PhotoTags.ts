@@ -27,7 +27,9 @@ colour: string | null,
  */
 taggers: Array<TaggerTags>, manual_regions?: Array<ObjectRegion>, 
 /**
- * The photo's People whose faces another program placed in the file
- * (issue 330). They cannot be corrected.
+ * The faces in the photo, named ones first (issues 330 and 338). One
+ * with a `source` was found by that tagger and can be named; its label
+ * is empty until then. One without is named in the file, and cannot
+ * be changed.
  */
 faces?: Array<ObjectRegion>, };

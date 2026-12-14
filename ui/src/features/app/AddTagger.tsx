@@ -199,7 +199,7 @@ export function AddTagger({ state, onAddModel, onModelsChanged, onAdded, onClose
               error={problems.model}
             />
           )}
-          {form.method !== "describe" && !local && (
+          {form.method !== "describe" && form.method !== "find_faces" && !local && (
             <div className="ow-tagging-settings__find">
               <Button size="sm" aria-expanded={finding} onClick={() => setFinding((v) => !v)}>
                 {finding ? w.hideFind : w.findModel}
@@ -233,7 +233,7 @@ export function AddTagger({ state, onAddModel, onModelsChanged, onAdded, onClose
                 {...err("threshold")}
               />
               <TextField
-                label={form.method === "detect" ? w.maxObjects : w.maxLabels}
+                label={form.method === "detect" ? w.maxObjects : form.method === "find_faces" ? w.maxFaces : w.maxLabels}
                 type="number"
                 inputMode="numeric"
                 min={1}

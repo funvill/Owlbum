@@ -739,7 +739,7 @@ mod tests {
                         w: 0.25,
                         h: 0.5,
                     },
-                    part: false,
+                    kind: crate::regions::Kind::Object,
                 })
                 .collect(),
             options_hash: Some("h".into()),

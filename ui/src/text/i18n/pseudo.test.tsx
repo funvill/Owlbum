@@ -46,6 +46,7 @@ const DATA = [
   /^https?:\/\//, // an address
   /^Copyright \(c\)/, // the licence, which stays as written
   /^(Florence-2|CLIP) (base|large)$/, // model names, from Rust's model list
+  /^YuNet$/,
   /^English$/, // a language's name, always in its own language
 ];
 

@@ -6,12 +6,15 @@ import { setApi } from "../../api";
 import type { Row } from "../../api/bindings/Row";
 import { createFakeApi, type FakeApi } from "../../api/fake";
 import { fakePlan } from "../../api/fake/edit";
+import { fakeStatus } from "../../api/fake/album";
 import { fakeDetail } from "../../api/fake/photo";
 import { createQueryFake, type FakePhoto } from "../../api/fake/query";
 import { handlerGaps, row as keyRow } from "../../keys";
 import { useSettingsStore } from "../app";
+import { useSettingsOpen } from "../app/settingsOpen";
 import { resetGrid, useGridStore } from "../grid";
 import { seriousFindings } from "../../test/axe";
+import { useAlbumStore } from "../album";
 import { Review } from "../album/Review";
 import { Caption } from "./Caption";
 import { ZOOM_KEY_IDS, zoomKeyHandlers, type ZoomHandle } from "./ZoomStage";
@@ -237,6 +240,39 @@ describe("Preview", () => {
     expect(stage().querySelectorAll(".ow-box-overlay__line")).toHaveLength(2);
     expect(stage().querySelector('[data-selected="true"]')).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Rename box" })).not.toBeInTheDocument();
+  });
+
+  it("lists found faces by number until they are named, and keeps the card while a name is typed (issue 354)", async () => {
+    setup(photos(1), (id) => fakeDetail(id, {
+      tags: { state: "done", colour: null, taggers: [], faces: [
+        { id: 41, label: "Ada", score: 0.9, x: 0.1, y: 0.2, w: 0.1, h: 0.2, checked: true, source: "faces" },
+        { id: 42, label: "", score: 0.9, x: 0.6, y: 0.2, w: 0.1, h: 0.2, source: "faces" },
+      ] },
+    }));
+    useAlbumStore.setState({ status: fakeStatus("C:\\Photos") });
+    await show(1);
+    await within(preview()).findByRole("button", { name: t.hideBoxes });
+    // Something was found, so nothing has to say how to turn Faces on.
+    expect(screen.queryByRole("button", { name: "Turn on Faces in Settings" })).toBeNull();
+    fireEvent.click(screen.getByText("Faces"));
+    fireEvent.click(screen.getByRole("button", { name: /^Face 1, no name yet/ }));
+    const name = within(preview()).getByRole("textbox", { name: t.whoIsThis });
+    expect(name).toHaveFocus();
+    fireEvent.change(name, { target: { value: "Chl" } });
+    fireEvent.pointerEnter(stage().querySelector('[data-region="41"]')!);
+    expect(within(preview()).getByRole("textbox", { name: t.whoIsThis })).toHaveValue("Chl");
+    act(() => name.blur());
+    fireEvent.pointerEnter(stage().querySelector('[data-region="41"]')!);
+    expect(within(preview()).getByRole("group", { name: t.boxCard("Ada") })).toBeInTheDocument();
+    act(() => useAlbumStore.setState({ status: null }));
+  });
+
+  it("says how to turn Faces on, until a tagger finds them (issue 354)", async () => {
+    setup(photos(1));
+    await show(1);
+    fireEvent.click(await screen.findByRole("button", { name: "Turn on Faces in Settings" }));
+    expect(useSettingsOpen.getState()).toEqual({ open: true, section: "tagging" });
+    act(() => useSettingsOpen.setState({ open: false }));
   });
 
   it("shows the hint with no current photo, and no caption", async () => {

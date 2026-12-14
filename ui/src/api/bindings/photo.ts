@@ -3,6 +3,7 @@
 
 import type { BoxChange } from "./BoxChange";
 import type { ExifField } from "./ExifField";
+import type { FaceChange } from "./FaceChange";
 import type { Histogram } from "./Histogram";
 import type { InfoChanged } from "./InfoChanged";
 import type { InfoPatch } from "./InfoPatch";
@@ -14,6 +15,7 @@ import type { ScoreBreakdown } from "./ScoreBreakdown";
 export type PhotoCommands = {
   photo_detail: { args: { id: number }; result: PhotoDetail };
   photo_exif: { args: { id: number }; result: Array<ExifField> };
+  photo_face: { args: { id: number; region: ObjectRegion; change: FaceChange }; result: number };
   photo_find: { args: { path: string }; result: number | null };
   photo_histogram: { args: { id: number }; result: Histogram };
   photo_nudge: { args: { ids: Array<number>; delta: number }; result: Nudged };

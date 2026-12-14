@@ -4,4 +4,4 @@
  * How a tagger runs its model, which decides what it produces
  * (docs/07-tagging.md, "Taggers").
  */
-export type Method = "describe" | "classify" | "detect" | "match_words" | "local_program";
+export type Method = "describe" | "classify" | "detect" | "find_faces" | "match_words" | "local_program";

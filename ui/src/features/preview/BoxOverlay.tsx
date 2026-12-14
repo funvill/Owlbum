@@ -16,10 +16,14 @@ import "./BoxOverlay.css";
 /** How long a card stays after the pointer left its box, so it can be reached. */
 const LEAVE_MS = 250;
 
+/** A name is being typed: passing over another box must not swap the card. */
+const naming = () => document.activeElement?.closest(".ow-face-form") != null;
+
 /** Whether what the details panel points at means this box. */
 const means = (target: BoxTarget, box: ShownBox) =>
   (target.tagger === box.tagger || target.tagger === box.source) &&
-  target.label === box.label &&
+  // A Faces tagger's "face" is every face it found, named or not.
+  (target.label === box.label || (box.tagger === FACES && target.label === "face" && target.region === undefined)) &&
   (target.region === undefined || target.region === box.id);
 
 export function BoxOverlay({ detail, plan, view, fitted }: {
@@ -61,6 +65,8 @@ export function BoxOverlay({ detail, plan, view, fitted }: {
   // shows only while the details panel points at it (issue 354).
   const boxes = highlight !== null ? pointed : visible ? all.filter((box) => !box.part || box.id === selected?.region) : [];
 
+  const pin = (box: ShownBox) =>
+    useBoxOverlay.setState({ selected: { photo: detail.id, tagger: box.tagger, label: box.label, region: box.id } });
   const select = (event: MouseEvent<SVGSVGElement>) => {
     event.stopPropagation();
     const hits = document.elementsFromPoint(event.clientX, event.clientY)
@@ -72,7 +78,7 @@ export function BoxOverlay({ detail, plan, view, fitted }: {
     const box = all.find((b) => String(b.id) === hits[(previous + 1) % hits.length]);
     if (!box) return;
     enter(box.id);
-    useBoxOverlay.setState({ selected: { photo: detail.id, tagger: box.tagger, label: box.label, region: box.id } });
+    pin(box);
   };
 
   const active = visible ? all.find((box) => box.id === (over ?? selected?.region) && !box.part) : undefined;
@@ -95,7 +101,7 @@ export function BoxOverlay({ detail, plan, view, fitted }: {
             <polygon points={points} className="ow-box-overlay__outline" vectorEffect="non-scaling-stroke" />
             <polygon points={points} className={line.join(" ")} vectorEffect="non-scaling-stroke" />
             {visible && !box.part && <polygon points={points} data-region={box.id} className="ow-box-overlay__hit"
-              onPointerEnter={() => enter(box.id)} onPointerLeave={leave} />}
+              onPointerEnter={() => { if (!naming()) enter(box.id); }} onPointerLeave={leave} />}
           </g>;
         })}
       </svg>
@@ -104,6 +110,7 @@ export function BoxOverlay({ detail, plan, view, fitted }: {
       fitted={fitted} active={active} foundBy={from?.name ?? null} looking={looking}
       onRegenerate={from === undefined || !from.can_regenerate ? null
         : () => void regenerate(detail.id, detail.revision, from.id, true)}
+      pinned={active !== undefined && selected?.region === active.id} onPin={() => { if (active) pin(active); }}
       onPointerEnter={() => { if (active) enter(active.id); }} onPointerLeave={leave}
       clear={() => { setOver(null); useBoxOverlay.setState({ selected: null }); }}>
       <IconButton icon={visible ? "eye" : "eye-off"} pressed={visible} shortcut="B" onClick={toggleBoxes}

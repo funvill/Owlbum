@@ -22,7 +22,7 @@ export function modelSpeed(seconds: number): string {
 }
 
 /** The methods a tagger can be given here. */
-export const METHODS: readonly Method[] = ["describe", "match_words", "detect", "classify", "local_program"];
+export const METHODS: readonly Method[] = ["describe", "match_words", "detect", "find_faces", "classify", "local_program"];
 
 /** The templates of Add tagger…, in the order shown. */
 export type TemplateId = "description" | "objects" | "keywords" | "species" | "birds" | "own" | "program" | "blank";

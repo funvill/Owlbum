@@ -43,4 +43,5 @@ pub mod store;
 pub mod tagger;
 pub mod tags;
 pub mod vocabulary;
+pub mod yunet;
 pub mod zeroshot;

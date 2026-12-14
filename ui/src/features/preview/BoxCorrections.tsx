@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { api, toAppError } from "../../api";
 import type { BoxChange } from "../../api/bindings/BoxChange";
+import type { FaceChange } from "../../api/bindings/FaceChange";
 import type { EditPlan } from "../../api/bindings/EditPlan";
 import type { ObjectRegion } from "../../api/bindings/ObjectRegion";
 import { Button, Dialog, IconButton, TextField } from "../../controls";
@@ -23,6 +24,8 @@ interface Props {
   onRegenerate: (() => void) | null;
   onPointerEnter: () => void;
   onPointerLeave: () => void;
+  pinned: boolean;
+  onPin: () => void;
   plan: EditPlan | null;
   view: View;
   fitted: Box;
@@ -36,7 +39,8 @@ type Draft = { region: ObjectRegion | null; label: string; rect: RegionRect };
 const sent = ({ id, label, score, x, y, w, h }: ObjectRegion): ObjectRegion => ({ id, label, score, x, y, w, h });
 
 export function BoxCorrections({
-  children, editable, photo, visible, active, foundBy, looking, onRegenerate, onPointerEnter, onPointerLeave, plan, view, fitted, clear,
+  children, editable, photo, visible, active, foundBy, looking, onRegenerate, onPointerEnter, onPointerLeave,
+  pinned, onPin, plan, view, fitted, clear,
 }: Props) {
   const [mode, setMode] = useState<"draw" | "move" | null>(null);
   /** The box being moved: the pointer leaves it on the way. */
@@ -53,11 +57,15 @@ export function BoxCorrections({
     setMoving(undefined);
     setPreview(null);
   };
-  const submit = async (region: ObjectRegion | null, change: BoxChange) => {
+  const submit = (region: ObjectRegion | null, change: BoxChange) =>
+    run(() => api().invoke("photo_object_box", { id: photo, region: region === null ? null : sent(region), change }));
+  const face = (region: ObjectRegion, change: FaceChange) =>
+    void run(() => api().invoke("photo_face", { id: photo, region: sent(region), change }));
+  const run = async (call: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
     try {
-      await api().invoke("photo_object_box", { id: photo, region: region === null ? null : sent(region), change });
+      await call();
       setDraft(null);
       reset();
       clear();
@@ -107,11 +115,15 @@ export function BoxCorrections({
 
   return <>
     {active !== undefined && corners.length > 0 && mode === null && draft === null && (
-      <BoxCard box={active} at={edges} editable={editable} busy={busy || looking} foundBy={foundBy}
+      <BoxCard key={active.id} box={active} at={edges} editable={editable} busy={busy || looking} foundBy={foundBy}
         onCheck={(checked) => void submit(active, { kind: checked ? "confirm" : "unconfirm" })}
         onWrong={() => void submit(active, { kind: "remove" })}
         onRename={() => setDraft({ region: active, label: active.label, rect: active })}
         onMove={() => { setMoving(active); setMode("move"); }}
+        pinned={pinned} onPin={onPin} onClose={clear}
+        onName={(name) => face(active, { kind: "name", name })}
+        onUnname={() => face(active, { kind: "unname" })}
+        onNotAFace={() => face(active, { kind: "not_a_face" })}
         onRegenerate={onRegenerate} onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave} />
     )}
     <div className="ow-box-control" onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>

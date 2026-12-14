@@ -149,6 +149,9 @@ export const taggerSectionText = {
   yourBoxes: "Boxes you checked or drew",
   /** The People whose faces another program placed in the file (issue 330). */
   faces: "Faces",
+  unnamedFace: (n: number) => `Face ${n}, no name yet`,
+  findFaces: "Owlbum can find the faces in your photos, so you can name them.",
+  findFacesLink: "Turn on Faces in Settings",
   /** The boxes Look closer left: the part of the photo a label came from (issue 330). */
   parts: "Where it looked closer",
   partLabel: (label: string, score: number | null) =>

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { TaggerTags } from "../../api/bindings/TaggerTags";
 import { api, thumbUrl } from "../../api";
 import type { Filter } from "../../api/bindings/Filter";
@@ -7,6 +8,7 @@ import type { TagKind } from "../../api/bindings/TagKind";
 import { Button, IconButton, Tooltip } from "../../controls";
 import { taggerSectionText as t } from "../../text/details";
 import { taggingAction, useTaggingStore } from "../album/tagging";
+import { openSettings, useSettingsOpen } from "../app/settingsOpen";
 import { useGridStore } from "../grid";
 import { FACES, PERSON, useBoxOverlay, type BoxTarget } from "../preview/boxState";
 import { Copyable } from "./copy";
@@ -159,7 +161,8 @@ export function TaggerSection({ detail, tagger, disabledReason }: TaggerSectionP
           ))}
           {s.objects.map((o) => (
             <TagChip key={`o:${o.label}`} kind="object" label={o.label} text={t.count(o.label, o.count)}
-              {...([...(s.regions ?? []), ...(tags?.manual_regions ?? []).filter((r) => r.source === tagger)].some((r) => r.label === o.label) ? { box: { photo: detail.id, tagger, label: o.label } } : {})} />
+              {...([...(s.regions ?? []), ...(tags?.manual_regions ?? []).filter((r) => r.source === tagger)].some((r) => r.label === o.label)
+                || (o.label === "face" && tags?.faces?.some((r) => r.source === tagger)) ? { box: { photo: detail.id, tagger, label: o.label } } : {})} />
           ))}
           {s.description !== null && (
             <RegenerateButton detail={detail} section={s} disabledReason={disabledReason} full />
@@ -202,7 +205,7 @@ export function ObjectBoxList({ detail, tagger }: { detail: PhotoDetail; tagger:
             <Button size="sm" {...boxEvents(target)}
               aria-pressed={selected?.photo === photo && selected.region === region.id}
               onClick={() => useBoxOverlay.setState({ visible: true, selected: target })}>
-              {faces ? region.label : region.part ? t.partLabel(region.label, region.score) : t.boxLabel(region.label, index + 1, region.score)}
+              {faces ? region.label || t.unnamedFace(tagger.regions!.filter((r, i) => i <= index && r.label === "").length) : region.part ? t.partLabel(region.label, region.score) : t.boxLabel(region.label, index + 1, region.score)}
             </Button>
           </li>;
         })}
@@ -211,10 +214,41 @@ export function ObjectBoxList({ detail, tagger }: { detail: PhotoDetail; tagger:
   );
 }
 
-/** Where the photo's People are, when the file says so. */
+/** The way to Settings, until something finds faces (owner's feedback on 0.2.22, issue 354). */
+function FindFacesHint() {
+  const inSettings = useSettingsOpen((s) => s.open);
+  const [off, setOff] = useState(false);
+  // Read again when Settings closes: Faces may have been turned on there.
+  useEffect(() => {
+    if (inSettings) return;
+    let live = true;
+    api()
+      .invoke("tagging_taggers")
+      .then((list) => {
+        if (live) setOff(!list.taggers.some((x) => x.method === "find_faces"));
+      })
+      .catch(() => {
+        // Without the list the line stays away.
+      });
+    return () => {
+      live = false;
+    };
+  }, [inSettings]);
+  if (!off) return null;
+  return (
+    <p className="ow-details__muted">
+      {t.findFaces}{" "}
+      <button type="button" className="ow-tagger__link" onClick={() => openSettings("tagging")}>
+        {t.findFacesLink}
+      </button>
+    </p>
+  );
+}
+
+/** Where the faces in the photo are: the named ones, then those with no name yet. */
 export function FaceList({ detail }: { detail: PhotoDetail }) {
   const faces = useShownTags(detail)?.faces;
-  if (!faces?.length) return null;
+  if (!faces?.length) return <FindFacesHint />;
   return <ObjectBoxList detail={detail} tagger={{ id: FACES, regions: faces }} />;
 }
 

@@ -351,7 +351,7 @@ fn boxes_are_kept_unless_the_file_changed_while_the_model_ran() {
 fn models_state_lists_the_catalogue_and_checks_unverified_models() {
     let fx = Fx::new(&[]);
     let s = fx.tagging.models();
-    assert_eq!(s.models.len(), 4);
+    assert_eq!(s.models.len(), 5);
     assert!(s.models.iter().all(|m| m.state == InstallState::Absent));
     let m = fake::catalogue().get(K).unwrap();
     fake::install(fx.tagging.models_dir(), m);
@@ -3116,4 +3116,149 @@ fn a_box_said_to_be_right_is_kept_and_a_wrong_one_leaves_the_counts() {
     // There is no tagger for it to go back to.
     say(&drawn[0], BoxChange::Unconfirm).unwrap();
     assert!(searched().contains(&("kayak".to_owned(), 1)));
+}
+
+/// Issue 338: a face found, then named, renamed, unnamed and rejected.
+#[test]
+fn a_face_is_named_found_by_that_name_and_kept_when_tagged_again() {
+    use crate::album::undo::undo;
+    use crate::regions::naming::{self, FaceChange};
+    use crate::tagging::tags::ObjectRegion;
+
+    let mut fx = Fx::new(&["lake.jpg", "owl.jpg"]);
+    let model = "fake-faces-detector";
+    fx.install(model);
+    fx.tagging
+        .add_tagger(&draft("Faces", Method::FindFaces, model))
+        .unwrap();
+    fx.open_idle();
+    let album = fx.album();
+    let id = fx.id("lake.jpg");
+    let faces = || -> Vec<ObjectRegion> {
+        let tags = fx.tagging.photo_tags(album, id).unwrap();
+        tags.faces.unwrap_or_default()
+    };
+    let names = || -> Vec<String> { faces().into_iter().map(|f| f.label).collect() };
+    let people = |photo: i64| -> Vec<String> {
+        album
+            .db()
+            .read(move |c| {
+                Ok(c.prepare(
+                    "SELECT p.name FROM photo_people pp JOIN people p ON p.id = pp.person_id
+                      WHERE pp.photo_id = ?1 ORDER BY p.name",
+                )
+                .unwrap()
+                .query_map([photo], |r| r.get(0))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect())
+            })
+            .unwrap()
+    };
+    let count = || -> Option<u32> {
+        let tags = fx.tagging.photo_tags(album, id).unwrap();
+        let shown = tags.taggers.iter().find(|t| t.id == tagger::FACES_ID)?;
+        assert!(shown.regions.as_ref().is_none_or(Vec::is_empty));
+        shown.objects.first().map(|o| o.count)
+    };
+    let say = |f: &ObjectRegion, change| naming::change(album, id, f.clone(), change);
+    let name = |n: &str| FaceChange::Name { name: n.to_owned() };
+    let rerun = || fx.tagging.rerun(album, id, tagger::FACES_ID).unwrap();
+
+    // Found, not named: nobody is in People yet.
+    rerun();
+    assert_eq!(names(), ["", ""]);
+    assert_eq!(count(), Some(2));
+    assert!(people(id).is_empty());
+    assert!(faces()[0].source.as_deref() == Some(tagger::FACES_ID) && !faces()[0].checked);
+
+    // A name takes the album's spelling and joins People.
+    let other = fx.id("owl.jpg");
+    let patch = serde_json::from_value(serde_json::json!({ "people": ["Ada Lovelace"] })).unwrap();
+    crate::info::typed::set_info(album, vec![other], patch).unwrap();
+    assert!(say(&faces()[0], name("  ")).is_err());
+    say(&faces()[0], name(" ada  lovelace ")).unwrap();
+    assert_eq!(names(), ["Ada Lovelace", ""]);
+    assert_eq!(people(id), ["Ada Lovelace"]);
+    assert!(faces()[0].checked);
+
+    // Kept when the photo is looked at again, once, and still counted.
+    rerun();
+    assert_eq!(names(), ["Ada Lovelace", ""]);
+    assert_eq!(count(), Some(2));
+
+    // Another name takes the place of the first; Undo puts both back.
+    say(&faces()[0], name("Bo")).unwrap();
+    assert_eq!(
+        (names(), people(id)),
+        (vec!["Bo".into(), String::new()], vec!["Bo".into()])
+    );
+    undo(album).unwrap();
+    assert_eq!(people(id), ["Ada Lovelace"]);
+    assert_eq!(names(), ["Ada Lovelace", ""]);
+
+    // A name two faces have stays until both lost it.
+    say(&faces()[1], name("Ada Lovelace")).unwrap();
+    say(&faces()[0], FaceChange::Unname).unwrap();
+    assert_eq!(people(id), ["Ada Lovelace"]);
+    undo(album).unwrap();
+    undo(album).unwrap();
+
+    // Taking the name out of People leaves a face without one.
+    let patch = serde_json::from_value(serde_json::json!({ "people": null })).unwrap();
+    crate::info::typed::set_info(album, vec![id], patch).unwrap();
+    assert_eq!(names(), ["", ""]);
+    undo(album).unwrap();
+    assert_eq!(names(), ["Ada Lovelace", ""]);
+
+    // Not a face: gone, also after another run, and out of the count.
+    say(&faces()[1], FaceChange::NotAFace).unwrap();
+    rerun();
+    assert_eq!((names(), count()), (vec!["Ada Lovelace".into()], Some(1)));
+    say(&faces()[0], FaceChange::NotAFace).unwrap();
+    assert_eq!((names().len(), count()), (0, None));
+    assert!(people(id).is_empty());
+    undo(album).unwrap();
+    undo(album).unwrap();
+    assert_eq!(names(), ["Ada Lovelace", ""]);
+    assert_eq!(people(id), ["Ada Lovelace"]);
+}
+
+/// A face the file names and a face found at the same place are one.
+#[test]
+fn a_found_face_gives_way_to_the_one_the_file_names() {
+    let mut fx = Fx::new(&["lake.jpg"]);
+    let model = "fake-faces-detector";
+    fx.install(model);
+    fx.tagging
+        .add_tagger(&draft("Faces", Method::FindFaces, model))
+        .unwrap();
+    fx.open_idle();
+    let (album, id) = (fx.album(), fx.id("lake.jpg"));
+    fx.tagging.rerun(album, id, tagger::FACES_ID).unwrap();
+    album
+        .db()
+        .write(move |tx| {
+            // More of the head than the model's box, around the same middle.
+            tx.execute_batch(&format!(
+                "INSERT INTO people (id, name) VALUES (9, 'Ada');
+                 INSERT INTO photo_people VALUES ({id}, 9);
+                 INSERT INTO regions (photo_id, kind, origin, label, x, y, w, h)
+                 VALUES ({id}, 'face', 'file', 'Ada', 0.02, 0.05, 0.36, 0.6);"
+            ))
+            .unwrap();
+            Ok(())
+        })
+        .unwrap();
+    let faces = fx.tagging.photo_tags(album, id).unwrap().faces.unwrap();
+    let shown: Vec<_> = faces
+        .iter()
+        .map(|f| (f.label.as_str(), f.source.is_some()))
+        .collect();
+    assert_eq!(shown, [("Ada", false), ("", true)]);
+    let change = crate::regions::naming::FaceChange::NotAFace;
+    assert!(
+        crate::regions::naming::change(album, id, faces[0].clone(), change).is_err(),
+        "the file's own face cannot be changed"
+    );
 }

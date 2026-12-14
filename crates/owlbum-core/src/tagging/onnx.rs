@@ -22,10 +22,10 @@ use tokenizers::Tokenizer;
 use super::backend::{BackendError, Deadline, TagBackend, TagImage, TextEmbedder, Words};
 use super::catalogue::{Family, ModelChoice};
 use super::classify::{self, Spec};
-use super::detect;
 use super::results::{self, Classified, Described, KeywordScore, Keyworded, Scoring};
 use super::vocabulary::VOCABULARY;
 use super::zeroshot;
+use super::{detect, yunet};
 use crate::regions::Rect;
 
 static LIBRARY: OnceLock<PathBuf> = OnceLock::new();
@@ -1112,6 +1112,78 @@ impl Detector {
     }
 }
 
+/// The face detector (issue 338).
+struct Yunet {
+    session: Session,
+    input: String,
+}
+
+impl Yunet {
+    /// Its outputs for a stride: class score, object score and box.
+    fn outputs(stride: u32) -> [String; 3] {
+        ["cls", "obj", "bbox"].map(|name| format!("{name}_{stride}"))
+    }
+
+    fn load(model: &ModelChoice, dir: &Path, threads: usize) -> Result<Self, BackendError> {
+        let file = model
+            .files
+            .first()
+            .ok_or_else(|| load_err("it has no ONNX file"))?;
+        let session = session(dir, file.path, threads)?;
+        let fits = yunet::STRIDES
+            .iter()
+            .flat_map(|s| Self::outputs(*s))
+            .all(|name| session.outputs().iter().any(|o| o.name() == name));
+        let (Some(input), true) = (session.inputs().first(), fits) else {
+            return Err(load_err("it is not the face detector Owlbum knows"));
+        };
+        let input = input.name().to_owned();
+        Ok(Self { session, input })
+    }
+
+    fn detect(
+        &mut self,
+        scoring: &Scoring,
+        image: &TagImage,
+        deadline: &Deadline,
+    ) -> Result<Described, BackendError> {
+        let size = image.rgb.dimensions();
+        if size.0 == 0 || size.1 == 0 {
+            return Err(BackendError::Photo("the picture has no pixels".into()));
+        }
+        let dog = Watchdog::start(deadline)?;
+        let mut faces = Vec::new();
+        for look in yunet::looks(size.0, size.1) {
+            deadline.check()?;
+            let input = Tensor::from_array(yunet::tensor(image.rgb, &look)).map_err(lost)?;
+            let out = self
+                .session
+                .run_with_options(ort::inputs![self.input.as_str() => input], &dog.options)
+                .map_err(run_err(deadline))?;
+            for stride in yunet::STRIDES {
+                let names = Self::outputs(stride);
+                let read = |name: &String| {
+                    out[name.as_str()]
+                        .try_extract_tensor::<f32>()
+                        .map(|(_, v)| v)
+                        .map_err(lost)
+                };
+                let cells = yunet::Cells {
+                    stride,
+                    class: read(&names[0])?,
+                    object: read(&names[1])?,
+                    boxes: read(&names[2])?,
+                };
+                faces.extend(
+                    yunet::decode(&cells, &look, size, scoring.threshold)
+                        .map_err(BackendError::Photo)?,
+                );
+            }
+        }
+        Ok(yunet::result(faces, size, scoring))
+    }
+}
+
 struct Classifier {
     session: Session,
     input: String,
@@ -1382,6 +1454,7 @@ enum Runner {
     Clip(Clip),
     Classifier(Classifier),
     Detector(Detector),
+    Yunet(Yunet),
     ClipSpecies(ClipSpecies),
 }
 
@@ -1459,6 +1532,7 @@ impl TagBackend for OnnxBackend {
             Family::Clip => Runner::Clip(Clip::load(model, dir, threads, deadline)?),
             Family::Classifier => Runner::Classifier(Classifier::load(model, dir, threads)?),
             Family::Detector => Runner::Detector(Detector::load(model, dir, threads)?),
+            Family::Yunet => Runner::Yunet(Yunet::load(model, dir, threads)?),
             Family::ClipSpecies => Runner::ClipSpecies(ClipSpecies::load(dir, model, threads)?),
             Family::Fake => return Err(load_err("a fake model cannot run here")),
             Family::Program => return Err(load_err("a local program has no model")),
@@ -1572,6 +1646,7 @@ impl TagBackend for OnnxBackend {
     ) -> Result<Described, BackendError> {
         match self.runner(model)? {
             Runner::Detector(d) => d.detect(scoring, image, deadline),
+            Runner::Yunet(y) => y.detect(scoring, image, deadline),
             _ => Err(BackendError::Lost(format!(
                 "{model} is not an object detector"
             ))),
@@ -1716,6 +1791,49 @@ mod tests {
     }
 
     /// Optional real-model contract check; never downloads or reads an album.
+    /// Runs only when `OWLBUM_TEST_YUNET` names a folder holding the face
+    /// detector's file and `OWLBUM_TEST_YUNET_PHOTOS` a `;`-separated list of
+    /// pictures. `OWLBUM_TEST_YUNET_FACES`, when given, is how many faces
+    /// each has, in the same order.
+    #[test]
+    fn the_face_detector_when_it_is_given() {
+        let (Some(dir), Ok(photos)) = (
+            std::env::var_os("OWLBUM_TEST_YUNET").map(PathBuf::from),
+            std::env::var("OWLBUM_TEST_YUNET_PHOTOS"),
+        ) else {
+            return;
+        };
+        let model = super::super::catalogue::Catalogue::real()
+            .get("yunet-2023mar")
+            .unwrap();
+        let scoring = Scoring {
+            threshold: yunet::THRESHOLD,
+            floor: None,
+            max: yunet::MAX_FACES,
+            closer: false,
+        };
+        let expected = std::env::var("OWLBUM_TEST_YUNET_FACES").unwrap_or_default();
+        let mut expected = expected.split(';').filter_map(|n| n.parse::<usize>().ok());
+        let mut detector = Yunet::load(model, &dir, 4).unwrap();
+        for (name, rgb) in photos_from(&photos) {
+            let t = std::time::Instant::now();
+            let image = TagImage {
+                rgb: &rgb,
+                name: &name,
+            };
+            let r = detector
+                .detect(&scoring, &image, &Deadline::after(Duration::from_secs(60)))
+                .unwrap();
+            println!("{name}: {} in {:?}", r.found.len(), t.elapsed());
+            for f in &r.found {
+                println!("  {:?} {:?}", f.score, f.at);
+            }
+            if let Some(n) = expected.next() {
+                assert_eq!(r.found.len(), n, "{name}");
+            }
+        }
+    }
+
     #[test]
     fn a_dfine_detector_when_one_is_given() {
         let Some(dir) = std::env::var_os("OWLBUM_TEST_DETECTOR").map(PathBuf::from) else {
@@ -2095,7 +2213,7 @@ mod tests {
                     assert!(o.keywords.iter().all(|k| own.contains(&k.label)));
                     assert_eq!(o.vector, k.vector, "one picture, one vector");
                 }
-                Method::Classify | Method::Detect | Method::LocalProgram => {}
+                Method::Classify | Method::Detect | Method::FindFaces | Method::LocalProgram => {}
             }
             b.unload(m.id);
         }

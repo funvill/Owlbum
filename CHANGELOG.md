@@ -21,6 +21,8 @@ the window's title shows the version that is running.
 
 ### Added
 
+- Find the faces in your photos and name them. Turn on Faces in Settings > Photo tagging: each face gets a box, and its card asks "Who is this?". The name joins the photo's People, so you can search for that person. Owlbum does not guess who someone is, and faces and names stay on this computer (#354, #338).
+
 - Named faces from other photo programs show where they are. When a photo or its .xmp file holds standard face regions with names, each face is outlined and People lists them under "Faces". Albums that already have the names get the boxes at the next scan, and names you removed stay removed (#330).
 
 ## [0.2.22] - 2026-12-14

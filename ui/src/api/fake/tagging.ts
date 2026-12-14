@@ -126,7 +126,7 @@ export function fakeHfSearch(): HfSearch {
   };
 }
 
-/** The four catalogue models, none downloaded. */
+/** The catalogue's models, none downloaded. */
 export const fakeModels: readonly ModelInfo[] = [
   model(
     "florence2-base-q8",
@@ -146,6 +146,7 @@ export const fakeModels: readonly ModelInfo[] = [
   ),
   model("clip-base-q8", "match_words", "smaller", "CLIP base", 155_851_446, 0.1),
   model("clip-large-q8", "match_words", "larger", "CLIP large", 434_215_233, 0.5),
+  model("yunet-2023mar", "find_faces", "smaller", "YuNet", 232_589, 0.2),
 ];
 
 /** Tagging with no model chosen: nothing to count. */

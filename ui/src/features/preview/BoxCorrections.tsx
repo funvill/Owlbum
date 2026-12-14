@@ -3,8 +3,9 @@ import { api, toAppError } from "../../api";
 import type { BoxChange } from "../../api/bindings/BoxChange";
 import type { EditPlan } from "../../api/bindings/EditPlan";
 import type { ObjectRegion } from "../../api/bindings/ObjectRegion";
-import { Button, Dialog, TextField } from "../../controls";
+import { Button, Dialog, IconButton, TextField } from "../../controls";
 import { previewText as t } from "../../text/preview";
+import { BoxCard, type Edges, type ShownBox } from "./BoxCard";
 import { regionPolygon, uprightPoint, type RegionRect } from "./regionGeometry";
 import type { Box, View } from "./zoom";
 
@@ -12,7 +13,16 @@ interface Props {
   children: ReactNode;
   editable: boolean;
   photo: number;
-  selected: ObjectRegion | undefined;
+  visible: boolean;
+  /** The box whose card shows: the one pointed at, else the one clicked. */
+  active: ShownBox | undefined;
+  /** The name of the tagger that found it. */
+  foundBy: string | null;
+  /** Its tagger is looking at the photo again. */
+  looking: boolean;
+  onRegenerate: (() => void) | null;
+  onPointerEnter: () => void;
+  onPointerLeave: () => void;
   plan: EditPlan | null;
   view: View;
   fitted: Box;
@@ -22,8 +32,15 @@ interface Props {
 type Point = ReturnType<typeof uprightPoint>;
 type Draft = { region: ObjectRegion | null; label: string; rect: RegionRect };
 
-export function BoxCorrections({ children, editable, photo, selected, plan, view, fitted, clear }: Props) {
+/** The box as Rust gave it, without what the page added. */
+const sent = ({ id, label, score, x, y, w, h }: ObjectRegion): ObjectRegion => ({ id, label, score, x, y, w, h });
+
+export function BoxCorrections({
+  children, editable, photo, visible, active, foundBy, looking, onRegenerate, onPointerEnter, onPointerLeave, plan, view, fitted, clear,
+}: Props) {
   const [mode, setMode] = useState<"draw" | "move" | null>(null);
+  /** The box being moved: the pointer leaves it on the way. */
+  const [moving, setMoving] = useState<ObjectRegion | undefined>(undefined);
   const [preview, setPreview] = useState<RegionRect | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,13 +50,14 @@ export function BoxCorrections({ children, editable, photo, selected, plan, view
   const reset = () => {
     drag.current = null;
     setMode(null);
+    setMoving(undefined);
     setPreview(null);
   };
   const submit = async (region: ObjectRegion | null, change: BoxChange) => {
     setBusy(true);
     setError(null);
     try {
-      await api().invoke("photo_object_box", { id: photo, region, change });
+      await api().invoke("photo_object_box", { id: photo, region: region === null ? null : sent(region), change });
       setDraft(null);
       reset();
       clear();
@@ -79,20 +97,28 @@ export function BoxCorrections({ children, editable, photo, selected, plan, view
     return right > x && bottom > y ? { x, y, w: right - x, h: bottom - y } : null;
   };
 
+  // Where the box is on the stage, for its card.
+  const corners = active === undefined ? [] : regionPolygon(active, plan);
+  const edges: Edges = {
+    left: view.x + Math.min(...corners.map((p) => p.x)) * fitted.width * view.zoom,
+    top: view.y + Math.min(...corners.map((p) => p.y)) * fitted.height * view.zoom,
+    bottom: view.y + Math.max(...corners.map((p) => p.y)) * fitted.height * view.zoom,
+  };
+
   return <>
+    {active !== undefined && corners.length > 0 && mode === null && draft === null && (
+      <BoxCard box={active} at={edges} editable={editable} busy={busy || looking} foundBy={foundBy}
+        onCheck={(checked) => void submit(active, { kind: checked ? "confirm" : "unconfirm" })}
+        onWrong={() => void submit(active, { kind: "remove" })}
+        onRename={() => setDraft({ region: active, label: active.label, rect: active })}
+        onMove={() => { setMoving(active); setMode("move"); }}
+        onRegenerate={onRegenerate} onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave} />
+    )}
     <div className="ow-box-control" onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
       {children}
       {editable && <>
-        <Button size="sm" aria-pressed={mode === "draw"} busy={busy}
-          onClick={() => mode === "draw" ? reset() : setMode("draw")}>{t.drawBox}</Button>
-        {selected && mode === null && <>
-          <span>{selected.label}</span>
-          <Button size="sm" busy={busy} onClick={() => setMode("move")}>{t.moveBox}</Button>
-          <Button size="sm" busy={busy}
-            onClick={() => setDraft({ region: selected, label: selected.label, rect: selected })}>{t.renameBox}</Button>
-          <Button size="sm" busy={busy}
-            onClick={() => void submit(selected, { kind: "remove" })}>{t.removeBox}</Button>
-        </>}
+        {visible && <IconButton icon="plus" label={t.drawBox} pressed={mode === "draw"} busy={busy}
+          onClick={() => mode === "draw" ? reset() : setMode("draw")} />}
         {mode !== null && <>
           <Button size="sm" onClick={reset}>{t.cancelBox}</Button>
           <span role="status">{mode === "draw" ? t.drawBoxHint : t.moveBoxHint}</span>
@@ -107,7 +133,7 @@ export function BoxCorrections({ children, editable, photo, selected, plan, view
         onPointerDown={(event) => {
           if (event.button !== 0) return;
           event.stopPropagation();
-          drag.current = { start: point(event), original: mode === "move" ? selected : undefined };
+          drag.current = { start: point(event), original: mode === "move" ? moving : undefined };
           event.currentTarget.setPointerCapture?.(event.pointerId);
         }}
         onPointerMove={(event) => setPreview(rectAt(event))}

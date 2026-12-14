@@ -59,7 +59,7 @@ import { fieldsIn, useAlbumFields } from "./albumFields";
 import { CameraDateLink, DateEditor, LocationField, NotesFields, PeopleField, PlaceOwnFields, useInfoSaver } from "./typed";
 import type { InfoSaver } from "./typed/save";
 import { useDetail, type DetailState } from "./useDetail";
-import { FaceList, ManualBoxList, TagChip, TaggerSection, useShownTags } from "./TaggerSection";
+import { FaceList, ManualBoxList, TagChip, TaggerSection, useShownTags, useTaggerHeader } from "./TaggerSection";
 import "./DetailsPanel.css";
 
 /** The current photo, as the panel is given it. */
@@ -134,6 +134,7 @@ interface SectionMoves {
 function Section({
   id,
   title,
+  header = null,
   open,
   onToggle,
   moves,
@@ -141,6 +142,8 @@ function Section({
 }: {
   id: SectionId;
   title: string;
+  /** Hover text for the title, and a small button beside it (a tagger's section). */
+  header?: { hint: string; action: ReactNode } | null;
   open: boolean;
   onToggle(): void;
   moves: SectionMoves;
@@ -197,25 +200,29 @@ function Section({
   const classes = ["ow-details__section"];
   if (moves.dropLine !== null) classes.push(`ow-details__section--drop-${moves.dropLine}`);
   if (moves.dragging) classes.push("ow-details__section--dragging");
+  const toggle = (
+    <button
+      type="button"
+      className="ow-details__toggle"
+      aria-expanded={open}
+      aria-controls={open ? bodyId : undefined}
+      onClick={() => {
+        if (!moves.drag.swallowClick()) onToggle();
+      }}
+      onContextMenu={onContextMenu}
+      onKeyDown={onKeyDown}
+      {...moves.drag.handlers}
+    >
+      <Icon name={open ? "chevron-down" : "chevron-right"} size="sm" />
+      {title}
+    </button>
+  );
   return (
     <section className={classes.join(" ")} data-section={id}>
-      <h3 className="ow-details__heading">
-        <button
-          type="button"
-          className="ow-details__toggle"
-          aria-expanded={open}
-          aria-controls={open ? bodyId : undefined}
-          onClick={() => {
-            if (!moves.drag.swallowClick()) onToggle();
-          }}
-          onContextMenu={onContextMenu}
-          onKeyDown={onKeyDown}
-          {...moves.drag.handlers}
-        >
-          <Icon name={open ? "chevron-down" : "chevron-right"} size="sm" />
-          {title}
-        </button>
-      </h3>
+      <div className="ow-details__header">
+        <h3 className="ow-details__heading">{header === null ? toggle : <Tooltip text={header.hint}>{toggle}</Tooltip>}</h3>
+        {header?.action}
+      </div>
       {open && (
         <div id={bodyId} className="ow-details__section-body">
           {children}
@@ -232,6 +239,16 @@ function Section({
       )}
     </section>
   );
+}
+
+/** A tagger's section, whose header says which model made it and can ask for it again (issue 354). */
+function TaggerHeaderSection({
+  detail,
+  disabledReason,
+  ...section
+}: Parameters<typeof Section>[0] & { detail: PhotoDetail; disabledReason: string | null }) {
+  const header = useTaggerHeader(detail, sectionTagger(section.id), disabledReason);
+  return <Section {...section} header={header} />;
 }
 
 /**
@@ -451,10 +468,12 @@ interface Drag {
  */
 function SectionList({
   detail,
+  disabledReason,
   sections,
   children,
 }: {
   detail: PhotoDetail;
+  disabledReason: string | null;
   sections: Sections;
   children(id: SectionId): ReactNode;
 }) {
@@ -565,8 +584,10 @@ function SectionList({
   return (
     <div ref={list} className={`ow-details__sections${drag?.moving === true ? " ow-details__sections--dragging" : ""}`}>
       {shown.map((id) => (
-        <Section
+        <TaggerHeaderSection
           key={id}
+          detail={detail}
+          disabledReason={disabledReason}
           id={id}
           title={sectionTitle(id, detail)}
           open={sections.isOpen(id)}
@@ -574,7 +595,7 @@ function SectionList({
           moves={movesFor(id)}
         >
           {children(id)}
-        </Section>
+        </TaggerHeaderSection>
       ))}
       <p className="ow-visually-hidden" role="status">
         {said}
@@ -592,7 +613,7 @@ function Body({ detail, sections }: { detail: PhotoDetail; sections: Sections })
       <ScoreCard id={detail.id} revision={detail.revision} starred={detail.star} />
       {disabledReason !== null && <p className="ow-details__note">{t.viewOnlyNote}</p>}
       {saver.error !== null && <p className="ow-details__note ow-details__note--error">{saver.error}</p>}
-      <SectionList detail={detail} sections={sections}>
+      <SectionList detail={detail} disabledReason={disabledReason} sections={sections}>
         {(id) => <SectionBody id={id} detail={detail} disabledReason={disabledReason} saver={saver} />}
       </SectionList>
       <ManualBoxList detail={detail} />

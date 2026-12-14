@@ -548,9 +548,13 @@ Issue 330. The album's table `regions` ([Data](02-data.md#schema)) says where th
 
 - **Coordinates.** `x`, `y`, `w` and `h` are fractions (0 to 1) of the **upright picture before any edit**, from its top left corner. That is the picture the models are given, and the one `photos.width` and `height` describe.
 - **Florence-2.** The four numbers after a label are left, top, right and bottom, from 0 to 999. Each is the middle of its step: `(N + 0.5) / 1000`. A box with no width or height is left out, though its object still counts. Florence-2 gives no score.
-- **Look closer** (kind `part`). For each label the tagger keeps, when the part scored it better than the whole picture did, the part is stored as a box with that label and score. Labels decided by the same part have the same box; a label the whole picture scored as well has none, as the part did not decide it. A part says where the model looked, not where the thing ends: it is drawn with a dotted line, is listed under "Where it looked closer", counts as no object, and cannot be moved, renamed or removed. Labels and scores are the same as before parts were kept. Photos already tagged with Look closer have no parts until they are tagged again; nothing is tagged again by itself.
+- **Look closer** (kind `part`). For each label the tagger keeps, when the part scored it better than the whole picture did, the part is stored as a box with that label and score. Labels decided by the same part have the same box; a label the whole picture scored as well has none, as the part did not decide it. A part says where the model looked, not where the thing ends: it is drawn, with a dotted line, only while its label is pointed at, is listed under "Where it looked closer", counts as no object, and cannot be moved, renamed or removed. Labels and scores are the same as before parts were kept. Photos already tagged with Look closer have no parts until they are tagged again; nothing is tagged again by itself.
 - **Named faces from the file** (kind `face`, origin `file`; `regions::faces`). An MWG Face region with a name in the photo's own XMP packet or its sidecar gives a box with that name, under the read-back rules of [Data](02-data.md#info-that-travels-with-the-files): the first packet fills in, a packet that changed later replaces the file's faces, and one with no faces changes nothing. The region's `Area` is the middle and size as fractions of the **stored** picture, as the MWG guidelines have it, so the EXIF orientation turns it upright. A box is left out, and its name still read, when `AppliedToDimensions` is missing or its shape is more than 1% off the stored picture's (the file was cropped or turned since, or its program measured another way), when the area is not in fractions, or when its middle is outside. A face is shown while its person is among the photo's People, so removing the name hides the box and Undo brings it back. Details lists them under People as "Faces". They count as no object, and cannot be moved, renamed or removed; nothing is written back to the file. The table's `person_id` is who the name was when it was read and is not kept up to date; the name is what counts. **Not caught:** a picture that was flipped, turned upside down, or cropped to the same shape while its regions stayed as they were gives boxes in the old places. Owlbum writes such files itself: Save and Save as… keep another program's regions unchanged. After Save the album's own boxes are right, as they moved with the pixels; a flipped copy read into an album shows them wrong. Only made-up files have been tested so far.
-- **Corrections.** Draw box lets you drag out a rectangle and give it a name. Select an existing box on the picture or in Details to move, rename or remove it. A correction is saved in the album and has one album Undo step. Retagging keeps the person's box and skips a detection by the same tagger and model with the original label and at least half intersection over union with the old box. The tagger's generated object counts are kept separately.
+- **What a person says about a box** (`regions::corrections`, `photo_object_box`; [the card](04-browsing.md#object-boxes), #354). Each is one album Undo step.
+  - `confirm`: the row becomes the person's (origin `person`, state `confirmed`) and keeps its tagger, model and score. It is no longer replaced when the photo is tagged again, and a detection by **any** tagger or model with the same label and at least half intersection over union is not stored beside it. `unconfirm` gives it back (origin `model`, state `found`).
+  - `remove`: the row is kept, hidden (origin `person`, state `removed`), and the same tagger and model's detection with that label and place is skipped from then on.
+  - `update` (rename or move): the old row is hidden as for `remove`, and a new person's row with no tagger takes its place. `draw` makes such a row.
+- **Counts follow** (#354; until then a tagger's counts were kept apart from corrections). When a person confirmed or removed a box of a label, that label's count for the tagger is the number of its boxes left, and a label with none left is gone from the details and from search (`regions::counted`). A label nobody judged keeps the model's own count, which can be higher than its boxes. Boxes a person drew, renamed or moved count as that object in search, under the tagger id `person` in `photo_labels`. `tags.objects` keeps what the model said.
 - **With the row.** The boxes a tagger and model found are replaced, copied to copies of the picture, and dropped with their `tags` row, in the same transaction.
 - **Saving an edit into the file** makes the edited picture the photo. The transaction that stores the new file moves every box through the edit (flip, turn, straighten, crop) and cuts it to the new picture. A box that a straighten tilted becomes the upright box around it, so it grows a little. A box whose centre was cropped away is deleted. When the edit or the old size is not known, which only a damaged save record can cause, all the photo's boxes are deleted.
 - **A save while the photo is being tagged.** When the file key is no longer the one the run began with, the results are stored without boxes.
@@ -745,7 +749,7 @@ Results reach the page through `album_changed` with `reason: "tags"`. A keywords
 
 ## Regenerate
 
-The Regenerate button under a description replaces only its sentence. Objects, keywords and the vector are untouched. The Regenerate button under labels or objects runs the whole tagger again, including its description and boxes when it produces them (owner's feedback, #335).
+The Regenerate button on a description's own line replaces only its sentence. Objects, keywords and the vector are untouched. The Regenerate button at the end of the labels and objects, or on the title's line of a tagger with no description, runs the whole tagger again, including its description and boxes when it produces them (owner's feedback, #335).
 
 A plain second description run would return the same sentence, because tagging is greedy. The description-only button therefore samples (temperature 0.7, `top_k` 50), so each press can give different words. A whole-tagger run uses its normal settings and can give the same result.
 
@@ -907,14 +911,13 @@ How Rust fills it:
 Vectors are never sent to the page.
 
 ```text
-| ▾ Description                                           |   the tagger's name
+| ▾ Description                                       (↻) |   the tagger's name, tooltip "Generated … by Florence-2 base"
 |   Not working: its model is damaged or would not load.   |   error note; only when this tagger is in not_working
 |   See Settings.                                          |
-|   A dog running along a sandy beach at sunset, with      |   the description; tooltip "Written by Florence-2 base"
+|   A dog running along a sandy beach at sunset, with      |   the description
 |   two people walking behind it.                          |
-|   [Regenerate]                                           |   small button
-|   (dog) (person ×2)                                      |   chips: labels, then objects ("label ×count" above 1)
-| ▾ Keywords                                              |
+|   (dog) (person ×2) (↻)                                  |   chips: labels, then objects ("label ×count" above 1)
+| ▾ Keywords                                          (↻) |
 |   (beach) (dog) (sunset) (sand)                          |
 ```
 
@@ -924,9 +927,9 @@ Vectors are never sent to the page.
 | `state` is `waiting` with no description, labels or objects | "Not looked at yet" |
 | `state` is `waiting` with results from another model | Those results, and under them the muted note "Waiting for {model label}". |
 | `state` is `failed` | The error note "Couldn't look at this photo", with the reason (`error`) as its tooltip, and a **Try again** link that calls `tagging_retry_failed`. Results from an earlier model still show. |
-| A description | The sentence. Its tooltip is "Written by {written_by}". A small copy button after it, "Copy Description", copies the sentence (owner's feedback on 0.2.2, #263; see [Browsing](04-browsing.md#the-details-panel)). |
-| Generated content | A small **(i)** button opens a dialog naming the stored generating model, or explaining when its name is unavailable. It explains that Settings may now choose a different model. |
-| `can_regenerate` | Enables the **Regenerate** controls under the sentence and under labels/objects. Unavailable controls remain visible with a Settings explanation. |
+| A description | The sentence. A small copy button after it, "Copy Description", copies the sentence (owner's feedback on 0.2.2, #263; see [Browsing](04-browsing.md#the-details-panel)). |
+| Generated content | The section's title has a tooltip naming the model recorded with the result: "Generated on this computer by {written_by}.", or that the model is not recorded (owner's feedback on 0.2.22, #354; until then an **(i)** button opened a dialog). |
+| `can_regenerate` | Enables the **Regenerate** controls on the title's line and after labels/objects. Unavailable controls remain visible with a Settings explanation. |
 | Labels and objects | One row of chips: one for each label, then one for each object, "label" or "label ×count". |
 
 With tagging off and no results, the photo has no tagger section; Settings → Photo tagging is where tagging is turned on. (The "Tagging is off." note of "What's in it" went with it.)
@@ -937,8 +940,8 @@ With tagging off and no results, the photo has no tagger section; Settings → P
 
 | Aspect | Behaviour |
 |---|---|
-| Label | "Regenerate". While it runs: "Generating again…", disabled, with `aria-busy`. |
-| Tooltip | Description: "Ask the current model to describe this photo again". Labels/objects explain that the whole tagger runs again. Each control has a distinct accessible label. |
+| Look | A small icon button (`rescan`, 24 px) on its label's line (#354). While it runs it is a spinner, disabled, with `aria-busy`. |
+| Tooltip and name | "Regenerate the description" or "Regenerate the labels and objects"; "Generating again…" while it runs. |
 | Press | The sentence calls `tagging_regenerate(id, tagger)`; labels/objects call `tagging_rerun(id, tagger)`. The reply replaces the photo's tags in the panel. |
 | Busy state | Kept in the store as a set of (photo, tagger) pairs. It lasts while the section is folded, another photo is shown or the panel is closed, and a second request for the same photo and tagger is not sent. |
 | Failure | A toast shows the error's message. The old sentence stays. If another album was opened meanwhile, the reply is dropped and no toast shows. |

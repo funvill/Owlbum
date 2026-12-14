@@ -109,6 +109,11 @@ reopen_last: boolean,
  */
 "tagging.notice_seen": boolean, 
 /**
+ * Boxes are drawn over the photo: what taggers found, faces, and the
+ * boxes a person drew (issue 354).
+ */
+"boxes.visible": boolean, 
+/**
  * The thumbnail cache's size limit in whole gigabytes, 1 to 1000.
  */
 "cache.limit_gb": number, 

@@ -566,7 +566,20 @@ A new photo, or a new edit of the same photo, always starts fitted.
 
 ### Object boxes
 
-The preview and viewer share the Boxes toggle (B), off at startup. Object chips highlight their own tagger and label on hover or keyboard focus. The Object boxes list in Details shows crops and available model scores and lets you select each region with the keyboard. Boxes track the displayed edit and zoom, and the original view uses the original coordinates. Smaller boxes are above larger ones. Click again at an overlap to cycle through the boxes there. Older results can need regeneration before they have boxes. The part of the photo that Look closer took a label from ([Tagging](07-tagging.md#boxes)) is shown the same way with a dotted line: its label's chip highlights it, the list is titled Where it looked closer, and it has no Move, Rename or Remove. The named faces another program left in the file are outlined too; the People section lists them by name as Faces, and the viewer's info panel does the same. They have no Move, Rename or Remove either.
+The preview and the viewer draw a box around each thing a tagger found, around the named faces, and around the boxes a person drew, from the start (owner's feedback on 0.2.22, #354; until then they were off). One icon button in the bottom left corner, or B, shows or hides them. The choice is kept in the setting `boxes.visible`. With no boxes on the photo, the button's tooltip says so. Boxes track the displayed edit and zoom, and the original view uses the original coordinates. Smaller boxes are above larger ones. The photo under a box still opens with a double-click and can be dragged out.
+
+**The card.** Pointing at a box opens a small card beside it: under the box, over it when there is no room. It has the box's tag, which tagger found it and the score. It stays for 250 ms after the pointer leaves, so the pointer can reach it. A click on the box, or on its entry in Details, keeps the card open; a further click at an overlap goes to the next box there. Unless the album is view-only, the card has:
+
+| Control | What it does |
+|---|---|
+| **Correct** (a check box) | Says the box is right. Its line turns green (`--box-checked`), and it is kept when the photo is tagged again, by any model. Unticking it gives the box back to its tagger. |
+| **Wrong** (`x`) | Takes the box away and keeps it away. Undo brings it back. On a box a person drew it reads Remove box, and there is no Correct. |
+| **Rename box**, **Move box** (`pencil`, `crop`) | Change the name or the place. The box is then the person's own. |
+| **Look at this photo again** (`rescan`) | Runs the box's tagger again on this photo. Shown while that tagger can run. |
+
+What each one stores is in [Tagging](07-tagging.md#boxes). Beside the corner button, `+` starts drawing a new box.
+
+Object chips highlight their own tagger and label on hover or keyboard focus, also while boxes are hidden. The Object boxes list in Details shows crops and available model scores and lets you select each region with the keyboard; the boxes a person checked or drew are listed apart. Older results can need regeneration before they have boxes. The part of the photo that Look closer took a label from ([Tagging](07-tagging.md#boxes)) is not a thing it found, so it is not drawn among the boxes (#354): it shows, with a dotted line, while its label's chip or its entry under Where it looked closer is pointed at or chosen, and it has no card. The named faces another program left in the file are outlined too, with a card that has only the name; the People section lists them as Faces, and the viewer's info panel does the same.
 
 ### Zoom and pan
 
@@ -787,7 +800,7 @@ The panel shows the current photo. With no current photo the column is an empty 
 
 **No head.** The panel has no head: no file name and no close button (owner's feedback, #167): the Path row names the file, and Ctrl+D still selects nothing.
 
-**Icons on buttons.** The panel's buttons carry an icon from Owlbum's set (see [Visual design](09-visual-design.md#icons)) as well as their words (owner's feedback, #183): Copy path and the value copy buttons `copy`, Regenerate `rescan`, Pick on map `map-pin`, Show on map `map`, Use the camera's date `undo`, Clear the date `x`, Taken's and the EXIF values' change buttons `pencil`, Use the file's value `undo`. Links inside a sentence (Settings, Retry) and the chips stay as they are.
+**Icons on buttons.** The panel's buttons carry an icon from Owlbum's set (see [Visual design](09-visual-design.md#icons)) as well as their words (owner's feedback, #183): Copy path and the value copy buttons `copy`, Pick on map `map-pin`, Show on map `map`, Use the camera's date `undo`, Clear the date `x`, Taken's and the EXIF values' change buttons `pencil`, Use the file's value `undo`. Regenerate is only an icon, `rescan`, on the line of the label it belongs to (owner's feedback on 0.2.22, #354). Links inside a sentence (Settings, Retry) and the chips stay as they are.
 
 **Loading.** The panel calls `photo_detail(id)` when the current photo changes, and again when an `album_changed` event arrives for a revision newer than the detail's `revision` (also when such an event arrived while the detail was being read). While the first answer is on its way, the body is empty; the previous photo's facts are never shown for the new one. If the read fails, the body says "The details of this photo could not be read." An answer for a photo that is no longer current is thrown away.
 

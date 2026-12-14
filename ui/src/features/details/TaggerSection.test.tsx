@@ -17,7 +17,7 @@ import { useAlbumStore } from "../album";
 import { resetTagging, useTaggingStore } from "../album/tagging";
 import { resetGrid, useGridStore } from "../grid";
 import { resetRegenerate, useRegenerateStore } from "./regenerate";
-import { TaggerSection } from "./TaggerSection";
+import { TaggerSection, useTaggerHeader } from "./TaggerSection";
 
 /** The section of the describe tagger, which in these tests also has keywords. */
 const section = (over: Partial<TaggerTags> = {}): TaggerTags => ({
@@ -49,10 +49,22 @@ const detail = (over: Partial<TaggerTags> = {}, revision = 1): PhotoDetail =>
 let fake: FakeApi;
 let queries: Query[];
 
+/** The section as the panel draws it: its header's button and hover text, then its body. */
+function Shown({ d, tagger, disabledReason }: { d: PhotoDetail; tagger: string; disabledReason: string | null }) {
+  const header = useTaggerHeader(d, tagger, disabledReason);
+  return (
+    <>
+      <h3 title={header?.hint}>Section</h3>
+      {header?.action}
+      <TaggerSection detail={d} tagger={tagger} disabledReason={disabledReason} />
+    </>
+  );
+}
+
 function show(d: PhotoDetail, disabledReason: string | null = null, tagger = "describe") {
   return render(
     <>
-      <TaggerSection detail={d} tagger={tagger} disabledReason={disabledReason} />
+      <Shown d={d} tagger={tagger} disabledReason={disabledReason} />
       <Toasts />
     </>,
   );
@@ -172,19 +184,17 @@ describe("A tagger's section", () => {
     fake.handle("tagging_regenerate", () => new Promise<PhotoTags>((res) => (finish = res)));
     const { unmount } = show(detail());
     await user.click(screen.getByRole("button", { name: t.regenerateLabel }));
-    expect(screen.getByRole("button", { name: t.regenerateLabel })).toHaveTextContent(t.regenerating);
-    expect(screen.getByRole("button", { name: t.regenerateLabel })).toHaveAttribute("aria-busy", "true");
+    expect(screen.getAllByRole("button", { name: t.regenerating })[0]).toHaveAttribute("aria-busy", "true");
     // Shown again later (another photo, the panel closed): still busy.
     unmount();
     show(detail());
-    expect(screen.getByRole("button", { name: t.regenerateLabel })).toHaveTextContent(t.regenerating);
-    await user.click(screen.getByRole("button", { name: t.regenerateLabel }));
+    await user.click(screen.getAllByRole("button", { name: t.regenerating })[0]!);
     expect(fake.calls.filter((c) => c.command === "tagging_regenerate")).toEqual([
       { command: "tagging_regenerate", args: { id: 7, tagger: "describe" } },
     ]);
     await act(async () => finish(tags({ description: "Another look at the beach." })));
     expect(await screen.findByText("Another look at the beach.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: t.regenerateLabel })).toHaveTextContent(t.regenerate);
+    expect(screen.getByRole("button", { name: t.regenerateLabel })).not.toHaveAttribute("aria-busy");
   });
 
   it("raises a toast when Regenerate fails, and keeps the old sentence", async () => {
@@ -218,11 +228,12 @@ describe("A tagger's section", () => {
     expect(button).toHaveAttribute("aria-disabled", "true");
   });
 
-  it("draws Regenerate with its icon as well as its word", () => {
+  it("has a small Regenerate for the description and one for its labels (issue 354)", async () => {
+    const user = userEvent.setup();
     show(detail());
-    const button = screen.getByRole("button", { name: t.regenerateLabel });
-    expect(button.querySelector("svg")).not.toBeNull();
-    expect(button).toHaveTextContent(t.regenerate);
+    expect(screen.getByRole("button", { name: t.regenerateLabel })).toHaveClass("ow-icon-button");
+    await user.click(screen.getByRole("button", { name: t.regenerateTagsLabel }));
+    expect(fake.calls).toContainEqual({ command: "tagging_rerun", args: { id: 7, tagger: "describe" } });
   });
 
   it("asks for nothing by itself (no polling)", () => {
@@ -238,22 +249,10 @@ describe("A tagger's section", () => {
 });
 
 
-it("explains the model recorded on a generated label result", async () => {
-  const user = userEvent.setup();
+it("says which model made a result as the title's hover text, with no (i) button (issue 354)", () => {
   show(detail({ description: null, objects: [], written_by: "CLIP base" }));
-  const info = screen.getByRole("button", { name: t.infoLabel("Description") });
-  await user.click(info);
-  expect(screen.getByRole("dialog", { name: t.infoTitle })).toHaveTextContent("CLIP base");
-  expect(fake.calls).toEqual([]);
-  await user.keyboard("{Escape}");
-  expect(info).toHaveFocus();
-});
-
-it("forces regeneration of labels and objects through the full-run command", async () => {
-  const user = userEvent.setup();
-  show(detail({ description: null, objects: [], written_by: "CLIP base" }));
-  fake.handle("tagging_rerun", () => tags({ description: null, objects: [], labels: ["sea"], written_by: "CLIP base" }));
-  await user.click(screen.getByRole("button", { name: t.regenerateTagsLabel }));
-  expect(await screen.findByRole("button", { name: "sea" })).toBeInTheDocument();
-  expect(fake.calls.filter((c) => c.command === "tagging_rerun")).toEqual([{ command: "tagging_rerun", args: { id: 7, tagger: "describe" } }]);
+  expect(screen.getByText("Section")).toHaveAttribute("title", t.generatedBy("CLIP base"));
+  // With no sentence there is one Regenerate, for the labels.
+  expect(screen.getAllByRole("button", { name: /Regenerate/ })).toHaveLength(1);
+  expect(screen.queryByText("(i)")).toBeNull();
 });

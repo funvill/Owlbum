@@ -8,4 +8,14 @@ export type ObjectRegion = { id: number, label: string, score: number | null, x:
  * The part of the photo Look closer gave the label from, not where an
  * object is. It cannot be corrected. Absent means false.
  */
-part?: boolean, };
+part?: boolean, 
+/**
+ * A person said the box is right, or drew it (issue 354). Absent means
+ * false.
+ */
+checked?: boolean, 
+/**
+ * The tagger that found a box a person said is right. Such a box can
+ * go back to unchecked; one a person drew has no tagger.
+ */
+source?: string, };

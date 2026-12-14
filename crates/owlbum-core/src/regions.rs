@@ -7,6 +7,8 @@
 //! when they are drawn or when the edit is saved into the file
 //! ([`follow_edit`]).
 
+use std::collections::BTreeMap;
+
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -14,6 +16,7 @@ use ts_rs::TS;
 use crate::album::{schema, sqlite_error};
 use crate::edit::{EditPlan, IDENTITY, PhotoEdit, edit_plan};
 use crate::error::AppResult;
+use crate::tagging::results::ObjectCount;
 use crate::text;
 
 pub mod corrections;
@@ -78,12 +81,14 @@ pub fn replace_found(
 ) -> AppResult<()> {
     // A correction keeps the original label and footprint as a hidden
     // person-origin row. Match the original location even if the visible
-    // box was moved or renamed.
+    // box was moved or renamed. A box a person confirmed or drew stands for
+    // the same find by any model.
     let suppressed: Vec<(String, Rect)> = tx
         .prepare_cached(
             "SELECT label, x, y, w, h FROM regions
              WHERE photo_id = ?1 AND kind = 'object' AND origin = 'person'
-               AND state = 'removed' AND tagger = ?2 AND model_id = ?3",
+               AND (state = 'confirmed'
+                    OR (state = 'removed' AND tagger = ?2 AND model_id = ?3))",
         )
         .map_err(failed)?
         .query_map(params![photo, tagger, model], |r| {
@@ -180,6 +185,67 @@ pub(crate) fn found_with_ids(
         .collect::<Result<_, _>>()
         .map_err(failed)?;
     Ok(rows)
+}
+
+/// The objects of a tagger's result after what a person said about its
+/// boxes (issue 354): where a box of a label was confirmed or rejected, the
+/// boxes left are counted instead of the model's number, and a label with
+/// none left goes.
+pub fn counted(
+    conn: &Connection,
+    photo: i64,
+    (tagger, model): (&str, &str),
+    stored: &[ObjectCount],
+) -> AppResult<Vec<ObjectCount>> {
+    if schema::version(conn)? < 9 {
+        return Ok(stored.to_vec());
+    }
+    let judged: BTreeMap<String, u32> = conn
+        .prepare_cached(
+            "SELECT label, sum(state != 'removed') FROM regions
+              WHERE photo_id = ?1 AND kind = 'object' AND tagger = ?2
+                AND (model_id = ?3 OR state = 'confirmed')
+              GROUP BY label HAVING max(origin = 'person')",
+        )
+        .map_err(failed)?
+        .query_map(params![photo, tagger, model], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .map_err(failed)?
+        .collect::<Result<_, _>>()
+        .map_err(failed)?;
+    let mut out: Vec<ObjectCount> = stored.to_vec();
+    for o in &mut out {
+        if let Some(n) = judged.get(&o.label.to_lowercase()) {
+            o.count = *n;
+        }
+    }
+    out.retain(|o| o.count > 0);
+    for (label, count) in judged {
+        if count > 0 && !out.iter().any(|o| o.label.to_lowercase() == label) {
+            out.push(ObjectCount { label, count });
+        }
+    }
+    Ok(out)
+}
+
+/// The objects a person drew or renamed, counted by label.
+pub fn drawn(conn: &Connection, photo: i64) -> AppResult<Vec<ObjectCount>> {
+    conn.prepare_cached(
+        "SELECT label, count(*) FROM regions
+          WHERE photo_id = ?1 AND kind = 'object' AND origin = 'person'
+            AND state = 'confirmed' AND tagger IS NULL GROUP BY label",
+    )
+    .map_err(failed)?
+    .query_map([photo], |r| {
+        Ok(ObjectCount {
+            label: r.get(0)?,
+            count: r.get(1)?,
+        })
+    })
+    .map_err(failed)?
+    .collect::<Result<_, _>>()
+    .map_err(failed)
 }
 
 /// Drops boxes for a replacement image before its dimensions are written.

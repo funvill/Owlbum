@@ -183,6 +183,10 @@ pub struct Settings {
     /// closed or followed (issue 329).
     #[serde(rename = "tagging.notice_seen")]
     pub tagging_notice_seen: bool,
+    /// Boxes are drawn over the photo: what taggers found, faces, and the
+    /// boxes a person drew (issue 354).
+    #[serde(rename = "boxes.visible")]
+    pub boxes_visible: bool,
     /// The thumbnail cache's size limit in whole gigabytes, 1 to 1000.
     #[serde(rename = "cache.limit_gb")]
     pub cache_limit_gb: u32,
@@ -241,6 +245,7 @@ impl Default for Settings {
             updates_last_check: None,
             updates_notice_seen: false,
             tagging_notice_seen: false,
+            boxes_visible: true,
             cache_limit_gb: 20,
             slideshow_interval: 5,
             window: WindowSetting::default(),
@@ -293,6 +298,7 @@ pub const KEYS: &[(&str, Check)] = &[
     }),
     ("updates.notice_seen", Value::is_boolean),
     ("tagging.notice_seen", Value::is_boolean),
+    ("boxes.visible", Value::is_boolean),
     // The tagger list and search by meaning's pick (docs/07-tagging.md,
     // "Taggers"). Read and written by the tagging service, not the page's
     // settings: they are not fields of [`Settings`].
@@ -607,6 +613,7 @@ mod tests {
                 "updates.last_check": null,
                 "updates.notice_seen": false,
                 "tagging.notice_seen": false,
+                "boxes.visible": true,
                 "cache.limit_gb": 20,
                 "slideshow.interval": 5,
                 "window": { "x": null, "y": null, "width": 1440, "height": 900, "maximised": false },
@@ -788,6 +795,7 @@ mod tests {
             ("updates.last_check", json!(-1)),
             ("updates.notice_seen", json!(0)),
             ("tagging.notice_seen", json!("no")),
+            ("boxes.visible", json!("no")),
             ("tagging.meaning", json!("")),
             ("tagging.meaning", json!(7)),
             ("tagging.taggers", json!({})),

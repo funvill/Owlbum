@@ -1,15 +1,26 @@
-import { useRef, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import type { EditPlan } from "../../api/bindings/EditPlan";
 import type { PhotoDetail } from "../../api/bindings/PhotoDetail";
-import { Button } from "../../controls";
+import { IconButton } from "../../controls";
 import { previewText as t } from "../../text/preview";
 import { useAlbumStore, viewOnlyReason } from "../album";
-import { BoxCorrections } from "./BoxCorrections";
+import { busyKey, regenerate, useRegenerateStore } from "../details/regenerate";
 import { useShownTags } from "../details/TaggerSection";
-import { FACES, toggleBoxes, useBoxOverlay } from "./boxState";
+import type { ShownBox } from "./BoxCard";
+import { BoxCorrections } from "./BoxCorrections";
+import { FACES, PERSON, toggleBoxes, useBoxOverlay, type BoxTarget } from "./boxState";
 import { regionPolygon } from "./regionGeometry";
 import type { Box, View } from "./zoom";
 import "./BoxOverlay.css";
+
+/** How long a card stays after the pointer left its box, so it can be reached. */
+const LEAVE_MS = 250;
+
+/** Whether what the details panel points at means this box. */
+const means = (target: BoxTarget, box: ShownBox) =>
+  (target.tagger === box.tagger || target.tagger === box.source) &&
+  target.label === box.label &&
+  (target.region === undefined || target.region === box.id);
 
 export function BoxOverlay({ detail, plan, view, fitted }: {
   detail: PhotoDetail;
@@ -25,12 +36,31 @@ export function BoxOverlay({ detail, plan, view, fitted }: {
   const selected = useBoxOverlay((s) => s.selected?.photo === detail.id ? s.selected : null);
   const highlight = hover ?? focus;
   const svg = useRef<SVGSVGElement>(null);
-  const boxes = [
+
+  // The box under the pointer, kept a moment so that its card can be reached.
+  const [over, setOver] = useState<number | null>(null);
+  const leaving = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(leaving.current), []);
+  const enter = (id: number) => {
+    window.clearTimeout(leaving.current);
+    setOver(id);
+  };
+  const leave = () => {
+    window.clearTimeout(leaving.current);
+    leaving.current = window.setTimeout(() => setOver(null), LEAVE_MS);
+  };
+
+  const all: ShownBox[] = [
     ...(tags?.taggers.flatMap((tagger) =>
       (tagger.regions ?? []).map((box) => ({ ...box, tagger: tagger.id }))) ?? []),
-    ...(tags?.manual_regions ?? []).map((box) => ({ ...box, tagger: "person" })),
+    ...(tags?.manual_regions ?? []).map((box) => ({ ...box, tagger: PERSON })),
     ...(tags?.faces ?? []).map((box) => ({ ...box, tagger: FACES })),
   ].sort((a, b) => b.w * b.h - a.w * a.h);
+  const pointed = all.filter((box) => highlight !== null && means(highlight, box));
+  // The part of the photo Look closer looked at is not a thing it found: it
+  // shows only while the details panel points at it (issue 354).
+  const boxes = highlight !== null ? pointed : visible ? all.filter((box) => !box.part || box.id === selected?.region) : [];
+
   const select = (event: MouseEvent<SVGSVGElement>) => {
     event.stopPropagation();
     const hits = document.elementsFromPoint(event.clientX, event.clientY)
@@ -39,34 +69,45 @@ export function BoxOverlay({ detail, plan, view, fitted }: {
       .filter((id): id is string => id !== null);
     if (hits.length === 0) return;
     const previous = hits.indexOf(String(selected?.region));
-    const box = boxes.find((b) => String(b.id) === hits[(previous + 1) % hits.length]);
-    if (box) useBoxOverlay.setState({ selected: { photo: detail.id, tagger: box.tagger, label: box.label, region: box.id } });
+    const box = all.find((b) => String(b.id) === hits[(previous + 1) % hits.length]);
+    if (!box) return;
+    enter(box.id);
+    useBoxOverlay.setState({ selected: { photo: detail.id, tagger: box.tagger, label: box.label, region: box.id } });
   };
 
+  const active = visible ? all.find((box) => box.id === (over ?? selected?.region) && !box.part) : undefined;
+  const from = active === undefined ? undefined : tags?.taggers.find((x) => x.id === (active.source ?? active.tagger));
+  const looking = useRegenerateStore((s) => from !== undefined && s.busy.includes(busyKey(detail.id, from.id)));
+  const toggleLabel = visible ? t.hideBoxes : t.showBoxes;
+
   return <>
-    {(visible || highlight !== null) && boxes.length > 0 && (
+    {boxes.length > 0 && (
       <svg ref={svg} className="ow-box-overlay" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"
         style={{ left: view.x, top: view.y, width: fitted.width * view.zoom, height: fitted.height * view.zoom }}
-        onClick={select} onDoubleClick={(event) => event.stopPropagation()}>
+        onClick={select}>
         {boxes.map((box) => {
-          if (highlight && (highlight.tagger !== box.tagger || highlight.label !== box.label ||
-            (highlight.region !== undefined && highlight.region !== box.id))) return null;
           const points = regionPolygon(box, plan).map(({ x, y }) => [x, y].join(",")).join(" ");
           if (points === "") return null;
-          return <g key={box.id} data-selected={selected?.region === box.id}>
+          const line = ["ow-box-overlay__line"];
+          if (box.part) line.push("ow-box-overlay__line--part");
+          else if (box.checked) line.push("ow-box-overlay__line--checked");
+          return <g key={box.id} data-selected={(active?.id ?? selected?.region) === box.id}>
             <polygon points={points} className="ow-box-overlay__outline" vectorEffect="non-scaling-stroke" />
-            <polygon points={points} className={`ow-box-overlay__line${box.part ? " ow-box-overlay__line--part" : ""}`} vectorEffect="non-scaling-stroke" />
-            {visible && <polygon points={points} data-region={box.id} className="ow-box-overlay__hit"
-              onPointerDown={(event) => { if (view.zoom <= 1 && event.button === 0) event.stopPropagation(); }} />}
+            <polygon points={points} className={line.join(" ")} vectorEffect="non-scaling-stroke" />
+            {visible && !box.part && <polygon points={points} data-region={box.id} className="ow-box-overlay__hit"
+              onPointerEnter={() => enter(box.id)} onPointerLeave={leave} />}
           </g>;
         })}
       </svg>
     )}
-    <BoxCorrections key={detail.id} photo={detail.id} editable={editable} plan={plan} view={view} fitted={fitted}
-      selected={visible ? boxes.find((box) => box.id === selected?.region && !box.part && box.tagger !== FACES) : undefined}
-      clear={() => useBoxOverlay.setState({ selected: null, visible: true })}>
-      <Button size="sm" aria-pressed={visible} onClick={toggleBoxes}>{t.boxes}</Button>
-      {visible && boxes.length === 0 && <span role="status">{t.noBoxes}</span>}
+    <BoxCorrections key={detail.id} photo={detail.id} editable={editable} visible={visible} plan={plan} view={view}
+      fitted={fitted} active={active} foundBy={from?.name ?? null} looking={looking}
+      onRegenerate={from === undefined || !from.can_regenerate ? null
+        : () => void regenerate(detail.id, detail.revision, from.id, true)}
+      onPointerEnter={() => { if (active) enter(active.id); }} onPointerLeave={leave}
+      clear={() => { setOver(null); useBoxOverlay.setState({ selected: null }); }}>
+      <IconButton icon={visible ? "eye" : "eye-off"} pressed={visible} shortcut="B" onClick={toggleBoxes}
+        label={all.some((box) => !box.part) ? toggleLabel : t.withoutBoxes(toggleLabel)} />
     </BoxCorrections>
   </>;
 }

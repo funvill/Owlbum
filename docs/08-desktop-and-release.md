@@ -322,7 +322,7 @@ What each action does is owned by the part named in the last column. This table 
 | `browse.undo` | browse | `Ctrl+Z` | Undo | | 05 |
 | `browse.edit` | browse | `E` | Edit the current photo | | [06](06-editing-and-file-actions.md) |
 | `browse.rotate_left`, `browse.rotate_right` | browse | `[`, `]` | Rotate anticlockwise or clockwise | | 06 |
-| `browse.boxes` | browse | `B` | Toggle object boxes | | 04 |
+| `browse.boxes` | browse | `B` | Show or hide boxes | | 04 |
 | `browse.before` | browse | `\` | Show the original | hold | 06 |
 | `browse.copy` | browse | `Ctrl+C` | Copy the photo, or the files when several are selected | | 06 |
 | `browse.trash` | browse | `Delete` | Move to the Recycle Bin or Trash | | 06 |
@@ -341,7 +341,7 @@ What each action does is owned by the part named in the last column. This table 
 | `viewer.score_up`, `viewer.score_down` | viewer | `ArrowUp` or `Ctrl+ArrowUp`, `ArrowDown` or `Ctrl+ArrowDown` | Photo score up or down one; Ctrl as on the review screen | | 05 |
 | `viewer.undo` | viewer | `Ctrl+Z` | Undo | | 05 |
 | `viewer.rotate_left`, `viewer.rotate_right` | viewer | `[`, `]` | Rotate anticlockwise or clockwise | | 06 |
-| `viewer.boxes` | viewer | `B` | Toggle object boxes | | 04 |
+| `viewer.boxes` | viewer | `B` | Show or hide boxes | | 04 |
 | `viewer.before` | viewer | `\` | Show the original | hold | 06 |
 | `viewer.copy` | viewer | `Ctrl+C` | Copy the shown photo | | 06 |
 | `slideshow.pause` | slideshow | `Space` | Pause or resume | | [04](04-browsing.md#slideshow) |

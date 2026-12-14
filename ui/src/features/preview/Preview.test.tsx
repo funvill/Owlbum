@@ -1,4 +1,5 @@
 import { useBoxOverlay } from "./boxState";
+import { previewText as t } from "../../text/preview";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setApi } from "../../api";
@@ -87,7 +88,7 @@ const wheel = (deltaY: number, x = 400, y = 300) => fireEvent.wheel(stage(), { d
 const zoomOf = () => Number(/scale\(([\d.]+)\)/.exec(picture().style.transform)?.[1] ?? NaN);
 
 beforeEach(() => {
-  useBoxOverlay.setState({ visible: false, hover: null, focus: null, selected: null });
+  useBoxOverlay.setState({ visible: true, hover: null, focus: null, selected: null });
   resetGrid();
   loads = new Map();
   started = [];
@@ -119,6 +120,36 @@ afterEach(() => {
 });
 
 describe("Preview", () => {
+  it("shows boxes at once; pointing at one opens its card, which the pointer can reach (issue 354)", async () => {
+    setup(photos(1), (id) => fakeDetail(id, {
+      tags: { state: "done", colour: null, taggers: [{
+        id: "objects", name: "Objects", state: "done", description: null, written_by: "Detector",
+        labels: [], objects: [{ label: "dog", count: 1 }],
+        regions: [{ id: 17, label: "dog", score: 0.9, x: 0.1, y: 0.2, w: 0.3, h: 0.4 }],
+        error: null, can_regenerate: true, waiting_for: null,
+      }] },
+    }));
+    await show(1);
+    const box = await waitFor(() => {
+      const el = stage().querySelector('[data-region="17"]');
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    const card = () => screen.queryByRole("group", { name: t.boxCard("dog") });
+    expect(card()).toBeNull();
+    fireEvent.pointerEnter(box);
+    expect(card()).toHaveTextContent(t.foundBy("Objects", 90));
+    fireEvent.pointerLeave(box);
+    fireEvent.pointerEnter(card()!);
+    await act(() => new Promise((done) => setTimeout(done, 300)));
+    expect(card()).not.toBeNull();
+    fireEvent.pointerLeave(card()!);
+    await waitFor(() => expect(card()).toBeNull());
+    fireEvent.click(within(preview()).getByRole("button", { name: t.hideBoxes }));
+    expect(stage().querySelector(".ow-box-overlay")).toBeNull();
+    await waitFor(() => expect(fake.calls).toContainEqual({ command: "app_settings_set", args: { patch: { "boxes.visible": false } } }));
+  });
+
   it("toggles model boxes with B and highlights them when their chip has focus", async () => {
     setup(photos(1), (id) => fakeDetail(id, {
       tags: { state: "done", colour: null, taggers: [{
@@ -132,7 +163,9 @@ describe("Preview", () => {
       }] },
     }));
     await show(1);
-    const toggle = await within(preview()).findByRole("button", { name: "Boxes" });
+    const toggle = await within(preview()).findByRole("button", { name: t.hideBoxes });
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    fireEvent.keyDown(document.body, { key: "b" });
     expect(toggle).toHaveAttribute("aria-pressed", "false");
     fireEvent.keyDown(document.body, { key: "b" });
     expect(toggle).toHaveAttribute("aria-pressed", "true");
@@ -170,7 +203,9 @@ describe("Preview", () => {
       }] },
     }));
     await show(1);
-    await within(preview()).findByRole("button", { name: "Boxes" });
+    // Not drawn among the things found (issue 354).
+    await within(preview()).findByRole("button", { name: t.withoutBoxes(t.hideBoxes) });
+    expect(stage().querySelector(".ow-box-overlay")).toBeNull();
     fireEvent.focus(screen.getByRole("button", { name: "robin" }));
     expect(stage().querySelector(".ow-box-overlay__line--part")).not.toBeNull();
     fireEvent.blur(screen.getByRole("button", { name: "robin" }));
@@ -192,7 +227,7 @@ describe("Preview", () => {
       ] },
     }));
     await show(1);
-    await within(preview()).findByRole("button", { name: "Boxes" });
+    await within(preview()).findByRole("button", { name: t.hideBoxes });
     fireEvent.click(screen.getByText("Faces"));
     fireEvent.focus(screen.getByRole("button", { name: "Ada" }));
     expect(stage().querySelectorAll(".ow-box-overlay__line")).toHaveLength(1);

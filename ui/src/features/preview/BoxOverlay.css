@@ -20,8 +20,50 @@
   stroke-dasharray: 2px 4px;
 }
 
+/* A box a person said is right, or drew. */
+.ow-box-overlay__line--checked {
+  stroke: var(--box-checked);
+}
+
 .ow-box-overlay [data-selected="true"] .ow-box-overlay__line {
-  stroke-dasharray: 6px 3px;
+  stroke-width: 4px;
+}
+
+.ow-box-overlay [data-selected="true"] .ow-box-overlay__outline {
+  stroke-width: 6px;
+}
+
+.ow-box-card {
+  position: absolute;
+  z-index: var(--z-raised);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 260px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font: var(--text-sm);
+  cursor: default;
+}
+
+.ow-box-card__title {
+  font: var(--text-md);
+  font-weight: var(--weight-heading);
+  overflow-wrap: anywhere;
+}
+
+.ow-box-card__from {
+  color: var(--muted);
+}
+
+.ow-box-card__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 .ow-box-overlay__hit {
@@ -43,6 +85,12 @@
 
 .ow-box-control > * {
   pointer-events: auto;
+}
+
+/* Over a photo of any colour. */
+.ow-box-control > .ow-icon-button {
+  background: var(--panel);
+  color: var(--text);
 }
 
 .ow-box-control > span {

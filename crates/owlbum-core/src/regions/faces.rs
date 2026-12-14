@@ -146,6 +146,8 @@ pub(crate) fn visible(conn: &Connection, photo: i64) -> AppResult<Option<Vec<Obj
                 w: r.get(4)?,
                 h: r.get(5)?,
                 part: false,
+                checked: false,
+                source: None,
             })
         })
         .map_err(failed)?

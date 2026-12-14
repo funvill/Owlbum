@@ -82,6 +82,7 @@ These were fixed colours in the old program. They are tokens now. Surfaces that 
 | `--crop-shade` | `rgba(0,0,0,0.55)` | `rgba(0,0,0,0.55)` | The dimmed area outside the crop. |
 | `--box-outline` | `#111` | `#111` | Dark outline around object boxes. |
 | `--box-line` | `#fff` | `#fff` | Light line inside the outline. |
+| `--box-checked` | `#6fc28d` | `#6fc28d` | The line of a box a person said is right, or drew. Its card says the same in words. |
 | `--minimap-line` | `rgba(255,255,255,0.5)` | `rgba(255,255,255,0.5)` | The mini map's border in the preview and the viewer. |
 
 ### Edits, score and histogram

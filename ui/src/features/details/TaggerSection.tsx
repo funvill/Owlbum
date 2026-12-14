@@ -1,15 +1,14 @@
 import type { TaggerTags } from "../../api/bindings/TaggerTags";
-import { useState } from "react";
 import { api, thumbUrl } from "../../api";
 import type { Filter } from "../../api/bindings/Filter";
 import type { PhotoDetail } from "../../api/bindings/PhotoDetail";
 import type { PhotoTags } from "../../api/bindings/PhotoTags";
 import type { TagKind } from "../../api/bindings/TagKind";
-import { Button, Dialog, Tooltip } from "../../controls";
+import { Button, IconButton, Tooltip } from "../../controls";
 import { taggerSectionText as t } from "../../text/details";
 import { taggingAction, useTaggingStore } from "../album/tagging";
 import { useGridStore } from "../grid";
-import { FACES, useBoxOverlay, type BoxTarget } from "../preview/boxState";
+import { FACES, PERSON, useBoxOverlay, type BoxTarget } from "../preview/boxState";
 import { Copyable } from "./copy";
 import { busyKey, regenerate, useRegenerateStore } from "./regenerate";
 import "./TaggerSection.css";
@@ -79,29 +78,57 @@ interface TaggerSectionProps {
   disabledReason: string | null;
 }
 
+/** Which model made what a section shows; it is the hover text of the section's title (issue 354). */
+export function madeBy(s: TaggerTags): string {
+  return s.written_by === null ? t.modelUnknown : t.generatedBy(s.written_by);
+}
+
+/**
+ * The small Regenerate beside a label. It writes a new sentence; with
+ * `full`, or where there is no sentence, it runs the whole tagger again.
+ */
+export function RegenerateButton({ detail, section: s, disabledReason, full = s.description === null }: {
+  detail: PhotoDetail;
+  section: TaggerTags;
+  /** Why changes are off (view-only), or null. */
+  disabledReason: string | null;
+  full?: boolean;
+}) {
+  const busy = useRegenerateStore((x) => x.busy.includes(busyKey(detail.id, s.id)));
+  const unavailable = disabledReason ?? (s.can_regenerate ? null : t.regenerateUnavailable);
+  return (
+    <IconButton
+      icon="rescan"
+      className="ow-tagger__regenerate"
+      label={busy ? t.regenerating : full ? t.regenerateTagsLabel : t.regenerateLabel}
+      busy={busy}
+      {...(unavailable === null ? {} : { disabledReason: unavailable })}
+      onClick={() => void regenerate(detail.id, detail.revision, s.id, full)}
+    />
+  );
+}
+
+/** What a tagger section's header holds beside its title: null when there is nothing to make again. */
+export function useTaggerHeader(detail: PhotoDetail, tagger: string | null, disabledReason: string | null) {
+  const s = useShownTags(detail)?.taggers.find((x) => x.id === tagger);
+  if (s === undefined || (s.description === null && s.labels.length === 0 && s.objects.length === 0)) return null;
+  return { hint: madeBy(s), action: <RegenerateButton detail={detail} section={s} disabledReason={disabledReason} /> };
+}
+
 /**
  * One tagger's section of the details panel (docs/07-tagging.md, "A
  * section for each tagger"; issue 285): its description with Regenerate,
  * and its labels and objects as chips that filter the grid.
  */
 export function TaggerSection({ detail, tagger, disabledReason }: TaggerSectionProps) {
-  const [info, setInfo] = useState(false);
   const notWorking = useTaggingStore((s) => s.progress?.not_working.includes(tagger) ?? false);
-  const busy = useRegenerateStore((s) => s.busy.includes(busyKey(detail.id, tagger)));
   const tags = useShownTags(detail);
   const s = tags?.taggers.find((x) => x.id === tagger);
   if (s === undefined) return null;
 
   const nothing = s.description === null && s.labels.length === 0 && s.objects.length === 0;
-  const writer = s.written_by;
-  const unavailable = disabledReason ?? (s.can_regenerate ? null : t.regenerateUnavailable);
   return (
     <div className="ow-tagger">
-      {!nothing && <Button size="sm" aria-label={t.infoLabel(s.name)} aria-haspopup="dialog" onClick={() => setInfo(true)}>{t.info}</Button>}
-      <Dialog open={info} title={t.infoTitle} onClose={() => setInfo(false)}>
-        <p>{writer === null ? t.modelUnknown : t.generatedBy(writer)}</p>
-        <p className="ow-details__muted">{t.storedModel}</p>
-      </Dialog>
       {notWorking && <p className="ow-tagger__error">{t.notWorking}</p>}
       {s.state === "failed" && (
         <p className="ow-tagger__error">
@@ -120,33 +147,8 @@ export function TaggerSection({ detail, tagger, disabledReason }: TaggerSectionP
       {s.state === "waiting" && nothing && <p className="ow-details__muted">{t.notLookedAt}</p>}
       {s.description !== null && (
         <Copyable label={t.description} text={s.description} block>
-          <Tooltip text={t.writtenBy(writer ?? "")}>
-            <p className="ow-tagger__description" tabIndex={0}>
-              {s.description}
-            </p>
-          </Tooltip>
+          <p className="ow-tagger__description">{s.description}</p>
         </Copyable>
-      )}
-      {s.description !== null && (
-        <div>
-          {unavailable !== null ? (
-            <Button size="sm" icon="rescan" aria-label={t.regenerateLabel} disabledReason={unavailable}>
-              {t.regenerate}
-            </Button>
-          ) : (
-            <Tooltip text={t.regenerateTooltip}>
-              <Button
-                size="sm"
-                icon="rescan"
-                aria-label={t.regenerateLabel}
-                busy={busy}
-                onClick={() => void regenerate(detail.id, detail.revision, tagger)}
-              >
-                {busy ? t.regenerating : t.regenerate}
-              </Button>
-            </Tooltip>
-          )}
-        </div>
       )}
       {/* Labels and objects share one row of chips (owner's feedback, issue 208). */}
       {s.labels.length + s.objects.length > 0 && (
@@ -157,18 +159,12 @@ export function TaggerSection({ detail, tagger, disabledReason }: TaggerSectionP
           ))}
           {s.objects.map((o) => (
             <TagChip key={`o:${o.label}`} kind="object" label={o.label} text={t.count(o.label, o.count)}
-              {...(s.regions?.some((r) => r.label === o.label) ? { box: { photo: detail.id, tagger, label: o.label } } : {})} />
+              {...([...(s.regions ?? []), ...(tags?.manual_regions ?? []).filter((r) => r.source === tagger)].some((r) => r.label === o.label) ? { box: { photo: detail.id, tagger, label: o.label } } : {})} />
           ))}
+          {s.description !== null && (
+            <RegenerateButton detail={detail} section={s} disabledReason={disabledReason} full />
+          )}
         </div>
-      )}
-      {s.labels.length + s.objects.length > 0 && (
-        <Tooltip text={unavailable ?? t.regenerateTagsTooltip}>
-          <Button size="sm" icon="rescan" aria-label={t.regenerateTagsLabel} busy={busy}
-            {...(unavailable === null ? {} : { disabledReason: unavailable })}
-            onClick={() => void regenerate(detail.id, detail.revision, tagger, true)}>
-            {busy ? t.regenerating : t.regenerate}
-          </Button>
-        </Tooltip>
       )}
       <ObjectBoxList detail={detail} tagger={s} />
       {s.state === "waiting" && !nothing && s.waiting_for !== null && (
@@ -187,7 +183,7 @@ export function ObjectBoxList({ detail, tagger }: { detail: PhotoDetail; tagger:
   const faces = tagger.id === FACES;
   return (
     <details>
-      <summary>{faces ? t.faces : parts ? t.parts : tagger.id === "person" ? t.yourBoxes : t.boxes}</summary>
+      <summary>{faces ? t.faces : parts ? t.parts : tagger.id === PERSON ? t.yourBoxes : t.boxes}</summary>
       <ul className="ow-region-list">
         {tagger.regions.map((region, index) => {
           const target = { photo, tagger: tagger.id, label: region.label, region: region.id };
@@ -225,5 +221,5 @@ export function FaceList({ detail }: { detail: PhotoDetail }) {
 export function ManualBoxList({ detail }: { detail: PhotoDetail }) {
   const tags = useShownTags(detail);
   if (!tags?.manual_regions?.length) return null;
-  return <ObjectBoxList detail={detail} tagger={{ id: "person", regions: tags.manual_regions }} />;
+  return <ObjectBoxList detail={detail} tagger={{ id: PERSON, regions: tags.manual_regions }} />;
 }

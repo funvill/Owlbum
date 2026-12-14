@@ -7,7 +7,7 @@ use ts_rs::TS;
 use super::{Rect, failed};
 use crate::album::{Album, undo::Step};
 use crate::error::{AppError, AppResult, ErrorCode};
-use crate::tagging::tags::ObjectRegion;
+use crate::tagging::{store::relabel, tags::ObjectRegion};
 
 pub(crate) fn visible(conn: &Connection, photo: i64) -> AppResult<Option<Vec<ObjectRegion>>> {
     if crate::album::schema::version(conn)? < 9 {
@@ -15,7 +15,7 @@ pub(crate) fn visible(conn: &Connection, photo: i64) -> AppResult<Option<Vec<Obj
     }
     let boxes: Vec<_> = conn
         .prepare_cached(
-            "SELECT id, label, x, y, w, h FROM regions WHERE photo_id = ?1
+            "SELECT id, label, x, y, w, h, tagger, score FROM regions WHERE photo_id = ?1
          AND kind = 'object' AND origin = 'person' AND state = 'confirmed' ORDER BY id",
         )
         .map_err(failed)?
@@ -23,12 +23,14 @@ pub(crate) fn visible(conn: &Connection, photo: i64) -> AppResult<Option<Vec<Obj
             Ok(ObjectRegion {
                 id: r.get(0)?,
                 label: r.get(1)?,
-                score: None,
+                score: r.get(7)?,
                 x: r.get(2)?,
                 y: r.get(3)?,
                 w: r.get(4)?,
                 h: r.get(5)?,
                 part: false,
+                checked: true,
+                source: r.get(6)?,
             })
         })
         .map_err(failed)?
@@ -55,6 +57,11 @@ pub enum BoxChange {
         h: f64,
     },
     Remove,
+    /// The box a tagger found is right: it is kept when the photo is tagged
+    /// again, by any model.
+    Confirm,
+    /// Takes [`BoxChange::Confirm`] back.
+    Unconfirm,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -145,7 +152,7 @@ pub fn change(
     {
         return Err(gone());
     }
-    let replacement = match action {
+    let replacement = match action.clone() {
         BoxChange::Draw { label, x, y, w, h } | BoxChange::Update { label, x, y, w, h } => {
             let label = label.trim().to_lowercase();
             let Some(at) = Rect::between((x, y), (x + w, y + h)).filter(|_| {
@@ -157,7 +164,17 @@ pub fn change(
             };
             Some((label, at))
         }
-        BoxChange::Remove => None,
+        BoxChange::Remove | BoxChange::Confirm | BoxChange::Unconfirm => None,
+    };
+    // What the box in the table becomes. A box a person drew has no tagger
+    // to go back to, so it stays as it is.
+    let becomes = match action {
+        BoxChange::Confirm => "origin = 'person', state = 'confirmed'",
+        BoxChange::Unconfirm => {
+            "origin = iif(tagger IS NULL, origin, 'model'),
+             state = iif(tagger IS NULL, state, 'found')"
+        }
+        _ => "origin = 'person', state = 'removed'",
     };
     let step = album.write_photos(move |tx, touched| {
         let file_key = key(tx, photo)?.ok_or_else(gone)?;
@@ -167,7 +184,7 @@ pub fn change(
             .transpose()?;
         if let Some(before) = &before {
             tx.execute(
-                "UPDATE regions SET state = 'removed', origin = 'person' WHERE id = ?1",
+                &format!("UPDATE regions SET {becomes} WHERE id = ?1"),
                 [before.id],
             )
             .map_err(failed)?;
@@ -175,6 +192,7 @@ pub fn change(
         let added = replacement
             .map(|(label, at)| insert(tx, photo, &label, at))
             .transpose()?;
+        relabel(tx, photo)?;
         touched.photo(photo);
         Ok(BoxStep {
             photo,
@@ -194,13 +212,20 @@ pub fn restore(album: &Album, step: &BoxStep) -> AppResult<Vec<i64>> {
             return Ok(Vec::new());
         }
         if let Some(id) = step.added {
-            tx.execute("DELETE FROM regions WHERE id = ?1 AND photo_id = ?2 AND origin = 'person'", params![id, step.photo])
-                .map_err(failed)?;
+            tx.execute(
+                "DELETE FROM regions WHERE id = ?1 AND photo_id = ?2 AND origin = 'person'",
+                params![id, step.photo],
+            )
+            .map_err(failed)?;
         }
         if let Some(before) = step.before {
-            tx.execute("UPDATE regions SET state = ?1, origin = ?2 WHERE id = ?3 AND photo_id = ?4 AND state = 'removed'",
-                params![before.state, before.origin, before.id, step.photo]).map_err(failed)?;
+            tx.execute(
+                "UPDATE regions SET state = ?1, origin = ?2 WHERE id = ?3 AND photo_id = ?4",
+                params![before.state, before.origin, before.id, step.photo],
+            )
+            .map_err(failed)?;
         }
+        relabel(tx, step.photo)?;
         touched.photo(step.photo);
         Ok(vec![step.photo])
     })

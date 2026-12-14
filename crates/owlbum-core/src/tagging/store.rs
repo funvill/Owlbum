@@ -223,6 +223,9 @@ fn insert(tx: &Transaction<'_>, id: i64, row: &TagRow) -> AppResult<()> {
     Ok(())
 }
 
+/// The tagger id in `photo_labels` of the objects a person drew or renamed.
+const PERSON: &str = "person";
+
 /// Rewrites a photo's `photo_labels` from the newest done row of each
 /// tagger (its keywords and its objects, each label with its tagger) and
 /// its colour keyword (from its analysis; owner's feedback on 0.2.0, issue
@@ -231,24 +234,33 @@ pub fn relabel(tx: &Transaction<'_>, id: i64) -> AppResult<()> {
     tx.execute("DELETE FROM photo_labels WHERE photo_id = ?1", [id])
         .map_err(failed)?;
     crate::organise::colour_word::label(tx, id)?;
-    let newest: Vec<(String, Option<String>, Option<String>)> = {
+    let newest: Vec<(String, Option<String>, Option<String>, String)> = {
         let mut st = tx
             .prepare_cached(
-                "SELECT tagger, keywords, objects FROM (
-                   SELECT tagger, keywords, objects,
+                "SELECT tagger, keywords, objects, model_id FROM (
+                   SELECT tagger, keywords, objects, model_id,
                           row_number() OVER (PARTITION BY tagger ORDER BY made_at DESC) AS n
                      FROM tags WHERE photo_id = ?1 AND status = 'done')
                   WHERE n = 1",
             )
             .map_err(failed)?;
-        st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
             .map_err(failed)?
             .collect::<Result<_, _>>()
             .map_err(failed)?
     };
-    for (tagger, keywords, objects) in newest {
+    let insert = |kind: &str, label: &str, tagger: &str, count: i64| {
+        tx.execute(
+            "INSERT OR IGNORE INTO photo_labels (kind, label, photo_id, tagger, count)
+                     VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![kind, label, id, tagger, count],
+        )
+        .map(|_| ())
+        .map_err(failed)
+    };
+    for (tagger, keywords, objects, model) in newest {
         for (kind, json) in [("keyword", keywords), ("object", objects)] {
-            let labels: Vec<(String, i64)> = json
+            let mut labels: Vec<(String, i64)> = json
                 .and_then(|j| serde_json::from_str::<Vec<serde_json::Value>>(&j).ok())
                 .unwrap_or_default()
                 .iter()
@@ -257,15 +269,26 @@ pub fn relabel(tx: &Transaction<'_>, id: i64) -> AppResult<()> {
                     Some((v["label"].as_str()?.to_lowercase(), count))
                 })
                 .collect();
+            if kind == "object" {
+                let stored: Vec<ObjectCount> = labels
+                    .drain(..)
+                    .map(|(label, count)| ObjectCount {
+                        label,
+                        count: u32::try_from(count).unwrap_or(u32::MAX),
+                    })
+                    .collect();
+                labels = crate::regions::counted(tx, id, (&tagger, &model), &stored)?
+                    .into_iter()
+                    .map(|o| (o.label, i64::from(o.count)))
+                    .collect();
+            }
             for (label, count) in labels {
-                tx.execute(
-                    "INSERT OR IGNORE INTO photo_labels (kind, label, photo_id, tagger, count)
-                     VALUES (?1, ?2, ?3, ?4, ?5)",
-                    params![kind, label, id, tagger, count],
-                )
-                .map_err(failed)?;
+                insert(kind, &label, &tagger, count)?;
             }
         }
+    }
+    for o in crate::regions::drawn(tx, id)? {
+        insert("object", &o.label, PERSON, i64::from(o.count))?;
     }
     search::reindex(tx, id)
 }

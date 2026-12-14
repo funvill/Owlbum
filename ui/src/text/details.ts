@@ -146,7 +146,7 @@ export type SectionId = FixedSectionId | `tagger:${string}`;
 /** A tagger's section (docs/07-tagging.md, "A section for each tagger"). */
 export const taggerSectionText = {
   boxes: "Object boxes",
-  yourBoxes: "Your object boxes",
+  yourBoxes: "Boxes you checked or drew",
   /** The People whose faces another program placed in the file (issue 330). */
   faces: "Faces",
   /** The boxes Look closer left: the part of the photo a label came from (issue 330). */
@@ -160,20 +160,12 @@ export const taggerSectionText = {
   waitingFor: (label: string) => `Waiting for ${label}`,
   couldNotLook: "Couldn't look at this photo",
   tryAgain: "Try again",
-  writtenBy: (label: string) => `Written by ${label}`,
-  regenerate: "Regenerate",
   regenerating: "Generating again…",
   regenerateLabel: "Regenerate the description",
   regenerateTagsLabel: "Regenerate the labels and objects",
-  regenerateTagsTooltip: "Run this output again with the current model. Its labels may be the same.",
   regenerateUnavailable: "This output cannot run here yet. Download or resume its model in Settings.",
-  info: "(i)",
-  infoLabel: (name: string) => `About the model that made ${name}`,
-  infoTitle: "About this generated output",
   generatedBy: (model: string) => `Generated on this computer by ${model}.`,
   modelUnknown: "The model is not recorded for this saved result.",
-  storedModel: "This is the model recorded with the displayed result. Your current model settings may be different.",
-  regenerateTooltip: "Ask the current model to describe this photo again",
   /** The name the description's copy button and toast use. */
   description: "Description",
   /** The Photo section's row of the colour keyword. */

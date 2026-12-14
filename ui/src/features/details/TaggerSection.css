@@ -36,6 +36,13 @@
   cursor: pointer;
 }
 
+/* Regenerate, small and beside its label (issue 354). */
+.ow-tagger__regenerate {
+  flex: none;
+  width: var(--size-target);
+  height: var(--size-target);
+}
+
 /* A filter chip here has no remove button, so it keeps its padding. */
 .ow-tagger__chips .ow-chip--active {
   padding-right: var(--space-3);

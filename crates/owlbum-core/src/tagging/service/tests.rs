@@ -2952,6 +2952,8 @@ fn object_box_corrections_survive_retagging_and_undo_restores_the_model_box() {
         w: model.at.w,
         h: model.at.h,
         part: false,
+        checked: false,
+        source: None,
     };
     let mut stale = expected.clone();
     stale.label.push_str(" old");
@@ -3003,4 +3005,115 @@ fn object_box_corrections_survive_retagging_and_undo_restores_the_model_box() {
     assert_eq!(manual().unwrap()[0].label, "duck");
     assert_eq!(undo(album).unwrap().outcome, UndoOutcome::Done);
     assert!(manual().is_none());
+}
+
+/// Issue 354: what a person says about a box is kept, and search and the
+/// details follow it.
+#[test]
+fn a_box_said_to_be_right_is_kept_and_a_wrong_one_leaves_the_counts() {
+    use crate::album::undo::undo;
+    use crate::regions::corrections::{self, BoxChange};
+    use crate::tagging::tags::ObjectRegion;
+
+    let mut fx = Fx::new(&["lake.jpg"]);
+    fx.choose(Some(D), None);
+    fx.open_idle();
+    let album = fx.album();
+    let id = fx.id("lake.jpg");
+    let rerun = || fx.tagging.rerun(album, id, tagger::DESCRIBE_ID).unwrap();
+    let shown = || fx.tagging.photo_tags(album, id).unwrap();
+    let boxes = || -> Vec<ObjectRegion> {
+        section(&shown(), tagger::DESCRIBE_ID)
+            .regions
+            .clone()
+            .unwrap_or_default()
+    };
+    let objects = || -> Vec<(String, u32)> {
+        let mut all: Vec<_> = section(&shown(), tagger::DESCRIBE_ID)
+            .objects
+            .iter()
+            .map(|o| (o.label.to_lowercase(), o.count))
+            .collect();
+        all.sort();
+        all
+    };
+    let searched = || -> Vec<(String, u32)> {
+        album
+            .db()
+            .read(move |c| {
+                Ok(c.prepare(
+                    "SELECT label, count FROM photo_labels
+                      WHERE photo_id = ?1 AND kind = 'object' ORDER BY label, tagger",
+                )
+                .unwrap()
+                .query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect())
+            })
+            .unwrap()
+    };
+    let say = |b: &ObjectRegion, change| corrections::change(album, id, Some(b.clone()), change);
+
+    rerun();
+    let before = objects();
+    assert_eq!(searched(), before);
+    let found = boxes();
+    assert_eq!(found.len(), 2);
+
+    // Right: it leaves the model's list and stays counted once.
+    say(&found[0], BoxChange::Confirm).unwrap();
+    let kept = shown().manual_regions.unwrap();
+    assert_eq!(kept.len(), 1);
+    assert!(kept[0].checked);
+    assert_eq!(kept[0].source.as_deref(), Some(tagger::DESCRIBE_ID));
+    assert_eq!(boxes().len(), 1);
+    assert_eq!(objects(), before);
+    rerun();
+    assert_eq!(boxes().len(), 1, "the same find is not added again");
+    assert_eq!(shown().manual_regions.unwrap().len(), 1);
+    assert_eq!((objects(), searched()), (before.clone(), before.clone()));
+
+    // And back, by the check box and by Undo.
+    say(&kept[0], BoxChange::Unconfirm).unwrap();
+    assert!(shown().manual_regions.is_none());
+    assert_eq!(boxes().len(), 2);
+    undo(album).unwrap();
+    assert_eq!(shown().manual_regions.unwrap().len(), 1);
+    let kept = shown().manual_regions.unwrap();
+    say(&kept[0], BoxChange::Unconfirm).unwrap();
+
+    // Wrong: the label goes with its last box, also after another run.
+    let wrong = boxes().remove(0);
+    let left = boxes().iter().filter(|b| b.label == wrong.label).count() - 1;
+    say(&wrong, BoxChange::Remove).unwrap();
+    for _ in 0..2 {
+        let now = objects();
+        assert_eq!(
+            now.iter()
+                .find(|(l, _)| *l == wrong.label)
+                .map_or(0, |(_, n)| *n as usize),
+            left
+        );
+        assert_eq!(searched(), now);
+        rerun();
+    }
+    undo(album).unwrap();
+    assert_eq!((objects(), searched()), (before.clone(), before));
+
+    // A box a person draws is found by its name.
+    let draw = BoxChange::Draw {
+        label: "Kayak".into(),
+        x: 0.1,
+        y: 0.1,
+        w: 0.2,
+        h: 0.2,
+    };
+    corrections::change(album, id, None, draw).unwrap();
+    assert!(searched().contains(&("kayak".to_owned(), 1)));
+    let drawn = shown().manual_regions.unwrap();
+    assert_eq!((drawn[0].checked, &drawn[0].source), (true, &None));
+    // There is no tagger for it to go back to.
+    say(&drawn[0], BoxChange::Unconfirm).unwrap();
+    assert!(searched().contains(&("kayak".to_owned(), 1)));
 }

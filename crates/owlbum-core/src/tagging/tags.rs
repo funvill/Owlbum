@@ -71,6 +71,16 @@ pub struct ObjectRegion {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[ts(optional, as = "Option<bool>")]
     pub part: bool,
+    /// A person said the box is right, or drew it (issue 354). Absent means
+    /// false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(optional, as = "Option<bool>")]
+    pub checked: bool,
+    /// The tagger that found a box a person said is right. Such a box can
+    /// go back to unchecked; one a person drew has no tagger.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub source: Option<String>,
 }
 
 /// One tagger's section of the details panel.
@@ -192,6 +202,8 @@ pub fn photo_tags(conn: &Connection, id: i64, cx: &TagsContext<'_>) -> AppResult
                             w: found.at.w,
                             h: found.at.h,
                             part: found.part,
+                            checked: false,
+                            source: None,
                         })
                         .collect(),
                 ),
@@ -204,7 +216,12 @@ pub fn photo_tags(conn: &Connection, id: i64, cx: &TagsContext<'_>) -> AppResult
                 description: shown.and_then(|r| r.description.clone()),
                 written_by: shown.map(|r| label(&r.model_id)),
                 labels: shown.map(|r| labels(&r.keywords)).unwrap_or_default(),
-                objects: shown.map(|r| r.objects.clone()).unwrap_or_default(),
+                objects: match shown {
+                    Some(r) => {
+                        crate::regions::counted(conn, photo, (&r.tagger, &r.model_id), &r.objects)?
+                    }
+                    None => Vec::new(),
+                },
                 regions,
                 error: None,
                 can_regenerate: !cx.view_only

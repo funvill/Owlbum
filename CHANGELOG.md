@@ -9,9 +9,19 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Changed
+
+- Boxes show from the start, around everything tagging found. Point at a box to see what it is. Its card has Correct, to keep the box when the photo is tagged again; an x for wrong, which also takes the photo out of a search for that object; and buttons to rename, move and look again. An eye in the bottom left corner shows or hides the boxes, and Owlbum remembers the choice (#354).
+
+- A box you draw or rename is found when you search for that object (#354).
+
+- The area Look closer looked at is no longer drawn among the boxes. It shows when you point at the name it gave (#354).
+
+- Regenerate is a small button beside its label, and the (i) button is gone: point at a section's title to see which model made it (#354).
+
 ### Added
 
-- Named faces from other photo programs show where they are. When a photo or its .xmp file holds standard face regions with names, Boxes outlines each face and People lists them under "Faces". Albums that already have the names get the boxes at the next scan, and names you removed stay removed (#330).
+- Named faces from other photo programs show where they are. When a photo or its .xmp file holds standard face regions with names, each face is outlined and People lists them under "Faces". Albums that already have the names get the boxes at the next scan, and names you removed stay removed (#330).
 
 ## [0.2.22] - 2026-12-14
 

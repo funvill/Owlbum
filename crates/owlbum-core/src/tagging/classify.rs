@@ -429,8 +429,12 @@ pub fn keep_best(best: &mut Vec<f32>, scores: &[f32]) {
 
 /// Look closer's boxes (issue 330): the part at `at`, once for each label
 /// of `kept` whose score is the part's. A label the `whole` picture scored
-/// as well as the part gets none, since the part did not decide it.
+/// as well as the part gets none, since the part did not decide it. The
+/// first part of a square picture is the whole of it, which says nothing.
 pub fn part_boxes(spec: &Spec, whole: &[f32], kept: &[KeywordScore], at: Rect) -> Vec<Found> {
+    if at.w >= 1.0 && at.h >= 1.0 {
+        return Vec::new();
+    }
     kept.iter()
         .filter(|k| {
             !spec
@@ -723,6 +727,13 @@ mod tests {
             }]
         );
         assert!(part_boxes(&spec, &part, &best_of(&spec, &part, 0.4, 5), at).is_empty());
+        let all = Rect {
+            x: 0.0,
+            y: 0.0,
+            w: 1.0,
+            h: 1.0,
+        };
+        assert!(part_boxes(&spec, &whole, &kept, all).is_empty());
     }
 
     #[test]

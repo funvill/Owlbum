@@ -2789,9 +2789,9 @@ fn look_closer_keeps_the_part_that_gave_a_label() {
     t.options.look_closer = false;
     fx.tagging.update_tagger(&id, &t).unwrap();
     fx.until("the run without Look closer", |_| {
-        shown(&fx, "robin-owl.jpg").regions.is_none()
+        let s = shown(&fx, "robin-owl.jpg");
+        s.regions.is_none() && s.labels == ["robin", "owl"]
     });
-    assert_eq!(shown(&fx, "robin-owl.jpg").labels, ["robin", "owl"]);
 }
 
 #[test]

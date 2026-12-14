@@ -17,6 +17,12 @@ use crate::tagging::fake::{self, FAKE_MODELS, FakeBackend, FakeControl};
 use crate::tagging::runtime::{AlbumWork, Limits, Picture, Pictures, TaggingProgress};
 use crate::tagging::store;
 
+/// How long a test waits for work on another thread before it calls it stuck.
+/// A wait ends as soon as the work is done, so this only has to be longer
+/// than the slowest machine needs: on Windows CI, with the whole suite
+/// writing to one disk, three photos took more than 10 s.
+const PATIENCE: Duration = Duration::from_secs(60);
+
 /// What a test does while an event is being sent.
 type Hook = Box<dyn Fn(&'static str, &Value) + Send>;
 
@@ -239,7 +245,7 @@ impl Fx {
         self.tagging.runtime().status()
     }
 
-    /// Waits until `f` holds, for up to 10 s.
+    /// Waits until `f` holds, for up to [`PATIENCE`].
     fn until(&self, what: &str, f: impl Fn(&TaggingProgress) -> bool) -> TaggingProgress {
         let start = Instant::now();
         loop {
@@ -247,10 +253,7 @@ impl Fx {
             if f(&s) {
                 return s;
             }
-            assert!(
-                start.elapsed() < Duration::from_secs(10),
-                "waited for {what}: {s:?}"
-            );
+            assert!(start.elapsed() < PATIENCE, "waited for {what}: {s:?}");
             std::thread::sleep(Duration::from_millis(10));
         }
     }
@@ -367,7 +370,7 @@ fn models_state_lists_the_catalogue_and_checks_unverified_models() {
         .state
         != InstallState::Ok
     {
-        assert!(start.elapsed() < Duration::from_secs(10));
+        assert!(start.elapsed() < PATIENCE);
         std::thread::sleep(Duration::from_millis(10));
     }
 }
@@ -549,7 +552,7 @@ fn a_download_installs_and_reports_progress() {
         .last()
         .is_none_or(|v| v["finished"] != true)
     {
-        assert!(start.elapsed() < Duration::from_secs(10));
+        assert!(start.elapsed() < PATIENCE);
         std::thread::sleep(Duration::from_millis(10));
     }
     let last = fx.events.named("download_progress").pop().unwrap();
@@ -575,7 +578,7 @@ fn a_finished_download_has_made_room_for_the_next_when_it_says_so() {
         }
     }));
     fx.tagging.download(K).unwrap();
-    let free = rx.recv_timeout(Duration::from_secs(10));
+    let free = rx.recv_timeout(PATIENCE);
     *fx.events.1.lock().unwrap() = None;
     assert_eq!(free, Ok(true));
 }
@@ -591,7 +594,7 @@ fn started_before_its_models_are_here_tagging_goes_on_as_each_arrives() {
     fx.tagging.runtime().start();
     let start = Instant::now();
     while fx.row("lake.jpg", K).is_none() || fx.row("a dog.jpg", K).is_none() {
-        assert!(start.elapsed() < Duration::from_secs(10));
+        assert!(start.elapsed() < PATIENCE);
         std::thread::sleep(Duration::from_millis(10));
     }
     assert!(fx.row("lake.jpg", D).is_none());
@@ -603,7 +606,7 @@ fn started_before_its_models_are_here_tagging_goes_on_as_each_arrives() {
     fx.tagging.download(D).unwrap();
     let start = Instant::now();
     while fx.row("lake.jpg", D).is_none() || fx.row("a dog.jpg", D).is_none() {
-        assert!(start.elapsed() < Duration::from_secs(10));
+        assert!(start.elapsed() < PATIENCE);
         std::thread::sleep(Duration::from_millis(10));
     }
     let s = fx.finished();
@@ -618,7 +621,7 @@ fn a_failed_download_is_worded_and_cleared_by_the_next() {
     fx.tagging.download(K).unwrap();
     let start = Instant::now();
     while fx.tagging.models().error.is_none() {
-        assert!(start.elapsed() < Duration::from_secs(10));
+        assert!(start.elapsed() < PATIENCE);
         std::thread::sleep(Duration::from_millis(10));
     }
     assert_eq!(
@@ -1207,7 +1210,7 @@ fn the_runtime_that_will_not_start_stops_every_part() {
     runtime.start();
     let start = Instant::now();
     while runtime.status().problem.is_none() {
-        assert!(start.elapsed() < Duration::from_secs(10));
+        assert!(start.elapsed() < PATIENCE);
         std::thread::sleep(Duration::from_millis(10));
     }
     let s = runtime.status();
@@ -1624,7 +1627,7 @@ fn the_runtime_downloads_into_the_app_data_folder_and_tagging_starts_again() {
         if let Some(e) = done {
             break e;
         }
-        assert!(start.elapsed() < Duration::from_secs(10));
+        assert!(start.elapsed() < PATIENCE);
         std::thread::sleep(Duration::from_millis(10));
     };
     assert_eq!(last["error"], Value::Null);
@@ -1669,7 +1672,7 @@ fn a_failed_runtime_download_says_why() {
         if let Some(e) = done {
             break e;
         }
-        assert!(start.elapsed() < Duration::from_secs(10));
+        assert!(start.elapsed() < PATIENCE);
         std::thread::sleep(Duration::from_millis(10));
     };
     assert_eq!(
@@ -2525,7 +2528,7 @@ fn a_local_program_runs_beside_models_when_the_model_runtime_will_not_start() {
     runtime.start();
     let start = Instant::now();
     while server.hits() == 0 {
-        assert!(start.elapsed() < Duration::from_secs(10));
+        assert!(start.elapsed() < PATIENCE);
         std::thread::sleep(Duration::from_millis(10));
     }
     let s = runtime.status();

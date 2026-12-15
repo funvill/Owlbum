@@ -9,6 +9,8 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+## [0.2.27] - 2026-12-15
+
 ### Added
 
 - A slider on the Faces page sets how alike faces must be to go in one "The same person?" group. Slide it right when one group holds two people, left when one person is spread over several groups. Owlbum remembers where you left it (#361).
@@ -1198,7 +1200,8 @@ The first test build: milestones 0 (foundation), 1 (browse) and 2
   text search, undo, and Tidy.
 - Timeline and map views, and reopening where you were.
 
-[Unreleased]: https://github.com/funvill/Owlbum/compare/de742a7...HEAD
+[Unreleased]: https://github.com/funvill/Owlbum/compare/f182537...HEAD
+[0.2.27]: https://github.com/funvill/Owlbum/tree/f182537
 [0.2.26]: https://github.com/funvill/Owlbum/tree/de742a7
 [0.2.25]: https://github.com/funvill/Owlbum/tree/0c97c08
 [0.2.24]: https://github.com/funvill/Owlbum/tree/386744f

@@ -31,6 +31,7 @@ export const defaultSettings: Settings = {
   "boxes.hidden": [],
   "cache.limit_gb": 20,
   "slideshow.interval": 5,
+  "faces.alike": 80,
   window: { x: null, y: null, width: 1440, height: 900, maximised: false },
   "whats_new.last_seen": null,
   theme: "system",
@@ -67,6 +68,7 @@ const ranges: Partial<Record<keyof Settings, [number, number]>> = {
   thumb_size: [96, 320],
   "cache.limit_gb": [1, 1000],
   "slideshow.interval": [1, 60],
+  "faces.alike": [50, 99],
 };
 
 /**

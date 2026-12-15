@@ -197,6 +197,10 @@ pub struct Settings {
     /// Seconds each photo stays in the slideshow, 1 to 60 (#225).
     #[serde(rename = "slideshow.interval")]
     pub slideshow_interval: u32,
+    /// How alike, in per cent, unknown faces must be for the Faces page to
+    /// group them, 50 to 99 (issue 361).
+    #[serde(rename = "faces.alike")]
+    pub faces_alike: u8,
     /// The window's bounds and maximised state.
     pub window: WindowSetting,
     /// The last version whose What's new notes were shown.
@@ -253,6 +257,7 @@ impl Default for Settings {
             boxes_hidden: Vec::new(),
             cache_limit_gb: 20,
             slideshow_interval: 5,
+            faces_alike: crate::regions::likeness::ALIKE,
             window: WindowSetting::default(),
             whats_new_last_seen: None,
             theme: Theme::System,
@@ -318,6 +323,7 @@ pub const KEYS: &[(&str, Check)] = &[
     ("tagging.meaning", model_id),
     ("cache.limit_gb", |v| int_in(v, 1, 1000)),
     ("slideshow.interval", |v| int_in(v, 1, 60)),
+    ("faces.alike", |v| int_in(v, 50, 99)),
     ("window", window),
     ("whats_new.last_seen", |v| v.is_null() || v.is_string()),
     ("theme", |v| one_of(v, &["system", "dark", "light"])),
@@ -629,6 +635,7 @@ mod tests {
                 "boxes.hidden": [],
                 "cache.limit_gb": 20,
                 "slideshow.interval": 5,
+                "faces.alike": 80,
                 "window": { "x": null, "y": null, "width": 1440, "height": 900, "maximised": false },
                 "whats_new.last_seen": null,
                 "theme": "system",
@@ -827,6 +834,8 @@ mod tests {
             ("cache.limit_gb", json!(1001)),
             ("slideshow.interval", json!(0)),
             ("slideshow.interval", json!(61)),
+            ("faces.alike", json!(49)),
+            ("faces.alike", json!(100)),
             ("window", json!(null)),
             ("window", json!({ "width": 0 })),
             ("window", json!({ "x": 1.5 })),
@@ -850,6 +859,8 @@ mod tests {
             ("thumb_size", json!(320)),
             ("cache.limit_gb", json!(1)),
             ("cache.limit_gb", json!(1000)),
+            ("faces.alike", json!(50)),
+            ("faces.alike", json!(99)),
             ("window", json!({})),
             ("window", json!({ "width": 800, "height": 600 })),
         ] {

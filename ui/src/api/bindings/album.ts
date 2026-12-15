@@ -23,7 +23,7 @@ import type { UnsupportedFiles } from "./UnsupportedFiles";
 export type AlbumCommands = {
   album_close: { args: Record<string, never>; result: null };
   album_copy_not_shown: { args: Record<string, never>; result: number };
-  album_faces: { args: Record<string, never>; result: AlbumFaces };
+  album_faces: { args: { alike: number }; result: AlbumFaces };
   album_faces_delete: { args: Record<string, never>; result: number };
   album_fields: { args: Record<string, never>; result: Array<Field> };
   album_fields_set: { args: { fields: Array<Field> }; result: FieldsChanged };

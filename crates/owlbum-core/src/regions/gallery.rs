@@ -169,11 +169,15 @@ fn found(conn: &Connection, photo: i64) -> AppResult<Vec<ObjectRegion>> {
     .map_err(failed)
 }
 
-pub fn album_faces(album: &Album) -> AppResult<AlbumFaces> {
-    album.db().read(read)
+/// Every face of the album. Unknown faces at least `alike` per cent like
+/// each other are grouped (the Faces page's slider, issue 361); a value
+/// outside the slider's range is taken to its nearest end.
+pub fn album_faces(album: &Album, alike: u8) -> AppResult<AlbumFaces> {
+    let alike = alike.clamp(likeness::ALIKE_LEAST, likeness::ALIKE_MOST);
+    album.db().read(|conn| read(conn, alike))
 }
 
-fn read(conn: &Connection) -> AppResult<AlbumFaces> {
+fn read(conn: &Connection, alike_at: u8) -> AppResult<AlbumFaces> {
     let mut out = AlbumFaces {
         faces: Vec::new(),
         faceless: Vec::new(),
@@ -243,7 +247,7 @@ fn read(conn: &Connection) -> AppResult<AlbumFaces> {
             (model.as_str(), face.as_slice())
         })
         .collect();
-    let groups = likeness::groups(&alike);
+    let groups = likeness::groups(&alike, alike_at);
     for (i, group) in unknown.into_iter().zip(groups) {
         out.faces[i].group = group;
     }

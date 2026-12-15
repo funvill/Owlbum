@@ -3298,7 +3298,7 @@ fn a_named_face_is_recognised_in_the_other_photos_at_once() {
     for id in ids {
         fx.tagging.rerun(album, id, tagger::FACES_ID).unwrap();
     }
-    let all = || gallery::album_faces(album).unwrap();
+    let all = || gallery::album_faces(album, crate::regions::likeness::ALIKE).unwrap();
     // The face at the left or the right of a photo.
     let face = |id: i64, right: bool| -> AlbumFace {
         all()
@@ -3453,7 +3453,7 @@ fn a_person_gets_another_name_on_every_photo_and_face() {
                 Ok((people, refused, found))
             })
             .unwrap();
-        let faces: Vec<_> = gallery::album_faces(album)
+        let faces: Vec<_> = gallery::album_faces(album, crate::regions::likeness::ALIKE)
             .unwrap()
             .faces
             .into_iter()
@@ -3463,7 +3463,9 @@ fn a_person_gets_another_name_on_every_photo_and_face() {
         (rows, faces)
     };
     let p = |id: i64, n: &str| (id, n.to_owned());
-    let all = gallery::album_faces(album).unwrap().faces;
+    let all = gallery::album_faces(album, crate::regions::likeness::ALIKE)
+        .unwrap()
+        .faces;
     let say = |photo: i64, right: bool, change| {
         let f = all
             .iter()

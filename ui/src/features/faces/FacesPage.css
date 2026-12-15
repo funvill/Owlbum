@@ -94,8 +94,55 @@
   border-color: var(--line-strong);
 }
 
+/* A picked face (issue 361): a thick ring, a tint over the face and a tick
+   in its corner, so it shows at a glance. */
 .ow-face__pick[aria-pressed="true"] {
-  border-color: var(--accent);
+  border-color: var(--select);
+  box-shadow: 0 0 0 2px var(--select);
+}
+
+.ow-face__pick[aria-pressed="true"] .ow-face-crop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--select);
+  opacity: 0.3;
+}
+
+.ow-face__tick {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-1);
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  background: var(--badge-bg);
+  border: 2px solid var(--badge-text);
+  border-radius: var(--radius-full);
+  color: var(--bg);
+  opacity: 0;
+}
+
+/* An empty ring on pointing says that a face can be picked. */
+.ow-face__pick:hover:enabled .ow-face__tick,
+.ow-face__pick:focus-visible .ow-face__tick {
+  opacity: 1;
+}
+
+.ow-face__pick[aria-pressed="true"] .ow-face__tick {
+  background: var(--select);
+  border-color: var(--select);
+  opacity: 1;
+}
+
+/* The "how alike" slider over the look-alike groups (issue 361). */
+.ow-faces__alike {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
 }
 
 .ow-face-crop {

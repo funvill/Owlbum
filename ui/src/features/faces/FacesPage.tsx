@@ -3,9 +3,11 @@ import { api, toAppError } from "../../api";
 import type { AlbumFace } from "../../api/bindings/AlbumFace";
 import type { AlbumFaces } from "../../api/bindings/AlbumFaces";
 import type { FaceChange } from "../../api/bindings/FaceChange";
-import { Button, Dialog, EmptyState, IconButton, showToast } from "../../controls";
+import { Button, Dialog, EmptyState, IconButton, Slider, showToast } from "../../controls";
+import { Icon } from "../../icons";
 import { matchKey } from "../../keys";
 import { facesText as t } from "../../text/faces";
+import { useSettingsStore } from "../app/settings";
 import { openSettings } from "../app/settingsOpen";
 import { showPhoto, useGridStore } from "../grid";
 import { undo } from "../organise";
@@ -24,6 +26,13 @@ const READ_EVERY_MS = 1000;
 
 /** At most this many people and look-alikes are drawn at first, and more on request. */
 const GROUPS = 30;
+
+/** The "how alike" slider (issue 361): its ends and where it starts, as in Rust's `regions::likeness`. */
+export const ALIKE_LEAST = 50;
+export const ALIKE_MOST = 99;
+export const ALIKE = 80;
+/** The faces are sorted again this long after the slider last moved, and the setting saved. */
+const ALIKE_WAIT_MS = 300;
 
 interface Actions {
   editable: boolean;
@@ -52,17 +61,24 @@ function Face({ face, on }: { face: AlbumFace; on: Actions }) {
   const name = face.guess?.name;
   // A face the file names is the file's.
   const ours = on.editable && (label === "" || face.region.checked === true);
+  const picked = on.selected.has(face.region.id);
   return (
     <li>
       <button
         type="button"
         className="ow-face__pick"
-        aria-pressed={on.selected.has(face.region.id)}
+        aria-pressed={picked}
         aria-label={face.guess === null ? t.face(label) : t.nameSure(face.guess.name, face.guess.percent)}
         disabled={!ours}
         onClick={() => on.toggle(face)}
       >
         <FaceCrop face={face} />
+        {/* A tick, so a picked face shows at a glance (issue 361). */}
+        {ours && (
+          <span className="ow-face__tick" aria-hidden="true">
+            {picked && <Icon name="check" size="sm" />}
+          </span>
+        )}
         {face.guess !== null && <span className="ow-face__sure">{t.sure(face.guess.percent)}</span>}
       </button>
       <div className="ow-face__actions">
@@ -170,6 +186,10 @@ const isNamed = (data: AlbumFaces, name: string) => data.faces.some((f) => sameN
  * without going through the photos (docs/07-tagging.md, "Faces"; issue 356).
  */
 export function FacesPage({ editable }: { editable: boolean }) {
+  const saved = useSettingsStore((s) => s.settings?.["faces.alike"] ?? ALIKE);
+  const [alike, setAlike] = useState(saved);
+  const alikeRef = useRef(alike);
+  const alikeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [data, setData] = useState<AlbumFaces | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
@@ -189,7 +209,7 @@ export function FacesPage({ editable }: { editable: boolean }) {
   const load = useCallback(() => {
     const mine = ++reads.current;
     return api()
-      .invoke("album_faces")
+      .invoke("album_faces", { alike: alikeRef.current })
       .then(
         (next) => {
           if (mine !== reads.current) return;
@@ -209,8 +229,20 @@ export function FacesPage({ editable }: { editable: boolean }) {
     return () => {
       // An answer that comes after the page has closed is not shown.
       reads.current = -1;
+      if (alikeTimer.current !== null) clearTimeout(alikeTimer.current);
     };
   }, [load]);
+  /** The slider moved: the faces are sorted again, and the place kept as a preference, once it rests. */
+  const moveAlike = (value: number) => {
+    setAlike(value);
+    alikeRef.current = value;
+    if (alikeTimer.current !== null) clearTimeout(alikeTimer.current);
+    alikeTimer.current = setTimeout(() => {
+      alikeTimer.current = null;
+      void load();
+      void useSettingsStore.getState().update({ "faces.alike": value });
+    }, ALIKE_WAIT_MS);
+  };
   // Tagging, or a change made elsewhere: the list follows.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -406,6 +438,22 @@ export function FacesPage({ editable }: { editable: boolean }) {
               )}
             </Section>
           ))}
+          {(sections.alike.length > 0 || sections.others.length > 0) && (
+            <div className="ow-faces__alike">
+              <Slider
+                label={t.alikeLabel}
+                value={alike}
+                min={ALIKE_LEAST}
+                max={ALIKE_MOST}
+                onChange={moveAlike}
+                format={t.alikeValue}
+              />
+              <span className="ow-faces__count" role="status">
+                {t.groups(sections.alike.length)}
+              </span>
+            </div>
+          )}
+          {editable && sections.alike.length > 0 && <p className="ow-faces__note">{t.pickHint}</p>}
           {sections.alike.slice(0, Math.max(groups - sections.guessed.length, 0)).map((faces) => (
             <Section key={`alike-${faces.map((f) => f.region.id).join("-")}`} faces={faces} on={on} title={t.alike}>
               {(shown) => (

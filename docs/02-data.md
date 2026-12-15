@@ -510,6 +510,7 @@ Settings keys (each has a default in code; an unknown key is ignored and kept). 
 | `tagging.meaning` | null | The id of the tagger search by meaning uses, or null for the first that can. Kept by the tagging service. |
 | `cache.limit_gb` | 20 | Whole number, 1 to 1000. |
 | `slideshow.interval` | 5 | Seconds each photo stays in the slideshow, a whole number from 1 to 60 (docs/04, "Slideshow", #225). |
+| `faces.alike` | 80 | How alike, in per cent, faces nobody was found for must be for the Faces page to group them, a whole number from 50 to 99 ([Tagging](07-tagging.md#faces), #361). |
 | `window` | 1440 × 900 | `{ x, y, width, height, maximised }` in physical pixels. |
 | `whats_new.last_seen` | null | The last version whose notes were shown. |
 | `theme` | `system` | `system` (follow the system's light or dark setting), `dark` or `light` (docs/09, "Colour tokens", issue 75). |

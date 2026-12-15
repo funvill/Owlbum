@@ -9,6 +9,14 @@ the window's title shows the version that is running.
 
 ## [Unreleased]
 
+### Added
+
+- A slider on the Faces page sets how alike faces must be to go in one "The same person?" group. Slide it right when one group holds two people, left when one person is spread over several groups. Owlbum remembers where you left it (#361).
+
+### Changed
+
+- A face you pick on the Faces page is easy to see: a thick ring, a tint and a tick. Pick faces from as many groups as you like and name them together (#361).
+
 ### Fixed
 
 - The photos no longer jump down and up while Owlbum picks up new or changed files. The progress of a rescan now shows at the right end of the row with Filters, instead of in a line that came and went (#360).

@@ -23,8 +23,13 @@ const MOST: usize = 60;
 /// A person below this is no suggestion, only a place in the picker's list.
 pub const LIKELY: u8 = 50;
 
-/// Faces nobody knows are one person from this cosine to their mean.
-const ALIKE: f32 = 0.5;
+/// Faces nobody knows are put together from this percentage to their
+/// group's mean, unless the Faces page's slider says otherwise (issue 361).
+/// 80% is a cosine of about 0.5, the fixed limit of 0.2.24 to 0.2.26.
+pub const ALIKE: u8 = 80;
+/// The slider's ends.
+pub const ALIKE_LEAST: u8 = 50;
+pub const ALIKE_MOST: u8 = 99;
 
 /// A person's faces: each one's region and numbers.
 type Faces = Vec<(i64, Vec<f32>)>;
@@ -35,6 +40,13 @@ pub fn percent(cosine: f32) -> u8 {
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let p = p.round().clamp(1.0, 99.0) as u8;
     p
+}
+
+/// The cosine at which [`percent`] says `percent`: its inverse, for the
+/// slider that sets how alike faces must be to be grouped.
+pub fn cosine_at(percent: u8) -> f32 {
+    let p = f32::from(percent.clamp(1, 99));
+    EVEN + (p / (100.0 - p)).ln() / STEEP
 }
 
 fn blob(v: &[f32]) -> Vec<u8> {
@@ -246,8 +258,9 @@ pub(super) fn refused(conn: &Connection, photo: i64) -> AppResult<Vec<(Rect, Str
 
 /// Sorts faces into look-alikes, each with the first group whose mean is
 /// like it. None for a face like no other; the numbers go from 0, the
-/// largest group first.
-pub(super) fn groups(faces: &[(&str, &[f32])]) -> Vec<Option<u32>> {
+/// largest group first. `alike` is the percentage a face must reach.
+pub(super) fn groups(faces: &[(&str, &[f32])], alike: u8) -> Vec<Option<u32>> {
+    let least = cosine_at(alike);
     struct Group<'a> {
         model: &'a str,
         sum: Vec<f32>,
@@ -262,7 +275,7 @@ pub(super) fn groups(faces: &[(&str, &[f32])]) -> Vec<Option<u32>> {
             .filter(|g| g.model == *model && g.sum.len() == face.len())
             .map(|g| (cosine(&g.sum, face) / g.length, g))
             .max_by(|a, b| a.0.total_cmp(&b.0))
-            .filter(|(like, _)| *like > ALIKE);
+            .filter(|(like, _)| *like > least);
         match nearest {
             Some((_, g)) => {
                 for (s, v) in g.sum.iter_mut().zip(*face) {
@@ -308,6 +321,32 @@ mod tests {
         let (a, b, c) = ([1.0, 0.0], [0.0, 1.0], [0.96, 0.28]);
         let faces: Vec<(&str, &[f32])> =
             vec![("m", &b), ("m", &a), ("m", &c), ("m", &a), ("other", &b)];
-        assert_eq!(groups(&faces), [None, Some(0), Some(0), Some(0), None]);
+        assert_eq!(
+            groups(&faces, ALIKE),
+            [None, Some(0), Some(0), Some(0), None]
+        );
+    }
+
+    #[test]
+    fn the_slider_percentage_is_the_suggestions_percentage() {
+        for p in ALIKE_LEAST..=ALIKE_MOST {
+            assert_eq!(percent(cosine_at(p)), p, "{p}");
+        }
+        // The default is the old fixed limit.
+        assert!((cosine_at(ALIKE) - 0.5).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_stricter_slider_splits_a_group_and_a_looser_one_joins_it() {
+        // Two people whose faces are at a cosine of 0.6: one group at the
+        // default, two when the slider asks for more.
+        let (a, b) = ([1.0, 0.0], [0.6, 0.8]);
+        let faces: Vec<(&str, &[f32])> = vec![("m", &a), ("m", &a), ("m", &b), ("m", &b)];
+        assert_eq!(groups(&faces, ALIKE), [Some(0); 4]);
+        assert_eq!(groups(&faces, 95), [Some(0), Some(0), Some(1), Some(1)]);
+        let (c, d) = ([1.0, 0.0], [0.45, 0.893]);
+        let apart: Vec<(&str, &[f32])> = vec![("m", &c), ("m", &d)];
+        assert_eq!(groups(&apart, ALIKE), [None, None]);
+        assert_eq!(groups(&apart, ALIKE_LEAST), [Some(0), Some(0)]);
     }
 }

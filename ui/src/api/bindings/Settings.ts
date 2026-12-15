@@ -127,6 +127,11 @@ reopen_last: boolean,
  */
 "slideshow.interval": number, 
 /**
+ * How alike, in per cent, unknown faces must be for the Faces page to
+ * group them, 50 to 99 (issue 361).
+ */
+"faces.alike": number, 
+/**
  * The window's bounds and maximised state.
  */
 window: WindowSetting, 

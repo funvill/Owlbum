@@ -555,7 +555,7 @@ A face a person named or refused is kept when the photo is tagged again, and the
 
 - A person at 50% or more is a suggestion, the likeliest one only. Somebody already named on another face of the same photo is not suggested, nor is a name refused for this face.
 - Nothing is computed in advance and no suggestion is stored, so a name given to one face counts for all the others at once.
-- Faces that look like nobody named are put together with faces like them: each joins the group whose mean it is closest to, at a cosine of 0.5 or more. At most 5,000 faces are grouped.
+- Faces that look like nobody named are put together with faces like them: each joins the group whose mean it is closest to, when it is at least as alike as the Faces page's slider asks, on the same percentage as the suggestions (the cosine where the formula above gives that percentage). The slider goes from 50% to 99% and starts at 80%, a cosine of about 0.5 (#361). Nothing about the groups is stored: they are made again each time the page reads the faces. At most 5,000 faces are grouped.
 - Only numbers of the same model are compared. A named face that another program marked, or that 0.2.23 found, has none until the tagger finds it again.
 
 **The picker** (`photo_face_people`, `PersonPicker.tsx`) lists everybody in the album, the likeliest first with the percentage after the name, then those with no percentage, the most used first. Typing narrows it by the starts of words, as in People, and a name nobody has yet can be typed. Tab reaches the names, and Enter takes the one with the focus or saves what was typed.
@@ -566,14 +566,16 @@ A face a person named or refused is kept when the photo is tagged again, and the
 |---|---|---|
 | People | One stack per person named, with their largest face on top and the number of their photos; those with most photos first, 24 at first (#358) | Open it |
 | Is this Ann? | One per person suggested, the surest faces first | "Yes, these 48 are Ann" names the faces shown, never those behind "Show more"; a check or an `x` on one face says yes or no to it |
-| The same person? | Faces that look alike and like nobody named | Name them… |
+| The same person? | Faces that look alike and like nobody named, as alike as the slider above them asks: "Group faces that look at least 80% alike", with the number of groups (#361) | Name them…; the slider |
 | Not recognised | The rest | Name one, or Not a face |
 
 **A person's photos.** An opened stack takes the place of the sections, until All faces or Escape. It shows every photo of that person, the newest first, with the face outlined; under each are This is somebody else… and an `x` that takes the name away. Photos that have the name under People but no face marked follow under a line that says so (`AlbumFaces.faceless`). A click opens the photo, and Show in the grid filters the grid by the person.
 
 **Changing a person's name** (`album_person_rename`, `info/rename.rs`, #359). **Rename…** on a person's page gives them another name everywhere at once: under People on every photo that has it, hidden ones too, on every face with the name, and on the faces said not to be theirs. The dialog says on how many photos. A name that only changes its capitals is a new spelling. When the new name is somebody else in the album, the dialog says that the two become one person, and they do, in the spelling the album has. It is one Undo step, which takes the two apart again. A person in the grid's filter stays in it under the new name. Photo files are not changed: a name that a file itself holds comes in again when that file changes and is read again.
 
-The first 30 people and groups are drawn, and more on request. Every face also has Show the photo. Clicking faces picks several, also from different sections, to name or refuse together. Each act is one Undo step.
+The first 30 people and groups are drawn, and more on request. Every face also has Show the photo. Clicking faces picks several, also from different sections, to name or refuse together; a line over the groups says so. A picked face has a thick ring in the selection colour, a tint over it and a tick in its corner; pointing at a face that can be picked shows the empty ring (#361). Picks stay when the slider groups the faces again. Each act is one Undo step.
+
+**The slider** (`faces.alike`, #361) sorts the faces again 300 ms after it last moved, and keeps its place as a setting for every album.
 
 **Delete face data…** on that page takes the Faces tagger away, then deletes every face a model found, named or not, with its numbers and refusals (`album_faces_delete`, with SQLite's `secure_delete`). People keep their names on the photos. It cannot be undone, and says that Owlbum's own backups of the album keep theirs until newer ones replace them.
 

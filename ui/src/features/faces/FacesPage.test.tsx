@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { setApi } from "../../api";
@@ -8,7 +8,8 @@ import type { PersonPhoto } from "../../api/bindings/PersonPhoto";
 import { useToasts } from "../../controls";
 import { facesText as t } from "../../text/faces";
 import { useGridStore } from "../grid";
-import { FacesPage } from "./FacesPage";
+import { defaultSettings } from "../../api/fake/app";
+import { ALIKE, FacesPage } from "./FacesPage";
 import { openFaces, useFacesPage } from "./store";
 
 let fake: FakeApi;
@@ -227,4 +228,32 @@ it("says what to do when there are no faces", async () => {
   faces = [];
   show();
   expect(await screen.findByText(t.none)).toBeInTheDocument();
+});
+
+it("groups the faces again by the how-alike slider, keeps the picks and the place (issue 361)", async () => {
+  // Three look-alikes at 80%; at 90% the third leaves the group.
+  fake.handle("album_faces", ({ alike }) => ({
+    faces: [face(3, { group: 0 }), face(4, { group: 0 }), face(7, { group: alike >= 90 ? null : 0 })],
+    faceless: [],
+    waiting: 0,
+  }));
+  fake.handle("app_settings_set", ({ patch }) => ({ ...defaultSettings, ...patch }));
+  show();
+  const group = await section(t.alike);
+  expect(within(group).getAllByRole("button", { pressed: false })).toHaveLength(3);
+  expect(fake.calls.find((c) => c.command === "album_faces")?.args).toEqual({ alike: ALIKE });
+  // Pick one face: it carries a tick.
+  const first = within(group).getAllByRole("button", { pressed: false })[0]!;
+  await userEvent.click(first);
+  expect(first).toHaveAttribute("aria-pressed", "true");
+  expect(first.querySelector(".ow-face__tick svg")).not.toBeNull();
+
+  fireEvent.change(screen.getByRole("slider", { name: t.alikeLabel }), { target: { value: "90" } });
+  expect(screen.getByText(t.alikeValue(90))).toBeInTheDocument();
+  await waitFor(() => expect(fake.calls.filter((c) => c.command === "album_faces").at(-1)?.args).toEqual({ alike: 90 }));
+  await waitFor(() => expect(within(screen.getByRole("region", { name: t.alike })).getAllByRole("button", { name: t.face("") })).toHaveLength(2));
+  expect(screen.getByRole("region", { name: t.others })).toBeInTheDocument();
+  // The pick is still there, and the place is kept as a preference.
+  expect(screen.getByText(t.selected(1))).toBeInTheDocument();
+  await waitFor(() => expect(fake.calls.some((c) => c.command === "app_settings_set" && JSON.stringify(c.args).includes('"faces.alike":90'))).toBe(true));
 });

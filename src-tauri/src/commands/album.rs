@@ -264,10 +264,11 @@ command! {
 
 command! {
     /// Every face in the album with who it might be: the Faces page
-    /// (docs/07-tagging.md, "Faces"; issue 356).
-    pub async fn album_faces(; session: State<'_, Session>) -> AlbumFaces {
+    /// (docs/07-tagging.md, "Faces"; issue 356). Unknown faces at least
+    /// `alike` per cent like each other are grouped (issue 361).
+    pub async fn album_faces(alike: u8; session: State<'_, Session>) -> AlbumFaces {
         let scanner = session.queries()?.0;
-        off_main(text::photo::READING_DETAIL, move || gallery::album_faces(scanner.album())).await
+        off_main(text::photo::READING_DETAIL, move || gallery::album_faces(scanner.album(), alike)).await
     }
 }
 
